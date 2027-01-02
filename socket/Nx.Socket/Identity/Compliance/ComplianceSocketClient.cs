@@ -3,9 +3,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Codec.Pooling;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Audit.C2S;
@@ -29,24 +29,14 @@ internal sealed class ComplianceSocketClient : IComplianceSocketClient
     public ComplianceSocketClient(ISocketRequestChannel channel) => _channel = channel;
 
     /// <inheritdoc />
-    public async Task<PrivacyNoticeStatusSnapshot?> GetPrivacyNoticeStatusAsync(CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<GetPrivacyNoticeStatus> lease = PacketFactory<GetPrivacyNoticeStatus>.Acquire();
-        using GetPrivacyNoticeStatusReply reply = await _channel
-            .RequestAsync<GetPrivacyNoticeStatusReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        if (reply.Status != OpStatus.Ok)
-        {
-            return null;
-        }
-
-        return new PrivacyNoticeStatusSnapshot(
-            reply.CurrentVersion,
-            reply.AcknowledgedVersion);
-    }
+    public Task<PrivacyNoticeStatusSnapshot?> GetPrivacyNoticeStatusAsync(CancellationToken ct = default)
+        => _channel.RequestPooledAsync<GetPrivacyNoticeStatus, GetPrivacyNoticeStatusReply, PrivacyNoticeStatusSnapshot?>(
+            static _ => { },
+            static reply => reply.Status == OpStatus.Ok
+                ? new PrivacyNoticeStatusSnapshot(reply.CurrentVersion, reply.AcknowledgedVersion)
+                : null,
+            ct,
+            RequestRetryMode.None);
 
     /// <inheritdoc />
     public Task<OpStatus> AcknowledgePrivacyNoticeAsync(int version, CancellationToken ct = default)
@@ -156,17 +146,9 @@ internal sealed class ComplianceSocketClient : IComplianceSocketClient
     }
 
     internal static DataSubjectRequestSnapshot[] CopyDataSubjectRequests(DataSubjectRequestWire[]? wires)
-    {
-        if (wires is null || wires.Length == 0)
-        {
-            return [];
-        }
-
-        DataSubjectRequestSnapshot[] result = new DataSubjectRequestSnapshot[wires.Length];
-        for (int i = 0; i < result.Length; i++)
-        {
-            DataSubjectRequestWire w = wires[i];
-            result[i] = new DataSubjectRequestSnapshot(
+        => wires is null
+            ? []
+            : [.. wires.Select(static w => new DataSubjectRequestSnapshot(
                 w.RequestId,
                 w.Kind,
                 w.Status,
@@ -175,11 +157,7 @@ internal sealed class ComplianceSocketClient : IComplianceSocketClient
                 w.DueAtUnixMs,
                 w.ExpiresAtUnixMs,
                 w.ResultSizeBytes,
-                w.IsOverdue);
-        }
-
-        return result;
-    }
+                w.IsOverdue))];
 
     internal static void PopulateListAuditLog(ListAuditLog packet, AuditLogFilter filter)
     {
@@ -194,17 +172,9 @@ internal sealed class ComplianceSocketClient : IComplianceSocketClient
     }
 
     internal static AuditEntrySnapshot[] CopyAuditEntries(AuditEntryWire[]? wires)
-    {
-        if (wires is null || wires.Length == 0)
-        {
-            return [];
-        }
-
-        AuditEntrySnapshot[] result = new AuditEntrySnapshot[wires.Length];
-        for (int i = 0; i < result.Length; i++)
-        {
-            AuditEntryWire wire = wires[i];
-            result[i] = new AuditEntrySnapshot(
+        => wires is null
+            ? []
+            : [.. wires.Select(static wire => new AuditEntrySnapshot(
                 wire.Id,
                 wire.CreatedAtUnixMs,
                 wire.Action,
@@ -214,9 +184,5 @@ internal sealed class ComplianceSocketClient : IComplianceSocketClient
                 wire.TargetId,
                 wire.TargetMemberId,
                 wire.TargetDisplayName ?? string.Empty,
-                wire.Detail ?? string.Empty);
-        }
-
-        return result;
-    }
+                wire.Detail ?? string.Empty))];
 }

@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -147,20 +148,7 @@ internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient
     }
 
     private static ChannelMessageSnapshot[] CopyChannelMessages(ChannelMessageWire[]? wire)
-    {
-        if (wire is null || wire.Length == 0)
-        {
-            return [];
-        }
-
-        ChannelMessageSnapshot[] result = new ChannelMessageSnapshot[wire.Length];
-        for (int i = 0; i < wire.Length; i++)
-        {
-            result[i] = CopyChannelMessage(wire[i]);
-        }
-
-        return result;
-    }
+        => wire is null ? [] : [.. wire.Select(CopyChannelMessage)];
 
     private static ChannelMessageSnapshot CopyChannelMessage(ChannelMessageWire w)
         => new(

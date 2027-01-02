@@ -3,9 +3,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Codec.Pooling;
 using Nx.Contracts.Chat.Labels;
 using Nx.Contracts.Chat.Labels.C2S;
 using Nx.Contracts.Chat.Labels.S2C;
@@ -24,46 +24,33 @@ internal sealed class ConversationLabelSocketClient : IConversationLabelSocketCl
     public ConversationLabelSocketClient(ISocketRequestChannel channel) => _channel = channel;
 
     /// <summary>Synchronizes the caller's personal conversation labels.</summary>
-    public async Task<SyncConversationLabelsOutcome> SyncConversationLabelsAsync(CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<SyncConversationLabels> lease = PacketFactory<SyncConversationLabels>.Acquire();
-        using SyncConversationLabelsReply reply = await _channel
-            .RequestAsync<SyncConversationLabelsReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return new SyncConversationLabelsOutcome(reply.Status, CopyLabels(reply.Labels));
-    }
+    public Task<SyncConversationLabelsOutcome> SyncConversationLabelsAsync(CancellationToken ct = default)
+        => _channel.RequestPooledAsync<SyncConversationLabels, SyncConversationLabelsReply, SyncConversationLabelsOutcome>(
+            static _ => { },
+            static reply => new SyncConversationLabelsOutcome(reply.Status, CopyLabels(reply.Labels)),
+            ct,
+            RequestRetryMode.None);
 
     /// <summary>Creates or updates a personal conversation label and its assigned room IDs.</summary>
-    public async Task<UpsertConversationLabelOutcome> UpsertConversationLabelAsync(
+    public Task<UpsertConversationLabelOutcome> UpsertConversationLabelAsync(
         Guid labelId,
         string name,
         byte colorIndex,
         int sortOrder,
         Guid[]? roomIds = null,
         CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<UpsertConversationLabel> lease = PacketFactory<UpsertConversationLabel>.Acquire();
-        UpsertConversationLabel packet = lease.Value;
-        packet.LabelId = labelId;
-        packet.Name = name ?? string.Empty;
-        packet.ColorIndex = colorIndex;
-        packet.SortOrder = sortOrder;
-        packet.RoomIds = roomIds ?? [];
-
-        using UpsertConversationLabelReply reply = await _channel
-            .RequestAsync<UpsertConversationLabelReply>(packet, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        ConversationLabelSnapshot? snapshot = reply.Status == OpStatus.Ok
-            ? CopyLabel(reply.Label)
-            : null;
-        return new UpsertConversationLabelOutcome(reply.Status, snapshot);
-    }
+        => _channel.RequestPooledAsync<UpsertConversationLabel, UpsertConversationLabelReply, UpsertConversationLabelOutcome>(
+            packet =>
+            {
+                packet.LabelId = labelId;
+                packet.Name = name ?? string.Empty;
+                packet.ColorIndex = colorIndex;
+                packet.SortOrder = sortOrder;
+                packet.RoomIds = roomIds ?? [];
+            },
+            static reply => new UpsertConversationLabelOutcome(reply.Status, reply.Status == OpStatus.Ok ? CopyLabel(reply.Label) : null),
+            ct,
+            RequestRetryMode.None);
 
     /// <summary>Deletes a personal conversation label owned by the caller.</summary>
     public Task<OpStatus> DeleteConversationLabelAsync(Guid labelId, CancellationToken ct = default)
@@ -92,27 +79,12 @@ internal sealed class ConversationLabelSocketClient : IConversationLabelSocketCl
         return _channel.Subscribe<ConversationLabelsChangedEvent>(pkt => callback(CopyLabels(pkt.Labels)));
     }
 
-    private static IReadOnlyList<ConversationLabelSnapshot> CopyLabels(ConversationLabelWire[]? labels)
-    {
-        if (labels is null || labels.Length == 0)
-        {
-            return [];
-        }
-
-        ConversationLabelSnapshot[] snapshots = new ConversationLabelSnapshot[labels.Length];
-        for (int i = 0; i < snapshots.Length; i++)
-        {
-            snapshots[i] = CopyLabel(labels[i]);
-        }
-
-        return snapshots;
-    }
+    private static ConversationLabelSnapshot[] CopyLabels(ConversationLabelWire[]? labels)
+        => labels is null ? [] : [.. labels.Select(CopyLabel)];
 
     private static ConversationLabelSnapshot CopyLabel(ConversationLabelWire wire)
     {
-        Guid[] roomIds = wire.RoomIds is null || wire.RoomIds.Length == 0
-            ? []
-            : (Guid[])wire.RoomIds.Clone();
+        Guid[] roomIds = wire.RoomIds is null ? [] : [.. wire.RoomIds];
 
         return new ConversationLabelSnapshot(
             wire.LabelId,

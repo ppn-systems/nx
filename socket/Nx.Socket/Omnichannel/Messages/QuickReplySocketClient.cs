@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -69,20 +70,7 @@ internal sealed class QuickReplySocketClient : IQuickReplySocketClient
         => req.QuickReplyId = quickReplyId;
 
     internal static QuickReplySnapshot[] CopyQuickReplies(QuickReplyWire[]? wire)
-    {
-        if (wire is null || wire.Length == 0)
-        {
-            return [];
-        }
-
-        QuickReplySnapshot[] result = new QuickReplySnapshot[wire.Length];
-        for (int i = 0; i < wire.Length; i++)
-        {
-            result[i] = CopyQuickReply(wire[i]);
-        }
-
-        return result;
-    }
+        => wire is null ? [] : [.. wire.Select(CopyQuickReply)];
 
     internal static QuickReplySnapshot CopyQuickReply(QuickReplyWire w)
         => new(

@@ -126,6 +126,12 @@ public sealed partial class PasswordChangeViewModel : ObservableObject
             this.NewPasswordInput,
             this.RevokeOtherSessionsOnPasswordChange).ConfigureAwait(true);
 
+        // The rate-limit banner says it; the form stays as it was.
+        if (status == OpStatus.RateLimited)
+        {
+            return;
+        }
+
         if (status == OpStatus.Ok)
         {
             this.CurrentPasswordInput = string.Empty;
