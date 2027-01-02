@@ -9,7 +9,10 @@ using Nx.Domain.Omnichannel.Accounts;
 
 namespace Nx.Handlers.Mapping;
 
-/// <summary>Maps channel accounts and egress proxies to the wire. Session material, external account uids and proxy credentials are never copied onto a wire type.</summary>
+/// <summary>
+/// Maps channel accounts and egress proxies to the wire. Session material, external account uids and proxy
+/// credentials are never copied onto a wire type.
+/// </summary>
 internal static class ChannelAccountWireMapper
 {
     public static ChannelAccountWire ToWire(ChannelAccountRecord account)

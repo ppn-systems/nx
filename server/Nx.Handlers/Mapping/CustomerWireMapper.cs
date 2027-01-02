@@ -15,7 +15,10 @@ using Nx.Domain.Omnichannel.Customers;
 
 namespace Nx.Handlers.Mapping;
 
-/// <summary>Maps contacts, customers, the book, its import and its export between the domain and the wire. A full phone number travels only where the method says so or the service has decided that the caller may see it.</summary>
+/// <summary>
+/// Maps contacts, customers, the book, its import and its export between the domain and the wire. A full phone number
+/// travels only where the method says so or the service has decided that the caller may see it.
+/// </summary>
 internal static class CustomerWireMapper
 {
     /// <summary>Maps a contact profile. The phone is personal data: callers must have checked conversation visibility.</summary>

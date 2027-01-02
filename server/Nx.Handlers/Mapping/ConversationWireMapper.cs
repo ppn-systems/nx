@@ -15,7 +15,10 @@ using Nx.Domain.Omnichannel.Polls;
 
 namespace Nx.Handlers.Mapping;
 
-/// <summary>Maps conversations, messages, polls and friend invites between the domain and the wire. The provider's poll and option ids and the request behind an invite stay on the server.</summary>
+/// <summary>
+/// Maps conversations, messages, polls and friend invites between the domain and the wire. The provider's poll and
+/// option ids and the request behind an invite stay on the server.
+/// </summary>
 internal static class ConversationWireMapper
 {
     public static SendChannelMessageCommand ToSendChannelMessageCommand(Nx.Contracts.Omnichannel.Messages.C2S.SendChannelMessage packet)
