@@ -9,7 +9,6 @@ using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
-using Nx.Shell.Services.Omnichannel;
 using Nx.Shell.Services.Session;
 using Nx.Shell.Services.Storage;
 using Nx.Socket.Chat.Abstractions;
@@ -26,37 +25,30 @@ namespace Nx.Shell.Services.Rooms;
 internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSession, IRoomBoardWorkspaceSession, IObjectStorageWorkspaceSession
 {
     private readonly IRoomSocketClient _rooms;
-    private readonly IChatMessageSocketClient _messages;
     private readonly WorkspaceObjectTransferService _objectTransfer;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
-    private readonly ChannelRoomStore _channelRooms;
     private readonly ILocalWorkspaceStore _store;
     private readonly Action<Guid, long> _keepCleared;
 
     public RoomManagementSessionService(
         IRoomSocketClient rooms,
-        IChatMessageSocketClient messages,
         WorkspaceObjectTransferService objectTransfer,
         LocalizationService localization,
         TimeProvider time,
-        ChannelRoomStore channelRooms,
         ILocalWorkspaceStore store,
         Action<Guid, long> keepCleared)
     {
         ArgumentNullException.ThrowIfNull(rooms);
-        ArgumentNullException.ThrowIfNull(messages);
         ArgumentNullException.ThrowIfNull(objectTransfer);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(keepCleared);
         _keepCleared = keepCleared;
         _rooms = rooms;
-        _messages = messages;
         _objectTransfer = objectTransfer;
         _loc = localization;
         _time = time;
-        _channelRooms = channelRooms;
         _store = store;
     }
 
@@ -163,26 +155,6 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
             _keepCleared(roomId, upToRoomSeq);
         }
     }
-
-    public async Task<OpStatus> HideMessageForMeAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
-    {
-        if (_channelRooms.Contains(roomId))
-        {
-            // Omnichannel rooms are not Postgres rooms: "delete for me" stays in-memory only for them.
-            return OpStatus.Ok;
-        }
-
-        OpStatus status = await RefusableAsync(() => _messages.HideMessageForMeAsync(roomId, messageId, ct)).ConfigureAwait(false);
-        if (status == OpStatus.Ok)
-        {
-            await _store.DeleteMessageAsync(roomId, messageId, ct).ConfigureAwait(false);
-        }
-
-        return status;
-    }
-
-    public Task<OpStatus> SetMessagePinnedAsync(Guid roomId, Guid messageId, bool isPinned, CancellationToken ct = default)
-        => RefusableAsync(() => _messages.SetMessagePinnedAsync(roomId, messageId, isPinned, ct));
 
     public async Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(
         Guid peerMemberId,

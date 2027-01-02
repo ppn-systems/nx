@@ -11,7 +11,6 @@ using NSubstitute;
 using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.Shell.Services.Omnichannel;
 using Nx.Shell.Services.Rooms;
 using Nx.Shell.Services.Storage;
 using Nx.Socket.Chat.Rooms;
@@ -42,7 +41,7 @@ public sealed class RoomManagementSessionServiceTests
     {
         transfer = new WorkspaceObjectTransferService(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
         LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
-        return new RoomManagementSessionService(socket.Rooms, socket.Messages, transfer, localization ?? new LocalizationService(), TimeProvider.System, new ChannelRoomStore(store), store, static (_, _) => { });
+        return new RoomManagementSessionService(socket.Rooms, transfer, localization ?? new LocalizationService(), TimeProvider.System, store, static (_, _) => { });
     }
 
     [Fact]

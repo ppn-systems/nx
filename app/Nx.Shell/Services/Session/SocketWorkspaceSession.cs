@@ -101,7 +101,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         _profile = new ProfileSessionService(socket.Members, _objectTransfer, this);
         _channelRoomStore = new ChannelRoomStore(_store, _time) { AfterRoomChanged = this.ReleaseWaiting };
         _store.IsTaken = _channelRoomStore.IsTaken;
-        _roomManagement = new RoomManagementSessionService(socket.Rooms, socket.Messages, _objectTransfer, _loc, _time, _channelRoomStore, _store, (room, upTo) => _roomSync!.KeepCleared(room, upTo));
+        _roomManagement = new RoomManagementSessionService(socket.Rooms, _objectTransfer, _loc, _time, _store, (room, upTo) => _roomSync!.KeepCleared(room, upTo));
         _attachments = new AttachmentSessionService(socket.Messages, socket.ChannelMessages, _objectTransfer, _channelRoomStore, _store, this, _time);
         _search = new MessageSearchSessionService(socket.Messages, _loc, this);
         _tags = new TagSessionService(socket.Tags, this, _channelRoomStore);
@@ -127,7 +127,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         _channelAccounts = new ChannelAccountRegistry(socket.ChannelAccounts, this, _channelRoomStore);
         _memberDirectory = new MemberDirectoryService(socket.Members, this, _store);
         _memberDirectory.Changed += this.RaiseMemberNamesChanged;
-        _messageActions = new MessageActionSessionService(socket.Messages);
+        _messageActions = new MessageActionSessionService(socket.Messages, _channelRoomStore, _store);
         _inbox = new InboxSessionService(
             socket.Conversations, this, () => this.IsCustomerAccessWithheld,
             _memberDirectory.ResolveNamesAsync, _channelAccounts.IsSendUnavailable, _loc);

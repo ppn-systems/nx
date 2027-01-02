@@ -161,14 +161,6 @@ public sealed partial class SocketWorkspaceSession
     }
 
     /// <inheritdoc />
-    public Task<OpStatus> HideMessageForMeAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
-        => _roomManagement.HideMessageForMeAsync(roomId, messageId, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> SetMessagePinnedAsync(Guid roomId, Guid messageId, bool isPinned, CancellationToken ct = default)
-        => _roomManagement.SetMessagePinnedAsync(roomId, messageId, isPinned, ct);
-
-    /// <inheritdoc />
     public async Task<MessageSearchPage> SearchRoomMessagesAsync(Guid roomId, string query, Guid? senderMemberId = null, DateTimeOffset? fromUtc = null, DateTimeOffset? toUtc = null, int limit = 30, MessageSearchCursor? before = null, CancellationToken ct = default)
     {
         MessageSearchPage page = await _search.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct).ConfigureAwait(false);
