@@ -1872,12 +1872,11 @@ async function staffRecords(browser, base, watch, pg) {
     await page.waitForSelector('#staff-tabs', { timeout: 30000 });
     check('a typed password makes an account', accounts('le.van.thu@acme.test') === 1);
 
-    // An empty password makes a person who does not sign in.
+    // With sign-in left off nobody is asked for an email or a password, and the person does not sign in.
     await openAccounts(page);
     await page.click('#members-add');
     await page.fill('#pa-name', 'Trần Thị Thử');
-    await page.check('#pa-sign-in');
-    await page.fill('#pa-email', 'tran.thi.thu@acme.test');
+    check('without sign-in the add form asks neither an email nor a password', (await page.locator('#pa-email, #pa-password').count()) === 0);
     await staffShots(page, 'add-without-sign-in');
     await page.click('#pa-submit');
     await page.waitForSelector('#staff-tabs', { timeout: 30000 });
@@ -1908,6 +1907,7 @@ async function staffRecords(browser, base, watch, pg) {
     // The sign-in is given to that same person, who signs in with it.
     await page.click('#staff-tab-sign-in');
     await page.click('#staff-give-sign-in');
+    await page.fill('#si-email', 'tran.thi.thu@acme.test');
     await page.fill('#si-password', 'Smoke-Staff-Pass-3!');
     await page.click('#si-submit');
     await page.waitForSelector('#member-facts', { timeout: 30000 });
