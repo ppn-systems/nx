@@ -256,3 +256,6 @@ table.grid.people-grid td.person-sign-in { white-space: normal; line-height: 1.4
     .tabs.person-tabs { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; }
     .person-tabs button { flex: none; white-space: nowrap; }
 }
+
+/* The add form asks first whether the person signs in: the switch stands clear of the name under it. */
+.dialog .check--switch + .field { margin-top: var(--space-4); }

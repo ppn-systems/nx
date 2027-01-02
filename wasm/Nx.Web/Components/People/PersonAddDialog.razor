@@ -13,7 +13,7 @@
             <div class="dialog__body">
                 @if (Flow.CanSignIn)
                 {
-                    <label class="check">
+                    <label class="check check--switch">
                         <input id="pa-sign-in" type="checkbox" role="switch" checked="@Flow.ChoseSignIn" disabled="@Flow.IsBusy" @onchange="e => Flow.SetSignIn(e.Value is true)" />
                         <span>@L["Members_AllowSignIn"]</span>
                     </label>
