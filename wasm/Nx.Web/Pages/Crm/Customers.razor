@@ -143,7 +143,7 @@ else
                 </ul>
                 @if (_screen.HasMoreClosed(outcome))
                 {
-                    <button type="button" class="btn btn--secondary btn--sm act-more-closed" disabled="@_screen.IsLoading" @onclick="() => _screen.LoadMoreClosedAsync(outcome)">@L["Crm_More"]</button>
+                    <Pager ButtonClass="btn--sm act-more-closed" MoreText="@L["Crm_More"]" IsLoading="_screen.IsLoading" OnMore="() => _screen.LoadMoreClosedAsync(outcome)" />
                 }
             </section>
         }
@@ -206,7 +206,7 @@ else
 
 @if (_screen.HasMore)
 {
-    <p><button id="crm-more" type="button" class="btn btn--secondary" disabled="@_screen.IsLoading" @onclick="() => _screen.LoadMoreAsync()">@L["Crm_More"]</button></p>
+    <Pager ButtonId="crm-more" MoreText="@L["Crm_More"]" IsLoading="_screen.IsLoading" OnMore="() => _screen.LoadMoreAsync()" />
 }
 
 @if (_screen.Closing is { } closing && _screen.CanHandle)

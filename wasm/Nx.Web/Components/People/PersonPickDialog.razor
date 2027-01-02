@@ -34,7 +34,7 @@
                        IsEmpty="List.HasLoaded && List.Rows.Count == 0" EmptyText="@L["Staff_NoMatch"]" />
             @if (List.HasMore)
             {
-                <div class="pager"><button type="button" class="btn btn--secondary" disabled="@List.IsLoadingMore" @onclick="() => List.LoadMoreAsync()">@L["Search_LoadMore"]</button></div>
+                <Pager MoreText="@L["Search_LoadMore"]" IsLoading="List.IsLoadingMore" OnMore="() => List.LoadMoreAsync()" />
             }
             @if (ErrorKey is not null)
             {
