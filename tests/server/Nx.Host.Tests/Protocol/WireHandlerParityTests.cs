@@ -13,7 +13,7 @@ using Xunit;
 
 namespace Nx.Host.Tests.Protocol;
 
-/// <summary>Data-driven parity between wire contracts, handler methods, Startup registration and server senders.</summary>
+/// <summary>Data-driven parity between wire contracts, handler methods, host registration and server senders.</summary>
 public sealed class WireHandlerParityTests
 {
     [Fact]
@@ -83,17 +83,18 @@ public sealed class WireHandlerParityTests
     [Fact]
     public void EveryHandlerClass_IsRegisteredInHostComposition()
     {
-        string hostRoot = RepositoryFiles.PathOf("server/Nx.Host");
-        string startup = File.ReadAllText(Path.Combine(hostRoot, "Startup.cs"))
-            + File.ReadAllText(Path.Combine(hostRoot, "Composition", "HandlerRegistration.cs"));
+        string composition = string.Concat(Directory
+            .GetFiles(RepositoryFiles.PathOf("server/Nx.Host/Composition"), "*.cs")
+            .Append(RepositoryFiles.PathOf("server/Nx.Host/Startup.cs"))
+            .Select(File.ReadAllText));
         IReadOnlyList<Type> handlerClasses = GetHandlerClasses();
         Assert.NotEmpty(handlerClasses);
 
         string[] missing = [.. handlerClasses
-            .Where(t => !startup.Contains($"new {t.Name}(", StringComparison.Ordinal))
+            .Where(t => !composition.Contains($"MapHandlers(() => new {t.Name}(", StringComparison.Ordinal))
             .Select(static t => t.Name)];
 
-        Assert.True(missing.Length == 0, $"Handler classes not registered in Startup.cs or Composition/HandlerRegistration.cs: {string.Join(", ", missing)}.");
+        Assert.True(missing.Length == 0, $"Handler classes not registered in Startup.cs or a file of Composition/: {string.Join(", ", missing)}.");
     }
 
     [Fact]

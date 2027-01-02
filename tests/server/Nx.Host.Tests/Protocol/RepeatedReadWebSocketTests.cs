@@ -57,10 +57,10 @@ public sealed partial class RepeatedReadWebSocketTests : IAsyncLifetime
             MaxConnections = 16,
         };
 
-        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => TestHost.Build(
             Options(port),
             new CapturingLogger(),
-            configureExtraHandlers: b => _ = b.MapHandlers(() => _handlers))).ConfigureAwait(false);
+            handlers: b => _ = b.MapHandlers(() => _handlers))).ConfigureAwait(false);
     }
 
     public async Task DisposeAsync()

@@ -103,26 +103,26 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
             MaxConnections = 128,
         };
 
-        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => TestHost.Build(
             Options(port),
             NullLogger.Instance,
             realtime =>
             {
-                MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime, _time);
-                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _store);
-                OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime, _time);
+                MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime.Publisher, _time);
+                MemberAccountService members = new(_store, _store, _store, _store, realtime.Publisher, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _store);
+                OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime.Publisher, _time);
                 IdentitySessionService service = new(
                     _store,
                     _store,
                     _store,
                     _authThrottle,
                     permissionResolver,
-                    realtime,
+                    realtime.Publisher,
                     _time,
                     NullLogger<IdentitySessionService>.Instance,
                     new InMemoryPushDeviceRegistry(),
                     _store);
-                return new IdentityServices
+                IdentityServices identity = new()
                 {
                     Sessions = service,
                     Members = members,
@@ -130,37 +130,42 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
                     PermissionResolver = permissionResolver,
                     OnConnectionRemoved = _authThrottle.ClearConnection,
                 };
-            },
-            chatFactory: (_, _) => new ChatServices
-            {
-                RoomBinder = Substitute.For<IConnectionRoomBinder>(),
-                RoomCreation = Substitute.For<IRoomCreationService>(),
-                RoomMembership = this._membership,
-                Messaging = this._messaging,
-                Sync = Substitute.For<IRoomSyncService>(),
-                Labels = Substitute.For<IConversationLabelService>(),
-                Moderation = Substitute.For<IRoomModerationService>(),
-                Preferences = Substitute.For<IRoomPreferenceService>(),
-                Board = Substitute.For<IRoomBoardService>(),
-                Contacts = Substitute.For<IFriendshipService>(),
-                Oversee = Substitute.For<IRoomOverseeService>(),
-                Presence = Substitute.For<IRoomPresenceService>(),
-                MessageActions = Substitute.For<IRoomMessageActionService>(),
-                Reactions = Substitute.For<IRoomReactionService>(),
-                Administration = this._administration,
-                Polls = Substitute.For<IRoomPollService>(),
-            },
-            omnichannelFactory: _ => new OmnichannelServices
-            {
-                Accounts = Substitute.For<IChannelAccountService>(),
-                AccountManager = Substitute.For<IChannelAccountManagerService>(),
-                TokenAccounts = Substitute.For<IAccessTokenAccountService>(),
-                Sync = Substitute.For<IConversationSyncService>(),
-                History = Substitute.For<IConversationHistoryService>(),
-                Assignment = this._assignment,
-                Markers = Substitute.For<IConversationMarkerService>(),
-                Outbound = Substitute.For<IOutboundMessageService>(),
-                MessageActions = Substitute.For<IChannelMessageActionService>(),
+
+                return new HostServices
+                {
+                    Identity = identity,
+                    Chat = new ChatServices
+                    {
+                        RoomBinder = Substitute.For<IConnectionRoomBinder>(),
+                        RoomCreation = Substitute.For<IRoomCreationService>(),
+                        RoomMembership = this._membership,
+                        Messaging = this._messaging,
+                        Sync = Substitute.For<IRoomSyncService>(),
+                        Labels = Substitute.For<IConversationLabelService>(),
+                        Moderation = Substitute.For<IRoomModerationService>(),
+                        Preferences = Substitute.For<IRoomPreferenceService>(),
+                        Board = Substitute.For<IRoomBoardService>(),
+                        Contacts = Substitute.For<IFriendshipService>(),
+                        Oversee = Substitute.For<IRoomOverseeService>(),
+                        Presence = Substitute.For<IRoomPresenceService>(),
+                        MessageActions = Substitute.For<IRoomMessageActionService>(),
+                        Reactions = Substitute.For<IRoomReactionService>(),
+                        Administration = this._administration,
+                        Polls = Substitute.For<IRoomPollService>(),
+                    },
+                    Omnichannel = new OmnichannelServices
+                    {
+                        Accounts = Substitute.For<IChannelAccountService>(),
+                        AccountManager = Substitute.For<IChannelAccountManagerService>(),
+                        TokenAccounts = Substitute.For<IAccessTokenAccountService>(),
+                        Sync = Substitute.For<IConversationSyncService>(),
+                        History = Substitute.For<IConversationHistoryService>(),
+                        Assignment = this._assignment,
+                        Markers = Substitute.For<IConversationMarkerService>(),
+                        Outbound = Substitute.For<IOutboundMessageService>(),
+                        MessageActions = Substitute.For<IChannelMessageActionService>(),
+                    },
+                };
             })).ConfigureAwait(false);
 
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();

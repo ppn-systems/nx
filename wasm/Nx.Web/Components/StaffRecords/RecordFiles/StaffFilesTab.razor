@@ -6,11 +6,13 @@
 @if (Screen.Record is { } record && Screen.Files is { } files)
 {
     <div id="staff-files" class="stack">
-        <p id="sf-logged" class="field__help">@L["StaffFile_Logged"]</p>
-        @if (files.CanReveal && files.Files is { } listed && listed.Any(static f => !StaffFileRules.IsPicture(f.ContentType)))
-        {
-            <p id="sf-no-preview" class="field__help">@L["StaffFile_NoPreview"]</p>
-        }
+        <p class="field__help person-notes">
+            <span id="sf-logged">@L["StaffFile_Logged"]</span>
+            @if (files.CanReveal && files.Files is { } listed && listed.Any(static f => !StaffFileRules.IsPicture(f.ContentType)))
+            {
+                <span id="sf-no-preview">@L["StaffFile_NoPreview"]</span>
+            }
+        </p>
         @if (!files.CanReveal)
         {
             <p id="sf-no-reveal" class="notice notice--info" role="status">@L["StaffFile_NoReveal"]</p>
@@ -56,103 +58,110 @@
             List<StaffFileKind> filled = [.. StaffFileRules.Slots.Where(k => all.Any(f => f.Kind == k))];
             List<StaffFileKind> bare = [.. StaffFileRules.Slots.Where(k => !filled.Contains(k))];
 
-            @foreach (StaffFileKind kind in filled)
-            {
-                List<StaffFile> there = [.. all.Where(f => f.Kind == kind)];
-                <Fold @key="kind" Kind="@("staff.file." + (int)kind)" Title="@StaffFileText.Kind(L, kind)" Id="@("sf-slot-" + (int)kind)" TitleId="@("sf-title-" + (int)kind)"
-                      Class="stack stack--sm file-slot" Count="there.Count" Needs="NeedsReader(files, there)">
-                    <Actions>
-                        @if (files.CanUpload && !StaffFileRules.IsSingle(kind))
-                        {
-                            <StaffFilePick Files="files" Kind="kind" />
-                        }
-                    </Actions>
-                    <ChildContent>
-                    @if (StaffFileRules.IsSingle(kind) && there.Count > 1)
-                    {
-                        <p class="field__help file-several">@L["StaffFile_Several"]</p>
-                    }
-                    <ul class="file-list">
-                        @foreach (StaffFile file in there)
-                        {
-                            <li @key="file.FileId" class="file-item" data-file="@file.FileId">
-                                <div class="file-item__text">
-                                    @if (file.Name.Length > 0)
-                                    {
-                                        <span class="file-item__name">@file.Name</span>
-                                    }
-                                    <span class="field__help">@Facts(file)</span>
-                                    @if (StaffFileText.Row(L, record, file.ContractRowId, file.EventRowId) is { Length: > 0 } row)
-                                    {
-                                        <span class="field__help file-item__row">@row</span>
-                                    }
-                                </div>
-                                <div class="cluster file-item__actions">
-                                    @if (files.CanReveal && files.IsSetUp)
-                                    {
-                                        @if (StaffFileRules.IsPicture(file.ContentType))
-                                        {
-                                            <button type="button" class="btn btn--secondary btn--sm act-file-view" @onclick="() => files.OpenAsync(file)">@L["StaffFile_View"]</button>
-                                        }
-                                        <button type="button" class="@("btn btn--secondary btn--sm act-file-download" + (files.IsDownloading(file.FileId) ? " is-loading" : string.Empty))" disabled="@files.IsDownloading(file.FileId)" @onclick="() => files.DownloadAsync(file, StaffFileText.Kind(L, file.Kind))">@L["StaffFile_Download"]</button>
-                                    }
-                                    @if (files.CanManage)
-                                    {
-                                        <button type="button" class="btn btn--secondary btn--sm act-file-edit" @onclick="() => files.OpenEdit(file)">@L["Common_Edit"]</button>
-                                        <button type="button" class="btn btn--link btn--sm act-file-delete" @onclick="() => files.AskDelete(file)">@L["Common_Delete"]</button>
-                                    }
-                                </div>
-                                @if (files.DownloadRefused == file.FileId && files.DownloadErrorKey is not null)
-                                {
-                                    <p class="error file-item__wide" role="alert">@L[files.DownloadErrorKey]</p>
-                                }
-                                @if (files.LeftOld.TryGetValue(file.FileId, out string? why))
-                                {
-                                    <div class="notice notice--warning file-item__wide file-left-old" role="alert">
-                                        <span>@L["StaffFile_Replace_Left"] @L[why]</span>
-                                        <button type="button" class="btn btn--secondary btn--sm act-file-delete-old" @onclick="() => files.DeleteLeftOldAsync(file.FileId)">@L["StaffFile_Replace_DeleteAgain"]</button>
-                                    </div>
-                                }
-                                else if (StaffFileRules.IsSingle(kind) && files.CanUpload)
-                                {
-                                    <div class="file-item__wide">
-                                        <p class="field__help">@L["StaffFile_Replace_Hint"]</p>
-                                        <StaffFilePick Files="files" Kind="kind" Replaces="file.FileId" />
-                                    </div>
-                                }
-                            </li>
-                        }
-                    </ul>
-                    @if (files.CanUpload)
-                    {
-                        @if (Keeps(record, kind))
-                        {
-                            <p class="field__help file-keeps">@L["StaffFile_Keeps"]</p>
-                        }
-                    }
-                    </ChildContent>
-                </Fold>
-            }
-
-            @if (bare.Count > 0)
-            {
-                <Fold Kind="staff.file.none" Title="@L["StaffFile_NonePart"]" Id="sf-none" Count="bare.Count" FoldedAtFirst="filled.Count > 0">
-                    @foreach (StaffFileKind kind in bare)
-                    {
-                        <div @key="kind" class="file-bare file-slot" id="@("sf-slot-" + (int)kind)" role="group" aria-labelledby="@("sf-title-" + (int)kind)">
-                            <h3 id="@("sf-title-" + (int)kind)">@StaffFileText.Kind(L, kind)</h3>
-                            @if (files.CanUpload)
+            @* One card, a row for each kind. *@
+            <div class="card person-papers">
+                @foreach (StaffFileKind kind in filled)
+                {
+                    List<StaffFile> there = [.. all.Where(f => f.Kind == kind)];
+                    <div @key="kind" class="file-slot person-paper">
+                    <Fold Kind="@("staff.file." + (int)kind)" Title="@StaffFileText.Kind(L, kind)" Id="@("sf-slot-" + (int)kind)" TitleId="@("sf-title-" + (int)kind)"
+                          Plain="true" Count="there.Count" Needs="NeedsReader(files, there)">
+                        <Actions>
+                            @if (files.CanUpload && !StaffFileRules.IsSingle(kind))
                             {
                                 <StaffFilePick Files="files" Kind="kind" />
-                                @if (Keeps(record, kind))
-                                {
-                                    <p class="field__help file-keeps">@L["StaffFile_Keeps"]</p>
-                                }
                             }
-                        </div>
-                    }
-                </Fold>
-            }
+                        </Actions>
+                        <ChildContent>
+                        @if (StaffFileRules.IsSingle(kind) && there.Count > 1)
+                        {
+                            <p class="field__help file-several">@L["StaffFile_Several"]</p>
+                        }
+                        <ul class="file-list">
+                            @foreach (StaffFile file in there)
+                            {
+                                <li @key="file.FileId" class="file-item" data-file="@file.FileId">
+                                    <div class="file-item__text">
+                                        @if (file.Name.Length > 0)
+                                        {
+                                            <span class="file-item__name">@file.Name</span>
+                                        }
+                                        <span class="field__help">@Facts(file)</span>
+                                        @if (StaffFileText.Row(L, record, file.ContractRowId, file.EventRowId) is { Length: > 0 } row)
+                                        {
+                                            <span class="field__help file-item__row">@row</span>
+                                        }
+                                    </div>
+                                    <div class="cluster file-item__actions">
+                                        @if (files.CanReveal && files.IsSetUp)
+                                        {
+                                            @if (StaffFileRules.IsPicture(file.ContentType))
+                                            {
+                                                <button type="button" class="btn btn--secondary btn--sm act-file-view" @onclick="() => files.OpenAsync(file)">@L["StaffFile_View"]</button>
+                                            }
+                                            <button type="button" class="@("btn btn--secondary btn--sm act-file-download" + (files.IsDownloading(file.FileId) ? " is-loading" : string.Empty))" disabled="@files.IsDownloading(file.FileId)" @onclick="() => files.DownloadAsync(file, StaffFileText.Kind(L, file.Kind))">@L["StaffFile_Download"]</button>
+                                        }
+                                        @if (files.CanManage)
+                                        {
+                                            <ActionMenu Id="@("file-menu-" + file.FileId)" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, file.Name.Length > 0 ? file.Name : StaffFileText.Kind(L, file.Kind))">
+                                                <button type="button" class="menu__item act-file-edit" @onclick="() => files.OpenEdit(file)">@L["Common_Edit"]</button>
+                                                <button type="button" class="menu__item menu__item--danger act-file-delete" @onclick="() => files.AskDelete(file)">@L["Common_Delete"]</button>
+                                            </ActionMenu>
+                                        }
+                                    </div>
+                                    @if (files.DownloadRefused == file.FileId && files.DownloadErrorKey is not null)
+                                    {
+                                        <p class="error file-item__wide" role="alert">@L[files.DownloadErrorKey]</p>
+                                    }
+                                    @if (files.LeftOld.TryGetValue(file.FileId, out string? why))
+                                    {
+                                        <div class="notice notice--warning file-item__wide file-left-old" role="alert">
+                                            <span>@L["StaffFile_Replace_Left"] @L[why]</span>
+                                            <button type="button" class="btn btn--secondary btn--sm act-file-delete-old" @onclick="() => files.DeleteLeftOldAsync(file.FileId)">@L["StaffFile_Replace_DeleteAgain"]</button>
+                                        </div>
+                                    }
+                                    else if (StaffFileRules.IsSingle(kind) && files.CanUpload)
+                                    {
+                                        <div class="file-item__wide">
+                                            <p class="field__help">@L["StaffFile_Replace_Hint"]</p>
+                                            <StaffFilePick Files="files" Kind="kind" Replaces="file.FileId" />
+                                        </div>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                        @if (files.CanUpload)
+                        {
+                            @if (Keeps(record, kind))
+                            {
+                                <p class="field__help file-keeps">@L["StaffFile_Keeps"]</p>
+                            }
+                        }
+                        </ChildContent>
+                    </Fold>
+                    </div>
+                }
+
+                @if (bare.Count > 0)
+                {
+                    <Fold Kind="staff.file.none" Plain="true" Title="@L["StaffFile_NonePart"]" Id="sf-none" Count="bare.Count" FoldedAtFirst="filled.Count > 0">
+                        @foreach (StaffFileKind kind in bare)
+                        {
+                            <div @key="kind" class="file-bare file-slot" id="@("sf-slot-" + (int)kind)" role="group" aria-labelledby="@("sf-title-" + (int)kind)">
+                                <h3 id="@("sf-title-" + (int)kind)">@StaffFileText.Kind(L, kind)</h3>
+                                @if (files.CanUpload)
+                                {
+                                    <StaffFilePick Files="files" Kind="kind" />
+                                    @if (Keeps(record, kind))
+                                    {
+                                        <p class="field__help file-keeps">@L["StaffFile_Keeps"]</p>
+                                    }
+                                }
+                            </div>
+                        }
+                    </Fold>
+                }
+            </div>
         }
     </div>
     <StaffFilePreview Screen="Screen" />

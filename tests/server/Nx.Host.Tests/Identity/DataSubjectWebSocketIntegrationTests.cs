@@ -94,27 +94,27 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
         };
 
         ILogger logger = NullLogger.Instance;
-        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => TestHost.Build(
             Options(port),
             logger,
             realtime =>
             {
                 TestPbkdf2Config.EnsureFastIterations();
-                MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime, _time);
-                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _store);
-                OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime, _time);
+                MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime.Publisher, _time);
+                MemberAccountService members = new(_store, _store, _store, _store, realtime.Publisher, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _store);
+                OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime.Publisher, _time);
                 IdentitySessionService service = new(
                     _store,
                     _store,
                     _store,
                     authThrottle,
                     permissionResolver,
-                    realtime,
+                    realtime.Publisher,
                     _time,
                     NullLogger<IdentitySessionService>.Instance,
                     new InMemoryPushDeviceRegistry(),
                     _store);
-                return new IdentityServices
+                IdentityServices identity = new()
                 {
                     Sessions = service,
                     Members = members,
@@ -122,17 +122,22 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
                     PermissionResolver = permissionResolver,
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
-            },
-            dataSubjectFactory: realtime => new DataSubjectService(
-                _ds,
-                _ds,
-                _store,
-                new MemberPermissionResolver(_store, _store, _store, realtime, _time),
-                _objects,
-                new InMemoryStoredObjectWriter(),
-                _store,
-                _time,
-                new DataSubjectSettings()))).ConfigureAwait(false);
+
+                return new HostServices
+                {
+                    Identity = identity,
+                    DataSubjects = new DataSubjectService(
+                        _ds,
+                        _ds,
+                        _store,
+                        new MemberPermissionResolver(_store, _store, _store, realtime.Publisher, _time),
+                        _objects,
+                        new InMemoryStoredObjectWriter(),
+                        _store,
+                        _time,
+                        new DataSubjectSettings()),
+                };
+            })).ConfigureAwait(false);
 
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }
@@ -296,13 +301,12 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
     [Fact]
     public void ProductionComposition_WiresServiceAndWorker()
     {
-        // Cheap guard: the real composition root must pass the service factory and start the worker, or production drops the opcodes and jobs.
+        // Cheap guard: the real composition root must compose the service and start the worker, or production drops the opcodes and jobs.
         string composition = RepositoryFiles.PathOf("server/Nx.Host/Composition");
-        string postgresHost = File.ReadAllText(Path.Combine(composition, "PostgresHost.cs"));
         string hostWorkers = File.ReadAllText(Path.Combine(composition, "HostWorkers.cs"));
         string identityComposition = File.ReadAllText(Path.Combine(composition, "IdentityComposition.cs"));
 
-        Assert.Contains("dataSubjectFactory:", postgresHost, StringComparison.Ordinal);
+        Assert.Contains("DataSubjects = CreateDataSubjectService(", identityComposition, StringComparison.Ordinal);
         Assert.Contains("new DataSubjectWorker(", hostWorkers, StringComparison.Ordinal);
         Assert.Contains("identity.DataSubjects.State);", identityComposition, StringComparison.Ordinal);
     }

@@ -1,4 +1,4 @@
-/* People: avatar, manager line, the member picker, merging two entries and work on many accounts. */
+/* People: avatar, manager line, the member picker, the lists and work on many accounts. */
 
 .avatar { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--accent-soft); color: var(--link); font-size: var(--text-xs); font-weight: 600; line-height: 1; text-transform: uppercase; }
 .manager-chip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; max-width: 100%; margin-top: var(--space-2); font-weight: 400; }
@@ -17,13 +17,6 @@
 .pick.is-selected .pick__mark { border: 6px solid var(--accent); }
 .dialog--picker .dialog__body > .field__help { margin-bottom: var(--space-3); }
 .dialog--picker .dialog__footer .btn--danger { margin-right: auto; }
-
-/* A protected value while it is shown. */
-.secret-value { font-family: var(--font-mono); font-weight: 600; overflow-wrap: anywhere; }
-
-/* The two entries of a merge, side by side; on a phone one under the other. */
-.pm-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: var(--space-3); }
-.pm-side { grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius); }
 
 /* Work on many accounts: the selection box cell and the action bar that stays in view. */
 .bulk-bar { position: sticky; bottom: var(--space-3); z-index: 5; margin: var(--space-4) 0 0; gap: var(--space-2); border: 1px solid var(--border-subtle); box-shadow: var(--shadow-float); }
@@ -50,29 +43,6 @@ table.grid tr.dsr-detail td { background: var(--state-hover); }
     table.grid tr.dsr-detail { padding-top: 0; }
     table.grid tbody tr.dsr-row + tr.dsr-detail { border-top: 0; }
 }
-
-/* The files of a person: one card for each kind, and a picture large enough to read. */
-.file-bare { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding-block: var(--space-2); border-bottom: 1px solid var(--border-subtle); }
-.file-bare:last-child { border-bottom: 0; }
-.file-bare h3 { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
-.file-bare .file-keeps { flex-basis: 100%; }
-.file-list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-.file-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); min-width: 0; padding-bottom: var(--space-3); border-bottom: 1px solid var(--border-subtle); }
-.file-item:last-child { padding-bottom: 0; border-bottom: 0; }
-.file-item__text { display: flex; flex: 1 1 240px; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-.file-item__name { font-weight: 600; }
-.file-item__wide { flex: 1 1 100%; min-width: 0; margin: 0; }
-.file-sending { display: flex; align-items: center; gap: var(--space-3); }
-.file-percent { font-variant-numeric: tabular-nums; }
-/* The camera is offered where a finger is the pointer. */
-.btn.file-camera { display: none; }
-@media (pointer: coarse) {
-    .btn.file-camera { display: inline-flex; }
-}
-.file-preview { max-height: 65vh; overflow: auto; }
-.file-preview img { display: block; max-width: 100%; margin: 0 auto; }
-.file-preview img:not([src]) { display: none; }
-.file-preview.is-large img { width: 250%; max-width: none; }
 
 /* The circle of a person, and over its initials the picture they set of themselves. */
 .portrait {
@@ -189,25 +159,4 @@ table.grid.people-grid td .cluster > .badge + .badge { margin-left: 0; }
     table.grid.people-grid--selects thead tr { display: block; padding: var(--space-1) var(--space-3); }
     .people-grid--selects thead th:not(.cell-select) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
     .people-grid--selects .select-all__text { position: static; width: auto; height: auto; overflow: visible; clip: auto; font-weight: 500; }
-}
-
-/* A person's page: the name, one line of facts, badges only for the unusual, and cards with the normal gap. */
-.page-header__name { min-width: 0; }
-.page-header__name h1 { overflow-wrap: anywhere; }
-/* What may be done stays beside the name, however long the name is. */
-.page-header:has(.page-header__name) { flex-wrap: nowrap; align-items: flex-start; }
-.page-header:has(.page-header__name) > .page-header__who { flex: 1 1 0; }
-.page-header:has(.page-header__name) > .page-header__actions { flex-wrap: nowrap; }
-.person-facts { margin: var(--space-1) 0 0; color: var(--text-secondary); overflow-wrap: anywhere; }
-.person-badges { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-1) 0 0; }
-.person-badges:empty { display: none; }
-.person-sections { display: flex; flex-direction: column; gap: var(--space-4); }
-.section-none { margin: 0; color: var(--text-secondary); }
-.person-sections .state--empty { padding: var(--space-4); }
-.person-sections .state--empty::before { content: none; }
-
-/* On a phone the tabs are one row that scrolls sideways by itself. */
-@media (max-width: 899.98px) {
-    .tabs.person-tabs { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; }
-    .person-tabs button { flex: none; white-space: nowrap; }
 }
