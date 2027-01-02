@@ -18,14 +18,6 @@ internal static class PushSql
                created_at, updated_at
         """;
 
-    // ---- Global (no RLS) registry read: allowlisted in SqlTenantIsolationGuardTests ----
-
-    internal const string ListOrganizationIds = """
-        SELECT id
-        FROM organization
-        ORDER BY id;
-        """;
-
     // ---- Outbox ----
 
     internal const string ClaimPushJobs = $"""

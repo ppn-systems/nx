@@ -9,6 +9,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles;
 using Xunit;
@@ -23,7 +24,7 @@ public sealed class PostgresStoragePendingSweepIntegrationTests : IAsyncLifetime
 
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
-    private PostgresStorageObjectStore? _store;
+    private PostgresStorageObjectDeletionQueue? _store;
 
     public async Task InitializeAsync()
     {
@@ -50,7 +51,7 @@ public sealed class PostgresStoragePendingSweepIntegrationTests : IAsyncLifetime
             Password = "nx_runtime_test",
         };
         _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-        _store = new PostgresStorageObjectStore(_runtimeDataSource);
+        _store = new PostgresStorageObjectDeletionQueue(_runtimeDataSource);
     }
 
     public async Task DisposeAsync()
@@ -160,7 +161,7 @@ public sealed class PostgresStoragePendingSweepIntegrationTests : IAsyncLifetime
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
         // As the owner of the tables, whom row-level security does not hold back: only the statements' own predicates do.
-        PostgresStorageObjectStore store = new(_adminDataSource!);
+        PostgresStorageObjectDeletionQueue store = new(_adminDataSource!);
         await store.QueueAbandonedStaffUploadsAsync(organizationA, now.AddHours(-1), now, 100).ConfigureAwait(true);
         IReadOnlyList<PendingObjectRef> listed = await store.ListAbandonedStaffDeletionsAsync(organizationA, 100).ConfigureAwait(true);
 
@@ -176,7 +177,7 @@ public sealed class PostgresStoragePendingSweepIntegrationTests : IAsyncLifetime
         (OrganizationId organizationA, _) = await this.SeedOrganizationAsync("ids-a").ConfigureAwait(true);
         (OrganizationId organizationB, _) = await this.SeedOrganizationAsync("ids-b").ConfigureAwait(true);
 
-        IReadOnlyList<OrganizationId> ids = await _store!.ListOrganizationIdsAsync().ConfigureAwait(true);
+        IReadOnlyList<OrganizationId> ids = await new PostgresOrganizationDirectory(_runtimeDataSource!).ListOrganizationIdsAsync().ConfigureAwait(true);
 
         Assert.Contains(organizationA, ids);
         Assert.Contains(organizationB, ids);

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- How a release is read, verified and downloaded, and the values of the brand: what the app and the installer
+         share. It references no project and no package. -->
+    <Import Project="..\..\brands\Brand.props" />
+
+    <Import Project="..\..\brands\Brand.targets" />
+
+</Project>

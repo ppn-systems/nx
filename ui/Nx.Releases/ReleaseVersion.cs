@@ -4,7 +4,7 @@
 using System;
 using System.Globalization;
 
-namespace Nx.UI.Core.Updates;
+namespace Nx.Releases;
 
 /// <summary>Comparable semantic version parsed from a release tag or build version.</summary>
 public readonly record struct ReleaseVersion : IComparable<ReleaseVersion>

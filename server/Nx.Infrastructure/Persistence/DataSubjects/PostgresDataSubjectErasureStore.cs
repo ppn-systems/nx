@@ -12,11 +12,11 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Infrastructure.Persistence.Identity.Audit;
 using Nx.Infrastructure.Persistence.Identity.Members;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Identity.Roles;
 using Nx.Infrastructure.Persistence.Identity.StaffRecords;
 using Nx.Infrastructure.Persistence.Omnichannel.Deals;
 using Nx.Infrastructure.Persistence.Omnichannel.Routing;
-using Nx.Infrastructure.Persistence.OrganizationUnits;
 using Nx.Infrastructure.Persistence.Storage;
 
 namespace Nx.Infrastructure.Persistence.DataSubjects;

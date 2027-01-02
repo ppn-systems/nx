@@ -3,11 +3,15 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.Organizations;
 
 /// <summary>Organizations.</summary>
 internal static class OrganizationSql
 {
+    public const string ListOrganizationIds = """
+        SELECT id FROM organization ORDER BY id;
+        """;
+
     public const string UpsertOrganization =
         """
         INSERT INTO organization (

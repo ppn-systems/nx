@@ -4,11 +4,11 @@
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Nx.Infrastructure.Persistence.DataSubjects;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Identity.StaffRecords;
 using Nx.Infrastructure.Persistence.Omnichannel.Conversations;
 using Nx.Infrastructure.Persistence.Omnichannel.Deals;
 using Nx.Infrastructure.Persistence.Omnichannel.Inbound;
-using Nx.Infrastructure.Persistence.OrganizationUnits;
 using Nx.Infrastructure.Persistence.Retention;
 
 namespace Nx.Application.Tests.Identity.DataSubjects;

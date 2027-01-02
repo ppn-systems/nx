@@ -9,7 +9,7 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Updates;
+using Nx.Releases;
 using Xunit;
 
 namespace Nx.UI.Tests.Updates;

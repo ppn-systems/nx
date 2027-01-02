@@ -6,7 +6,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Nx.UI.Core.Updates;
+namespace Nx.Releases;
 
 /// <summary>Fetches and cryptographically verifies a brand's static release channel manifest.</summary>
 public static class ReleaseManifestClient

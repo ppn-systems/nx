@@ -99,10 +99,10 @@ jobs:
           smoke_lib_re='^tests/deploy/smoke-lib\.sh$'
           satellite_re="^(contracts/|server/|satellites/|deploy/docker-compose\.yml$|deploy/docker/[^/]+\.Dockerfile$|deploy/postgres/|tests/deploy/satellite-smoke\.(sh|hcl)$|\.dockerignore$|$tail)|\.(csproj|props|targets)$|\.editorconfig$"
 
-          installer_re='^(installer/|scripts/[^/]*windows[^/]*$|\.github/workflows/packages\.yml$|app/Nx\.Desktop/|app/Nx\.Shell/(Updates|Platform)/|ui/Nx\.UI\.Core/(Updates|Branding|Platform)/|brands/|global\.json$|Directory\.[^/]*\.(props|targets)$)'
+          installer_re='^(installer/|scripts/[^/]*windows[^/]*$|\.github/workflows/packages\.yml$|app/Nx\.Desktop/|app/Nx\.Shell/(Updates|Platform)/|ui/Nx\.Releases/|ui/Nx\.UI\.Core/Platform/|brands/|global\.json$|Directory\.[^/]*\.(props|targets)$)'
 
           # What Windows alone can break of the client: a pull request runs the client's tests there for these only.
-          windows_re='^(installer/|brands/|socket/|app/Nx\.Desktop/|app/Nx\.Shell/(Platform|Updates|Faults|Services/Storage|Services/Connection)/|app/Nx\.Shell/ShellApplication[^/]*\.cs$|ui/Nx\.UI\.Storage/|ui/Nx\.UI\.Core/(Platform|Storage|Updates)/|tests/socket/|tests/app/Nx\.UI\.Tests/(Connection|LocalStore|Platform|Storage|Updates)/|tests/app/Nx\.UI\.Tests/(Shell/SettingsViewModelTests|Timeline/Attachments/VideoAttachmentTests)\.cs$)'
+          windows_re='^(installer/|brands/|socket/|app/Nx\.Desktop/|app/Nx\.Shell/(Platform|Updates|Faults|Services/Storage|Services/Connection)/|app/Nx\.Shell/ShellApplication[^/]*\.cs$|ui/Nx\.Releases/|ui/Nx\.UI\.Storage/|ui/Nx\.UI\.Core/(Platform|Storage|Updates)/|tests/socket/|tests/app/Nx\.UI\.Tests/(Connection|LocalStore|Platform|Storage|Updates)/|tests/app/Nx\.UI\.Tests/(Shell/SettingsViewModelTests|Timeline/Attachments/VideoAttachmentTests)\.cs$)'
 
           # Here-string, not a pipe: `grep -q` exits early and pipefail would report the writer's SIGPIPE as "no match".
           matches() { local rc=0; grep -Eq "$@" <<<"$files" || rc=$?; [ "$rc" -le 1 ] || all "grep failed ($rc): run everything"; return "$rc"; }
