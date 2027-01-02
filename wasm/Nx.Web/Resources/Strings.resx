@@ -6,15 +6,15 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="App_Title" xml:space="preserve"><value>Quản trị Nx</value></data>
   <data name="Nav_Overview" xml:space="preserve"><value>Tổng quan</value></data>
-  <data name="Overview_Attention" xml:space="preserve"><value>Có việc cần bạn xem</value></data>
+  <data name="Overview_Attention" xml:space="preserve"><value>Cần bạn xem</value></data>
   <data name="Overview_Checking" xml:space="preserve"><value>Đang kiểm tra…</value></data>
   <data name="Overview_Incomplete" xml:space="preserve"><value>Chưa kiểm tra được hết</value></data>
-  <data name="Overview_Item_Relogin" xml:space="preserve"><value>{0} tài khoản kênh cần đăng nhập lại</value></data>
-  <data name="Overview_Item_Overdue" xml:space="preserve"><value>{0} yêu cầu dữ liệu cá nhân đã quá hạn</value></data>
-  <data name="Overview_Item_Failed" xml:space="preserve"><value>{0} yêu cầu dữ liệu cá nhân xử lý không thành công</value></data>
-  <data name="Overview_Item_Blocked" xml:space="preserve"><value>{0} yêu cầu dữ liệu cá nhân đang bị chặn</value></data>
-  <data name="Overview_Item_Lockouts" xml:space="preserve"><value>{0} lần đăng nhập bị tạm khóa trong 24 giờ qua</value></data>
-  <data name="Overview_Item_ChannelDown" xml:space="preserve"><value>{0} tài khoản kênh mất kết nối hoặc không có dịch vụ kết nối</value></data>
+  <data name="Overview_Item_Relogin" xml:space="preserve"><value>Tài khoản kênh cần đăng nhập lại</value></data>
+  <data name="Overview_Item_Overdue" xml:space="preserve"><value>Yêu cầu dữ liệu cá nhân đã quá hạn</value></data>
+  <data name="Overview_Item_Failed" xml:space="preserve"><value>Yêu cầu dữ liệu cá nhân xử lý không thành công</value></data>
+  <data name="Overview_Item_Blocked" xml:space="preserve"><value>Yêu cầu dữ liệu cá nhân đang bị chặn</value></data>
+  <data name="Overview_Item_Lockouts" xml:space="preserve"><value>Lần đăng nhập bị tạm khóa trong 24 giờ qua</value></data>
+  <data name="Overview_Item_ChannelDown" xml:space="preserve"><value>Tài khoản kênh mất kết nối hoặc chưa có dịch vụ phục vụ</value></data>
   <data name="Overview_NotYetIn" xml:space="preserve"><value>Chưa đăng nhập hoặc chưa đổi mật khẩu</value></data>
   <data name="Overview_Activity" xml:space="preserve"><value>Thao tác quản trị gần đây</value></data>
   <data name="Overview_NoActivity" xml:space="preserve"><value>Chưa thấy thao tác quản trị nào gần đây.</value></data>
@@ -57,6 +57,11 @@
   <data name="Login_Error_NoAdminAccess" xml:space="preserve"><value>Tài khoản này không có quyền quản trị</value></data>
   <data name="Login_Error_Unreachable" xml:space="preserve"><value>Không kết nối được máy chủ.</value></data>
   <data name="Login_Error_UpdateRequired" xml:space="preserve"><value>Phiên bản ứng dụng đã cũ; đang cập nhật.</value></data>
+  <data name="Login_Error_SignIn" xml:space="preserve"><value>Mã tổ chức, email hoặc mật khẩu chưa đúng.</value></data>
+  <data name="Login_OrganizationHelp" xml:space="preserve"><value>Người quản trị gửi mã này cho bạn.</value></data>
+  <data name="Login_Show" xml:space="preserve"><value>Hiện</value></data>
+  <data name="Login_Hide" xml:space="preserve"><value>Ẩn</value></data>
+  <data name="Login_ShowPassword" xml:space="preserve"><value>Hiện mật khẩu</value></data>
   <data name="ChangePassword_Title" xml:space="preserve"><value>Đổi mật khẩu</value></data>
   <data name="ChangePassword_Hint" xml:space="preserve"><value>Bạn cần đặt mật khẩu mới trước khi tiếp tục.</value></data>
   <data name="ChangePassword_Current" xml:space="preserve"><value>Mật khẩu hiện tại</value></data>
@@ -486,7 +491,6 @@
   <data name="Audit_FilterByTarget" xml:space="preserve"><value>Chỉ xem việc tác động đến người này</value></data>
   <data name="Audit_Empty_Filtered" xml:space="preserve"><value>Không có hoạt động nào khớp với bộ lọc này.</value></data>
   <data name="Audit_Empty_Month" xml:space="preserve"><value>Xem 30 ngày qua</value></data>
-  <data name="Audit_Partial" xml:space="preserve"><value>Danh sách chưa đầy đủ. Các dòng đang hiện vẫn đúng thứ tự.</value></data>
   <data name="Audit_Today" xml:space="preserve"><value>Hôm nay</value></data>
   <data name="Audit_Yesterday" xml:space="preserve"><value>Hôm qua</value></data>
   <data name="Audit_Mark_Security" xml:space="preserve"><value>Bảo mật</value></data>
@@ -909,7 +913,6 @@
   <data name="Trust_Forget" xml:space="preserve"><value>Quên máy chủ này</value></data>
   <data name="Trust_ForgetWarning" xml:space="preserve"><value>Chỉ tiếp tục khi quản trị viên đã xác nhận khóa của máy chủ đã được thay đổi có chủ đích.</value></data>
   <data name="Trust_ForgetConfirm" xml:space="preserve"><value>Quên và xác nhận lại</value></data>
-  <data name="Trust_ForgetCancel" xml:space="preserve"><value>Giữ nguyên</value></data>
   <data name="Layout_ServerKeyNotSaved" xml:space="preserve"><value>Trình duyệt này không lưu được khóa máy chủ đã xác nhận. Bạn sẽ phải xác nhận lại ở lần truy cập sau.</value></data>
   <data name="Server_Current_Format" xml:space="preserve"><value>Máy chủ hiện tại: {0}</value></data>
   <data name="Server_Change" xml:space="preserve"><value>Đổi máy chủ</value></data>
@@ -1422,7 +1425,7 @@
   <data name="Storage_Purpose_DataExport" xml:space="preserve"><value>Tệp xuất dữ liệu cá nhân</value></data>
   <data name="Storage_Purpose_OrganizationLogo" xml:space="preserve"><value>Logo tổ chức</value></data>
   <data name="Storage_Purpose_Other" xml:space="preserve"><value>Loại khác</value></data>
-  <data name="Overview_Item_Storage" xml:space="preserve"><value>Đã dùng {0}% giới hạn dung lượng</value></data>
+  <data name="Overview_Item_Storage" xml:space="preserve"><value>Dung lượng đã dùng so với giới hạn</value></data>
   <data name="Audit_Name_68" xml:space="preserve"><value>Đổi giới hạn dung lượng</value></data>
   <data name="Audit_Sentence_68" xml:space="preserve"><value>đã đổi giới hạn dung lượng của tổ chức</value></data>
   <data name="Audit_Detail_storageLimitBytes" xml:space="preserve"><value>Giới hạn dung lượng (0 là không giới hạn)</value></data>
@@ -1929,13 +1932,12 @@
   <data name="Overview_Care_ReadAt" xml:space="preserve"><value>lúc {0}</value></data>
   <data name="Overview_Care_Reload" xml:space="preserve"><value>Tải lại</value></data>
   <data name="Overview_Team" xml:space="preserve"><value>Kênh và nhân viên</value></data>
-  <data name="Overview_Team_Both" xml:space="preserve"><value>{0} kênh và {1} nhân viên đang hoạt động</value></data>
-  <data name="Overview_Team_Channels" xml:space="preserve"><value>{0} kênh đang hoạt động</value></data>
-  <data name="Overview_Team_Members" xml:space="preserve"><value>{0} nhân viên đang hoạt động</value></data>
-  <data name="Overview_Team_Connecting" xml:space="preserve"><value>{0} kênh đang kết nối</value></data>
-  <data name="Overview_Team_Degraded" xml:space="preserve"><value>{0} kênh kết nối chập chờn</value></data>
-  <data name="Overview_Team_Disabled" xml:space="preserve"><value>{0} kênh đang tắt</value></data>
-  <data name="Overview_Team_NotYetIn" xml:space="preserve"><value>{0} người chưa đăng nhập hoặc chưa đổi mật khẩu</value></data>
+  <data name="Overview_Team_Channels" xml:space="preserve"><value>Kênh đang hoạt động</value></data>
+  <data name="Overview_Team_Members" xml:space="preserve"><value>Nhân viên đang hoạt động</value></data>
+  <data name="Overview_Team_Connecting" xml:space="preserve"><value>Kênh đang kết nối</value></data>
+  <data name="Overview_Team_Degraded" xml:space="preserve"><value>Kênh kết nối chập chờn</value></data>
+  <data name="Overview_Team_Disabled" xml:space="preserve"><value>Kênh đang tắt</value></data>
+  <data name="Overview_Team_NotYetIn" xml:space="preserve"><value>{0} người</value></data>
   <data name="Overview_Start" xml:space="preserve"><value>Bắt đầu</value></data>
   <data name="Overview_Start_Channel" xml:space="preserve"><value>Kết nối tài khoản kênh đầu tiên</value></data>
   <data name="Overview_Start_Member" xml:space="preserve"><value>Thêm nhân viên</value></data>
@@ -2123,10 +2125,18 @@
   <data name="Nav_StaffReminders" xml:space="preserve"><value>Việc cần nhắc</value></data>
   <data name="Nav_StaffReminders_Badge" xml:space="preserve"><value>Số việc đã quá hạn</value></data>
   <data name="Layout_ReminderNotice" xml:space="preserve"><value>{0} việc nhân sự đã quá hạn</value></data>
-  <data name="Overview_Item_Contracts" xml:space="preserve"><value>Hợp đồng sắp hết hạn hoặc đã hết hạn: {0}</value></data>
-  <data name="Overview_Item_Papers" xml:space="preserve"><value>Giấy tờ sắp hết hạn hoặc đã hết hạn: {0}</value></data>
-  <data name="Overview_Item_Retention" xml:space="preserve"><value>Đã hết thời hạn lưu thông tin nhân viên: {0}</value></data>
+  <data name="Overview_Item_Contracts" xml:space="preserve"><value>Hợp đồng đã hết hạn hoặc sắp hết hạn</value></data>
+  <data name="Overview_Item_Papers" xml:space="preserve"><value>Giấy tờ sắp hết hạn hoặc đã hết hạn</value></data>
+  <data name="Overview_Item_Retention" xml:space="preserve"><value>Thông tin nhân viên đã quá thời hạn lưu</value></data>
   <data name="Overview_Item_NoTerm" xml:space="preserve"><value>Chưa đặt thời hạn lưu thông tin nhân viên</value></data>
+  <data name="Overview_More" xml:space="preserve"><value>Xem thêm {0} mục</value></data>
+  <data name="Overview_Less" xml:space="preserve"><value>Thu gọn</value></data>
+  <data name="Overview_NoChannel" xml:space="preserve"><value>Chưa kết nối kênh nào, nên khách chưa nhắn tới được.</value></data>
+  <data name="Overview_Start_Done" xml:space="preserve"><value>đã xong</value></data>
+  <data name="Overview_Failed_Activity" xml:space="preserve"><value>Chưa tải được thao tác gần đây.</value></data>
+  <data name="Overview_Failed_Care" xml:space="preserve"><value>Chưa tải được số liệu khách hàng.</value></data>
+  <data name="Overview_Failed_Channels" xml:space="preserve"><value>Chưa tải được danh sách kênh.</value></data>
+  <data name="Overview_Failed_Members" xml:space="preserve"><value>Chưa tải được số nhân viên.</value></data>
   <data name="Reminders_OnlyHere" xml:space="preserve"><value>Nx chỉ nhắc trong trang quản trị này, không nhắc trong ứng dụng.</value></data>
   <data name="Reminders_NoTerm" xml:space="preserve"><value>Chưa đặt thời hạn lưu thông tin nhân viên, nên Nx không nhắc được.</value></data>
   <data name="Reminders_NoTerm_Link" xml:space="preserve"><value>Đặt thời hạn lưu</value></data>
@@ -2324,6 +2334,16 @@
   <data name="Audit_LibraryKind_2" xml:space="preserve"><value>Video</value></data>
   <data name="Audit_LibraryKind_3" xml:space="preserve"><value>Âm thanh</value></data>
   <data name="Audit_LibraryKind_4" xml:space="preserve"><value>Tài liệu</value></data>
+  <data name="Audit_Details" xml:space="preserve"><value>Chi tiết</value></data>
+  <data name="Audit_When" xml:space="preserve"><value>Lúc</value></data>
+  <data name="Audit_Group" xml:space="preserve"><value>Nhóm</value></data>
+  <data name="Audit_Newer" xml:space="preserve"><value>Mới hơn</value></data>
+  <data name="Audit_Older" xml:space="preserve"><value>Cũ hơn</value></data>
+  <data name="Audit_Latest" xml:space="preserve"><value>Về mới nhất</value></data>
+  <data name="Audit_Noun_One" xml:space="preserve"><value>hoạt động</value></data>
+  <data name="Audit_Noun_Many" xml:space="preserve"><value>hoạt động</value></data>
+  <data name="Audit_FilterBy" xml:space="preserve"><value>Lọc theo {0}</value></data>
+  <data name="Audit_OpenRecord" xml:space="preserve"><value>Mở hồ sơ {0}</value></data>
   <data name="Nav_Files" xml:space="preserve"><value>Thư viện tệp</value></data>
   <data name="Files_Recorded" xml:space="preserve"><value>Mỗi lần xem danh sách, mở tệp và tải ảnh nhỏ đều được ghi vào nhật ký.</value></data>
   <data name="Files_Totals" xml:space="preserve"><value>Tổng số đang lưu</value></data>
