@@ -14,6 +14,7 @@ using Nx.Abstractions.Identity.Members;
 using Nx.Abstractions.Identity.Organizations;
 using Nx.Abstractions.Identity.Roles;
 using Nx.Abstractions.Identity.Sessions;
+using Nx.Abstractions.Identity.People;
 using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Omnichannel.Accounts;
@@ -69,8 +70,11 @@ internal static class Startup
         Func<IAnnouncementRealtimeNotifier, IAnnouncementService>? announcementFactory = null,
         ILocalDataKeyShareService? localDataKeyShareService = null,
         Func<OmnichannelNotifiers, IDealService>? omniDealFactory = null,
+        Func<OmnichannelNotifiers, IDealPipelineService>? omniDealPipelineFactory = null,
         Func<OmnichannelNotifiers, IMemberPermissionResolver, IFollowUpService>? omniFollowUpFactory = null,
         IStaffRecordService? staffRecordService = null,
+        IPeopleService? peopleService = null,
+        IStaffReminderService? staffReminderService = null,
         IStaffFileService? staffFileService = null,
         ICustomerListService? customerListService = null,
         IInboxFilterService? inboxFilterService = null,
@@ -130,6 +134,7 @@ internal static class Startup
             : null;
         ITagService? omniTagService = omniTagFactory is not null ? omniTagFactory(notifiers) : null;
         IDealService? omniDealService = omniDealFactory is not null ? omniDealFactory(notifiers) : null;
+        IDealPipelineService? omniDealPipelineService = omniDealPipelineFactory?.Invoke(notifiers);
         IQuickReplyService? omniQuickReplyService = omniQuickReplyFactory is not null ? omniQuickReplyFactory(notifiers) : null;
         IContactService? contactService = omniInboxFactory is not null ? omniInboxFactory(notifiers) : null;
         IFollowUpService? omniFollowUpService = omniFollowUpFactory is not null && identityServices is not null
@@ -159,6 +164,7 @@ internal static class Startup
             OmnichannelRouting = omniRoutingService,
             OmnichannelTags = omniTagService,
             OmnichannelDeals = omniDealService,
+            OmnichannelDealPipelines = omniDealPipelineService,
             OmnichannelQuickReplies = omniQuickReplyService,
             OmnichannelContacts = contactService,
             OmnichannelFollowUps = omniFollowUpService,
@@ -172,6 +178,8 @@ internal static class Startup
             MemberAdmin = memberAdminService,
             PrivacyNotices = privacyNoticeService,
             StaffRecords = staffRecordService,
+            People = peopleService,
+            StaffReminders = staffReminderService,
             StaffFiles = staffFileService,
             LocalDataKeyShares = localDataKeyShareService,
             DataSubjects = dataSubjectService,

@@ -1,0 +1,50 @@
+<ContentControl xmlns="https://github.com/avaloniaui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+                xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+                x:Class="Nx.UI.Components.Controls.DialogFrame">
+    <!-- The template is on the control and not in a theme file, so that a view shown on its own has it too. -->
+    <ContentControl.Template>
+        <ControlTemplate TargetType="controls:DialogFrame">
+            <Border Background="{DynamicResource Nx.BackdropScrim}"
+                    behaviors:DialogBehavior.IsDialog="True"
+                    behaviors:DialogBehavior.Close="{TemplateBinding Close}"
+                    behaviors:DialogBehavior.CloseOnTapBeside="{TemplateBinding CloseOnTapBeside}">
+                <Border MaxWidth="{TemplateBinding CardMaxWidth}"
+                        Margin="16"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource Nx.SidebarBg}"
+                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                        BorderThickness="1"
+                        CornerRadius="{DynamicResource Nx.RadiusLarge}"
+                        BoxShadow="{DynamicResource Nx.ShadowFloat}">
+                    <StackPanel>
+                        <Border Padding="16,12" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,0,0,1">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{TemplateBinding Title}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <Button Grid.Column="1"
+                                        AutomationProperties.Name="{TemplateBinding CloseName}"
+                                        Command="{TemplateBinding Close}"
+                                        Width="28"
+                                        Height="28"
+                                        Padding="0"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                        Background="Transparent">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                </Button>
+                            </Grid>
+                        </Border>
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" />
+                        <Border Padding="16,12"
+                                BorderBrush="{DynamicResource Nx.Border}"
+                                BorderThickness="0,1,0,0"
+                                IsVisible="{TemplateBinding Footer, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <ContentPresenter Content="{TemplateBinding Footer}" />
+                        </Border>
+                    </StackPanel>
+                </Border>
+            </Border>
+        </ControlTemplate>
+    </ContentControl.Template>
+</ContentControl>

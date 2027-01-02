@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity.StaffRecords;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.StaffRecords;
@@ -14,9 +15,24 @@ using Nx.Domain.Identity.StaffRecords;
 
 namespace Nx.Application.Identity.StaffRecords;
 
-// What is due: computed on read, by the server's date. Nothing is sent and nothing runs by itself.
-public sealed partial class StaffRecordService
+/// <summary>
+/// What is due on staff records: computed on read, by the server's date. Nothing is sent and nothing runs by itself.
+/// </summary>
+public sealed class StaffReminderService : IStaffReminderService
 {
+    private readonly IStaffReminderStore _store;
+    private readonly TimeProvider _time;
+
+    /// <summary>Initializes a new <see cref="StaffReminderService"/>.</summary>
+    public StaffReminderService(IStaffReminderStore store, TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(time);
+
+        _store = store;
+        _time = time;
+    }
+
     /// <inheritdoc />
     public async Task<(OpStatus Status, DateOnly Today, StaffReminderCounts? Counts)> CountRemindersAsync(
         RequestContext context,
@@ -27,7 +43,7 @@ public sealed partial class StaffRecordService
             return (OpStatus.Forbidden, default, null);
         }
 
-        DateOnly today = this.Today();
+        DateOnly today = DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime);
         return (OpStatus.Ok, today, await _store.CountRemindersAsync(context.OrganizationId, today, ct).ConfigureAwait(false));
     }
 
@@ -50,7 +66,7 @@ public sealed partial class StaffRecordService
             return StaffReminderListOutcome.Refused(OpStatus.Invalid);
         }
 
-        DateOnly today = this.Today();
+        DateOnly today = DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime);
         StaffReminderPage page = await _store
             .ListRemindersAsync(
                 context.OrganizationId,
@@ -129,7 +145,7 @@ public sealed partial class StaffRecordService
                         : new StaffReminderDecision(
                             OpStatus.Ok,
                             until,
-                            Audit(
+                            StaffRecordAudit.Entry(
                                 context,
                                 AuditAction.StaffReminderChanged,
                                 recordId,

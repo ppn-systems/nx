@@ -12,26 +12,6 @@ using Nx.Domain.Omnichannel.Deals;
 
 namespace Nx.Abstractions.Omnichannel;
 
-/// <summary>The steps of an organization.</summary>
-/// <param name="Status">Outcome of the request.</param>
-/// <param name="Stages">The steps in their order; empty unless <paramref name="Status"/> is <see cref="OpStatus.Ok"/>.</param>
-public sealed record DealStageListResult(OpStatus Status, IReadOnlyList<DealStageRecord> Stages);
-
-/// <summary>A created or changed step.</summary>
-/// <param name="Status">Outcome of the request.</param>
-/// <param name="StageId">The step; empty unless <paramref name="Status"/> is <see cref="OpStatus.Ok"/>.</param>
-public sealed record DealStageUpsertOutcome(OpStatus Status, Guid StageId);
-
-/// <summary>The pipelines a caller sees.</summary>
-/// <param name="Status">Outcome of the request.</param>
-/// <param name="Pipelines">The pipelines in their order, the archived ones last; empty unless <paramref name="Status"/> is <see cref="OpStatus.Ok"/>.</param>
-public sealed record DealPipelineListResult(OpStatus Status, IReadOnlyList<DealPipelineRecord> Pipelines);
-
-/// <summary>A created or changed pipeline.</summary>
-/// <param name="Status">Outcome of the request.</param>
-/// <param name="PipelineId">The pipeline; empty unless <paramref name="Status"/> is <see cref="OpStatus.Ok"/>.</param>
-public sealed record DealPipelineUpsertOutcome(OpStatus Status, Guid PipelineId);
-
 /// <summary>The deals of one contact.</summary>
 /// <param name="Status">Outcome of the request.</param>
 /// <param name="Deals">The open deal first, then the latest closed ones.</param>
@@ -45,50 +25,9 @@ public sealed record DealListResult(OpStatus Status, IReadOnlyList<DealRecord> D
 /// <param name="Deal">The deal written, or the one that stands in the way.</param>
 public sealed record DealMutationResult(OpStatus Status, DealRecord? Deal);
 
-/// <summary>Deals of customers and the steps they go through. Every call checks the permission and, for a deal, that the caller sees its contact.</summary>
+/// <summary>Deals of customers. Every call checks the permission and that the caller sees the contact.</summary>
 public interface IDealService
 {
-    /// <summary>Lists the steps.</summary>
-    Task<DealStageListResult> ListStagesAsync(RequestContext context, bool includeArchived, CancellationToken ct = default);
-
-    /// <summary>
-    /// Creates (empty id) or renames and recolours a step. A new step joins <paramref name="pipelineId"/>, or the default
-    /// pipeline when that is empty.
-    /// </summary>
-    Task<DealStageUpsertOutcome> UpsertStageAsync(
-        RequestContext context,
-        Guid stageId,
-        Guid pipelineId,
-        string name,
-        uint colorArgb,
-        CancellationToken ct = default);
-
-    /// <summary>Lists the pipelines the caller may use or change, and those that stand on a customer.</summary>
-    Task<DealPipelineListResult> ListPipelinesAsync(RequestContext context, bool includeArchived, CancellationToken ct = default);
-
-    /// <summary>Creates (empty id) or changes a pipeline.</summary>
-    Task<DealPipelineUpsertOutcome> UpsertPipelineAsync(RequestContext context, DealPipelineDraft draft, CancellationToken ct = default);
-
-    /// <summary>Archives or restores a pipeline; the open deals of an archived one move to <paramref name="moveToStageId"/>.</summary>
-    Task<OpStatus> SetPipelineArchivedAsync(
-        RequestContext context,
-        Guid pipelineId,
-        bool archived,
-        Guid moveToStageId,
-        CancellationToken ct = default);
-
-    /// <summary>Puts the shared pipelines, or the caller's own, in a new order.</summary>
-    Task<OpStatus> ReorderPipelinesAsync(RequestContext context, IReadOnlyList<Guid> pipelineIds, CancellationToken ct = default);
-
-    /// <summary>Makes a shared pipeline for everybody the default one.</summary>
-    Task<OpStatus> SetDefaultPipelineAsync(RequestContext context, Guid pipelineId, CancellationToken ct = default);
-
-    /// <summary>Archives or restores a step.</summary>
-    Task<OpStatus> SetStageArchivedAsync(RequestContext context, Guid stageId, bool archived, Guid moveToStageId, CancellationToken ct = default);
-
-    /// <summary>Puts the active steps in a new order.</summary>
-    Task<OpStatus> ReorderStagesAsync(RequestContext context, IReadOnlyList<Guid> stageIds, CancellationToken ct = default);
-
     /// <summary>Lists the deals of one contact.</summary>
     Task<DealListResult> GetContactDealsAsync(RequestContext context, Guid contactId, CancellationToken ct = default);
 
