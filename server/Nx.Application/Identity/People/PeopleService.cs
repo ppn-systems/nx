@@ -15,6 +15,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.People;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Common;
+using Nx.Domain.Identity.People;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.StaffRecords;
 

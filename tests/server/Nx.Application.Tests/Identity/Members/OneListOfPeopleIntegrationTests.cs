@@ -30,6 +30,7 @@ using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.People;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.StaffRecords;
 using Nx.Infrastructure.Migrations;

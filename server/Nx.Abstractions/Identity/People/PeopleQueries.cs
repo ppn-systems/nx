@@ -8,7 +8,7 @@ using Nx.Contracts.Identity.People;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Common;
 using Nx.Domain.Identity.Members;
-using Nx.Domain.Identity.StaffRecords;
+using Nx.Domain.Identity.People;
 
 namespace Nx.Abstractions.Identity.People;
 

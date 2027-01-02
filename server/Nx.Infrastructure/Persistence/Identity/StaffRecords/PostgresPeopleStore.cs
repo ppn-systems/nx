@@ -14,8 +14,8 @@ using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.People;
 using Nx.Domain.Identity.Roles;
-using Nx.Domain.Identity.StaffRecords;
 using Nx.Infrastructure.Persistence.Identity.Members;
 
 namespace Nx.Infrastructure.Persistence.Identity.StaffRecords;

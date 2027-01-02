@@ -4,7 +4,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity.StaffRecords;
+using Nx.Domain.Identity.People;
 
 namespace Nx.Abstractions.Persistence.Identity;
 
