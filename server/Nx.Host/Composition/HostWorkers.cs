@@ -27,7 +27,6 @@ using Nx.Host.Retention;
 using Nx.Host.Sessions;
 using Nx.Host.Storage;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Omnichannel.Friends;
 using Nx.Infrastructure.Persistence.Retention;
 
 namespace Nx.Host.Composition;
@@ -116,7 +115,7 @@ internal sealed class HostWorkers : IDisposable
             loggerFactory.CreateLogger<OmnichannelRoutingWorker>());
         ConnectorActionExpiryWorker actionExpiryWorker = new(
             stores.OrganizationDirectory.ListOrganizationIdsAsync,
-            new PostgresChannelFriendRequestStore(dataSource),
+            omnichannelStores.FriendRequests,
             omnichannelStores.PollActions,
             TimeProvider.System,
             TimeSpan.FromSeconds(15),

@@ -5,6 +5,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Abstractions.Persistence.Omnichannel.Inbound;
+using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 
 namespace Nx.Host.Composition;
@@ -50,4 +51,22 @@ internal sealed record OmnichannelStores
     public required IGroupParticipantStore GroupParticipants { get; init; }
 
     public required IChannelPollActionStore PollActions { get; init; }
+
+    /// <summary>Gets the manual friend lookup and friend request store.</summary>
+    public required IChannelFriendRequestStore FriendRequests { get; init; }
+
+    /// <summary>Gets the received friend request store.</summary>
+    public required IChannelFriendInviteStore FriendInvites { get; init; }
+
+    /// <summary>Gets the customer-care figures store.</summary>
+    public required ICareReportStore CareReports { get; init; }
+
+    /// <summary>Gets the store of the list of customers in care.</summary>
+    public required ICustomerListStore CustomerList { get; init; }
+
+    /// <summary>Gets the store of the book of all customers.</summary>
+    public required ICustomerBookStore CustomerBook { get; init; }
+
+    /// <summary>Gets the inbox filter store.</summary>
+    public required IInboxFilterStore InboxFilters { get; init; }
 }
