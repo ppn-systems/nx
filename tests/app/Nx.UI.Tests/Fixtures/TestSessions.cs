@@ -5,9 +5,11 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures.Fakes;
 
 namespace Nx.UI.Tests.Fixtures;
 
@@ -24,6 +26,15 @@ internal static class TestSessions
         _ = session.IsLocalDataOpen.Returns(true);
         _ = session.HasAuthenticatedConnection.Returns(true);
         _ = session.OpenLocalDataAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(true));
+
+        // The inbox, the book and customer care answer empty.
+        _ = session.InboxClient.Returns(new FakeInboxClient());
+        _ = session.CustomerBook.Returns(new FakeCustomerBook
+        {
+            Contact = new(OpStatus.NotFound, string.Empty, string.Empty),
+            Details = new(OpStatus.NotFound, null),
+        });
+        _ = session.CustomerCareClient.Returns(new FakeCustomerCareClient());
 
         // No name has been learnt: every row stays as it is.
         _ = session.WithMemberName(Arg.Any<ChatMessageItem>()).Returns(static call => call.Arg<ChatMessageItem>());

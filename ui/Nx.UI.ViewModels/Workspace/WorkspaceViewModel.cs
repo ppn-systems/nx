@@ -73,7 +73,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly ContactConversations _contactConversations;
     private readonly CustomerSection _customerSection;
     private readonly CustomerListMarks _customerMarks;
-    private readonly IDisposable? _dueTasks;
+    private readonly IDisposable _dueTasks;
     private readonly RoomSessionEvents _roomEvents;
     private readonly OmnichannelSessionEvents _omnichannelEvents;
     private readonly CatalogSessionEvents _catalogEvents;
@@ -649,7 +649,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _muteCoordinator.Dispose();
         this.CustomerInfo.Dispose();
         _omnichannel.Dispose();
-        _dueTasks?.Dispose();
+        _dueTasks.Dispose();
         await _customerSection.DisposeAsync().ConfigureAwait(true);
         this.ConversationList.Inbox.Dispose();
         _customerMarks.Dispose();
