@@ -566,8 +566,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         return new TimelineProjectionContext
         {
             NowUtc = _time.GetUtcNow(),
-            IsOnline = _session is not ISessionConnectionWorkspaceSession connection
-                || connection.ConnectionState == WorkspaceConnectionState.Connected,
+            IsOnline = _session.ConnectionState == WorkspaceConnectionState.Connected,
             IsComposingNote = _isComposingNote,
             IsOrganizationAdmin = _session.Account.IsOrganizationAdmin,
             CanReadChannelPolls = _session.CanReadChannelPolls,

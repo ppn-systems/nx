@@ -27,11 +27,8 @@ internal static class TestSessions
         IWorkspaceSession session = (IWorkspaceSession)NSubstitute.Substitute.For(
             [
                 typeof(IWorkspaceSession),
-                typeof(ISessionConnectionWorkspaceSession),
                 typeof(ILocalDataWorkspaceSession),
-                typeof(IConnectionCheckWorkspaceSession),
                 typeof(IPushRegistrationWorkspaceSession),
-                typeof(IRateLimitWorkspaceSession),
                 typeof(IRoomHistoryWorkspaceSession),
                 typeof(IRoomMembersWorkspaceSession),
                 typeof(IMemberNameWorkspaceSession),

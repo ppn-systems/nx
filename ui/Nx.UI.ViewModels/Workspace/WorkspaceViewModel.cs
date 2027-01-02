@@ -52,7 +52,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly IWorkspaceSession _session;
     private readonly IUIDispatcher _dispatcher;
     private readonly LocalizationService _loc;
-    private readonly IRateLimitWorkspaceSession? _rateLimited;
     private readonly TimeProvider _time;
     private readonly Action? _onBadgeCountsChanged;
     private readonly IFilePickerService _filePickerService;
@@ -461,8 +460,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 this.ConversationList.Inbox.OnReconnected();
                 return _loader.LoadNetworkAsync(true, ct);
             });
-        _rateLimited = session as IRateLimitWorkspaceSession;
-        _rateLimited?.RateLimited += this.OnRateLimited;
+        _session.RateLimited += this.OnRateLimited;
         _session.OrganizationProfileChanged += this.OnOrganizationProfileChanged;
         this.ApplyOrganizationProfile();
         this.Announcements = new AnnouncementsViewModel(_session, _dispatcher, _loc, _time);
@@ -640,7 +638,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _connection.Dispose();
         _roomList.Dispose();
         _opener.Dispose();
-        _rateLimited?.RateLimited -= this.OnRateLimited;
+        _session.RateLimited -= this.OnRateLimited;
         this.RateLimit.Dispose();
         this.RemovedRoomNotice.Dispose();
         _roomEvents.Dispose();

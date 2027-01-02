@@ -239,20 +239,14 @@ internal sealed class WorkspaceScopeRegistry
         if (signOut)
         {
             // The stored token goes first: quitting during the steps below must not leave the account signed in.
-            if (session is ISessionConnectionWorkspaceSession stored)
-            {
-                await BoundedSignOut.TryAsync(stored.ForgetTokenAsync, _time).ConfigureAwait(true);
-            }
+            await BoundedSignOut.TryAsync(session.ForgetTokenAsync, _time).ConfigureAwait(true);
 
             if (session is IPushRegistrationWorkspaceSession push)
             {
                 await BoundedSignOut.TryAsync(push.UnregisterPushAsync, _time).ConfigureAwait(true);
             }
 
-            if (session is ISessionConnectionWorkspaceSession connection)
-            {
-                await BoundedSignOut.TryAsync(connection.SignOutAsync, _time).ConfigureAwait(true);
-            }
+            await BoundedSignOut.TryAsync(session.SignOutAsync, _time).ConfigureAwait(true);
         }
 
         await scope.DisposeAsync().ConfigureAwait(true);

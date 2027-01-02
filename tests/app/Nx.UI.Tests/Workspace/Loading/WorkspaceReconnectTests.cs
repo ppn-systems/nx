@@ -34,8 +34,8 @@ public sealed class WorkspaceReconnectTests
     [SingleThreadFact]
     public async Task Initialize_WhileReconnecting_RendersCacheAndMakesNoNetworkCall()
     {
-        IWorkspaceSession session = CreateSession(withConnection: true);
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)session;
+        IWorkspaceSession session = CreateSession();
+        ISessionConnectionWorkspaceSession connection = session;
         _ = connection.ConnectionState.Returns(WorkspaceConnectionState.Reconnecting);
 
         WorkspaceViewModel vm = this.Create(session);
@@ -58,7 +58,6 @@ public sealed class WorkspaceReconnectTests
         TaskCompletionSource syncFinished = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         IWorkspaceSession session = CreateSession(
-            withConnection: true,
             loadRooms: async () =>
             {
                 if (Interlocked.Increment(ref loadRoomsCalls) == 1)
@@ -77,7 +76,7 @@ public sealed class WorkspaceReconnectTests
             return Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]);
         });
 
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)session;
+        ISessionConnectionWorkspaceSession connection = session;
         _ = connection.ConnectionState.Returns(WorkspaceConnectionState.Reconnecting);
 
         WorkspaceViewModel vm = this.Create(session);
@@ -105,8 +104,8 @@ public sealed class WorkspaceReconnectTests
     [SingleThreadFact]
     public async Task StateReconnecting_SetsIsReconnecting_AndConnectedClearsIt()
     {
-        IWorkspaceSession session = CreateSession(withConnection: true);
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)session;
+        IWorkspaceSession session = CreateSession();
+        ISessionConnectionWorkspaceSession connection = session;
         _ = connection.ConnectionState.Returns(WorkspaceConnectionState.Connected);
 
         WorkspaceViewModel vm = this.Create(session);
@@ -119,21 +118,6 @@ public sealed class WorkspaceReconnectTests
 
             connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
             Assert.False(vm.IsReconnecting);
-        }
-    }
-
-    [SingleThreadFact]
-    public async Task SessionWithoutConnectionCapability_BehavesAsBefore()
-    {
-        IWorkspaceSession session = CreateSession(withConnection: false);
-
-        WorkspaceViewModel vm = this.Create(session);
-        await using (vm.ConfigureAwait(true))
-        {
-            await vm.InitializeAsync().ConfigureAwait(true);
-
-            Assert.False(vm.IsReconnecting);
-            _ = await session.Received(1).LoadRoomsAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -151,11 +135,9 @@ public sealed class WorkspaceReconnectTests
             LastActivityAtUtc = new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero),
         };
 
-    private static IWorkspaceSession CreateSession(bool withConnection, Func<Task<IReadOnlyList<ConversationRoomItem>>>? loadRooms = null)
+    private static IWorkspaceSession CreateSession(Func<Task<IReadOnlyList<ConversationRoomItem>>>? loadRooms = null)
     {
-        IWorkspaceSession session = withConnection
-            ? Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>()
-            : Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         ConversationRoomItem room = CreateRoom();
         SessionStub.SignIn(session);
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));

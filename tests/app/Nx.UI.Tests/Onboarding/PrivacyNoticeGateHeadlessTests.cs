@@ -137,7 +137,7 @@ public sealed class PrivacyNoticeGateHeadlessTests
     {
         await _store.SaveAsync(Scope, new PrivacyAckRecord(1, 5)).ConfigureAwait(true);
         IWorkspaceSession session = CreateSession();
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)session;
+        ISessionConnectionWorkspaceSession connection = session;
         _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
@@ -166,7 +166,7 @@ public sealed class PrivacyNoticeGateHeadlessTests
     {
         await _store.SaveAsync(Scope, new PrivacyAckRecord(1, 5)).ConfigureAwait(true);
         IWorkspaceSession session = CreateSession();
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)session;
+        ISessionConnectionWorkspaceSession connection = session;
         _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
@@ -215,7 +215,7 @@ public sealed class PrivacyNoticeGateHeadlessTests
                     shell.PrivacyNotice.SignOutCommand.Execute(null);
                     await WaitUntilAsync(shell.PrivacyNotice, () => !shell.PrivacyNotice.IsBlocking).ConfigureAwait(true);
 
-                    await ((ISessionConnectionWorkspaceSession)session).Received(1).SignOutAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+                    await session.Received(1).SignOutAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
                     await session.Received(1).DisposeAsync().ConfigureAwait(true);
                     Assert.True(shell.IsShowingChooseServer);
                     Assert.Null(shell.ActiveWorkspace);
@@ -287,8 +287,8 @@ public sealed class PrivacyNoticeGateHeadlessTests
     {
         IWorkspaceSession session = TestSessions.Substitute();
         SessionStub.SignIn(session, scopeKey: Scope);
-        _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
-        _ = ((ISessionConnectionWorkspaceSession)session).SignOutAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
+        _ = session.ConnectionState.Returns(WorkspaceConnectionState.Connected);
+        _ = session.SignOutAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
         _ = ((IPushRegistrationWorkspaceSession)session).UnregisterPushAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
         return session;
     }

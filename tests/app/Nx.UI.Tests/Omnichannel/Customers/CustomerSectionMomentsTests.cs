@@ -150,7 +150,7 @@ public sealed class CustomerSectionMomentsTests
             OmnichannelPermissionSet.Create([OmnichannelPermissions.Read, OmnichannelPermissions.Handle]), withConnection: true, withAccess: true);
         _ = session.CustomerCareClient.Returns(care);
         _ = session.CustomerBook.Returns(customers);
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)session;
+        ISessionConnectionWorkspaceSession connection = session;
         ICustomerAccessWorkspaceSession access = (ICustomerAccessWorkspaceSession)session;
 
         WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);

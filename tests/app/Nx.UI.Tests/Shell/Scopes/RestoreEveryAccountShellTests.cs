@@ -857,7 +857,7 @@ public sealed class RestoreEveryAccountShellTests
         await using (shell.ConfigureAwait(true))
         {
             await shell.RestoreLastSessionAsync().ConfigureAwait(true);
-            _ = ((ISessionConnectionWorkspaceSession)c.Probe.Session).ConnectionState.Returns(WorkspaceConnectionState.SignedOut);
+            _ = c.Probe.Session.ConnectionState.Returns(WorkspaceConnectionState.SignedOut);
 
             await AcceptAsync(shell).ConfigureAwait(true);
 
@@ -1010,7 +1010,7 @@ public sealed class RestoreEveryAccountShellTests
 
             Assert.Equal(0, a.Probe.Disposals);
             Assert.Equal(0, b.Probe.Disposals);
-            _ = ((ISessionConnectionWorkspaceSession)a.Probe.Session).DidNotReceive().SignOutAsync(Arg.Any<CancellationToken>());
+            _ = a.Probe.Session.DidNotReceive().SignOutAsync(Arg.Any<CancellationToken>());
             await AcceptAsync(shell).ConfigureAwait(true);
             Assert.Equal(needsPassword, shell.RequiredPassword.IsBlocking);
             Assert.Equal(!needsPassword, shell.PrivacyNotice.IsBlocking);
@@ -1034,7 +1034,7 @@ public sealed class RestoreEveryAccountShellTests
 
             a.ChangePassword();
 
-            _ = ((ISessionConnectionWorkspaceSession)b.Probe.Session).DidNotReceive().SignOutAsync(Arg.Any<CancellationToken>());
+            _ = b.Probe.Session.DidNotReceive().SignOutAsync(Arg.Any<CancellationToken>());
             Assert.Equal(0, a.Probe.Disposals);
             Assert.Equal(0, b.Probe.Disposals);
             Assert.True(shell.RequiredPassword.IsBlocking);
@@ -1192,7 +1192,7 @@ public sealed class RestoreEveryAccountShellTests
         await using (shell.ConfigureAwait(true))
         {
             await shell.RestoreLastSessionAsync().ConfigureAwait(true);
-            _ = ((ISessionConnectionWorkspaceSession)b.Probe.Session).ConnectionState.Returns(WorkspaceConnectionState.SignedOut);
+            _ = b.Probe.Session.ConnectionState.Returns(WorkspaceConnectionState.SignedOut);
 
             shell.RequiredPassword.SignOutCommand.Execute(null);
 
@@ -1440,7 +1440,7 @@ public sealed class RestoreEveryAccountShellTests
         public void AssertDisposedOnceAndNotSignedOut()
         {
             Assert.True(this.Probe.Disposals == 1, this.ScopeKey + " " + this.Probe.Disposals);
-            _ = ((ISessionConnectionWorkspaceSession)this.Probe.Session).DidNotReceive().SignOutAsync(Arg.Any<CancellationToken>());
+            _ = this.Probe.Session.DidNotReceive().SignOutAsync(Arg.Any<CancellationToken>());
         }
 
         private Task<IReadOnlyList<ConversationRoomItem>> Rooms()

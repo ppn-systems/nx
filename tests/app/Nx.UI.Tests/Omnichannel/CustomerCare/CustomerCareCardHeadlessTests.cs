@@ -552,7 +552,7 @@ public sealed class CustomerCareCardHeadlessTests
         this._care.Deals.Add(Deal());
         Assert.Empty(view.Steps());
 
-        ((ISessionConnectionWorkspaceSession)this._session!).ConnectionStateChanged +=
+        this._session!.ConnectionStateChanged +=
             Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
         await WaitAsync(() => view.Steps().Count > 0).ConfigureAwait(true);
 
@@ -1086,7 +1086,7 @@ public sealed class CustomerCareCardHeadlessTests
     });
 
     private void Reconnect()
-        => ((ISessionConnectionWorkspaceSession)this._session!).ConnectionStateChanged +=
+        => this._session!.ConnectionStateChanged +=
             Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
 
     private static async Task WaitAsync(Func<bool> done)

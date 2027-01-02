@@ -381,7 +381,7 @@ public sealed class DangerConfirmationTests
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         scene.Vm.Room.RoomActions.LeaveCommand.Execute(null);
 
-        ((ISessionConnectionWorkspaceSession)scene.Session).SessionEnded += Raise.Event<Action>();
+        scene.Session.SessionEnded += Raise.Event<Action>();
         await scene.ConfirmAsync().ConfigureAwait(true);
 
         Assert.False(scene.Question.IsOpen);

@@ -9,7 +9,6 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
-using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Fixtures.Threading;
@@ -142,7 +141,7 @@ public sealed class ProfileAccountLifetimeTests
         {
             ProfileAccount account = new(Old, "Old");
             TaskCompletionSource signedOut = new();
-            _ = ((ISessionConnectionWorkspaceSession)account.Probe.Session).SignOutAsync(default).ReturnsForAnyArgs(signedOut.Task);
+            _ = account.Probe.Session.SignOutAsync(default).ReturnsForAnyArgs(signedOut.Task);
             await shell.AttachSessionAsync(account.Probe.Session).ConfigureAwait(true);
             await shell.OpenOwnProfileCommand.ExecuteAsync(null).ConfigureAwait(true);
 

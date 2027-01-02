@@ -737,7 +737,7 @@ public sealed class CustomerAccessTests
             if (back)
             {
                 // The list names it again before its turn comes.
-                ((ISessionConnectionWorkspaceSession)h.Session).ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
+                h.Session.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
                 Assert.Contains(h.Vm.ConversationList.Conversations, c => c.RoomId == taken);
             }
 

@@ -67,7 +67,7 @@ internal sealed class EmptyListSession
     /// <summary>A clock that a test moves, for one that gives it to the workspace.</summary>
     public FakeTimeProvider Time { get; } = new();
 
-    public ISessionConnectionWorkspaceSession Connection => (ISessionConnectionWorkspaceSession)this.Session;
+    public ISessionConnectionWorkspaceSession Connection => this.Session;
 
     public WorkspaceConnectionState State { get; private set; }
 

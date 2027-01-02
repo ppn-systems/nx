@@ -626,7 +626,7 @@ public sealed class WorkspaceRoomListReloadTests
 
     private void Connect(WorkspaceConnectionState state)
     {
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)_session;
+        ISessionConnectionWorkspaceSession connection = _session;
         _ = connection.ConnectionState.Returns(state);
         connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(state);
     }
@@ -639,7 +639,7 @@ public sealed class WorkspaceRoomListReloadTests
     private void BeginReload()
     {
         _held = new TaskCompletionSource<IReadOnlyList<ConversationRoomItem>>();
-        ((ISessionConnectionWorkspaceSession)_session).ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
+        _session.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
     }
 
     // Each listed room keeps the server's time of its own last message.
@@ -696,7 +696,7 @@ public sealed class WorkspaceRoomListReloadTests
     private IWorkspaceSession CreateSession()
     {
         IWorkspaceSession session = TestSessions.Substitute();
-        _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
+        _ = session.ConnectionState.Returns(WorkspaceConnectionState.Connected);
         SessionStub.SignIn(session);
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(call =>
         {

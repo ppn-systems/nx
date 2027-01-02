@@ -70,7 +70,7 @@ public sealed class PollCardLookHeadlessTests
     private static IWorkspaceSession Session()
     {
         IWorkspaceSession session = TestSessions.Substitute();
-        _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
+        _ = session.ConnectionState.Returns(WorkspaceConnectionState.Connected);
         _ = session.VotePollAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         _ = session.ClosePollAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         _ = session.RefreshPollsAsync(default, default!, default).ReturnsForAnyArgs(Task.CompletedTask);
@@ -258,8 +258,8 @@ public sealed class PollCardLookHeadlessTests
         {
             if (why == "offline")
             {
-                _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Reconnecting);
-                ((ISessionConnectionWorkspaceSession)session).ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Reconnecting);
+                _ = session.ConnectionState.Returns(WorkspaceConnectionState.Reconnecting);
+                session.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Reconnecting);
             }
 
             Assert.False(Card(vm).CanOpenVoters);

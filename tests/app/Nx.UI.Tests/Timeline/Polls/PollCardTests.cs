@@ -65,7 +65,7 @@ public sealed class PollCardTests
     private static IWorkspaceSession Session()
     {
         IWorkspaceSession session = TestSessions.Substitute();
-        _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
+        _ = session.ConnectionState.Returns(WorkspaceConnectionState.Connected);
         _ = session.VotePollAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         _ = session.ClosePollAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         _ = session.RefreshPollsAsync(default, default!, default).ReturnsForAnyArgs(Task.CompletedTask);
@@ -181,7 +181,7 @@ public sealed class PollCardTests
         {
             await session.Received().RefreshPollsAsync(PhoneRoom.Room, Arg.Is<IReadOnlyList<Guid>>(ids => ids.Contains(s_message)), Arg.Any<CancellationToken>()).ConfigureAwait(true);
             session.ClearReceivedCalls();
-            ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)session;
+            ISessionConnectionWorkspaceSession connection = session;
 
             _ = connection.ConnectionState.Returns(WorkspaceConnectionState.Reconnecting);
             connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Reconnecting);
@@ -441,7 +441,7 @@ public sealed class PollCardTests
                 _ = session.LoadMessagesAsync(PhoneRoom.Room, Arg.Any<CancellationToken>())
                     .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(path == "page" ? [incoming, newest] : [newest]));
                 _ = session.SyncedChanges(PhoneRoom.Room).Returns(path == "page" ? [] : [incoming]);
-                ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)session;
+                ISessionConnectionWorkspaceSession connection = session;
                 connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Reconnecting);
                 connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
             }

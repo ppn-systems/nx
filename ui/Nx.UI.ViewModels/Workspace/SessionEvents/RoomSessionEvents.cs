@@ -76,11 +76,7 @@ internal sealed class RoomSessionEvents : IDisposable
             history.HistoryRemoved += this.OnSessionHistoryRemoved;
         }
 
-        if (session is ISessionConnectionWorkspaceSession connection)
-        {
-            connection.ConnectionStateChanged += this.OnSessionConnectionStateChanged;
-        }
-
+        _session.ConnectionStateChanged += this.OnSessionConnectionStateChanged;
         _session.MessageReceived += this.OnSessionMessageReceived;
         _session.RoomReadStateUpdated += this.OnSessionRoomReadStateUpdated;
         // Made after the mute coordinator, so preferences are already merged when the rooms are applied.
@@ -99,11 +95,7 @@ internal sealed class RoomSessionEvents : IDisposable
             memberships.RoomMembersChanged -= this.OnSessionRoomMembersChanged;
         }
 
-        if (_session is ISessionConnectionWorkspaceSession connection)
-        {
-            connection.ConnectionStateChanged -= this.OnSessionConnectionStateChanged;
-        }
-
+        _session.ConnectionStateChanged -= this.OnSessionConnectionStateChanged;
         _session.MessageReceived -= this.OnSessionMessageReceived;
         _session.RoomReadStateUpdated -= this.OnSessionRoomReadStateUpdated;
         _session.RoomPreferencesChanged -= this.OnSessionRoomsSynced;

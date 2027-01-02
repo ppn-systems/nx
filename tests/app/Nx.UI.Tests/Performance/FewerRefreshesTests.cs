@@ -383,7 +383,7 @@ public sealed class FewerRefreshesTests
         await PictureScene.UntilAsync(() => Row(2).Card is { IsPictureFailed: true }).ConfigureAwait(true);
         TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> rooms = new();
         _ = scene.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(rooms.Task);
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)scene.Session;
+        ISessionConnectionWorkspaceSession connection = scene.Session;
         _ = connection.ConnectionState.Returns(WorkspaceConnectionState.Reconnecting);
         connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Reconnecting);
         if (withPoll)
@@ -481,7 +481,7 @@ public sealed class FewerRefreshesTests
 
     private static void Reconnect(SectionScene scene)
     {
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)scene.Session;
+        ISessionConnectionWorkspaceSession connection = scene.Session;
         connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Reconnecting);
         connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
     }

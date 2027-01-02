@@ -133,7 +133,7 @@ public sealed class InViewShellTests
             Assert.Equal(1, workspace.ConversationList.Conversations.Single(c => c.RoomId == s_room).UnreadCount);
             _ = await session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
-            ((ISessionConnectionWorkspaceSession)held).SessionEnded += Raise.Event<Action>();
+            held.SessionEnded += Raise.Event<Action>();
 
             Assert.False(shell.RequiredPassword.IsBlocking);
             _ = await session.Received(1).MarkReadAsync(s_room, 2, Arg.Any<CancellationToken>()).ConfigureAwait(true);

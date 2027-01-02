@@ -793,7 +793,7 @@ public sealed partial class CustomerBookViewModelTests
     public Task TheConnection_GoesAndComesBack() => this.RunAsync(vm =>
     {
         this.Show(vm);
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)this._session;
+        ISessionConnectionWorkspaceSession connection = this._session;
 
         connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Reconnecting);
 
@@ -1151,7 +1151,7 @@ public sealed partial class CustomerBookViewModelTests
         vm.SetCustomerBookLocked(false);
         Assert.Equal([s_minh], this._book.DetailsRead);
 
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)this._session;
+        ISessionConnectionWorkspaceSession connection = this._session;
         connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Reconnecting);
         connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
         Assert.Equal([s_minh, s_minh], this._book.DetailsRead);

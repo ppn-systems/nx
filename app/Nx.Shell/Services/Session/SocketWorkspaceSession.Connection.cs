@@ -7,11 +7,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Socket.Sessions;
 using Nx.UI.Core.Workspace;
-using Nx.UI.Core.Workspace.Abstractions;
 
 namespace Nx.Shell.Services.Session;
 
-public sealed partial class SocketWorkspaceSession : ISessionConnectionWorkspaceSession, IConnectionCheckWorkspaceSession
+public sealed partial class SocketWorkspaceSession
 {
     private SessionLifecycle? _lifecycle;
 

@@ -268,7 +268,7 @@ public sealed class GroupParticipantsRereadTests
     public async Task Workspace_Reconnect_ReadsTheOpenMembersAgain()
     {
         (IWorkspaceSession session, IGroupParticipantClient client) = GroupSession(withConnection: true);
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)session;
+        ISessionConnectionWorkspaceSession connection = session;
         WorkspaceViewModel vm = await OpenAsync(session, new FakeTimeProvider()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {

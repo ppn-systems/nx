@@ -98,7 +98,7 @@ public sealed class SessionRestoreShellTests
     public async Task SessionEnded_ShowsChooseServerWithNeutralNotice_AndDoesNotCallSignOut()
     {
         IWorkspaceSession session = CreateSession("0123456789abcdef");
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)session;
+        ISessionConnectionWorkspaceSession connection = session;
         AppShellViewModel shell = this.CreateShell(new RestoreGateway(session));
         await using (shell.ConfigureAwait(true))
         {
@@ -157,7 +157,7 @@ public sealed class SessionRestoreShellTests
             Received.InOrder(() =>
             {
                 _ = ((IPushRegistrationWorkspaceSession)session).UnregisterPushAsync(Arg.Any<CancellationToken>());
-                _ = ((ISessionConnectionWorkspaceSession)session).SignOutAsync(Arg.Any<CancellationToken>());
+                _ = session.SignOutAsync(Arg.Any<CancellationToken>());
                 _ = session.DisposeAsync();
             });
 #pragma warning restore CA2012
@@ -173,8 +173,8 @@ public sealed class SessionRestoreShellTests
     {
         IWorkspaceSession session = TestSessions.Substitute();
         SessionStub.SignIn(session, scopeKey: scopeKey);
-        _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Reconnecting);
-        _ = ((ISessionConnectionWorkspaceSession)session).SignOutAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
+        _ = session.ConnectionState.Returns(WorkspaceConnectionState.Reconnecting);
+        _ = session.SignOutAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
         _ = ((IPushRegistrationWorkspaceSession)session).UnregisterPushAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
         return session;
     }

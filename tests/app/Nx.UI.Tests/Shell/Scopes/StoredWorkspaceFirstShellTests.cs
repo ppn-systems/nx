@@ -187,7 +187,7 @@ public sealed class StoredWorkspaceFirstShellTests
         await using (shell.ConfigureAwait(true))
         {
             await AttachStoredAsync(shell, account).ConfigureAwait(true);
-            ((ISessionConnectionWorkspaceSession)account.Session).SessionEnded += Raise.Event<Action>();
+            account.Session.SessionEnded += Raise.Event<Action>();
 
             account.Rooms.SetException(new ObjectDisposedException("session"));
 
@@ -345,8 +345,8 @@ public sealed class StoredWorkspaceFirstShellTests
                 MemberId = Guid.Parse("01930000-0000-7000-8000-000000000002"),
                 DisplayName = "Tôi",
             });
-            _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
-            _ = ((ISessionConnectionWorkspaceSession)session).SignOutAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
+            _ = session.ConnectionState.Returns(WorkspaceConnectionState.Connected);
+            _ = session.SignOutAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
             _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(stored ? [Room(s_first), Room(s_second)] : []));
             _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(this.Rooms.Task);

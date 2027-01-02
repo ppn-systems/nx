@@ -1096,7 +1096,7 @@ public sealed partial class CustomerListViewModelTests
 
     private void Reconnect()
     {
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)this._session;
+        ISessionConnectionWorkspaceSession connection = this._session;
         connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Reconnecting);
         connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
     }

@@ -64,7 +64,7 @@ public sealed class ChannelPollCardTests
     private static IWorkspaceSession Session(bool canRead = true)
     {
         IWorkspaceSession session = TestSessions.Substitute();
-        _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
+        _ = session.ConnectionState.Returns(WorkspaceConnectionState.Connected);
         _ = session.CanReadChannelPolls.Returns(canRead);
         _ = session.RefreshChannelPollAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult(new ChannelPollRefresh(OpStatus.Ok)));
         return session;
@@ -129,7 +129,7 @@ public sealed class ChannelPollCardTests
         WorkspaceViewModel vm = await OpenAsync(session, messages).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)session;
+            ISessionConnectionWorkspaceSession connection = session;
             Assert.True(Card(vm).IsNotRead);
 
             _ = connection.ConnectionState.Returns(WorkspaceConnectionState.Reconnecting);

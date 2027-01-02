@@ -266,7 +266,7 @@ public sealed class LiveReadTests
             _ = Assert.Single(Marks(h));
             Answer(h, OpStatus.Ok);
 
-            ((ISessionConnectionWorkspaceSession)h.Session).ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
+            h.Session.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
 
             Assert.Equal([(s_room, 2L), (s_room, 2L)], Marks(h));
         }
@@ -797,7 +797,7 @@ public sealed class LiveReadTests
         => _ = h.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
 
     private static void Reconnect(NotifyLevelWorkspaceHarness h)
-        => ((ISessionConnectionWorkspaceSession)h.Session).ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
+        => h.Session.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
 
     private static async Task<NotifyLevelWorkspaceHarness> StartAsync(IWorkspaceSession? connection = null)
     {

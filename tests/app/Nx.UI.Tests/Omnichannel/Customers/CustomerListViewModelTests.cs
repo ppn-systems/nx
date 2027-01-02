@@ -268,7 +268,7 @@ public sealed partial class CustomerListViewModelTests
     public Task WithoutAConnection_TheLastRowsStay_AndTheNextOneReadsAgain() => this.RunAsync(async vm =>
     {
         Show(vm);
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)this._session;
+        ISessionConnectionWorkspaceSession connection = this._session;
 
         connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Reconnecting);
 

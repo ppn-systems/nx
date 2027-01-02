@@ -41,7 +41,7 @@ internal sealed class DesktopAccount
             });
         }
 
-        _ = ((ISessionConnectionWorkspaceSession)this.Session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
+        _ = this.Session.ConnectionState.Returns(WorkspaceConnectionState.Connected);
         _ = this.Session.Account.Returns(TestAccounts.Descriptor(Guid.CreateVersion7(), scopeKey: scopeKey) with { OrganizationId = organizationId });
         _ = this.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => this.Snapshot());
         _ = this.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => this.Snapshot());

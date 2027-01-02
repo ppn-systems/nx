@@ -386,7 +386,7 @@ public sealed class RequiredPasswordShellTests
             });
 #pragma warning restore CA2012
 
-            ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)session;
+            ISessionConnectionWorkspaceSession connection = session;
             _ = connection.ConnectionState.Returns(state);
             _ = connection.SignOutAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
             connection.When(c => c.SessionEnded += Arg.Any<Action>()).Do(call => held._sessionEnded.Add(call.Arg<Action>()));

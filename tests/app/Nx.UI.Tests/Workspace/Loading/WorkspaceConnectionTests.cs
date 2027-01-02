@@ -29,7 +29,7 @@ public sealed class WorkspaceConnectionTests
     private readonly List<TaskCompletionSource> _resyncs = [];
     private int _dropped;
 
-    private ISessionConnectionWorkspaceSession Source => (ISessionConnectionWorkspaceSession)_session;
+    private ISessionConnectionWorkspaceSession Source => _session;
 
     [Fact]
     public void RestoresWhileAResyncRuns_StartNoSecondOne()

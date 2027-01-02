@@ -266,7 +266,7 @@ public sealed class HeldSessionOwnershipTests
             _time.Advance(TimeSpan.FromSeconds(15));
             await signOut.WaitAsync(s_signalWait).ConfigureAwait(true);
 
-            await ((ISessionConnectionWorkspaceSession)stuck.Session).Received(1).SignOutAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            await stuck.Session.Received(1).SignOutAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
             Assert.Equal(1, stuck.Disposals);
             Assert.True(shell.IsShowingChooseServer);
         }
@@ -334,7 +334,7 @@ public sealed class HeldSessionOwnershipTests
         InMemorySessionTokenVault vault = new();
         SessionLifecycle lifecycle = await SignedInLifecycleAsync(vault).ConfigureAwait(true);
         await using System.Runtime.CompilerServices.ConfiguredAsyncDisposable disposal = lifecycle.ConfigureAwait(true);
-        _ = ((ISessionConnectionWorkspaceSession)probe.Session).ForgetTokenAsync(Arg.Any<CancellationToken>())
+        _ = probe.Session.ForgetTokenAsync(Arg.Any<CancellationToken>())
             .Returns(_ => lifecycle.ForgetTokenAsync());
         _ = ((IPushRegistrationWorkspaceSession)probe.Session).UnregisterPushAsync(Arg.Any<CancellationToken>())
             .Returns(new TaskCompletionSource().Task);
@@ -354,7 +354,7 @@ public sealed class HeldSessionOwnershipTests
             }
 
             Assert.Null(await vault.ReadMostRecentAsync().ConfigureAwait(true));
-            await ((ISessionConnectionWorkspaceSession)probe.Session).DidNotReceive().SignOutAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            await probe.Session.DidNotReceive().SignOutAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
             _time.Advance(TimeSpan.FromSeconds(15));
             await probe.Disposed.WaitAsync(s_signalWait).ConfigureAwait(true);
@@ -395,7 +395,7 @@ public sealed class HeldSessionOwnershipTests
     private static PrivacyNoticeStatus NotAcknowledged() => new(PrivacyNoticeContent.CurrentVersion, 0);
 
     private static void SignOutReturns(ConnectedSessionProbe probe, Task result)
-        => _ = ((ISessionConnectionWorkspaceSession)probe.Session).SignOutAsync(Arg.Any<CancellationToken>()).Returns(result);
+        => _ = probe.Session.SignOutAsync(Arg.Any<CancellationToken>()).Returns(result);
 
     private async Task SignInAsync(AppShellViewModel shell, ConnectedSessionProbe probe)
     {

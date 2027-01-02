@@ -23,7 +23,7 @@ internal sealed class ConnectedSessionProbe
     public ConnectedSessionProbe(string scopeKey = "0123456789abcdef", WorkspaceConnectionState state = WorkspaceConnectionState.Reconnecting, Guid? organizationId = null, string organization = "Organization")
     {
         this.Session = TestSessions.Substitute();
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)this.Session;
+        ISessionConnectionWorkspaceSession connection = this.Session;
         _ = this.Session.Account.Returns(TestAccounts.Descriptor(Guid.Parse("01930000-0000-7000-8000-000000000002"), scopeKey: scopeKey) with { OrganizationId = organizationId ?? Guid.Parse("01930000-0000-7000-8000-000000000001"), OrganizationName = organization });
         _ = this.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
         _ = this.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));

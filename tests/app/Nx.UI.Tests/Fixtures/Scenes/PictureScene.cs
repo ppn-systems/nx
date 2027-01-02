@@ -67,7 +67,7 @@ internal sealed class PictureScene : IAsyncDisposable
         }
         IWorkspaceSession session = this.Session;
         _ = session.Account.Returns(TestAccounts.Descriptor(Guid.Parse("01930000-0000-7000-8000-000000000002")));
-        _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
+        _ = session.ConnectionState.Returns(WorkspaceConnectionState.Connected);
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
         _ = session.LoadCachedMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -273,7 +273,7 @@ internal sealed class PictureScene : IAsyncDisposable
 
     public void Reconnect()
     {
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)this.Session;
+        ISessionConnectionWorkspaceSession connection = this.Session;
         connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Reconnecting);
         connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
     }
