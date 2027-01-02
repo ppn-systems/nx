@@ -460,7 +460,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.OrganizationProfileChanged += this.OnOrganizationProfileChanged;
         this.ApplyOrganizationProfile();
         this.Announcements = new AnnouncementsViewModel(_session, _dispatcher, _loc, _time);
-        this.DeviceSessions = new DeviceSessionsViewModel(_session, _loc, _time);
+        this.DeviceSessions = new DeviceSessionsViewModel(_session.DeviceSessions, _loc, _time);
     }
 
     /// <summary>Where the shown account is signed in.</summary>

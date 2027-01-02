@@ -23,7 +23,7 @@ public sealed class DeviceSessionsViewModelTests
     private static readonly DateTimeOffset s_now = new(2026, 12, 24, 9, 30, 0, TimeSpan.Zero);
 
     private readonly FakeTimeProvider _time = new(s_now);
-    private readonly IAccountWorkspaceSession _session = Substitute.For<IAccountWorkspaceSession>();
+    private readonly IDeviceSessionWorkspaceSession _session = Substitute.For<IDeviceSessionWorkspaceSession>();
     private readonly LocalizationService _loc = new();
 
     private readonly DeviceSessionItem _current = Item("Máy đang dùng", daysSeen: -9, current: true);
@@ -347,6 +347,6 @@ public sealed class DeviceSessionsViewModelTests
         Assert.Equal(
             expected.Select(static i => i.DeviceSessionId),
             _session.ReceivedCalls()
-                .Where(static c => c.GetMethodInfo().Name == nameof(IAccountWorkspaceSession.RevokeOwnDeviceSessionAsync))
+                .Where(static c => c.GetMethodInfo().Name == nameof(IDeviceSessionWorkspaceSession.RevokeOwnDeviceSessionAsync))
                 .Select(static c => (Guid)c.GetArguments()[0]!));
 }

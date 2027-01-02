@@ -64,6 +64,9 @@ public interface IWorkspaceSession
     /// <summary>The polls of a platform's groups.</summary>
     IChannelPollWorkspaceSession ChannelPolls { get; }
 
+    /// <summary>Where the member is signed in.</summary>
+    IDeviceSessionWorkspaceSession DeviceSessions { get; }
+
     /// <summary>The read-only oversee mode.</summary>
     IOverseeWorkspaceSession Oversee { get; }
 

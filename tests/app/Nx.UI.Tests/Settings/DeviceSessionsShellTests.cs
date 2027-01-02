@@ -86,7 +86,7 @@ public sealed class DeviceSessionsShellTests
     public async Task AnotherAccount_IsAskedWhileTheSectionIsOpen_AndALateListOfTheFirstStaysWithIt()
     {
         TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionItem>)> late = new();
-        _ = _first.Session.ListOwnDeviceSessionsAsync(Arg.Any<CancellationToken>()).Returns(late.Task);
+        _ = _first.Session.DeviceSessions.ListOwnDeviceSessionsAsync(Arg.Any<CancellationToken>()).Returns(late.Task);
         DeviceSessionItem mine = Item("Của tài khoản thứ hai");
         Lists(_second, mine);
         AppShellViewModel shell = this.CreateShell();
@@ -136,7 +136,7 @@ public sealed class DeviceSessionsShellTests
         => new(Guid.CreateVersion7(), name, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, false);
 
     private static void Lists(DesktopAccount account, params DeviceSessionItem[] items)
-        => _ = account.Session.ListOwnDeviceSessionsAsync(Arg.Any<CancellationToken>())
+        => _ = account.Session.DeviceSessions.ListOwnDeviceSessionsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus, IReadOnlyList<DeviceSessionItem>)>((OpStatus.Ok, items.Length == 0 ? [Item("Điện thoại")] : items)));
 
     private static void AssertAsked(DesktopAccount account, int times)

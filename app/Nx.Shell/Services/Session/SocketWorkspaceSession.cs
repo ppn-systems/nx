@@ -10,6 +10,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Composer;
+using Nx.Shell.Services.Connection;
 using Nx.Shell.Services.Contacts;
 using Nx.Shell.Services.Conversations;
 using Nx.Shell.Services.Omnichannel;
@@ -71,6 +72,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     private readonly ChannelPollSessionService _channelPolls;
     private readonly ChannelFriendInviteSessionService _friendInvites;
     private readonly MemberDirectoryService _memberDirectory;
+    private readonly DeviceSessionService _deviceSessions;
     private readonly OverseeSessionService _oversee;
     private bool _disposed;
 
@@ -128,6 +130,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         _memberDirectory = new MemberDirectoryService(socket.Members, this, _store);
         _memberDirectory.Changed += this.RaiseMemberNamesChanged;
         _oversee = new OverseeSessionService(socket.Oversee, this, _loc, _time, this.WithMemberNamesAsync);
+        _deviceSessions = new DeviceSessionService(socket.DeviceSessions);
         _messageActions = new MessageActionSessionService(socket.Messages, _channelRoomStore, _store);
         _inbox = new InboxSessionService(
             socket.Conversations, this, () => this.IsCustomerAccessWithheld,
@@ -276,6 +279,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
     /// <inheritdoc />
     public IOverseeWorkspaceSession Oversee => _oversee;
+
+    /// <inheritdoc />
+    public IDeviceSessionWorkspaceSession DeviceSessions => _deviceSessions;
 
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
