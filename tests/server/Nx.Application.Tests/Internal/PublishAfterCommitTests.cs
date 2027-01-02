@@ -12,6 +12,7 @@ using Nx.Abstractions.Identity.Roles;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Abstractions.Omnichannel.Inbox;
+using Nx.Abstractions.Omnichannel.Messaging;
 using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
@@ -19,6 +20,7 @@ using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Abstractions.Persistence.Omnichannel.Deals;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
+using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Abstractions.Persistence.Omnichannel.Routing;
 using Nx.Application.Internal;
 using Nx.Application.Omnichannel;
@@ -26,9 +28,11 @@ using Nx.Application.Omnichannel.Conversations;
 using Nx.Application.Omnichannel.Deals;
 using Nx.Application.Omnichannel.FollowUps;
 using Nx.Application.Omnichannel.Inbox;
+using Nx.Application.Omnichannel.Messaging;
 using Nx.Application.Omnichannel.QuickReplies;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Application.Omnichannel.Tags;
+using Nx.Application.Storage;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -200,6 +204,51 @@ public sealed class PublishAfterCommitTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, await service.SetAvailabilityAsync(Context, Guid.Empty, AgentAvailability.Away, _caller.Token).ConfigureAwait(true));
 
         this.AssertPublishedAfterLeaving("PublishAgentAvailabilityChangedAsync");
+    }
+
+    [Fact]
+    public async Task Availability_ComingBack_StillDrainsTheQueue()
+    {
+        AgentAvailabilityService service = new(
+            _caller.Bind<IChannelAccountStore>(_store),
+            _caller.Bind<IRoutingSettingsStore>(_routing),
+            _caller.Bind<IAgentAvailabilityStore>(_routing, "SetAvailabilityAsync"),
+            _caller.Bind<IMemberDirectoryReader>(_identity),
+            NSubstitute.Substitute.For<IAgentPresence>(),
+            _caller.Bind<IRoutingEngine>(NSubstitute.Substitute.For<IRoutingEngine>()),
+            this.RoutingEvents());
+
+        Assert.Equal(OpStatus.Ok, await service.SetAvailabilityAsync(Context, Guid.Empty, AgentAvailability.Available, _caller.Token).ConfigureAwait(true));
+
+        this.AssertPublishedAfterLeaving("DrainQueueAsync");
+    }
+
+    [Fact]
+    public async Task Reply_IsAnsweredAndPublished_AndQueuedOnce()
+    {
+        IConversationStore conversations = _caller.Bind<IConversationStore>(_store);
+        CallerAccessGuard guard = new(_caller.Bind<IMemberDirectoryReader>(_identity), conversations);
+        OutboundMessageService service = new(
+            conversations,
+            _caller.Bind<IChannelMessageStore>(_store),
+            _caller.Bind<IOutboundMessageStore>(_store, "AppendOutboundMessageAsync"),
+            _caller.Bind<IMediaObjectStore>(_store),
+            _caller.Bind<IChannelAccountStore>(_store),
+            _caller.Bind<IAutoAssignStore>(_routing),
+            new MediaAccess(_store, _routing),
+            guard,
+            new ConversationEventPublisher(conversations, _caller.Bind<IConversationRealtimeNotifier>(_realtime), NullLogger.Instance),
+            NullLogger.Instance,
+            new InMemoryGroupParticipantStore(_store),
+            TimeProvider.System);
+        SendChannelMessageCommand command = new(_conversation, Guid.CreateVersion7(), "Dạ còn hàng ạ", Guid.Empty, Guid.Empty, []);
+
+        AppendMessageResult result = await service.SendChannelMessageAsync(Context, command, _caller.Token).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+        Assert.NotEqual(Guid.Empty, result.MessageId);
+        _ = Assert.Single(_store.OutboundJobs);
+        this.AssertPublishedAfterLeaving("PublishChannelMessageAsync");
     }
 
     [Fact]

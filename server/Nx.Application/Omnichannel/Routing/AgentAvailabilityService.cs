@@ -195,7 +195,7 @@ public sealed class AgentAvailabilityService : IAgentAvailabilityService
         // An agent coming back may unblock queued conversations.
         if (availability == AgentAvailability.Available)
         {
-            _ = await _engine.DrainQueueAsync(context.OrganizationId, ct).ConfigureAwait(false);
+            _ = await _engine.DrainQueueAsync(context.OrganizationId, CancellationToken.None).ConfigureAwait(false);
         }
 
         return OpStatus.Ok;

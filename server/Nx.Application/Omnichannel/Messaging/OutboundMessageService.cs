@@ -252,7 +252,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
                 command.Mentions ?? [],
                 ct)
             .ConfigureAwait(false);
-        return await this.FinishAppendAsync(context, conversation.Id, appended, ct).ConfigureAwait(false);
+        return await this.FinishAppendAsync(context, conversation.Id, appended).ConfigureAwait(false);
     }
 
     // The answer to a send that is refused now: the stored message when its client id has one already, else the refusal.
@@ -268,7 +268,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
             .ConfigureAwait(false);
         return stored is null
             ? refusal
-            : await this.FinishAppendAsync(context, command.ConversationId, stored, ct).ConfigureAwait(false);
+            : await this.FinishAppendAsync(context, command.ConversationId, stored).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -304,7 +304,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
         AppendOutboundResult? appended = await _outbound
             .AppendInternalNoteAsync(context.OrganizationId, conversationId, clientMessageId, context.MemberId, trimmed, ct)
             .ConfigureAwait(false);
-        return await this.FinishAppendAsync(context, conversationId, appended, ct).ConfigureAwait(false);
+        return await this.FinishAppendAsync(context, conversationId, appended).ConfigureAwait(false);
     }
 
     private async Task<bool> AreAllKnownSendersAsync(RequestContext context, Guid conversationId, IReadOnlyList<ChannelMention> mentions, CancellationToken ct)
@@ -336,8 +336,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
     private async Task<AppendMessageResult> FinishAppendAsync(
         RequestContext context,
         Guid conversationId,
-        AppendOutboundResult? appended,
-        CancellationToken ct)
+        AppendOutboundResult? appended)
     {
         if (appended is not { } result)
         {
@@ -349,8 +348,9 @@ public sealed class OutboundMessageService : IOutboundMessageService
             return Failed(OpStatus.Invalid);
         }
 
+        // The row is stored: a caller who stops waiting here still has their message sent and shown.
         ChannelMessageRecord? message = await _messages
-            .GetMessageBySeqAsync(context.OrganizationId, conversationId, result.Seq, ct)
+            .GetMessageBySeqAsync(context.OrganizationId, conversationId, result.Seq, CancellationToken.None)
             .ConfigureAwait(false);
         if (message is null)
         {
