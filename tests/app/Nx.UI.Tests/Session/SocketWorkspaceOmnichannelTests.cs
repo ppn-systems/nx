@@ -1147,6 +1147,29 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FriendInvites_TakeTheRightToAnswerFromTheListedAccounts(bool enabled)
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeChannelRooms(socket, Conv(s_omni, 3, account: s_accountA));
+        _ = socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
+            .Returns(new ListChannelAccountsOutcome(OpStatus.Ok, [], false, FriendAnswersEnabled: enabled));
+
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            Assert.Null(session.FriendInvites.CanAnswerChannelFriendInvites);
+
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            _ = await session.ChannelAccounts.LoadChannelAccountNoticesAsync().ConfigureAwait(true);
+
+            Assert.Equal(enabled, session.FriendInvites.CanAnswerChannelFriendInvites);
+        }
+    }
+
     [Fact]
     public async Task Notices_CallerCanManage_ListEveryAccountInNeedsRelogin()
     {

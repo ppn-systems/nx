@@ -107,6 +107,18 @@ public sealed class MemberNameErasureTests
     }
 
     [Fact]
+    public async Task ResolvedNames_ShowAnErasedMemberByThePlaceholder()
+    {
+        Fixture f = new(remembered: 1);
+        _ = f.Socket.Members.GetMemberProfileAsync(default, default).ReturnsForAnyArgs((OpStatus.NotFound, null));
+        await f.RefreshAsync().ConfigureAwait(true);
+
+        IReadOnlyDictionary<Guid, string> names = await f.Service.ResolveMemberNamesAsync(f.Ids).ConfigureAwait(true);
+
+        Assert.Equal(s_erased, names[f.Ids[0]]);
+    }
+
+    [Fact]
     public async Task ATimeOut_ProvesNothing()
     {
         Fixture f = new(remembered: 1);
