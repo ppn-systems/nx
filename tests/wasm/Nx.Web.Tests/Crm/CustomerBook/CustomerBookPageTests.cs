@@ -394,6 +394,23 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
     }
 
     [Fact]
+    public async Task APageTurn_ReadsOncePerPress()
+    {
+        DomRenderer page = await this.ShowBookAsync(Reader, arrange: () => _ = this.Book.ListAsync(default!, default, default)
+            .ReturnsForAnyArgs(call => Task.FromResult(Outcome(this.Entries, total: 120)))).ConfigureAwait(true);
+        await TypeAsync(page, "book-search", "Khách", "oninput").ConfigureAwait(true);
+        await this.PassAsync(page, TimeSpan.FromMilliseconds(300)).ConfigureAwait(true);
+
+        foreach (string number in new[] { "2", "3" })
+        {
+            this.Book.ClearReceivedCalls();
+            await page.ClickAsync((await page.FindAsync(n => n.HasClass("pager__page") && n.Text.Trim() == number).ConfigureAwait(true))!).ConfigureAwait(true);
+
+            _ = await this.Book.ReceivedWithAnyArgs(1).ListAsync(default!, default, default).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
     public async Task ALiveChange_ReadsThePageShown_AndStaysOnIt()
     {
         DomRenderer page = await this.ShowBookAsync(

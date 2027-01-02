@@ -1867,7 +1867,8 @@
   <data name="Crm_ArchiveUnknown" xml:space="preserve"><value>Customers on this step, if any, have to move to another step.</value></data>
   <data name="Crm_Optional" xml:space="preserve"><value>(optional)</value></data>
   <data name="Crm_ArchiveMayRefuse" xml:space="preserve"><value>If a customer you cannot see is on this step, you cannot archive it.</value></data>
-  <data name="Crm_ArchiveBlocked" xml:space="preserve"><value>You cannot archive this step: a customer you cannot see is on it.</value></data>
+  <data name="Crm_ArchiveBlocked" xml:space="preserve"><value>Customers you may not see are still on this step, so you cannot archive it yet. Ask someone who can see every customer to do it.</value></data>
+  <data name="Crm_ArchiveStandingSeen" xml:space="preserve"><value>Of the customers you can see, {0} on this step move to the step you choose.</value></data>
   <data name="Toast_DealMoved" xml:space="preserve"><value>Moved to the other pipeline</value></data>
   <data name="Toast_PipelineSaved" xml:space="preserve"><value>Pipeline saved</value></data>
   <data name="Toast_PipelineDefault" xml:space="preserve"><value>Default pipeline set</value></data>

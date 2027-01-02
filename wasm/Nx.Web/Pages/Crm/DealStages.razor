@@ -462,7 +462,7 @@
             {
                 null => L["Crm_ArchiveUnknown"].Value,
                 0 => L["Crm_ArchiveNone"].Value,
-                { } standing => string.Format(CultureInfo.CurrentCulture, L["Crm_ArchiveStanding"].Value, standing),
+                { } standing => string.Format(CultureInfo.CurrentCulture, L[_screen.CanManage ? "Crm_ArchiveStanding" : "Crm_ArchiveStandingSeen"].Value, standing),
             };
             return _screen.CanManage ? count : count + " " + L["Crm_ArchiveMayRefuse"].Value;
         }
