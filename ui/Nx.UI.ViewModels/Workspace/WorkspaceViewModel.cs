@@ -18,7 +18,6 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Connection;
@@ -67,6 +66,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly ConversationLabelManagerViewModel _omnichannelLabels;
     private readonly RoomMuteCoordinator _muteCoordinator;
     private readonly RoomDraftStore _draftStore = new();
+    private readonly OmnichannelActions _omnichannel;
     private bool _disposed;
     private readonly RoomCloser _closer;
     private readonly RoomOpener _opener;
@@ -145,10 +145,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 _refresher!.OnOmnichannelLabelsOrFiltersChanged();
             },
             isOrganizationScoped: true,
-            saveFailureText: this.OmnichannelTagErrorFor)
-        {
-            CanManage = (_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty).CanAssign,
-        };
+            saveFailureText: this.OmnichannelTagErrorFor);
         _avatars = new AvatarBytesHydrator(_session, _dispatcher);
         this.Contacts = new ContactsViewModel(
             _session,
@@ -186,8 +183,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _labels,
             _omnichannelLabels,
             _filePickerService,
-            this.OmnichannelActions,
+            () => _omnichannel!,
             onOpenMemberProfile);
+        _omnichannel = new OmnichannelActions(_session, _loc, this.Navigation, this.Room);
+        _omnichannelLabels.CanManage = _omnichannel.Permissions.CanAssign;
         this.CustomerInfo = new CustomerInfoViewModel(
             _session,
             _cache,
@@ -196,7 +195,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.Navigation,
             this.Room,
             clipboardTextWriter,
-            this.ActionBanner);
+            this.ActionBanner,
+            _omnichannel);
         this.CustomerInfo.ListInvalidated += this.RefreshConversationList;
         this.MessageTimeline = new MessageTimelineViewModel(
             _session,
@@ -207,7 +207,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.Navigation,
             this.Room,
             _preferences,
-            this.CustomerInfo,
+            _omnichannel,
             _labels,
             new AttachmentActions(_session, _cache.SideSets, this.Room, _filePickerService, videoPlayback, _loc, this.ActionBanner, _cache.HasEnded),
             clipboardTextWriter,
@@ -232,7 +232,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _avatars,
             this.Contacts,
             _dispatcher,
-            this.CustomerInfo,
+            _omnichannel,
             _labels,
             _omnichannelLabels,
             messageSearch);
@@ -248,7 +248,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _time,
             this.Room,
             _stageCatalog,
-            () => _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty,
+            () => _omnichannel.Permissions,
             customerWrites);
         CustomerRecordViewModel record = new(
             this.Navigation,
@@ -278,7 +278,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _time,
             this.Navigation,
             _stageCatalog,
-            () => _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty,
+            () => _omnichannel.Permissions,
             _cache.FindRoom,
             record,
             this.RequestAvatar,
@@ -290,7 +290,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _dispatcher,
             _loc,
             _time,
-            () => _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
+            () => _omnichannel.Permissions);
         this.CustomerDue.Reload();
         _dueTasks = _session.CustomerCareClient?.SubscribeTaskDue(task => _dispatcher.Post(() => this.OnTaskDue(task, onDueTaskCandidate)));
         this.ConversationList.ConversationPicked += roomId =>
@@ -316,7 +316,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.Room,
             _preferences,
             _draftStore,
-            this.CustomerInfo,
+            _omnichannel,
             _filePickerService,
             clipboardTextProvider,
             clipboardMediaProvider,
@@ -352,8 +352,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             ? this.ShowCustomerRecordAsync(duplicate.ContactId, duplicate.Name)
             : this.OpenCustomerConversationAsync(duplicate.RoomId);
         _couldReadCustomerConversations = this.CanReadCustomerConversations;
-        this.CustomerInfo.PermissionsChanged += () => _refresher!.OnOmnichannelPermissionsApplied();
-        this.CustomerInfo.PermissionsChanged += () =>
+        // The order in which a change of rights reaches the parts; the loader and the cards are added further down.
+        _omnichannel.RightsChanged += this.CustomerInfo.NotifyRights;
+        _omnichannel.RightsChanged += () => _refresher!.OnOmnichannelPermissionsApplied();
+        _omnichannel.RightsChanged += () =>
         {
             bool lostReading = _couldReadCustomerConversations && !this.CanReadCustomerConversations;
             _couldReadCustomerConversations = this.CanReadCustomerConversations;
@@ -410,10 +412,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.MessageTimeline,
             this.MessageComposer,
             this.CustomerInfo,
+            _omnichannel,
             this.ConversationList,
             this.Contacts,
             () => _connection!.IsOnline,
             this.StrangerMessages.LoadAsync);
+        _omnichannel.RightsChanged += this.CustomerInfo.NotifyCardRights;
         _contactConversations = new ContactConversations(
             _session,
             _cache,
@@ -434,7 +438,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 this.OnCustomerConversationGone(roomId);
                 this.ConversationList.Inbox.OnConversationGone(roomId);
             });
-        _catalogEvents = new CatalogSessionEvents(_session, _dispatcher, this.ConversationList, this.MessageComposer, this.CustomerInfo, _loader.ReloadFromPushAsync);
+        _catalogEvents = new CatalogSessionEvents(_session, _dispatcher, this.ConversationList, this.MessageComposer, this.CustomerInfo, _omnichannel, _loader.ReloadFromPushAsync);
         _customerAccessEvents = new CustomerAccessSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.ConversationList, this.CustomerInfo, _closer, _loader.LoadCustomerConversationsAsync, withheld =>
         {
             this.OnCustomerAccessChanged(withheld);
@@ -444,7 +448,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             }
         });
         _sections = new SectionSwitcher(_dispatcher, this.Navigation, this.Room, this.MessageComposer, this.ConversationList, this.Contacts, _opener, _cache, _closer);
-        _refresher = new WorkspaceRefresher(_cache, _loc, this.Room, this.MessageTimeline, this.MessageComposer, this.CustomerInfo, this.ConversationList, this.Contacts);
+        _refresher = new WorkspaceRefresher(_cache, _loc, this.Room, this.MessageTimeline, this.MessageComposer, this.CustomerInfo, _omnichannel, this.ConversationList, this.Contacts);
         _loc.LocaleChanged += this.OnServerKeyLocaleChanged;
         _connection = new WorkspaceConnection(
             _session,
@@ -527,7 +531,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     public FilterSheetViewModel FilterSheet => field ??= new(this);
 
     /// <summary>Agent receive status of the signed-in member and the supervisor team view.</summary>
-    public AgentAvailabilityViewModel AgentAvailability => field ??= new(_session, _dispatcher);
+    public AgentAvailabilityViewModel AgentAvailability => field ??= new(_session, _dispatcher, () => _omnichannel.Permissions);
 
     /// <summary>Create Group dialog: invite-only group with selected colleagues and optional avatar.</summary>
     public CreateGroupDialogViewModel CreateGroupDialog { get; }
@@ -657,6 +661,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Room.ReplyWindow.Dispose();
         _muteCoordinator.Dispose();
         this.CustomerInfo.Dispose();
+        _omnichannel.Dispose();
         _dueTasks?.Dispose();
         this.CustomerCare.Dispose();
         this.DisposeCustomerBook();
@@ -776,9 +781,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             CustomerCareText.Kind(task.Kind, _loc));
     }
 
-    private IOmnichannelActions OmnichannelActions() => this.CustomerInfo;
-
-    private string OmnichannelTagErrorFor(OpStatus status) => this.CustomerInfo.OmnichannelErrorFor(status, OmnichannelErrorKind.Tag);
+    private string OmnichannelTagErrorFor(OpStatus status) => _omnichannel.OmnichannelErrorFor(status, OmnichannelErrorKind.Tag);
 
     private byte[]? TryGetAvatar(Guid objectId)
         => _avatars.TryGet(objectId, out byte[]? bytes) ? bytes : null;
@@ -850,7 +853,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     }
 
     /// <summary>True while the member may read customer conversations: the phone has no tab for them without it.</summary>
-    public bool CanReadCustomerConversations => (_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty).CanRead;
+    public bool CanReadCustomerConversations => _omnichannel.Permissions.CanRead;
 
     /// <summary>Pending incoming friend requests + group invitations count for the left rail badge.</summary>
     [ObservableProperty]

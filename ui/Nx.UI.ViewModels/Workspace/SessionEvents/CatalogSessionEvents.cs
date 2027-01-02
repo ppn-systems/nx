@@ -10,6 +10,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 
 namespace Nx.UI.ViewModels.Workspace.SessionEvents;
@@ -22,6 +23,7 @@ internal sealed class CatalogSessionEvents : IDisposable
     private readonly ConversationListViewModel _list;
     private readonly MessageComposerViewModel _composer;
     private readonly CustomerInfoViewModel _customerInfo;
+    private readonly OmnichannelActions _omnichannel;
     private readonly Func<Task> _reloadFromPush;
     private bool _disposed;
 
@@ -31,6 +33,7 @@ internal sealed class CatalogSessionEvents : IDisposable
         ConversationListViewModel list,
         MessageComposerViewModel composer,
         CustomerInfoViewModel customerInfo,
+        OmnichannelActions omnichannel,
         Func<Task> reloadFromPush)
     {
         _session = session;
@@ -38,6 +41,7 @@ internal sealed class CatalogSessionEvents : IDisposable
         _list = list;
         _composer = composer;
         _customerInfo = customerInfo;
+        _omnichannel = omnichannel;
         _reloadFromPush = reloadFromPush;
 
         _session.LabelsChanged += this.OnSessionLabelsChanged;
@@ -100,7 +104,7 @@ internal sealed class CatalogSessionEvents : IDisposable
         {
             if (!_disposed)
             {
-                _customerInfo.ApplyOmnichannelPermissions(permissions);
+                _omnichannel.ApplyPermissions(permissions);
             }
         });
 
