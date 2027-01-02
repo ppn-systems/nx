@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,18 +11,16 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
-using Nx.Socket.Identity.Members;
 using Nx.Web.ViewModels;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Screens.Omnichannel;
 using Nx.Web.ViewModels.Screens.People;
 using Nx.Web.ViewModels.Screens.StaffRecords;
-using Nx.Web.ViewModels.Session;
 using Xunit;
 
 namespace Nx.Web.Tests.People;
 
-/// <summary>The choice of the member list that finds the accounts needing a look.</summary>
+/// <summary>Which accounts need a look. The list itself is filtered by the server with the same rules.</summary>
 public sealed class AccountCheckScreenTests
 {
     private static readonly DateTimeOffset s_now = new(2026, 12, 24, 12, 0, 0, TimeSpan.Zero);
@@ -34,27 +33,13 @@ public sealed class AccountCheckScreenTests
 
     private static FakeMembers Fake() => new() { Time = new FakeTimeProvider(s_now) };
 
-    private static string[] Names(MembersScreen screen) => [.. screen.Visible.Select(static m => m.DisplayName)];
-
     // The administrator of the fake has never signed in, so it is "not yet in" too.
     private static async Task<string[]> ShownAsync(FakeMembers fake, AccountCheck check)
     {
         MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
-        screen.Check = check;
-        return Names(screen);
-    }
-
-    [Fact]
-    public async Task All_IsTheDefault_AndLeavesNoneOut()
-    {
-        FakeMembers fake = Fake();
-        _ = fake.Account("Binh", MemberStatus.Disabled);
-        _ = fake.Account(string.Empty, MemberStatus.Disabled);
-
-        MembersScreen screen = await fake.ScreenAsync();
-
-        Assert.Equal(AccountCheck.All, screen.Check);
-        Assert.Equal(["Admin", "Binh", string.Empty], Names(screen));
+        HashSet<string> elevated = [.. screen.Roles.Where(static r => r.Priority >= 200).Select(static r => r.Slug)];
+        long now = s_now.ToUnixTimeMilliseconds();
+        return [.. screen.Visible.Where(m => AccountCheckRules.Matches(m, check, now, elevated)).Select(static m => m.DisplayName)];
     }
 
     [Fact]
@@ -73,7 +58,7 @@ public sealed class AccountCheckScreenTests
     [Theory]
     [InlineData(AccountCheck.Unseen30Days, 30)]
     [InlineData(AccountCheck.Unseen90Days, 90)]
-    public async Task Unseen_StartsPastTheLimit_AndListsTheLongestUnseenFirst(AccountCheck check, int days)
+    public async Task Unseen_StartsPastTheLimit(AccountCheck check, int days)
     {
         FakeMembers fake = Fake();
         _ = fake.Account("Within", lastSeen: Ago(days, -1));
@@ -84,7 +69,7 @@ public sealed class AccountCheckScreenTests
         _ = fake.Account("Locked", MemberStatus.Disabled, lastSeen: Ago(400));
         _ = fake.Account(string.Empty, MemberStatus.Disabled, lastSeen: Ago(400));
 
-        Assert.Equal(["Longest", "Past"], await ShownAsync(fake, check));
+        Assert.Equal(["Past", "Longest"], await ShownAsync(fake, check));
     }
 
     [Theory]
@@ -97,21 +82,6 @@ public sealed class AccountCheckScreenTests
         _ = fake.Account("Gone", lastSeen: Ago(400));
 
         Assert.Equal(["Gone"], await ShownAsync(fake, check));
-    }
-
-    [Fact]
-    public async Task Unseen_LeavingTheChoice_RestoresTheOrderOfTheList()
-    {
-        FakeMembers fake = Fake();
-        _ = fake.Account("Later", lastSeen: Ago(100));
-        _ = fake.Account("Earlier", lastSeen: Ago(200));
-        MembersScreen screen = await fake.ScreenAsync();
-
-        screen.Check = AccountCheck.Unseen30Days;
-        Assert.Equal(["Earlier", "Later"], Names(screen));
-        screen.Check = AccountCheck.All;
-
-        Assert.Equal(["Admin", "Later", "Earlier"], Names(screen));
     }
 
     [Fact]
@@ -148,80 +118,6 @@ public sealed class AccountCheckScreenTests
         _ = fake.Account(string.Empty, MemberStatus.Disabled, grants: [Grant("admin")]);
 
         Assert.Equal(["Admin", "Owner", "Locked"], await ShownAsync(fake, AccountCheck.Elevated));
-    }
-
-    [Fact]
-    public async Task Elevated_WithoutTheRightToReadRoles_IsNotOfferedAndLeavesNoneOut()
-    {
-        FakeMembers fake = Fake();
-        _ = fake.Denied.Add(AdminPermissions.RoleRead);
-        _ = fake.Account("Binh");
-        MembersScreen screen = await fake.ScreenAsync();
-
-        screen.Check = AccountCheck.Elevated;
-
-        Assert.False(screen.CanCheckElevated);
-        Assert.Equal(AccountCheck.All, screen.AppliedCheck);
-        Assert.Equal(["Admin", "Binh"], Names(screen));
-    }
-
-    [Fact]
-    public async Task Elevated_ChosenBeforeTheRolesArrive_IsAppliedWhenTheyDo()
-    {
-        FakeMembers fake = Fake();
-        _ = fake.Account("Binh");
-        MembersScreen screen = new(
-            () => fake.Client.Members, () => fake.Client.Roles, () => fake.Client.Compliance, static _ => true, static () => FakeMembers.Self)
-        {
-            Check = AccountCheck.Elevated,
-        };
-
-        await screen.LoadAsync();
-
-        Assert.Equal(["Admin"], Names(screen));
-    }
-
-    [Fact]
-    public async Task Check_CombinesWithTheTextAndTheStatus()
-    {
-        FakeMembers fake = Fake();
-        _ = fake.Account("An Nguyen", lastSeen: Ago(100));
-        _ = fake.Account("An Tran", MemberStatus.Invited, lastSeen: Ago(100));
-        _ = fake.Account("Binh", MemberStatus.Invited, lastSeen: Ago(100));
-        _ = fake.Account("An Le", MemberStatus.Invited, lastSeen: Ago(1));
-        MembersScreen screen = await fake.ScreenAsync();
-
-        screen.Check = AccountCheck.Unseen30Days;
-        screen.Query = "an";
-        screen.StatusFilter = MemberStatus.Invited;
-
-        Assert.Equal(["An Tran"], Names(screen));
-    }
-
-    [Fact]
-    public async Task Check_ThatNobodyMatches_SaysSo()
-    {
-        MembersScreen screen = await Fake().ScreenAsync();
-
-        screen.Check = AccountCheck.RoleEnding;
-
-        Assert.Empty(screen.Visible);
-        Assert.Equal("Members_NoMatch", screen.EmptyKey);
-    }
-
-    [Fact]
-    public async Task Check_OnTheBasicList_IsIgnored()
-    {
-        FakeMembers fake = Fake();
-        _ = fake.Denied.Add(AdminPermissions.MemberRead);
-        FakeMemberDirectory.Serve(fake.Client.Members, [new OrganizationMemberSnapshot(Guid.CreateVersion7(), "An", "an@acme.vn")]);
-        MembersScreen screen = await fake.ScreenAsync();
-
-        screen.Check = AccountCheck.NotYetIn;
-
-        Assert.False(screen.IsAdminList);
-        Assert.Equal(AccountCheck.All, screen.AppliedCheck);
-        Assert.Equal(["An"], Names(screen));
     }
 
     [Fact]

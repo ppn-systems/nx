@@ -17,6 +17,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Fixtures.Threading;
@@ -238,7 +239,7 @@ public sealed class CacheFirstWorkspaceTests
     /// <summary>Session whose cached methods return seeded data and whose network room list is test-controlled.</summary>
     private IWorkspaceSession CreateSession(SeedData seed, Task<IReadOnlyList<ConversationRoomItem>> networkRooms)
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = session.Account.Returns(CreateAccount());
 
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>())

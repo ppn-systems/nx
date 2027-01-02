@@ -10,121 +10,54 @@
 @using Nx.Contracts.Identity.Members
 @using Nx.Web.ViewModels.Text
 @using Microsoft.AspNetCore.Components.Routing
+@using Nx.Socket.Identity.StaffRecords
 
 <NavigationLock ConfirmExternalNavigation="LeavingLosesWork" OnBeforeInternalNavigation="ConfirmLeaveAsync" />
 
 <div class="page-header">
     <h1>@L["Nav_Members"]</h1>
-    @if (_screen.CanProvision || ManagesStaff)
+    @if (_people.HasLoaded)
+    {
+        <span id="members-total" class="page-header__count" role="status">@TotalWords</span>
+    }
+    @if (_screen.CanProvision || ManagesStaff || _retention.Months is not null)
     {
         <div class="page-header__actions">
-            <button id="members-add" class="btn btn--primary btn--add" type="button" @onclick="OpenAdd">@L["Members_Add"]</button>
-            @if (_screen.CanProvision)
+            @if (_screen.CanProvision || ManagesStaff)
+            {
+                <button id="members-add" class="btn btn--primary btn--add" type="button" @onclick="OpenAdd">@L["Members_Add"]</button>
+            }
+            @if (_screen.CanProvision || _retention.Months is not null)
             {
                 <ActionMenu Id="members-menu" Label="@L["Members_ListActions"]">
-                    <button id="members-import" class="menu__item" type="button" @onclick="_screen.Import.Open">@L["Import_Open"]</button>
+                    @if (_screen.CanProvision)
+                    {
+                        <button id="members-import" class="menu__item" type="button" @onclick="_screen.Import.Open">@L["Import_Open"]</button>
+                    }
+                    @if (_retention.Months is not null)
+                    {
+                        <button id="members-retention" class="menu__item" type="button" @onclick="_retention.Open">@L["Members_Retention"]</button>
+                    }
                 </ActionMenu>
             }
         </div>
     }
 </div>
 
-@if (ReadsStaff)
-{
-    <PeopleList People="_people" Retention="_retention" Accounts="_screen" RowActions="RowActions" OnSelected="StateHasChanged" />
-}
-else
-{
-@if (_screen.HasStaffRecordRole)
+@if (!ReadsStaff && _screen.HasStaffRecordRole)
 {
     <div id="staff-available" class="notice notice--info" role="status">
         <span>@L["Staff_NowAvailable"]</span>
         <button type="button" class="btn btn--secondary btn--sm" @onclick="() => Nav.NavigateTo(Nav.Uri, forceLoad: true)">@L["Staff_ReloadPage"]</button>
     </div>
 }
-
-@* Only the admin list has filters; without it there is the search alone, and no button for a panel that is not there. *@
-<ListToolbar ButtonId="members-filter-toggle" PanelId="members-filter-panel" ActiveCount="Chips.Count" Chips="Chips" OnClear="ClearFilters"
-             Search="SearchBox" Panel="@(_screen.IsAdminList ? AccountFilters : null)" />
-
-<div class="table-wrap">
-    <table class="@("grid people-grid" + (_screen.Bulk.CanSelect ? " people-grid--selects" : string.Empty) + (_screen.IsAdminList ? " people-grid--admin" : string.Empty))" id="members-table">
-        <thead>
-            <tr>
-                @if (_screen.Bulk.CanSelect)
-                {
-                    <th class="cell-select">
-                        @if (_screen.Bulk.SelectableCount > 0)
-                        {
-                            string all = string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Bulk_SelectAll"].Value, _screen.Bulk.SelectableCount);
-                            <label class="check" title="@all">
-                                <input id="members-select-all" type="checkbox" checked="@_screen.Bulk.AllVisibleSelected" @onchange="e => _screen.Bulk.SetAllVisible(e.Value is true)" />
-                                <span class="select-all__text">@all</span>
-                            </label>
-                        }
-                        else
-                        {
-                            <span class="visually-hidden">@L["Bulk_Column"]</span>
-                        }
-                    </th>
-                }
-                <th class="cell-portrait"></th>
-                <th class="cell-name">@L["Members_Name"]</th>
-                <th class="cell-mail th-sub">@L["Members_Email"]</th>
-                @if (_screen.IsAdminList)
-                {
-                    <th class="member-status">@L["Members_SignIn"]</th>
-                    <th class="member-roles">@L["Members_RolesColumn"]</th>
-                    <th class="member-devices">@L["Members_Devices"]</th>
-                }
-                <th class="actions"><span class="visually-hidden">@L["Common_Actions"]</span></th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (MemberRow member in _screen.Drawn)
-            {
-                <tr @key="member.MemberId">
-                    @if (_screen.Bulk.CanSelect)
-                    {
-                        string? blocked = _screen.Bulk.BlockReason(member);
-                        <td class="cell-select">
-                            <MemberSelectBox Label="@SelectLabel(member)" Reason="@(blocked is null ? null : L[blocked].Value)"
-                                             Selected="_screen.Bulk.IsSelected(member.MemberId)" OnChange="value => _screen.Bulk.Set(member, value)" />
-                        </td>
-                    }
-                    <td class="cell-portrait"><PersonPortrait Member="@(member.IsErased ? Guid.Empty : member.MemberId)" Name="@(member.IsErased ? string.Empty : member.DisplayName)" /></td>
-                    <td class="member-name cell-name"><a href="@("members/" + member.MemberId)">@(member.IsErased ? L["ErasedMemberName"].Value : member.DisplayName)</a></td>
-                    <td class="cell-mail">@member.Email</td>
-                    @if (_screen.IsAdminList)
-                    {
-                        <td class="member-status"><PersonSignIn Member="member" /></td>
-                        <td class="member-roles"><MemberRoleNames Slugs="member.RoleSlugs" Roles="_screen.Roles" /></td>
-                        <td class="member-devices">@member.ActiveSessionCount</td>
-                    }
-                    <td class="actions">@RowActions(member)</td>
-                </tr>
-            }
-        </tbody>
-    </table>
-    <ListState IsLoading="_screen.IsLoading && _screen.Visible.Count == 0" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
-               IsEmpty="!_screen.IsLoading && _screen.Visible.Count == 0" EmptyText="@L[_screen.EmptyKey]"
-               IsFiltered="@(_screen.EmptyKey == "Members_NoMatch")" OnClear="ClearSearchAndFilters" />
-</div>
-<PortraitWatch For="members-table" />
-
-@if (_screen.HasUndrawnRows)
+@if (_screen.ListErrorKey is not null && _people.Rows.Count > 0)
 {
-    <Pager ButtonId="members-more" MoreText="@L["Members_ShowMore"]" OnMore="_screen.DrawMore" />
+    <p class="error" role="alert">@L[_screen.ListErrorKey]</p>
 }
 
-@* Nobody matching is said by the empty table above, in its own words. *@
-@* The server's next page waits until the rows already here are all drawn. *@
-@if (!_screen.IsAdminList && _screen.Search.IsOpen && !_screen.Search.HasNoMatches && (!_screen.HasUndrawnRows || _screen.Search.IsLoading))
-{
-    <MemberSearchStatus Search="_screen.Search" HideFailure="true" />
-}
-
-}
+<PeopleList People="_people" Accounts="_screen" RowActions="RowActions" OnSelected="StateHasChanged" />
+<StaffRetentionLine Retention="_retention" Can="Session.Can" />
 
 <MemberBulkBar Bulk="_screen.Bulk" NoSignIn="NoSignInShown" OnAction="_screen.Bulk.Open" OnClear="_screen.Bulk.Clear" />
 <MemberBulkDialog Bulk="_screen.Bulk" OnConfirm="ConfirmBulkAsync" OnClose="_screen.Bulk.Close" />
@@ -136,76 +69,34 @@ else
 
 @code {
     private MembersScreen _screen = default!;
-    private PeopleListScreen _people = default!;
+    private PeoplePagesScreen _people = default!;
     private StaffRetention _retention = default!;
     private PersonAddForm _add = default!;
     private bool _reads;
     private bool _administers;
+    private IReadOnlyList<PersonRow>? _shown;
     private bool _running;
 
     [Inject] private TimeProvider Clock { get; set; } = default!;
-
-    private EventCallback<ChangeEventArgs> _onFilter;
-
-    private RenderFragment SearchBox => @<div class="field field--search">
-        <label class="field__label visually-hidden" for="members-filter">@L["Members_Filter"]</label>
-        <div class="search">
-            <input id="members-filter" type="search" placeholder="@L["Members_Filter"]" value="@_screen.Query" @oninput="_onFilter" />
-        </div>
-    </div>;
-
-    private RenderFragment AccountFilters => @<text>
-            <div class="field">
-                <label class="field__label" for="members-status-filter">@L["Members_Status"]</label>
-                <select id="members-status-filter" value="@(_screen.StatusFilter?.ToString() ?? string.Empty)" @onchange="OnStatusFilter">
-                    <option value="">@L["Members_StatusAll"]</option>
-                    <option value="Active">@L["Members_Status_Active"]</option>
-                    <option value="Invited">@L["Members_Status_Invited"]</option>
-                    <option value="Disabled">@L["Members_Status_Disabled"]</option>
-                </select>
-            </div>
-            <div class="field">
-                <label class="field__label" for="members-check">@L["Members_Check"]</label>
-                <select id="members-check" value="@AccountCheckRules.Value(_screen.AppliedCheck)" @onchange="OnCheck">
-                    <option value="">@L["Members_CheckAll"]</option>
-                    <option value="@AccountCheckRules.Value(AccountCheck.NotYetIn)">@L["Overview_NotYetIn"]</option>
-                    <option value="@AccountCheckRules.Value(AccountCheck.Unseen30Days)">@L["Members_Check_Unseen30"]</option>
-                    <option value="@AccountCheckRules.Value(AccountCheck.Unseen90Days)">@L["Members_Check_Unseen90"]</option>
-                    <option value="@AccountCheckRules.Value(AccountCheck.RoleEnding)">@L["Members_Check_RoleEnding"]</option>
-                    @if (_screen.CanCheckElevated)
-                    {
-                        <option value="@AccountCheckRules.Value(AccountCheck.Elevated)">@L["Members_Check_Elevated"]</option>
-                    }
-                </select>
-            </div>
-    </text>;
 
     private bool ReadsStaff => AdminRights.CanReadStaffRecords(Session.Can);
 
     private bool ManagesStaff => AdminRights.CanManageStaffRecords(Session.Can);
 
-    // Who reads staff records needs the accounts only to act on them; everybody else is shown them.
-    private bool NeedsAccounts => !ReadsStaff || AdminRights.CanListAccounts(Session.Can) || _screen.CanProvision;
-
     protected override async Task ReloadAsync()
     {
         Portraits.Refresh();
-        if (ReadsStaff)
-        {
-            await _people.LoadAsync();
-            await _retention.LoadAsync();
-        }
-
-        if (NeedsAccounts)
-        {
-            await _screen.LoadAsync();
-        }
+        await _screen.LoadAsync();
+        await _people.LoadAsync();
+        await _retention.LoadAsync();
     }
 
-    private Task ReloadPeopleAsync()
+    private async Task ReloadPeopleAsync()
     {
         Portraits.Refresh();
-        return ReadsStaff ? _people.LoadAsync() : Task.CompletedTask;
+        await _people.LoadAsync();
+        // A lock or a new account changes who the last active owner is.
+        await _screen.CountOwnersAsync();
     }
 
     // A reload would replace the rows under an open run or result.
@@ -217,61 +108,42 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        _onFilter = new EventCallback<ChangeEventArgs>(new WithoutRender(), (Func<ChangeEventArgs, Task>)OnFilter);
-        _people = new PeopleListScreen(() => Session.StaffRecords, Session.Can, Clock);
+        _people = new PeoplePagesScreen(() => Session.StaffRecords, Session.Can, Clock);
         _retention = new StaffRetention(() => Session.StaffRecords, Session.Can, () => Session.IsOrganizationAdmin, () => _ = Reminders.RefreshAsync());
         _add = new PersonAddForm(() => Session.StaffRecords, () => Session.Members, Session.Can, () => Session.IsOrganizationAdmin);
         _people.Changed += OnPeopleChanged;
+        _people.Narrowed += OnNarrowed;
         _retention.Changed += OnRunChanged;
         CreateScreen();
         _reads = ReadsStaff;
         _administers = AdminRights.CanListAccounts(Session.Can);
-        ShowOnlyPeopleRows();
-        Nav.LocationChanged += OnLocationChanged;
         Session.Changed += OnAccessChanged;
         Portraits.Refresh();
-        if (NeedsAccounts)
-        {
-            await _screen.LoadAsync();
-        }
+        await Task.WhenAll(_screen.LoadAsync(), _retention.LoadAsync());
     }
 
     private void CreateScreen()
     {
-        _screen = new MembersScreen(() => Session.Members, () => Session.Roles, () => Session.Compliance, Session.Can, () => Session.MemberId, () => Session.IsOffline, time: Time);
+        _screen = new MembersScreen(() => Session.Members, () => Session.Roles, () => Session.Compliance, Session.Can, () => Session.MemberId, () => Session.IsOffline, time: Time,
+            people: () => Session.StaffRecords);
         _screen.Changed += OnRunChanged;
         _screen.Bulk.Runner.Changed += OnRunChanged;
         _screen.Import.Runner.Changed += OnRunChanged;
-        if (!ReadsStaff)
-        {
-            _screen.Check = AccountCheckRules.FromAddress(Nav.ToBaseRelativePath(Nav.Uri));
-        }
     }
 
-    // What "select all" and a bulk action cover are the people shown, so the accounts follow the rows of the list.
-    private void ShowOnlyPeopleRows()
-    {
-        if (ReadsStaff)
-        {
-            HashSet<Guid> shown = [.. _people.Rows.Select(static r => r.AccountMemberId)];
-            _screen.RowFilter = member => shown.Contains(member.MemberId);
-            _screen.Check = AccountCheck.All;
-            _screen.StatusFilter = null;
-            _screen.Query = string.Empty;
-        }
-        else
-        {
-            _screen.RowFilter = null;
-        }
-
-        _screen.Refilter();
-    }
-
+    // The accounts follow the page of the list; what another question showed is not chosen any more.
     private void OnPeopleChanged() => _ = InvokeAsync(() =>
     {
-        ShowOnlyPeopleRows();
+        if (!ReferenceEquals(_shown, _people.Rows))
+        {
+            _shown = _people.Rows;
+            _screen.Show(_people.Rows);
+        }
+
         StateHasChanged();
     });
+
+    private void OnNarrowed() => _screen.Bulk.Clear();
 
     protected override string BusyKey => "members";
 
@@ -316,21 +188,14 @@ else
 
         if (lost)
         {
-            _people.Clear();
             _retention.Clear();
         }
 
-        ShowOnlyPeopleRows();
+        // What a right showed goes with it: the rows are read again with the rights there are.
+        _people.Clear();
+        _screen.Show([]);
         StateHasChanged();
-        if (lost && !_screen.HasLoaded && !_screen.IsLoading)
-        {
-            await _screen.LoadAsync();
-        }
-        else if (!lost)
-        {
-            await ReloadAsync();
-        }
-
+        await ReloadAsync();
         StateHasChanged();
     });
 
@@ -349,84 +214,18 @@ else
         }
     }
 
-    private string SelectLabel(MemberRow member)
-        => string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Bulk_Select"].Value, member.IsErased ? L["ErasedMemberName"].Value : member.DisplayName);
-
-    private void OnStatusFilter(ChangeEventArgs e)
-        => _screen.StatusFilter = e.Value?.ToString() switch
-        {
-            "Active" => MemberStatus.Active,
-            "Invited" => MemberStatus.Invited,
-            "Disabled" => MemberStatus.Disabled,
-            _ => null,
-        };
-
     // Who does not sign in has no account to choose.
     private int NoSignInShown => ReadsStaff && AdminRights.CanListAccounts(Session.Can) ? _people.Rows.Count(static r => r.AccountMemberId == Guid.Empty) : 0;
 
-    // One chip for each filter in use.
-    private IReadOnlyList<ListToolbar.Chip> Chips
+    private string TotalWords
     {
         get
         {
-            List<ListToolbar.Chip> chips = [];
-            if (!_screen.IsAdminList)
-            {
-                return chips;
-            }
-
-            if (_screen.StatusFilter is { } status)
-            {
-                chips.Add(new(L["Members_Status"] + ": " + L["Members_Status_" + status], () => _screen.StatusFilter = null));
-            }
-
-            if (_screen.AppliedCheck != AccountCheck.All)
-            {
-                chips.Add(new(L["Members_Check"] + ": " + L[CheckKey(_screen.AppliedCheck)], () => Nav.NavigateTo(AccountCheckRules.Address(AccountCheck.All))));
-            }
-
-            return chips;
-        }
-    }
-
-    private static string CheckKey(AccountCheck check) => check switch
-    {
-        AccountCheck.NotYetIn => "Overview_NotYetIn",
-        AccountCheck.Unseen30Days => "Members_Check_Unseen30",
-        AccountCheck.Unseen90Days => "Members_Check_Unseen90",
-        AccountCheck.RoleEnding => "Members_Check_RoleEnding",
-        AccountCheck.Elevated => "Members_Check_Elevated",
-        _ => "Members_CheckAll",
-    };
-
-    private void ClearSearchAndFilters()
-    {
-        _screen.Query = string.Empty;
-        ClearFilters();
-    }
-
-    private void ClearFilters()
-    {
-        _screen.StatusFilter = null;
-        if (_screen.AppliedCheck != AccountCheck.All)
-        {
-            Nav.NavigateTo(AccountCheckRules.Address(AccountCheck.All));
-        }
-    }
-
-    // The address holds the choice: picking one navigates, and the location change applies it.
-    private void OnCheck(ChangeEventArgs e) => Nav.NavigateTo(AccountCheckRules.Address(AccountCheckRules.Parse(e.Value?.ToString())));
-
-    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
-    {
-        string relative = Nav.ToBaseRelativePath(e.Location);
-        if (AccountCheckRules.IsListAddress(relative) && !ReadsStaff)
-        {
-            _ = InvokeAsync(() =>
-            {
-                _screen.Check = AccountCheckRules.FromAddress(relative);
-                StateHasChanged();
-            });
+            bool filtered = _people.IsFiltered;
+            string key = _people.Total.IsMore
+                ? filtered ? "Members_TotalFilteredMore" : "Members_TotalMore"
+                : filtered ? "Members_TotalFiltered" : "Members_Total";
+            return string.Format(System.Globalization.CultureInfo.CurrentCulture, L[key].Value, _people.Total.Total);
         }
     }
 
@@ -436,8 +235,6 @@ else
     private string ActionsLabel(string name) => string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, name);
 
     private void OpenDevices(MemberRow member) => Nav.NavigateTo($"members/{member.MemberId}/sessions");
-
-    private Task OnFilter(ChangeEventArgs e) => _screen.SetFilterAsync(e.Value?.ToString() ?? string.Empty);
 
     // Who keeps staff records adds a person; everybody else who may, an account.
     private void OpenAdd()
@@ -474,9 +271,9 @@ else
     {
         if (disposing)
         {
-            Nav.LocationChanged -= OnLocationChanged;
             Session.Changed -= OnAccessChanged;
             _people.Changed -= OnPeopleChanged;
+            _people.Narrowed -= OnNarrowed;
             _retention.Changed -= OnRunChanged;
             _retention.Clear();
             _people.Clear();
@@ -490,12 +287,6 @@ else
         }
 
         base.Dispose(disposing);
-    }
-
-    // Blazor draws the page again after each event it handles; a key in the filter must not, the screen says when.
-    private sealed class WithoutRender : IHandleEvent
-    {
-        public Task HandleEventAsync(EventCallbackWorkItem item, object? arg) => item.InvokeAsync(arg);
     }
 
     private RenderFragment<MemberRow> RowActions => member => @<text>

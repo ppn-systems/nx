@@ -299,7 +299,6 @@
   <data name="Nav_Audit" xml:space="preserve"><value>Activity log</value></data>
   <data name="Nav_MySessions" xml:space="preserve"><value>My devices</value></data>
   <data name="Members_Status" xml:space="preserve"><value>Status</value></data>
-  <data name="Members_StatusAll" xml:space="preserve"><value>Any status</value></data>
   <data name="Members_Status_Active" xml:space="preserve"><value>Active</value></data>
   <data name="Members_Status_Invited" xml:space="preserve"><value>Invited</value></data>
   <data name="Members_Status_Disabled" xml:space="preserve"><value>Locked</value></data>
@@ -346,7 +345,7 @@
   <data name="MemberAdmin_Error_Mismatch" xml:space="preserve"><value>The two passwords do not match.</value></data>
   <data name="Bulk_Bar" xml:space="preserve"><value>Actions on the selected accounts</value></data>
   <data name="Bulk_Selected" xml:space="preserve"><value>{0} accounts selected.</value></data>
-  <data name="Bulk_Hidden" xml:space="preserve"><value>{0} of them are not shown by the filter.</value></data>
+  <data name="Bulk_Hidden" xml:space="preserve"><value>({0} on other pages)</value></data>
   <data name="Bulk_SelectAll" xml:space="preserve"><value>Select all {0} accounts shown</value></data>
   <data name="Bulk_Select" xml:space="preserve"><value>Select {0}</value></data>
   <data name="Bulk_Column" xml:space="preserve"><value>Selection</value></data>
@@ -1162,8 +1161,6 @@
   <data name="Toast_UnitSaved" xml:space="preserve"><value>Unit saved.</value></data>
   <data name="Toast_ChannelReconnecting" xml:space="preserve"><value>Reconnect requested.</value></data>
   <data name="Toast_ChannelDisconnected" xml:space="preserve"><value>Account disconnected.</value></data>
-  <data name="Members_Check" xml:space="preserve"><value>Needs a look</value></data>
-  <data name="Members_CheckAll" xml:space="preserve"><value>Every account</value></data>
   <data name="Members_Check_Unseen30" xml:space="preserve"><value>Not seen for over 30 days</value></data>
   <data name="Members_Check_Unseen90" xml:space="preserve"><value>Not seen for over 90 days</value></data>
   <data name="Members_Check_RoleEnding" xml:space="preserve"><value>A role ends within 7 days</value></data>
@@ -2339,10 +2336,31 @@
   <data name="Members_NotYetInShort" xml:space="preserve"><value>Not signed in yet</value></data>
   <data name="Members_Unseen" xml:space="preserve"><value>Not seen lately</value></data>
   <data name="Bulk_LeftOut" xml:space="preserve"><value>{0} people cannot be chosen: {1}.</value></data>
+  <data name="Bulk_Everybody" xml:space="preserve"><value>Select all {0} people who match</value></data>
+  <data name="Bulk_EverybodyDone" xml:space="preserve"><value>Selected: {0}.</value></data>
+  <data name="Bulk_EverybodyFailed" xml:space="preserve"><value>The whole list could not be read, so nobody is selected. Narrow the filters or try again.</value></data>
+  <data name="Bulk_More" xml:space="preserve"><value>Other actions on the selected accounts</value></data>
+  <data name="Bulk_TypeCount" xml:space="preserve"><value>Type the number {0} to confirm</value></data>
+  <data name="Bulk_Error_Count" xml:space="preserve"><value>The number does not match the accounts that will be locked.</value></data>
   <data name="Staff_SectionEmpty" xml:space="preserve"><value>Nothing entered yet.</value></data>
   <data name="Staff_NotLeft" xml:space="preserve"><value>No leaving recorded.</value></data>
   <data name="Member_AccountTitle" xml:space="preserve"><value>Account</value></data>
   <data name="Members_SignIn" xml:space="preserve"><value>Sign-in</value></data>
+  <data name="Members_Portrait" xml:space="preserve"><value>Picture</value></data>
+  <data name="Members_StartDate" xml:space="preserve"><value>Start date</value></data>
+  <data name="Members_Department" xml:space="preserve"><value>Department</value></data>
+  <data name="Members_AllDepartments" xml:space="preserve"><value>All departments</value></data>
+  <data name="Members_AllRoles" xml:space="preserve"><value>All roles</value></data>
+  <data name="Members_SortBy" xml:space="preserve"><value>Order by</value></data>
+  <data name="Members_SortReverse" xml:space="preserve"><value>Reverse order</value></data>
+  <data name="Members_Person" xml:space="preserve"><value>person</value></data>
+  <data name="Members_People" xml:space="preserve"><value>people</value></data>
+  <data name="Members_Total" xml:space="preserve"><value>People: {0}</value></data>
+  <data name="Members_TotalMore" xml:space="preserve"><value>People: more than {0}</value></data>
+  <data name="Members_TotalFiltered" xml:space="preserve"><value>Matching the filters: {0}</value></data>
+  <data name="Members_TotalFilteredMore" xml:space="preserve"><value>Matching the filters: more than {0}</value></data>
+  <data name="Members_Retention" xml:space="preserve"><value>How long records are kept…</value></data>
+  <data name="Members_AllowSignIn" xml:space="preserve"><value>Let them sign in to Nx</value></data>
   <data name="Fold_More" xml:space="preserve"><value>Show {0} more</value></data>
   <data name="Fold_OpenAll" xml:space="preserve"><value>Open all</value></data>
   <data name="Fold_CloseAll" xml:space="preserve"><value>Fold all</value></data>

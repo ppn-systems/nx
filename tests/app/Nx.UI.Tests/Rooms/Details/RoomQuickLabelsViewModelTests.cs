@@ -12,6 +12,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Conversations.Labels;
 using Nx.UI.ViewModels.Workspace.Rooms.Details;
@@ -40,7 +41,7 @@ public sealed class RoomQuickLabelsViewModelTests
         // The first MaxLabelsPerRoom labels start assigned; the last one is the 33rd assignment.
         HashSet<Guid> assigned = [.. labelIds.GetRange(0, ComposerLimits.MaxLabelsPerRoom)];
         ConversationRoomItem room = Room(WorkspaceSection.InternalChat);
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         IReadOnlyList<ConversationLabelItem> Snapshot()
         {
             List<ConversationLabelItem> items = new(total);
@@ -106,7 +107,7 @@ public sealed class RoomQuickLabelsViewModelTests
     {
         Guid tag = Guid.CreateVersion7();
         ConversationRoomItem room = Room(WorkspaceSection.Omnichannel);
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         ConversationLabelManagerViewModel tags = Manager(session);
         tags.ApplyLabels([new ConversationLabelItem { LabelId = tag, Name = "VIP", ColorIndex = 1, SortOrder = 0, RoomIds = [] }]);
         int refusals = 0;

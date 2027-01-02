@@ -59,14 +59,14 @@ public interface IOmnichannelWorkspaceSession
     /// <summary>Gets the agent availability calls.</summary>
     IAgentAvailabilityClient AgentAvailabilityClient { get; }
 
-    /// <summary>Gets the deal and task calls. Null means unsupported and the UI hides sales care.</summary>
-    ICustomerCareClient? CustomerCareClient { get; }
+    /// <summary>Gets the deal and task calls.</summary>
+    ICustomerCareClient CustomerCareClient { get; }
 
-    /// <summary>The book of all customers, or <see langword="null"/> where there is none.</summary>
-    ICustomerBook? CustomerBook { get; }
+    /// <summary>The book of all customers.</summary>
+    ICustomerBook CustomerBook { get; }
 
-    /// <summary>Gets the filtered inbox calls. Null means unsupported and the inbox filters only what the device holds.</summary>
-    IInboxClient? InboxClient { get; }
+    /// <summary>Gets the filtered inbox calls.</summary>
+    IInboxClient InboxClient { get; }
 
     /// <summary>Gets the manual channel friend request calls.</summary>
     IChannelFriendRequestClient FriendRequestClient { get; }

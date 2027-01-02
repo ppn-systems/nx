@@ -16,7 +16,11 @@
                 </div>
                 <div class="field">
                     <label class="field__label" for="pv-password">@L["Provision_Password"]</label>
-                    <input id="pv-password" type="password" maxlength="@MemberProvisionDraft.MaxPasswordLength" autocomplete="new-password" @bind="Dialog.Draft.InitialPassword" @bind:event="oninput" />
+                    <FieldError For="pv-password" Error="@(Dialog.ErrorKey == ScreenErrors.PasswordTooShort ? string.Format(System.Globalization.CultureInfo.CurrentCulture, L[Dialog.ErrorKey].Value, Dialog.MinPasswordLength) : null)">
+                        <ChildContent Context="field">
+                            <input id="pv-password" type="password" maxlength="@MemberProvisionDraft.MaxPasswordLength" @attributes="field" autocomplete="new-password" @bind="Dialog.Draft.InitialPassword" @bind:event="oninput" />
+                        </ChildContent>
+                    </FieldError>
                 </div>
                 <label class="check"><input type="checkbox" @bind="Dialog.Draft.MustChangePassword" /><span>@L["Provision_MustChange"]</span></label>
                 @if (Roles.Count > 0)
@@ -32,7 +36,7 @@
                         }
                     </fieldset>
                 }
-                @if (Dialog.ErrorKey is not null)
+                @if (Dialog.ErrorKey is not null and not (ScreenErrors.PasswordTooShort))
                 {
                     <p class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L[Dialog.ErrorKey].Value, Dialog.MinPasswordLength)</p>
                 }

@@ -168,16 +168,24 @@ public sealed class AccountImport
             return;
         }
 
-        if (_screen.ListErrorKey is not null)
+        (string? unread, IReadOnlyList<string> emails) = _screen.ListErrorKey is { } failed
+            ? (failed, [])
+            : await _screen.ReadEmailsAsync(ct).ConfigureAwait(false);
+        if (choice != _choice)
         {
-            this.Reject(_screen.ListErrorKey);
+            return;
+        }
+
+        if (unread is not null)
+        {
+            this.Reject(unread);
             return;
         }
 
         RoleAuthority authority = _screen.Authority();
         string? error = AccountFileReader.Read(
             text,
-            _screen.Members.Select(static m => m.Email),
+            emails,
             _screen.Roles,
             slug => authority.CanGive([slug]),
             out IReadOnlyList<AccountImportLine> lines,

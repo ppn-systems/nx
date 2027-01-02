@@ -722,6 +722,7 @@ async function otherShots(browser, base, dir, watch) {
                 await page.goto(`${base}/members`);
                 await page.click('#members-add');
                 await page.fill('#pa-name', 'Giám sát Lan');
+                await page.check('#pa-sign-in');
                 await page.fill('#pa-email', email);
                 await page.fill('#pa-password', password);
                 await page.locator('.dialog label:has-text("Bắt buộc đổi mật khẩu") input').uncheck();
@@ -1374,7 +1375,6 @@ function measureLines() {
 const LAYOUT_PAGES = {
     'person-sign-in': { tall: 'the head of a person holds the facts asked most and the tabs, and the facts of the account stand before its devices' },
     'person-contracts': { tall: 'the head of a person holds the facts asked most and the tabs above the first contract' },
-    members: { tall: 'the bar and how long records are kept' },
     overview: { tall: 'stays: two columns of cards for acting, not a list; the five lines that need the reader stand first' },
     availability: { tall: 'the figures that filter and the bar stand before the first row' },
     storage: { tall: 'the use is figures and the limit a field before the first row' },
@@ -1872,6 +1872,7 @@ async function staffRecords(browser, base, watch, pg) {
     await openAccounts(page);
     await page.click('#members-add');
     await page.fill('#pa-name', memberName);
+    await page.check('#pa-sign-in');
     await page.fill('#pa-email', 'le.van.thu@acme.test');
     await page.fill('#pa-password', 'Smoke-Member-Pass-2!');
     await staffShots(page, 'add-with-sign-in');
@@ -1879,11 +1880,11 @@ async function staffRecords(browser, base, watch, pg) {
     await page.waitForSelector('#staff-tabs', { timeout: 30000 });
     check('a typed password makes an account', accounts('le.van.thu@acme.test') === 1);
 
-    // An empty password makes a person who does not sign in.
+    // With sign-in left off nobody is asked for an email or a password, and the person does not sign in.
     await openAccounts(page);
     await page.click('#members-add');
     await page.fill('#pa-name', 'Trần Thị Thử');
-    await page.fill('#pa-email', 'tran.thi.thu@acme.test');
+    check('without sign-in the add form asks neither an email nor a password', (await page.locator('#pa-email, #pa-password').count()) === 0);
     await staffShots(page, 'add-without-sign-in');
     await page.click('#pa-submit');
     await page.waitForSelector('#staff-tabs', { timeout: 30000 });
@@ -1913,6 +1914,7 @@ async function staffRecords(browser, base, watch, pg) {
     // The sign-in is given to that same person, who signs in with it.
     await page.click('#staff-tab-sign-in');
     await page.click('#staff-give-sign-in');
+    await page.fill('#si-email', 'tran.thi.thu@acme.test');
     await page.fill('#si-password', 'Smoke-Staff-Pass-3!');
     await page.click('#si-submit');
     await page.waitForSelector('#member-facts', { timeout: 30000 });
@@ -1967,6 +1969,7 @@ async function staffRecords(browser, base, watch, pg) {
     // An administrator who holds none of the staff nodes sees the page as it was.
     await page.click('#members-add');
     await page.fill('#pa-name', 'Quản trị Thử');
+    await page.check('#pa-sign-in');
     await page.fill('#pa-email', 'quan.tri.thu@acme.test');
     await page.fill('#pa-password', 'Smoke-Admin-Pass-1!');
     await page.locator('.dialog label:has-text("Bắt buộc đổi mật khẩu") input').uncheck();
@@ -2012,7 +2015,9 @@ async function checkListShape(page) {
             const crooked = await page.evaluate(() => {
                 const spread = values => values.length ? Math.round(Math.max(...values) - Math.min(...values)) : 0;
                 const middle = e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
-                const headings = [...document.querySelectorAll('#people-table thead th:not(.th-sub):not(.cell-select):not(.cell-portrait):not(.actions)')];
+                // The head of a column that a narrow window leaves out is not drawn and has no line.
+                const headings = [...document.querySelectorAll('#people-table thead th:not(.th-sub):not(.cell-select):not(.cell-portrait):not(.actions)')]
+                    .filter(th => th.getClientRects().length > 0);
                 const stacks = [...document.querySelectorAll('#people-table .person-marks .cluster')]
                     .map(c => spread([...c.querySelectorAll('.badge')].filter((b, _, all) => b.offsetTop !== all[0].offsetTop || b === all[0]).map(b => b.getBoundingClientRect().left)));
                 return { headings: spread(headings.map(middle)), stacked: Math.max(0, ...stacks) };
@@ -2246,7 +2251,8 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
 
     // Leaving, the term of keeping, and deleting.
     await openAccounts(page);
-    await page.click('#staff-retention-change');
+    await page.click('[popovertarget="members-menu"]');
+    await page.click('#members-retention');
     await page.fill('#rt-months', '1');
     await detailsPicture(page, 'retention-dialog', false);
     await page.click('#rt-save');
@@ -3032,7 +3038,13 @@ async function bulkShots(page, dir, name) {
     await sleep(300);
     await page.screenshot({ path: join(dir, `${name}-bulk-selection.png`), fullPage: true });
     check(`${name} selection: no horizontal page overflow`, (await overflow()) <= 0);
-    await page.click('#bulk-lock');
+    // A narrow bar shows its first act alone: locking is in its menu.
+    if (await page.locator('#bulk-lock').isVisible()) {
+        await page.click('#bulk-lock');
+    } else {
+        await page.click('#bulk-bar .bulk-bar__menu .menu__trigger');
+        await page.click('#bulk-bar .act-lock');
+    }
     await sleep(500);
     await page.screenshot({ path: join(dir, `${name}-bulk-confirm.png`) });
     await page.keyboard.press('Escape');
@@ -3235,18 +3247,21 @@ async function keyboardDialogs(page, pg) {
 
     // A form dialog: first field, Tab, Escape, Cancel.
     await pressOn(page, '#members-add');
-    await expectFocus(page, 'add member: focus starts on the first field', '#pa-name');
+    await expectFocus(page, 'add member: focus starts on the first field', '#pa-sign-in');
     await staysInside(page, 'add member');
+    await page.check('#pa-sign-in');
     await page.locator('#pa-password').focus();
     await page.keyboard.type('Typed-Secret-1!');
     await page.keyboard.press('Escape');
     await closed(page);
     await expectFocus(page, 'add member: Escape closes it and focus returns to the opener', '#members-add');
     await page.keyboard.press('Enter');
-    await expectFocus(page, 'add member: reopened on the first field', '#pa-name');
+    await expectFocus(page, 'add member: reopened on the first field', '#pa-sign-in');
+    await page.check('#pa-sign-in');
     check('add member: Escape cleared the typed password', (await page.inputValue('#pa-password')) === '');
 
     // An Escape that ends a composition is the input method's.
+    await page.locator('#pa-name').focus();
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Input.imeSetComposition', { text: 'ê', selectionStart: 1, selectionEnd: 1 });
     await page.keyboard.press('Escape');
@@ -5905,6 +5920,7 @@ async function main() {
             await page.waitForSelector('#members-add');
             await page.click('#members-add');
             await page.fill('#pa-name', memberName);
+            await page.check('#pa-sign-in');
             await page.fill('#pa-email', 'smoke.member@acme.test');
             await page.fill('#pa-password', 'Smoke-Member-Pass-1!');
             await page.click('#pa-submit');

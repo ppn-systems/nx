@@ -15,6 +15,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Fixtures.Threading;
@@ -210,7 +211,7 @@ public sealed class ProfileFreshReadTests
     // Holds one member's profile and refuses a picture that is neither the current one nor the one just uploaded.
     private sealed class Server
     {
-        public IWorkspaceSession Session { get; } = Substitute.For<IWorkspaceSession>();
+        public IWorkspaceSession Session { get; } = TestSessions.Substitute();
 
         public ServerAccountDescriptor Account { get; set; } = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions).Account;
 

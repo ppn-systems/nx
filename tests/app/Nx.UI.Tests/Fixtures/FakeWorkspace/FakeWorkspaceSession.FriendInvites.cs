@@ -6,11 +6,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.UI.Core.Omnichannel;
-using Nx.UI.Core.Omnichannel.Abstractions;
 
 namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
-public sealed partial class FakeWorkspaceSession : IChannelFriendInviteWorkspaceSession
+public sealed partial class FakeWorkspaceSession
 {
     /// <inheritdoc />
     public event Action<Guid, Guid, ChannelFriendInviteItem>? ChannelFriendInviteChanged

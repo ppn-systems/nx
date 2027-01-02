@@ -35,8 +35,7 @@ internal static class AttachmentFetch
             }
 
             // The port answers "no bytes" for a refusal and for a removed object alike.
-            // A session without the connection capability counts as connected.
-            return (null, session is ISessionConnectionWorkspaceSession { ConnectionState: not WorkspaceConnectionState.Connected }
+            return (null, session.ConnectionState != WorkspaceConnectionState.Connected
                 ? loc.AttachmentNoConnectionNotice
                 : loc.AttachmentUnavailableNotice);
         }

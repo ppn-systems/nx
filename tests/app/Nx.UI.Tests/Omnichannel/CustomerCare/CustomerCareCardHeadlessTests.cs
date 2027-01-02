@@ -552,7 +552,7 @@ public sealed class CustomerCareCardHeadlessTests
         this._care.Deals.Add(Deal());
         Assert.Empty(view.Steps());
 
-        ((ISessionConnectionWorkspaceSession)this._session!).ConnectionStateChanged +=
+        this._session!.ConnectionStateChanged +=
             Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
         await WaitAsync(() => view.Steps().Count > 0).ConfigureAwait(true);
 
@@ -1086,7 +1086,7 @@ public sealed class CustomerCareCardHeadlessTests
     });
 
     private void Reconnect()
-        => ((ISessionConnectionWorkspaceSession)this._session!).ConnectionStateChanged +=
+        => this._session!.ConnectionStateChanged +=
             Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
 
     private static async Task WaitAsync(Func<bool> done)
@@ -1567,7 +1567,7 @@ public sealed class CustomerCareCardHeadlessTests
     private IWorkspaceSession CreateSession(
         string[] permissions, ChannelKind channel, DateTimeOffset? replyDeadline, Guid roomStage, DateTimeOffset? roomDue)
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(permissions), withConnection: true);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(permissions));
         ConversationRoomItem Customer(Guid room, Guid contact, string title) => new()
         {
             RoomId = room,

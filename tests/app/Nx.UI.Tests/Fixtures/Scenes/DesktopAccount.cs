@@ -25,11 +25,11 @@ internal sealed class DesktopAccount
     public DesktopAccount(string scopeKey, Guid organizationId, bool holdsLocalData = false)
     {
         this.OrganizationId = organizationId;
-        this.Session = holdsLocalData
-            ? Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession, ILocalDataWorkspaceSession>()
-            : Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
-        if (this.Session is ILocalDataWorkspaceSession data)
+        this.Session = TestSessions.Substitute();
+        if (holdsLocalData)
         {
+            ILocalDataWorkspaceSession data = this.Session;
+
             // Closed until asked to open, as a session of the real gateway is.
             bool isOpen = false;
             _ = data.IsLocalDataOpen.Returns(_ => isOpen);
@@ -41,7 +41,7 @@ internal sealed class DesktopAccount
             });
         }
 
-        _ = ((ISessionConnectionWorkspaceSession)this.Session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
+        _ = this.Session.ConnectionState.Returns(WorkspaceConnectionState.Connected);
         _ = this.Session.Account.Returns(TestAccounts.Descriptor(Guid.CreateVersion7(), scopeKey: scopeKey) with { OrganizationId = organizationId });
         _ = this.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => this.Snapshot());
         _ = this.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => this.Snapshot());

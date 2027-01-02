@@ -92,7 +92,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
     private const int MaxSteps = 8;
     private const int MaxOwn = 5;
 
-    private readonly ICustomerCareClient? _client;
+    private readonly ICustomerCareClient _client;
     private readonly CustomerStageCatalog _stages;
     private readonly LocalizationService _loc;
     private readonly Func<OmnichannelPermissionSet> _permissions;
@@ -111,7 +111,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
     private bool _writing;
 
     internal CustomerPipelinesViewModel(
-        ICustomerCareClient? client,
+        ICustomerCareClient client,
         CustomerStageCatalog stages,
         LocalizationService localization,
         Func<OmnichannelPermissionSet> permissions,
@@ -395,7 +395,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
         }
 
         string name = this.NewName.Trim();
-        OpStatus? status = await this.WriteAsync(() => _client!.SavePipelineAsync(Guid.Empty, name))
+        OpStatus? status = await this.WriteAsync(() => _client.SavePipelineAsync(Guid.Empty, name))
             .ConfigureAwait(true);
         if (status == OpStatus.Ok)
         {
@@ -417,7 +417,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
         }
 
         this.SayNamed(
-            await this.WriteAsync(() => _client!.SavePipelineAsync(pipeline, name)).ConfigureAwait(true));
+            await this.WriteAsync(() => _client.SavePipelineAsync(pipeline, name)).ConfigureAwait(true));
     }
 
     [RelayCommand]
@@ -452,7 +452,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
         active.RemoveAt(from);
         active.Insert(to, line);
         Guid[] order = [.. active.Select(static l => l.Id)];
-        OpStatus? status = await this.WriteAsync(() => pipelines ? _client!.ReorderPipelinesAsync(order) : _client!.ReorderStagesAsync(order))
+        OpStatus? status = await this.WriteAsync(() => pipelines ? _client.ReorderPipelinesAsync(order) : _client.ReorderStagesAsync(order))
             .ConfigureAwait(true);
         this.Say(status, status is OpStatus.Invalid or OpStatus.Conflict ? "PipelineOrderChanged" : null);
     }
@@ -476,7 +476,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
         string name = this.NewStepName.Trim();
         Guid pipeline = this.Edited;
         uint color = LabelPalette.Stored[this.Steps.Count % LabelPalette.Stored.Count];
-        OpStatus? status = await this.WriteAsync(() => _client!.SaveStageAsync(pipeline, Guid.Empty, name, color))
+        OpStatus? status = await this.WriteAsync(() => _client.SaveStageAsync(pipeline, Guid.Empty, name, color))
             .ConfigureAwait(true);
         if (status == OpStatus.Ok)
         {
@@ -496,7 +496,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
 
         string name = line.Input.Trim();
         Guid pipeline = this.Edited;
-        this.SayNamed(await this.WriteAsync(() => _client!.SaveStageAsync(pipeline, line.Id, name, line.ColorArgb))
+        this.SayNamed(await this.WriteAsync(() => _client.SaveStageAsync(pipeline, line.Id, name, line.ColorArgb))
             .ConfigureAwait(true));
     }
 
@@ -509,7 +509,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
         }
 
         Guid pipeline = this.Edited;
-        this.SayNamed(await this.WriteAsync(() => _client!.SaveStageAsync(pipeline, line.Id, line.Name, choice.ColorArgb))
+        this.SayNamed(await this.WriteAsync(() => _client.SaveStageAsync(pipeline, line.Id, line.Name, choice.ColorArgb))
             .ConfigureAwait(true));
     }
 
@@ -533,7 +533,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
         }
 
         this.SayNamed(
-            await this.WriteAsync(() => _client!.ArchivePipelineAsync(line.Id, archived: false, Guid.Empty)).ConfigureAwait(true),
+            await this.WriteAsync(() => _client.ArchivePipelineAsync(line.Id, archived: false, Guid.Empty)).ConfigureAwait(true),
             invalid: "PipelineOrganizationLimit");
     }
 
@@ -555,7 +555,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
             return;
         }
 
-        this.SayNamed(await this.WriteAsync(() => _client!.ArchiveStageAsync(line.Id, archived: false, Guid.Empty)).ConfigureAwait(true));
+        this.SayNamed(await this.WriteAsync(() => _client.ArchiveStageAsync(line.Id, archived: false, Guid.Empty)).ConfigureAwait(true));
     }
 
     [RelayCommand]
@@ -594,8 +594,8 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
     private async Task TryArchiveAsync((Guid PipelineId, Guid StageId) subject, Guid target)
     {
         OpStatus? status = await this.WriteAsync(() => subject.StageId == Guid.Empty
-                ? _client!.ArchivePipelineAsync(subject.PipelineId, archived: true, target)
-                : _client!.ArchiveStageAsync(subject.StageId, archived: true, target))
+                ? _client.ArchivePipelineAsync(subject.PipelineId, archived: true, target)
+                : _client.ArchiveStageAsync(subject.StageId, archived: true, target))
             .ConfigureAwait(true);
         bool targeted = target != Guid.Empty;
         if (status is null)
@@ -674,7 +674,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
     // Null when nothing was sent, or the page was left meanwhile.
     private async Task<OpStatus?> WriteAsync(Func<Task<OpStatus>> write)
     {
-        if (_writing || !this.May || _client is null)
+        if (_writing || !this.May)
         {
             return null;
         }

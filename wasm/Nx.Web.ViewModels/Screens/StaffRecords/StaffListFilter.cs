@@ -18,12 +18,14 @@ namespace Nx.Web.ViewModels.Screens.StaffRecords;
 /// <param name="ExpiringDays">Contracts expired or expiring within 30 or 60 days; 0 is off.</param>
 /// <param name="SignIn">Whether and how the person signs in.</param>
 /// <param name="RetentionOver">Only people whose retention term is over; they have left.</param>
+/// <param name="RoleId">Only people who hold this role; empty is everybody.</param>
 public sealed record StaffListFilter(
     StaffEmploymentFilter Employment = StaffEmploymentFilter.Working,
     bool MissingOnly = false,
     int ExpiringDays = 0,
     PeopleSignInFilter SignIn = PeopleSignInFilter.All,
-    bool RetentionOver = false)
+    bool RetentionOver = false,
+    Guid RoleId = default)
 {
     // Beside the values of AccountCheck, which a shared link keeps using and are therefore never renamed.
     private static readonly (PeopleSignInFilter SignIn, string Value)[] s_signIn =
@@ -37,10 +39,16 @@ public sealed record StaffListFilter(
         (PeopleSignInFilter.Elevated, AccountCheckRules.Value(AccountCheck.Elevated)),
     ];
 
+    /// <summary>Returns the keyword of <paramref name="signIn"/> in the address; empty for everybody.</summary>
+    public static string Keyword(PeopleSignInFilter signIn) => s_signIn.FirstOrDefault(v => v.SignIn == signIn).Value ?? string.Empty;
+
+    /// <summary>Returns the choice named by <paramref name="keyword"/>; an unknown one means everybody.</summary>
+    public static PeopleSignInFilter SignInOf(string? keyword) => s_signIn.FirstOrDefault(v => v.Value == keyword).SignIn;
+
     /// <summary>Returns the query string that names the filters, with its <c>?</c>; empty for the defaults.</summary>
     public string ToQueryString()
     {
-        string check = s_signIn.FirstOrDefault(v => v.SignIn == this.SignIn).Value ?? string.Empty;
+        string check = Keyword(this.SignIn);
 
         // With a check, an address without "work" means everybody, so the default has to be named there.
         string work = this.Employment == StaffEmploymentFilter.Left ? "&work=left"
@@ -49,7 +57,8 @@ public sealed record StaffListFilter(
         string missing = this.MissingOnly ? "&missing=1" : string.Empty;
         string contract = this.ExpiringDays switch { 30 => "&contract=30", 60 => "&contract=60", _ => string.Empty };
         string retention = this.RetentionOver ? "&retention=over" : string.Empty;
-        string query = work + missing + contract + retention + (check.Length == 0 ? string.Empty : "&check=" + check);
+        string role = this.RoleId == Guid.Empty ? string.Empty : "&role=" + this.RoleId.ToString("N");
+        string query = work + missing + contract + retention + role + (check.Length == 0 ? string.Empty : "&check=" + check);
         return query.Length == 0 ? string.Empty : "?" + query[1..];
     }
 
@@ -78,7 +87,13 @@ public sealed record StaffListFilter(
             {
                 check = true;
                 string value = pair["check=".Length..];
-                filter = filter with { SignIn = s_signIn.FirstOrDefault(v => v.Value == value).SignIn };
+                filter = filter with { SignIn = SignInOf(value) };
+                continue;
+            }
+
+            if (pair.StartsWith("role=", StringComparison.Ordinal))
+            {
+                filter = filter with { RoleId = Guid.TryParseExact(pair["role=".Length..], "N", out Guid id) ? id : Guid.Empty };
                 continue;
             }
 

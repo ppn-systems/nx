@@ -510,7 +510,7 @@ public sealed partial class CustomerBookViewModelTests
     public Task CustomersGivenBack_AreReadAgain() => this.RunAsync(vm =>
     {
         this.Show(vm);
-        ICustomerAccessWorkspaceSession access = (ICustomerAccessWorkspaceSession)this._session;
+        ICustomerAccessWorkspaceSession access = this._session;
         access.CustomerAccessChanged += Raise.Event<Action<bool>>(true);
         Assert.True(vm.CustomerBook.IsRefused);
         Assert.False(vm.CustomerBook.IsLoading);
@@ -793,7 +793,7 @@ public sealed partial class CustomerBookViewModelTests
     public Task TheConnection_GoesAndComesBack() => this.RunAsync(vm =>
     {
         this.Show(vm);
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)this._session;
+        ISessionConnectionWorkspaceSession connection = this._session;
 
         connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Reconnecting);
 
@@ -853,7 +853,7 @@ public sealed partial class CustomerBookViewModelTests
         this.Show(vm);
         this._book.Customers.Clear();
 
-        ((ICustomerAccessWorkspaceSession)this._session).CustomerAccessChanged += Raise.Event<Action<bool>>(true);
+        this._session.CustomerAccessChanged += Raise.Event<Action<bool>>(true);
 
         Assert.Empty(vm.CustomerBook.Rows);
         return Task.CompletedTask;
@@ -1151,7 +1151,7 @@ public sealed partial class CustomerBookViewModelTests
         vm.SetCustomerBookLocked(false);
         Assert.Equal([s_minh], this._book.DetailsRead);
 
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)this._session;
+        ISessionConnectionWorkspaceSession connection = this._session;
         connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Reconnecting);
         connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
         Assert.Equal([s_minh, s_minh], this._book.DetailsRead);
@@ -1213,7 +1213,7 @@ public sealed partial class CustomerBookViewModelTests
         this._book.Customers.Add(Lan);
         this._book.Customers.Add(Minh);
         this._session = ChannelVmFixture.CreateSession(
-            OmnichannelPermissionSet.Create(permissions ?? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle]), withConnection: true, withAccess: true);
+            OmnichannelPermissionSet.Create(permissions ?? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle]));
         _ = this._session.CustomerBook.Returns(this._book);
         _ = this._session.CustomerCareClient.Returns(this._care);
         _ = this._session.LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(

@@ -212,7 +212,7 @@ public sealed class TimelineRowReuseTests
         [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The test disposes the view model the harness returns.")]
         public static async Task<Harness> CreateAsync(IReadOnlyList<ChatMessageItem> messages, IVideoPlaybackService? playback = null)
         {
-            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+            IWorkspaceSession session = TestSessions.Substitute();
             SessionStub.SignIn(session, s_me);
             ConversationRoomItem room = new()
             {

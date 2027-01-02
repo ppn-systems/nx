@@ -27,7 +27,6 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Omnichannel.Abstractions;
-using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.SignIn;
@@ -39,7 +38,7 @@ namespace Nx.Shell.Services.Session;
 /// <summary>
 /// Live <see cref="IWorkspaceSession"/> wrapping a key-pinned <see cref="ISocketSession"/> over Nalix WebSocket.
 /// </summary>
-public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushRegistrationWorkspaceSession, IWorkspaceSessionState, IRateLimitWorkspaceSession, IRoomHistoryWorkspaceSession, IRoomMembersWorkspaceSession, IChannelFriendInviteWorkspaceSession
+public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspaceSessionState
 {
     private readonly ISocketSession _socket;
     private readonly LocalizationService _loc;
@@ -287,8 +286,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     /// <inheritdoc />
     public event Action? RateLimited
     {
-        add => RateLimitRelay.Add(_socket, value);
-        remove => RateLimitRelay.Remove(_socket, value);
+        add => _socket.RateLimitRejected += value;
+        remove => _socket.RateLimitRejected -= value;
     }
 
     /// <summary>The background catch-up the last room list sync started.</summary>

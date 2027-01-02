@@ -9,7 +9,7 @@ using Nx.Socket.Storage.Abstractions;
 namespace Nx.Socket.Connection.Abstractions;
 
 /// <summary>The encrypted connection plus one client per feature, created once per session.</summary>
-public interface ISocketSession : ISocketConnection
+public interface ISocketSession : ISocketConnection, IRateLimitSignal
 {
     /// <summary>Room messages: send, sync, history, search, edit, recall, reactions, pins, typing and read receipts.</summary>
     IChatMessageSocketClient Messages { get; }

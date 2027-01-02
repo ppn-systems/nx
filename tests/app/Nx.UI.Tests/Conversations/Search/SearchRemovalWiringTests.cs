@@ -333,7 +333,7 @@ public sealed class SearchRemovalWiringTests
             => this.Server.Session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(message);
 
         public void Hide(RoomHistoryRemoval removal)
-            => ((IRoomHistoryWorkspaceSession)this.Server.Session).HistoryRemoved += Raise.Event<Action<RoomHistoryRemoval>>(removal);
+            => this.Server.Session.HistoryRemoved += Raise.Event<Action<RoomHistoryRemoval>>(removal);
 
         public ValueTask DisposeAsync() => this.Vm.DisposeAsync();
     }

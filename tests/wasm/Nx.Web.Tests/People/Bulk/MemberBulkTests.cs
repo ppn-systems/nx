@@ -44,16 +44,16 @@ public sealed class MemberBulkTests
     }
 
     [Fact]
-    public async Task SelectAll_TakesTheFilterOnly_AndCountsWhatItHides()
+    public async Task SelectAll_TakesThePageOnly_AndKeepsWhatAnotherPageDoesNotHave()
     {
         FakeMembers fake = new();
         _ = fake.Add("Lan", "lan@acme.vn");
         _ = fake.Add("Minh", "minh@acme.vn");
         MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
 
-        screen.Query = "lan";
+        screen.Show([.. fake.Rows().Where(static r => r.Name == "Lan")]);
         screen.Bulk.SetAllVisible(true);
-        screen.Query = "minh";
+        screen.Show([.. fake.Rows().Where(static r => r.Name == "Minh")]);
 
         Assert.Equal(["Lan"], screen.Bulk.Selected.Select(static m => m.DisplayName));
         Assert.Equal(1, screen.Bulk.HiddenCount);
@@ -78,7 +78,8 @@ public sealed class MemberBulkTests
     [Fact]
     public async Task Rights_NoAdminList_NothingIsSelectable()
     {
-        FakeMembers fake = new() { ListStatus = OpStatus.Forbidden };
+        FakeMembers fake = new();
+        _ = fake.Denied.Add(AdminPermissions.MemberRead);
         FakeMemberDirectory.Serve(fake.Client.Members, []);
 
         MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);

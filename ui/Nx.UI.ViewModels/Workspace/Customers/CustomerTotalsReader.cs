@@ -22,7 +22,7 @@ public sealed class CustomerTotalsReader : IDisposable
 {
     private static readonly TimeSpan s_totalsGap = TimeSpan.FromSeconds(2);
 
-    private readonly ICustomerCareClient? _client;
+    private readonly ICustomerCareClient _client;
     private readonly TimeProvider _time;
     private readonly Func<bool> _isOpen;
     private readonly Func<CustomerListRequest> _question;
@@ -50,7 +50,7 @@ public sealed class CustomerTotalsReader : IDisposable
     /// first time a row's task is due after the first instant and before the second, or else the second.
     /// </summary>
     public CustomerTotalsReader(
-        ICustomerCareClient? client,
+        ICustomerCareClient client,
         TimeProvider time,
         Action<Action> post,
         Func<bool> isOpen,
@@ -252,10 +252,10 @@ public sealed class CustomerTotalsReader : IDisposable
         int generation = ++_totalsGeneration;
         (DateTimeOffset endOfDay, _, _, bool mine, Guid scope) = _question();
         CustomerTotals none = new(OpStatus.Unavailable, 0, 0, 0, 0, []);
-        Task<CustomerTotals> everyRead = SessionCallGuard.RunAsync(() => _client!.LoadCustomerTotalsAsync(mine, endOfDay, Guid.Empty), none);
+        Task<CustomerTotals> everyRead = SessionCallGuard.RunAsync(() => _client.LoadCustomerTotalsAsync(mine, endOfDay, Guid.Empty), none);
         Task<CustomerTotals> scopeRead = scope == Guid.Empty
             ? everyRead
-            : SessionCallGuard.RunAsync(() => _client!.LoadCustomerTotalsAsync(mine, endOfDay, scope), none);
+            : SessionCallGuard.RunAsync(() => _client.LoadCustomerTotalsAsync(mine, endOfDay, scope), none);
         CustomerTotals every = await everyRead.ConfigureAwait(true);
         CustomerTotals totals = await scopeRead.ConfigureAwait(true);
         // The newest read got no totals: what was heard is not counted yet, so the next push asks again.
@@ -280,7 +280,7 @@ public sealed class CustomerTotalsReader : IDisposable
         int generation = ++_dueGeneration;
         CustomerListRequest request = _question() with { Filter = CustomerListFilter.Today };
         CustomerListPage page = await SessionCallGuard
-            .RunAsync(() => _client!.LoadCustomersAsync(request, null), new CustomerListPage(OpStatus.Unavailable, [], null))
+            .RunAsync(() => _client.LoadCustomersAsync(request, null), new CustomerListPage(OpStatus.Unavailable, [], null))
             .ConfigureAwait(true);
         if (generation == _dueGeneration && page.Status == OpStatus.Ok)
         {

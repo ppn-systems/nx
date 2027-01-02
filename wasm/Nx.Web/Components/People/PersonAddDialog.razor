@@ -11,42 +11,57 @@
         <form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="pa-title" @onsubmit="OnSubmit" @onsubmit:preventDefault autocomplete="off">
             <div class="dialog__header"><h2 id="pa-title">@L["Members_Add"]</h2></div>
             <div class="dialog__body">
-                <div class="field">
-                    <label class="field__label" for="pa-name">@L["Staff_Name"]</label>
-                    <input id="pa-name" type="text" maxlength="128" disabled="@Flow.IsBusy" value="@Flow.Name" @oninput="e => Flow.Name = Text(e)" />
-                </div>
-                <div class="field">
-                    <label class="field__label" for="pa-email">@L["Members_Email"]</label>
-                    <input id="pa-email" type="email" maxlength="@MemberProvisionDraft.MaxEmailLength" disabled="@Flow.IsBusy" value="@Flow.Email" @oninput="e => Flow.Email = Text(e)" />
-                </div>
                 @if (Flow.CanSignIn)
                 {
-                    <div class="field">
-                        <label class="field__label" for="pa-password">@L["Provision_Password"]</label>
-                        <input id="pa-password" type="password" maxlength="@MemberProvisionDraft.MaxPasswordLength" autocomplete="new-password" disabled="@Flow.IsBusy" value="@Flow.Password" @oninput="e => Flow.Password = Text(e)" />
-                        <p class="field__help">@L["Person_PasswordHelp"]</p>
-                    </div>
-                    @if (WithSignIn)
-                    {
-                        <label class="check"><input type="checkbox" checked="@Flow.MustChangePassword" @onchange="e => Flow.MustChangePassword = e.Value is true" /><span>@L["Provision_MustChange"]</span></label>
-                        @if (Roles.Count > 0)
-                        {
-                            <fieldset>
-                                <legend>@L["Provision_Roles"]</legend>
-                                @foreach (var role in Roles.Where(r => Offers(r)))
-                                {
-                                    <label class="check">
-                                        <input type="checkbox" checked="@Flow.RoleSlugs.Contains(role.Slug)" @onchange="e => CheckboxSelection.Toggle(Flow.RoleSlugs, role.Slug, e)" />
-                                        <span>@RoleText.Name(L, role)</span>
-                                    </label>
-                                }
-                            </fieldset>
-                        }
-                    }
+                    <label class="check check--switch">
+                        <input id="pa-sign-in" type="checkbox" role="switch" checked="@Flow.ChoseSignIn" disabled="@Flow.IsBusy" @onchange="e => Flow.SetSignIn(e.Value is true)" />
+                        <span>@L["Members_AllowSignIn"]</span>
+                    </label>
                 }
                 else
                 {
                     <p id="pa-admin-only" class="field__help">@L["Person_SignInLater"]</p>
+                }
+                <div class="field">
+                    <label class="field__label" for="pa-name">@L["Staff_Name"]</label>
+                    <FieldError For="pa-name" Error="@ErrorFor("pa-name")">
+                        <ChildContent Context="field">
+                            <input id="pa-name" @attributes="field" type="text" maxlength="128" disabled="@Flow.IsBusy" value="@Flow.Name" @oninput="e => Flow.Name = Text(e)" />
+                        </ChildContent>
+                    </FieldError>
+                </div>
+                @if (Flow.CanSignIn && Flow.ChoseSignIn)
+                {
+                    <div class="field">
+                        <label class="field__label" for="pa-email">@L["Members_Email"]</label>
+                        <FieldError For="pa-email" Error="@ErrorFor("pa-email")">
+                            <ChildContent Context="field">
+                                <input id="pa-email" @attributes="field" type="email" maxlength="@MemberProvisionDraft.MaxEmailLength" disabled="@Flow.IsBusy" value="@Flow.Email" @oninput="e => Flow.Email = Text(e)" />
+                            </ChildContent>
+                        </FieldError>
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="pa-password">@L["Provision_Password"]</label>
+                        <FieldError For="pa-password" Error="@ErrorFor("pa-password")">
+                            <ChildContent Context="field">
+                                <input id="pa-password" @attributes="field" type="password" maxlength="@MemberProvisionDraft.MaxPasswordLength" autocomplete="new-password" disabled="@Flow.IsBusy" value="@Flow.Password" @oninput="e => Flow.Password = Text(e)" />
+                            </ChildContent>
+                        </FieldError>
+                    </div>
+                    <label class="check"><input type="checkbox" checked="@Flow.MustChangePassword" @onchange="e => Flow.MustChangePassword = e.Value is true" /><span>@L["Provision_MustChange"]</span></label>
+                    @if (Roles.Count > 0)
+                    {
+                        <fieldset>
+                            <legend>@L["Provision_Roles"]</legend>
+                            @foreach (var role in Roles.Where(r => Offers(r)))
+                            {
+                                <label class="check">
+                                    <input type="checkbox" checked="@Flow.RoleSlugs.Contains(role.Slug)" @onchange="e => CheckboxSelection.Toggle(Flow.RoleSlugs, role.Slug, e)" />
+                                    <span>@RoleText.Name(L, role)</span>
+                                </label>
+                            }
+                        </fieldset>
+                    }
                 }
                 @if (Flow.MayCreate && Flow.Matches.Count > 0)
                 {
@@ -81,9 +96,9 @@
                     </div>
                     <PortraitWatch For="pa-matches" />
                 }
-                @if (Flow.ErrorKey is not null)
+                @if (Flow.ErrorKey is not null && (FieldOf(Flow.ErrorKey) is not { } at || (at != "pa-name" && !(Flow.CanSignIn && Flow.ChoseSignIn))))
                 {
-                    <p class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L[Flow.ErrorKey].Value, Flow.MinPasswordLength)</p>
+                    <p class="error" role="alert">@ErrorText</p>
                 }
                 @if (Flow.ChoseSignIn && Flow.Password.Length == 0)
                 {
@@ -92,7 +107,7 @@
             </div>
             <div class="dialog__footer">
                 <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="Flow.Close">@L["Common_Cancel"]</button>
-                <button id="pa-submit" class="@("btn btn--primary" + (Flow.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@(Flow.IsBusy || Flow.Name.Trim().Length == 0)" aria-busy="@(Flow.IsBusy ? "true" : "false")">@L[SubmitKey]</button>
+                <button id="pa-submit" class="@("btn btn--primary" + (Flow.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@(Flow.IsBusy || Flow.Name.Trim().Length == 0)" aria-busy="@(Flow.IsBusy ? "true" : "false")">@L["Members_Add"]</button>
             </div>
         </form>
     </div>
@@ -110,13 +125,21 @@
 
     [Parameter] public EventCallback OnSubmit { get; set; }
 
-    private bool WithSignIn => Flow.Password.Length > 0 || Flow.ChoseSignIn;
-
     private bool ListsEverybody => AdminRights.CanListAccounts(Session.Can);
 
-    private string SubmitKey => !Flow.CanSignIn ? "Person_Add"
-        : WithSignIn ? "Person_AddWithSignIn"
-        : "Person_AddWithoutSignIn";
+    private string ErrorText => string.Format(System.Globalization.CultureInfo.CurrentCulture, L[Flow.ErrorKey!].Value, Flow.MinPasswordLength);
+
+    // The words of a refusal stand under the field they are about, where there is one.
+    private static string? FieldOf(string key) => key switch
+    {
+        "Staff_Error_Name" or "Person_Error_NameLong" => "pa-name",
+        "Person_Error_EmailNeeded" or "Person_Error_Email" or "Person_Error_EmailTaken" => "pa-email",
+        "Person_Error_NoPassword" or "Person_Error_BlankPassword" or "Person_Error_PasswordAgain" or ScreenErrors.PasswordTooShort => "pa-password",
+        _ => null,
+    };
+
+    // A field that is not drawn cannot carry words; they then stand in the body.
+    private string? ErrorFor(string field) => Flow.ErrorKey is not null && FieldOf(Flow.ErrorKey) == field ? ErrorText : null;
 
     private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? string.Empty;
 

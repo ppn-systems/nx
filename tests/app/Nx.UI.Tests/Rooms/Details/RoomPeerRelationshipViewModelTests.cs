@@ -12,6 +12,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Rooms.Details;
 using Xunit;
 
@@ -26,7 +27,7 @@ public sealed class RoomPeerRelationshipViewModelTests
     private static readonly Guid s_peer = Guid.Parse("01930000-0000-7000-8000-00000000a101");
     private static readonly Guid s_request = Guid.Parse("01930000-0000-7000-8000-00000000a102");
 
-    private readonly IWorkspaceSession _session = Substitute.For<IWorkspaceSession>();
+    private readonly IWorkspaceSession _session = TestSessions.Substitute();
     private ContactRelationshipKind _relationship = ContactRelationshipKind.None;
     private ConversationKind _kind = ConversationKind.Direct;
     private int _refreshes;

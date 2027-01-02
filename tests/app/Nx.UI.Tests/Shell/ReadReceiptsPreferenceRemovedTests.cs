@@ -59,7 +59,7 @@ public sealed class ReadReceiptsPreferenceRemovedTests
     [Fact]
     public async Task SelectRoom_WithUnread_AlwaysSendsMarkRead()
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         SessionStub.SignIn(session, Guid.Parse("01930000-0000-7000-8000-00000000f100"));
         ConversationRoomItem room = new()
         {

@@ -20,6 +20,7 @@ using Microsoft.JSInterop;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.People;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Socket.Connection.Abstractions;
@@ -205,10 +206,16 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
         ];
         _ = session.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
 
-        // The list of people, for a caller who reads staff records: the same two accounts.
-        PeoplePage people = new(
-            default, [.. members.Select(static m => new PersonRow(Guid.Empty, m.MemberId, m.DisplayName, m.DisplayName, m.Email, "", "", "", "", 0, 0, default, m))], null);
-        _ = session.StaffRecords.ListPeopleAsync(default!, default).ReturnsForAnyArgs(Task.FromResult((OpStatus.Ok, (PeoplePage?)people)));
+        // The list of people: the same two accounts, filtered the way the server filters them.
+        _ = session.StaffRecords.ListPeopleAsync(default!, default).ReturnsForAnyArgs(call => Task.FromResult((OpStatus.Ok, (PeoplePage?)new PeoplePage(
+            default,
+            [
+                .. members
+                    .Where(m => call.ArgAt<PeopleQuery>(0).SignIn != PeopleSignInFilter.NotYetIn || m.MustChangePassword)
+                    .Where(m => call.ArgAt<PeopleQuery>(0).AccountIds.Count == 0 || call.ArgAt<PeopleQuery>(0).AccountIds.Contains(m.MemberId))
+                    .Select(static m => new PersonRow(Guid.Empty, m.MemberId, m.DisplayName, m.DisplayName, m.Email, "", "", "", "", 0, 0, default, m)),
+            ],
+            null))));
         _ = session.Roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, new[] { new OrganizationRoleDefinitionWire { Slug = "member", Priority = 100 } })));
         this._factory.Enqueue(session);

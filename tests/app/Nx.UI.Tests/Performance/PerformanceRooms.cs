@@ -27,7 +27,7 @@ internal sealed class PerformanceRooms
     [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The shell disposes the session it is given.")]
     public PerformanceRooms(string scopeKey = SessionStub.ScopeKey)
     {
-        this.Session = Substitute.For<IWorkspaceSession>();
+        this.Session = TestSessions.Substitute();
         SessionStub.SignIn(this.Session, scopeKey: scopeKey);
         _ = this.Session.LoadRoomsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([Room(First, s_now), Room(Second, s_now.AddMinutes(-1))]));

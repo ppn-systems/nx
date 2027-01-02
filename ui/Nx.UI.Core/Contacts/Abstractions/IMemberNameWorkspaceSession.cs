@@ -8,8 +8,7 @@ using Nx.UI.Core.Rooms;
 namespace Nx.UI.Core.Contacts.Abstractions;
 
 /// <summary>
-/// Optional capability: the sender of an internal message and the peer of a direct chat are ids, and the session looks
-/// their names up.
+/// The sender of an internal message and the peer of a direct chat are ids, and the session looks their names up.
 /// </summary>
 public interface IMemberNameWorkspaceSession
 {

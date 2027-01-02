@@ -18,7 +18,7 @@ namespace Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 /// </summary>
 internal sealed class CustomerStageCatalog : IDisposable
 {
-    private readonly ICustomerCareClient? _client;
+    private readonly ICustomerCareClient _client;
     private readonly IUIDispatcher _dispatcher;
     private readonly IDisposable? _subscription;
 
@@ -38,7 +38,7 @@ internal sealed class CustomerStageCatalog : IDisposable
     private bool _everAsked;
     private bool _disposed;
 
-    public CustomerStageCatalog(ICustomerCareClient? client, IUIDispatcher dispatcher)
+    public CustomerStageCatalog(ICustomerCareClient client, IUIDispatcher dispatcher)
     {
         _client = client;
         _dispatcher = dispatcher;
@@ -137,7 +137,7 @@ internal sealed class CustomerStageCatalog : IDisposable
     /// </summary>
     public Task ReadAsync()
     {
-        if (_disposed || _client is null)
+        if (_disposed)
         {
             return Task.CompletedTask;
         }
@@ -178,7 +178,7 @@ internal sealed class CustomerStageCatalog : IDisposable
         {
             _again = false;
             (OpStatus status, IReadOnlyList<CustomerPipeline> pipelines) = await SessionCallGuard
-                .RunAsync(() => _client!.LoadPipelinesAsync(), (OpStatus.Unavailable, []))
+                .RunAsync(() => _client.LoadPipelinesAsync(), (OpStatus.Unavailable, []))
                 .ConfigureAwait(true);
             if (_disposed)
             {

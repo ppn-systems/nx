@@ -5,11 +5,10 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Omnichannel.Abstractions;
 
 namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
-public sealed partial class FakeWorkspaceSession : ICustomerExportSource
+public sealed partial class FakeWorkspaceSession
 {
     /// <inheritdoc />
     public Task<OpStatus> RequestCustomerExportAsync(Guid contactId, CancellationToken ct = default)

@@ -20,6 +20,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Fixtures.Threading;
@@ -66,7 +67,7 @@ public sealed class SaveFailureTests
 
     private static IWorkspaceSession FailingSession(bool timesOut)
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = session.UpdateRoomManagementAsync(Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(_ => Answer(timesOut));
         _ = session.SetRoomSharingBlockedAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(_ => Answer(timesOut));
@@ -120,7 +121,7 @@ public sealed class SaveFailureTests
     [SingleThreadFact]
     public async Task PermissionSwitch_ChangedTwice_TheFirstFailureDoesNotUndoTheSecond()
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         TaskCompletionSource<OpStatus> first = new();
         TaskCompletionSource<OpStatus> second = new();
         TaskCompletionSource secondSent = new();
@@ -306,7 +307,7 @@ public sealed class SaveFailureTests
         TaskScheduler.UnobservedTaskException += OnUnobserved;
         try
         {
-            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+            IWorkspaceSession session = TestSessions.Substitute();
             _ = session.SetRoomSharingBlockedAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromException<OpStatus>(new InvalidOperationException(Marker)));
             RoomSharingBlockedViewModel vm = new(session, new LocalizationService(), NewContext(), static () => true, static () => false, static _ => { });
@@ -327,7 +328,7 @@ public sealed class SaveFailureTests
     [Fact]
     public async Task AFatalFailure_IsNotSwallowed()
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = session.SetRoomSharingBlockedAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<OpStatus>(new InsufficientMemoryException()));
         RoomSharingBlockedViewModel vm = new(session, new LocalizationService(), NewContext(), static () => true, static () => false, static _ => { });
@@ -339,7 +340,7 @@ public sealed class SaveFailureTests
 
     private sealed class GroupHarness
     {
-        public IWorkspaceSession Session { get; } = Substitute.For<IWorkspaceSession>();
+        public IWorkspaceSession Session { get; } = TestSessions.Substitute();
 
         public List<ConversationRoomItem> Opened { get; } = [];
 

@@ -22,7 +22,7 @@ namespace Nx.UI.ViewModels.Workspace.Customers;
 /// </summary>
 public sealed partial class CustomerCloseDealViewModel : ObservableObject
 {
-    private readonly ICustomerCareClient? _client;
+    private readonly ICustomerCareClient _client;
     private readonly LocalizationService _loc;
     private readonly Func<bool> _canChooseMember;
     private readonly CustomerWrites _writes;
@@ -232,7 +232,7 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
 
         int generation = _generation;
         CustomerDealWriteOutcome? answer = await _writes
-            .TryDealAsync(asked.ContactId, () => write(_client!), () =>
+            .TryDealAsync(asked.ContactId, () => write(_client), () =>
             {
                 _writing = true;
                 this.CancelCommand.NotifyCanExecuteChanged();
@@ -298,8 +298,8 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
             .TryTaskAsync(
                 held.ContactId,
                 () => held.ConversationId == Guid.Empty
-                    ? _client!.SetContactTaskAsync(held.ContactId, draft)
-                    : _client!.SetTaskAsync(held.ConversationId, draft))
+                    ? _client.SetContactTaskAsync(held.ContactId, draft)
+                    : _client.SetTaskAsync(held.ConversationId, draft))
             .ConfigureAwait(true);
         if (answer is null || generation != _generation)
         {

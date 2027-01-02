@@ -9,7 +9,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace.Abstractions;
 
@@ -47,8 +46,7 @@ public sealed partial class CustomerExportViewModel : ObservableObject, IDisposa
 
     /// <summary>Gets a value indicating whether the open conversation offers the export to this member.</summary>
     public bool CanOffer
-        => _session is ICustomerExportSource
-            && _session.Account.EffectivePermissions.Contains(Permission)
+        => _session.Account.EffectivePermissions.Contains(Permission)
             && this.CustomerOfActiveRoom() != Guid.Empty;
 
     /// <summary>Gets a value indicating whether this customer's request is on its way.</summary>
@@ -128,7 +126,7 @@ public sealed partial class CustomerExportViewModel : ObservableObject, IDisposa
     private async Task ConfirmAsync()
     {
         Guid contactId = _contactId;
-        if (!this.CanConfirm() || _session is not ICustomerExportSource source || !_sending.Add(contactId))
+        if (!this.CanConfirm() || !_sending.Add(contactId))
         {
             return;
         }
@@ -138,7 +136,7 @@ public sealed partial class CustomerExportViewModel : ObservableObject, IDisposa
         OpStatus status = OpStatus.Fault;
         try
         {
-            status = await source.RequestCustomerExportAsync(contactId).ConfigureAwait(true);
+            status = await _session.RequestCustomerExportAsync(contactId).ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

@@ -13,6 +13,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Fixtures.Threading;
@@ -167,7 +168,7 @@ public sealed class ProfileStoredChangeTests
     public async Task AnUploadPastTheStorageLimit_SaysTheOrganizationIsFull(bool cover)
     {
         LocalizationService loc = new();
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         ServerAccountDescriptor account = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions).Account;
         FakeFilePickerService picker = new();
         picker.NextImages.Add(new PickedMediaFile { FileName = "a.png", ContentType = "image/png", Data = [1] });
@@ -192,7 +193,7 @@ public sealed class ProfileStoredChangeTests
 
         public static async Task<Server> StartAsync()
         {
-            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+            IWorkspaceSession session = TestSessions.Substitute();
             ServerAccountDescriptor account = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions).Account;
             FakeFilePickerService picker = new();
             for (int i = 0; i < 4; i++)

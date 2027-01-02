@@ -705,7 +705,7 @@ public sealed class CustomerAccessTests
     {
         Guid[] targets = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
         List<ConversationRoomItem> rooms = [.. new[] { s_internal }.Concat(targets).Select(static id => NotifyLevelWorkspaceHarness.Room(id, ConversationKind.PrivateChannel, NotifyLevel.All))];
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         NotifyLevelWorkspaceHarness h = new(rooms, session: session);
         _ = h.Session.LoadMessagesAsync(s_internal, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([NotifyLevelWorkspaceHarness.Incoming(s_internal, 1)]));
@@ -737,7 +737,7 @@ public sealed class CustomerAccessTests
             if (back)
             {
                 // The list names it again before its turn comes.
-                ((ISessionConnectionWorkspaceSession)h.Session).ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
+                h.Session.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
                 Assert.Contains(h.Vm.ConversationList.Conversations, c => c.RoomId == taken);
             }
 
@@ -809,7 +809,7 @@ public sealed class CustomerAccessTests
     public async Task RoomTheMemberLeft_GetsNoneOfTheMessagesStillWaiting()
     {
         List<ConversationRoomItem> rooms = [NotifyLevelWorkspaceHarness.Room(s_internal, ConversationKind.PrivateChannel, NotifyLevel.All)];
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         NotifyLevelWorkspaceHarness h = new(rooms, session: session);
         TaskCompletionSource<bool> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
         List<string> sent = [];

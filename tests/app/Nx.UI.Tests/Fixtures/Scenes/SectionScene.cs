@@ -11,7 +11,6 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Contacts;
-using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
@@ -38,7 +37,7 @@ internal sealed class SectionScene : IAsyncDisposable
     private readonly Dictionary<Guid, IReadOnlyList<ChatMessageItem>> _pages = [];
     private readonly int _messages;
 
-    public SectionScene(int internalRooms, int customerRooms, int messages, IUIDispatcher dispatcher, byte[]? picture = null, bool named = false, Action<ArrivedMessage>? arrived = null, IInboxClient? inbox = null)
+    public SectionScene(int internalRooms, int customerRooms, int messages, IUIDispatcher dispatcher, byte[]? picture = null, Action<ArrivedMessage>? arrived = null, IInboxClient? inbox = null)
     {
         _messages = messages;
         for (int i = 0; i < internalRooms; i++)
@@ -51,13 +50,11 @@ internal sealed class SectionScene : IAsyncDisposable
             this.Rooms.Add(Customer(i, picture is null ? Guid.Empty : Guid.CreateVersion7()));
         }
 
-        IWorkspaceSession session = named
-            ? Named()
-            : Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession, ICustomerAccessWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         this.Session = session;
         _ = session.Account.Returns(TestAccounts.Descriptor(Guid.Parse("01930000-0000-7000-8000-000000000002"), permissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { OmnichannelPermissions.Read, OmnichannelPermissions.Handle }.ToHashSet(StringComparer.OrdinalIgnoreCase)));
-        _ = session.InboxClient.Returns(inbox);
-        _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
+        _ = session.InboxClient.Returns(inbox ?? new FakeInboxClient());
+        _ = session.ConnectionState.Returns(WorkspaceConnectionState.Connected);
         _ = session.OmnichannelPermissions.Returns(OmnichannelPermissionSet.Create(new HashSet<string> { OmnichannelPermissions.Read, OmnichannelPermissions.Handle }));
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<IReadOnlyList<ConversationRoomItem>>([.. this.Rooms]));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<IReadOnlyList<ConversationRoomItem>>([.. this.Rooms]));
@@ -94,17 +91,6 @@ internal sealed class SectionScene : IAsyncDisposable
     public static Guid InternalId(int number) => Guid.Parse($"01930000-0000-7000-8000-0000000{number + 10000:D5}");
 
     public static Guid CustomerId(int number) => Guid.Parse($"01930000-0000-7000-8000-0000000{number + 20000:D5}");
-
-    // A session that also looks names up; it changes nothing it is given.
-    private static IWorkspaceSession Named()
-    {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession, IMemberNameWorkspaceSession>();
-        IMemberNameWorkspaceSession names = (IMemberNameWorkspaceSession)session;
-        _ = names.WithMemberName(Arg.Any<ChatMessageItem>()).Returns(call => call.Arg<ChatMessageItem>());
-        _ = names.WithMemberName(Arg.Any<ConversationRoomItem>()).Returns(call => call.Arg<ConversationRoomItem>());
-        _ = names.WithMemberName(Arg.Any<ConversationMemberItem>()).Returns(call => call.Arg<ConversationMemberItem>());
-        return session;
-    }
 
     public ValueTask DisposeAsync() => this.Workspace.DisposeAsync();
 

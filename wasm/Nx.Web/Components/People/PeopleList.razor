@@ -2,79 +2,54 @@
 @inject AdminSession Session
 @inject NavigationManager Nav
 @inject IStringLocalizer<Strings> L
+@inject IJSRuntime Js
 @inject PortraitLoader Portraits
+@using System.Globalization
 @using Microsoft.AspNetCore.Components.Routing
 @using Nx.Contracts.Identity.Members
 @using Nx.Contracts.Identity.People
+@using Nx.Contracts.Identity.Roles
 @using Nx.Contracts.Identity.StaffRecords
 
-@* The one list of people for somebody who reads staff records. Search, filters and order are the server's. *@
+@* The one list of people, for readers of staff records and for readers of accounts. Search, filters, order and pages are
+   the server's. *@
 
-<ListToolbar ButtonId="people-filter" PanelId="people-filters" ActiveCount="Chips.Count" Chips="Chips" OnClear="() => Choose(new StaffListFilter())">
-    <Search>
-        <div class="field field--search">
-            <label class="field__label visually-hidden" for="people-search">@L["Staff_Search"]</label>
-            <div class="search">
-                <input id="people-search" type="search" autocomplete="off" placeholder="@L["Staff_Search"]" value="@People.Search" @oninput="OnSearch" />
-            </div>
-        </div>
-    </Search>
-    <Panel>
-        <div class="field">
-            <label class="field__label" for="people-work">@L["Staff_Filter_Work"]</label>
-            <select id="people-work" value="@People.Filter.Employment" @onchange="OnWork">
-                <option value="@StaffEmploymentFilter.Working">@L["Staff_Filter_Working"]</option>
-                <option value="@StaffEmploymentFilter.Left">@L["Staff_Filter_Left"]</option>
-                <option value="@StaffEmploymentFilter.All">@L["Staff_Filter_All"]</option>
-            </select>
-        </div>
-        <div class="field">
-            <label class="field__label" for="people-contract">@L["Staff_Filter_Contract"]</label>
-            <select id="people-contract" value="@People.Filter.ExpiringDays" @onchange="OnContract">
-                <option value="0">@L["Staff_Filter_AnyContract"]</option>
-                <option value="30">@L["Staff_Filter_Contract30"]</option>
-                <option value="60">@L["Staff_Filter_Contract60"]</option>
-            </select>
-        </div>
-        <div class="field">
-            <label class="field__label" for="people-sign-in">@L["People_SignIn"]</label>
-            <select id="people-sign-in" value="@People.Filter.SignIn" @onchange="OnSignIn">
-                <option value="@PeopleSignInFilter.All">@L["People_SignIn_All"]</option>
-                <option value="@PeopleSignInFilter.NoSignIn">@L["People_NoSignIn"]</option>
-                @if (Admin)
-                {
-                    <option value="@PeopleSignInFilter.NotYetIn">@L["Overview_NotYetIn"]</option>
-                    <option value="@PeopleSignInFilter.Locked">@L["Members_Status_Disabled"]</option>
-                    <option value="@PeopleSignInFilter.Unseen30Days">@L["Members_Check_Unseen30"]</option>
-                    <option value="@PeopleSignInFilter.Unseen90Days">@L["Members_Check_Unseen90"]</option>
-                    <option value="@PeopleSignInFilter.RoleEnding">@L["Members_Check_RoleEnding"]</option>
-                    @if (Session.Can(AdminPermissions.RoleRead))
-                    {
-                        <option value="@PeopleSignInFilter.Elevated">@L["Members_Check_Elevated"]</option>
-                    }
-                }
-            </select>
-        </div>
-        <label class="check">
-            <input id="people-retention" type="checkbox" checked="@People.Filter.RetentionOver" @onchange="e => ChooseRetention(e.Value is true)" />
-            <span>@L["Staff_Filter_RetentionOver"]</span>
-        </label>
-        <label class="check">
-            <input id="people-missing" type="checkbox" checked="@People.Filter.MissingOnly" @onchange="e => Choose(People.Filter with { MissingOnly = e.Value is true })" />
-            <span>@L["Staff_Filter_Missing"]</span>
-        </label>
-    </Panel>
-</ListToolbar>
+<ListToolbar ButtonId="@ButtonId" PanelId="@PanelId" ActiveCount="Chips.Count" Chips="Chips" OnClear="ClearFiltersAsync"
+             Search="SearchBox" Quick="@(Records || Roles.Count > 0 ? Quick : null)" Panel="PanelBody" />
 
-<StaffRetentionLine Retention="Retention" Can="Session.Can" />
-
-@if (!Admin)
+@if (Records && !Admin)
 {
     <p id="people-limited" class="field__help">@L[Session.Can(AdminPermissions.MemberRead) ? "People_LimitedLocked" : "People_LimitedEmail"]</p>
 }
 
-<div class="table-wrap">
-    <table class="@("grid people-grid people-grid--records" + (Selects ? " people-grid--selects" : string.Empty) + (Admin ? " people-grid--admin" : string.Empty))" id="people-table">
+@if (Selects && (Accounts.Bulk.EverybodyResult is not null || Accounts.Bulk.EverybodyFailed || OffersEverybody))
+{
+    <div id="members-everybody" class="everybody" role="status">
+        @if (Accounts.Bulk.EverybodyFailed)
+        {
+            <span>@L["Bulk_EverybodyFailed"]</span>
+        }
+        @if (Accounts.Bulk.EverybodyResult is { } result)
+        {
+            <span>@Format("Bulk_EverybodyDone", result.Chosen)
+                @if (result.LeftOut.Count > 0)
+                {
+                    @(" " + string.Format(CultureInfo.CurrentCulture, L["Bulk_LeftOut"].Value, result.LeftOut.Sum(static o => o.Count),
+                        string.Join(", ", result.LeftOut.Select(o => L[o.ReasonKey].Value + " (" + o.Count.ToString(CultureInfo.CurrentCulture) + ")"))))
+                }
+            </span>
+        }
+        else if (OffersEverybody)
+        {
+            <button id="members-select-everybody" type="button" class="btn btn--link btn--sm everybody__offer" disabled="@_reading" @onclick="SelectEverybodyAsync">
+                @Format("Bulk_Everybody", People.Total.Total)
+            </button>
+        }
+    </div>
+}
+
+<div class="table-wrap" aria-busy="@(People.IsLoading ? "true" : null)">
+    <table class="@TableClass" id="@TableId">
         <thead>
             <tr>
                 @if (Selects)
@@ -83,7 +58,8 @@
                         @if (Accounts.Bulk.SelectableCount > 0)
                         {
                             <label class="check" title="@Format("Bulk_SelectAll", Accounts.Bulk.SelectableCount)">
-                                <input id="members-select-all" type="checkbox" checked="@Accounts.Bulk.AllVisibleSelected" @onchange="e => SelectAllAsync(e.Value is true)" />
+                                <input id="members-select-all" type="checkbox" @ref="_head" checked="@Accounts.Bulk.AllVisibleSelected"
+                                       @onchange="e => SelectAllAsync(e.Value is true)" />
                                 <span class="select-all__text">@Format("Bulk_SelectAll", Accounts.Bulk.SelectableCount)</span>
                             </label>
                         }
@@ -93,16 +69,39 @@
                         }
                     </th>
                 }
-                <th class="cell-portrait"></th>
-                <th class="cell-name">@L["Staff_Name"]</th>
-                <th class="person-work th-sub">@L["People_Work"]</th>
-                <th class="col-sign-in">@L["People_SignIn"]</th>
-                <th class="person-mail th-sub">@L["Members_Email"]</th>
+                <th class="cell-portrait"><span class="visually-hidden">@L["Members_Portrait"]</span></th>
+                <SortHead Id="members-sort-name" Cell="cell-name" Sorted="@(People.Order == "name")" Descending="People.Descending" OnSort="@(() => SortByAsync("name", false))">
+                    @L[Records ? "Staff_Name" : "Members_Name"]
+                </SortHead>
+                @if (Records)
+                {
+                    <th class="person-work th-sub">@L["People_Work"]</th>
+                }
+                <th class="cell-mail">@L["Members_Email"]</th>
                 @if (Admin)
                 {
                     <th class="person-roles">@L["Members_RolesColumn"]</th>
                 }
-                <th class="person-marks">@L["Staff_Marks"]</th>
+                @if (Records)
+                {
+                    <SortHead Id="members-sort-start" Cell="person-start" Sorted="@(People.Order == "start")" Descending="People.Descending" OnSort="@(() => SortByAsync("start", false))">
+                        @L["Members_StartDate"]
+                    </SortHead>
+                }
+                @if (Admin)
+                {
+                    <SortHead Id="members-sort-signin" Cell="person-sign-in" Sorted="@(People.Order == "signin")" Descending="People.Descending" OnSort="@(() => SortByAsync("signin", true))">
+                        @L["Members_SignIn"]
+                    </SortHead>
+                }
+                else if (Records)
+                {
+                    <th class="person-sign-in">@L["People_SignIn"]</th>
+                }
+                @if (Records)
+                {
+                    <th class="person-marks">@L["Staff_Marks"]</th>
+                }
                 @if (Admin)
                 {
                     <th class="actions"><span class="visually-hidden">@L["Common_Actions"]</span></th>
@@ -114,6 +113,8 @@
             {
                 StaffMarks marks = StaffMarks.Of(row, People.Today);
                 MemberRow? member = Admin && row.AccountMemberId != Guid.Empty ? Accounts.Find(row.AccountMemberId) : null;
+                bool erased = member?.IsErased == true;
+                string name = erased ? L["ErasedMemberName"].Value : row.Name;
                 string email = row.AccountEmail.Length > 0 ? row.AccountEmail : row.ContactEmail;
                 <tr @key="(row.RecordId, row.AccountMemberId)">
                     @if (Selects)
@@ -122,7 +123,7 @@
                             @if (member is not null)
                             {
                                 string? blocked = Accounts.Bulk.BlockReason(member);
-                                <MemberSelectBox Label="@Format("Bulk_Select", row.Name)" Reason="@(blocked is null ? null : L[blocked].Value)"
+                                <MemberSelectBox Label="@Format("Bulk_Select", name)" Reason="@(blocked is null ? null : L[blocked].Value)"
                                                  Selected="Accounts.Bulk.IsSelected(member.MemberId)" OnChange="value => SelectAsync(member, value)" />
                             }
                             else if (row.AccountMemberId == Guid.Empty)
@@ -131,53 +132,72 @@
                             }
                         </td>
                     }
-                    <td class="cell-portrait"><PersonPortrait Member="row.AccountMemberId" Name="@row.Name" Picture="row.AccountAvatarObjectId" /></td>
-                    <td class="person-name cell-name"><a href="@StaffRoutes.Person(row.RecordId, row.AccountMemberId, query: People.Filter.ToQueryString())">@row.Name</a></td>
-                    <td class="person-work">@string.Join(" · ", new[] { row.Position, row.Department }.Where(static v => v.Length > 0))</td>
-                    <td class="person-sign-in">
-                        @if (row.AccountMemberId == Guid.Empty)
-                        {
-                            <span class="badge badge--neutral">@L["People_NoSignIn"]</span>
-                        }
-                        else if (member is not null)
-                        {
-                            <PersonSignIn Member="member" />
-                        }
-                    </td>
-                    <td class="person-mail cell-mail">@email</td>
+                    <td class="cell-portrait"><PersonPortrait Member="@(erased ? Guid.Empty : row.AccountMemberId)" Name="@(erased ? string.Empty : row.Name)" Picture="row.AccountAvatarObjectId" /></td>
+                    <td class="@("cell-name " + (Records ? "person-name" : "member-name"))" title="@name"><a href="@PersonAddress(row)">@name</a></td>
+                    @if (Records)
+                    {
+                        string job = string.Join(" · ", new[] { row.Position, row.Department }.Where(static v => v.Length > 0));
+                        <td class="person-work" title="@job">@job</td>
+                    }
+                    <td class="cell-mail" title="@email">@email</td>
                     @if (Admin)
                     {
                         <td class="person-roles">
                             @if (member is not null)
                             {
-                                <MemberRoleNames Slugs="member.RoleSlugs" Roles="Accounts.Roles" />
+                                @RoleCell(member.RoleSlugs)
                             }
                         </td>
                     }
-                    <td class="person-marks">
-                        <span class="cluster">
-                            @if (marks.Missing)
+                    @if (Records)
+                    {
+                        <td class="person-start">@(row.StartDate > 0 ? StaffDates.Show(row.StartDate) : string.Empty)</td>
+                    }
+                    @if (Admin || Records)
+                    {
+                        <td class="person-sign-in">
+                            @if (row.AccountMemberId == Guid.Empty)
                             {
-                                <span class="badge badge--warning">@L["Staff_Mark_Missing"]</span>
+                                <span class="badge badge--neutral">@L["People_NoSignIn"]</span>
                             }
-                            @if (marks.Expiring)
+                            else if (erased)
                             {
-                                <span class="badge badge--warning">@L["Staff_Mark_Expiring"]</span>
+                                @* An erased account is disabled on the server; it is not a locked one. *@
+                                <span class="badge badge--neutral">@L["Bulk_Block_Erased"]</span>
                             }
-                            @if (marks.Expired)
+                            else if (member is not null)
                             {
-                                <span class="badge badge--danger">@L["Staff_Mark_Expired"]</span>
+                                <PersonSignIn Member="member" />
                             }
-                            @if (marks.Left)
-                            {
-                                <span class="badge badge--neutral">@L["Staff_Mark_Left"]</span>
-                            }
-                            @if (marks.Expiring || marks.Expired)
-                            {
-                                <span class="field__help">@Format("People_ContractEnds", StaffDates.Show(row.ContractExpiry))</span>
-                            }
-                        </span>
-                    </td>
+                        </td>
+                    }
+                    @if (Records)
+                    {
+                        <td class="person-marks">
+                            <span class="cluster">
+                                @if (marks.Missing)
+                                {
+                                    <span class="badge badge--warning">@L["Staff_Mark_Missing"]</span>
+                                }
+                                @if (marks.Expiring)
+                                {
+                                    <span class="badge badge--warning" title="@Format("People_ContractEnds", StaffDates.Show(row.ContractExpiry))">
+                                        @L["Staff_Mark_Expiring"]<span class="visually-hidden">@(" " + Format("People_ContractEnds", StaffDates.Show(row.ContractExpiry)))</span>
+                                    </span>
+                                }
+                                @if (marks.Expired)
+                                {
+                                    <span class="badge badge--danger" title="@Format("People_ContractEnds", StaffDates.Show(row.ContractExpiry))">
+                                        @L["Staff_Mark_Expired"]<span class="visually-hidden">@(" " + Format("People_ContractEnds", StaffDates.Show(row.ContractExpiry)))</span>
+                                    </span>
+                                }
+                                @if (marks.Left)
+                                {
+                                    <span class="badge badge--neutral">@L["Staff_Mark_Left"]</span>
+                                }
+                            </span>
+                        </td>
+                    }
                     @if (Admin)
                     {
                         <td class="actions">
@@ -192,32 +212,184 @@
         </tbody>
     </table>
     <ListState IsLoading="People.IsLoading && People.Rows.Count == 0" SkeletonRows="3" ErrorKey="@(People.Rows.Count == 0 ? People.ErrorKey : null)" OnRetry="RetryAsync"
-               IsEmpty="People.HasLoaded && People.Rows.Count == 0" EmptyText="@L[IsFiltered ? "Staff_NoMatch" : "Staff_Empty"]"
-               IsFiltered="IsFiltered" OnClear="ClearAllAsync" />
+               IsEmpty="People.HasLoaded && People.Rows.Count == 0" EmptyText="@L[People.IsFiltered ? "Members_NoMatch" : "Members_Empty"]"
+               IsFiltered="People.IsFiltered" OnClear="ClearFiltersAsync" />
 </div>
-<PortraitWatch For="people-table" />
+<PortraitWatch For="@TableId" />
 
 @if (People.Rows.Count > 0 && People.ErrorKey is not null)
 {
-    <p class="error" role="alert">@L[People.ErrorKey]</p>
+    <p class="error" role="alert">@L[People.ErrorKey] <button id="members-retry" type="button" class="btn btn--link btn--sm" @onclick="RetryAsync">@L["State_Retry"]</button></p>
 }
-@if (People.HasMore)
-{
-    <Pager ButtonId="people-more" MoreText="@L["Search_LoadMore"]" IsLoading="People.IsLoadingMore" OnMore="() => People.LoadMoreAsync()" />
-}
+<Pager Form="Pager.Kind.Numbers" Page="People.ShownPage" Size="People.ShownSize" Total="People.Total.Total" TotalIsMore="People.Total.IsMore"
+       One="@L["Members_Person"]" Many="@L["Members_People"]" ListId="@TableId" IsLoading="People.IsLoading"
+       PageChanged="TurnAsync" SizeChanged="ResizeAsync" />
 
 @code {
-    [Parameter, EditorRequired] public PeopleListScreen People { get; set; } = default!;
+    private ElementReference _head;
+    private bool _reading;
 
-    [Parameter, EditorRequired] public StaffRetention Retention { get; set; } = default!;
+    [Parameter, EditorRequired] public PeoplePagesScreen People { get; set; } = default!;
 
-    /// <summary>The accounts, for the actions of a row; loaded only for who administers them.</summary>
+    /// <summary>The accounts of the page shown, for the actions of a row and the bulk actions.</summary>
     [Parameter, EditorRequired] public MembersScreen Accounts { get; set; } = default!;
 
     [Parameter, EditorRequired] public RenderFragment<MemberRow> RowActions { get; set; } = default!;
 
     // The bar of the bulk actions belongs to the page, which has to draw it.
     [Parameter] public EventCallback OnSelected { get; set; }
+
+    private bool Records => AdminRights.CanReadStaffRecords(Session.Can);
+
+    private bool Admin => AdminRights.CanListAccounts(Session.Can);
+
+    private bool Selects => Admin && Accounts.Bulk.CanSelect;
+
+    // The page is ticked whole and more match than it holds, few enough to read them all.
+    private bool OffersEverybody => Accounts.Bulk.AllVisibleSelected && !People.Total.IsMore
+        && People.Total.Total > People.Rows.Count && People.Total.Total <= PeoplePagesScreen.MaxChosenAtOnce;
+
+    private IReadOnlyList<OrganizationRoleDefinitionWire> Roles => Admin && Session.Can(AdminPermissions.RoleRead) ? Accounts.Roles : [];
+
+    private string TableId => Records ? "people-table" : "members-table";
+
+    private string ButtonId => Records ? "people-filter" : "members-filter-toggle";
+
+    private string PanelId => Records ? "people-filters" : "members-filter-panel";
+
+    private string SearchId => Records ? "people-search" : "members-filter";
+
+    private string TableClass => "grid people-grid"
+        + (Records ? " people-grid--records" : string.Empty)
+        + (Selects ? " people-grid--selects" : string.Empty)
+        + (Admin ? " people-grid--admin" : string.Empty);
+
+    private string PersonAddress(PersonRow row)
+        => StaffRoutes.Person(row.RecordId, row.AccountMemberId, query: People.Address()["members".Length..]);
+
+    // The highest role, how many more, and all of them for a screen reader and a pointer. "Member" is named only alone.
+    private List<string> ByRank(IReadOnlyList<string> slugs)
+        => [.. slugs.OrderByDescending(s => Accounts.Roles.FirstOrDefault(r => r.Slug == s)?.Priority ?? short.MinValue)];
+
+    private RenderFragment<IReadOnlyList<string>> RoleCell => slugs => @<text>
+        @if (slugs.Count > 0)
+        {
+            List<string> ordered = ByRank(slugs);
+            string first = ordered.First(s => ordered.Count == 1 || s != "member");
+            string all = RoleText.List(L, ordered, Accounts.Roles);
+            <span class="person-role" title="@all">@RoleText.List(L, [first], Accounts.Roles)</span>
+            @if (ordered.Count > 1)
+            {
+                <span class="more-roles" title="@all">
+                    <span aria-hidden="true">+@((ordered.Count - 1).ToString(CultureInfo.CurrentCulture))</span>
+                    <span class="visually-hidden">, @RoleText.List(L, ordered.Where(s => s != first), Accounts.Roles)</span>
+                </span>
+            }
+        }
+    </text>;
+
+    private RenderFragment SearchBox => @<div class="field field--search">
+        <label class="field__label visually-hidden" for="@SearchId">@L[Records ? "Staff_Search" : "Members_Filter"]</label>
+        <div class="search">
+            <input id="@SearchId" type="search" autocomplete="off" placeholder="@L[Records ? "Staff_Search" : "Members_Filter"]" value="@People.Search" @oninput="OnSearchAsync" />
+        </div>
+    </div>;
+
+    private RenderFragment<string> Quick => suffix => @<text>
+        @if (Records)
+        {
+            <select id="@("people-work" + suffix)" aria-label="@L["Staff_Filter_Work"]" value="@People.Filter.Employment" @onchange="OnWork">
+                <option value="@StaffEmploymentFilter.Working">@L["Staff_Filter_Working"]</option>
+                <option value="@StaffEmploymentFilter.Left">@L["Staff_Filter_Left"]</option>
+                <option value="@StaffEmploymentFilter.All">@L["Staff_Filter_All"]</option>
+            </select>
+            <select id="@("people-department" + suffix)" aria-label="@L["Members_Department"]" value="@People.Department" @onchange="OnDepartment">
+                <option value="">@L["Members_AllDepartments"]</option>
+                @foreach (string department in People.Departments)
+                {
+                    <option value="@department">@department</option>
+                }
+            </select>
+        }
+        @if (Roles.Count > 0)
+        {
+            <select id="@("members-role" + suffix)" aria-label="@L["Members_RolesColumn"]" value="@RoleValue" @onchange="OnRole">
+                <option value="">@L["Members_AllRoles"]</option>
+                @foreach (OrganizationRoleDefinitionWire role in Roles)
+                {
+                    <option value="@role.RoleId.ToString("N")">@RoleText.Name(L, role)</option>
+                }
+            </select>
+        }
+    </text>;
+
+    private RenderFragment PanelBody => @<text>
+        @if (Records || Admin)
+        {
+            <div class="field">
+                <label class="field__label" for="@(Records ? "people-sign-in" : "members-check")">@L["People_SignIn"]</label>
+                <select id="@(Records ? "people-sign-in" : "members-check")" value="@SignInValue(People.AppliedSignIn)" @onchange="OnSignIn">
+                    <option value="@SignInValue(PeopleSignInFilter.All)">@L["People_SignIn_All"]</option>
+                    @if (Records)
+                    {
+                        <option value="@SignInValue(PeopleSignInFilter.NoSignIn)">@L["People_NoSignIn"]</option>
+                    }
+                    @if (Admin)
+                    {
+                        <option value="@SignInValue(PeopleSignInFilter.NotYetIn)">@L["Overview_NotYetIn"]</option>
+                        <option value="@SignInValue(PeopleSignInFilter.Locked)">@L["Members_Status_Disabled"]</option>
+                        <option value="@SignInValue(PeopleSignInFilter.Unseen30Days)">@L["Members_Check_Unseen30"]</option>
+                        <option value="@SignInValue(PeopleSignInFilter.Unseen90Days)">@L["Members_Check_Unseen90"]</option>
+                        <option value="@SignInValue(PeopleSignInFilter.RoleEnding)">@L["Members_Check_RoleEnding"]</option>
+                        @if (Session.Can(AdminPermissions.RoleRead))
+                        {
+                            <option value="@SignInValue(PeopleSignInFilter.Elevated)">@L["Members_Check_Elevated"]</option>
+                        }
+                    }
+                </select>
+            </div>
+        }
+        @if (Records)
+        {
+            <div class="field">
+                <label class="field__label" for="people-contract">@L["Staff_Filter_Contract"]</label>
+                <select id="people-contract" value="@People.Filter.ExpiringDays" @onchange="OnContract">
+                    <option value="0">@L["Staff_Filter_AnyContract"]</option>
+                    <option value="30">@L["Staff_Filter_Contract30"]</option>
+                    <option value="60">@L["Staff_Filter_Contract60"]</option>
+                </select>
+            </div>
+            <label class="check">
+                <input id="people-retention" type="checkbox" checked="@People.Filter.RetentionOver" @onchange="e => ChooseRetention(e.Value is true)" />
+                <span>@L["Staff_Filter_RetentionOver"]</span>
+            </label>
+            <label class="check">
+                <input id="people-missing" type="checkbox" checked="@People.Filter.MissingOnly" @onchange="e => Choose(People.Filter with { MissingOnly = e.Value is true })" />
+                <span>@L["Staff_Filter_Missing"]</span>
+            </label>
+        }
+        <div class="field">
+            <label class="field__label" for="members-sort">@L["Members_SortBy"]</label>
+            <select id="members-sort" value="@People.Order" @onchange="e => SortAsync(e.Value?.ToString() ?? string.Empty, People.Descending)">
+                <option value="name">@L[Records ? "Staff_Name" : "Members_Name"]</option>
+                @if (Records)
+                {
+                    <option value="department">@L["Members_Department"]</option>
+                    <option value="start">@L["Members_StartDate"]</option>
+                }
+                @if (Admin)
+                {
+                    <option value="signin">@L["Members_SignIn"]</option>
+                }
+            </select>
+        </div>
+        <label class="check">
+            <input id="members-sort-reverse" type="checkbox" checked="@People.Descending" @onchange="e => SortAsync(People.Order, e.Value is true)" />
+            <span>@L["Members_SortReverse"]</span>
+        </label>
+    </text>;
+
+    private string RoleValue => People.Filter.RoleId == Guid.Empty ? string.Empty : People.Filter.RoleId.ToString("N");
 
     // One chip for each filter that is not the default.
     private IReadOnlyList<ListToolbar.Chip> Chips
@@ -227,10 +399,20 @@
             StaffListFilter filter = People.Filter;
             List<ListToolbar.Chip> chips = [];
             void Add(string about, string choice, StaffListFilter without) => chips.Add(new(about + ": " + choice, () => Choose(without)));
-            if (filter.Employment != StaffEmploymentFilter.Working)
+            if (Records && filter.Employment != StaffEmploymentFilter.Working)
             {
                 Add(L["Staff_Filter_Work"], L[filter.Employment == StaffEmploymentFilter.Left ? "Staff_Filter_Left" : "Staff_Filter_All"],
                     filter with { Employment = StaffEmploymentFilter.Working, RetentionOver = false });
+            }
+
+            if (People.Department.Length > 0)
+            {
+                chips.Add(new(L["Members_Department"] + ": " + People.Department, () => _ = RunAsync(People.SetDepartmentAsync(string.Empty))));
+            }
+
+            if (Roles.FirstOrDefault(r => r.RoleId == filter.RoleId) is { } role)
+            {
+                Add(L["Members_RolesColumn"], RoleText.Name(L, role), filter with { RoleId = Guid.Empty });
             }
 
             if (filter.ExpiringDays != 0)
@@ -238,9 +420,9 @@
                 Add(L["Staff_Filter_Contract"], L[filter.ExpiringDays == 30 ? "Staff_Filter_Contract30" : "Staff_Filter_Contract60"], filter with { ExpiringDays = 0 });
             }
 
-            if (filter.SignIn != PeopleSignInFilter.All)
+            if (People.AppliedSignIn != PeopleSignInFilter.All)
             {
-                Add(L["People_SignIn"], L[SignInKey(filter.SignIn)], filter with { SignIn = PeopleSignInFilter.All });
+                Add(L["People_SignIn"], L[SignInKey(People.AppliedSignIn)], filter with { SignIn = PeopleSignInFilter.All });
             }
 
             if (filter.RetentionOver)
@@ -281,6 +463,27 @@
         return OnSelected.InvokeAsync();
     }
 
+    private async Task SelectEverybodyAsync()
+    {
+        // The button is disabled only once drawn again: a second quick press must not read a second time.
+        if (_reading)
+        {
+            return;
+        }
+
+        _reading = true;
+        try
+        {
+            Accounts.Bulk.SelectEverybody(await People.ReadAllAsync());
+        }
+        finally
+        {
+            _reading = false;
+        }
+
+        await OnSelected.InvokeAsync();
+    }
+
     // A retry is a load: what had stopped for the pictures tries again.
     private Task RetryAsync()
     {
@@ -288,49 +491,29 @@
         return People.LoadAsync();
     }
 
-    private async Task ClearAllAsync()
+    private Task ClearFiltersAsync() => RunAsync(People.ClearFiltersAsync());
+
+    private async Task OnSearchAsync(ChangeEventArgs e)
     {
-        await People.SetSearchAsync(string.Empty);
-        Choose(new StaffListFilter());
+        await People.SetSearchAsync(e.Value?.ToString());
+        Keep(replace: true);
     }
 
-    private bool Admin => AdminRights.CanListAccounts(Session.Can);
-
-    private bool Selects => Admin && Accounts.Bulk.CanSelect;
-
-    private bool IsFiltered => People.Search.Trim().Length > 0 || People.Filter != new StaffListFilter();
-
-    protected override async Task OnInitializedAsync()
+    private Task OnWork(ChangeEventArgs e)
     {
-        Nav.LocationChanged += OnLocationChanged;
-        Task term = Retention.LoadAsync();
-        await People.ShowAsync(StaffListFilter.FromAddress(Nav.ToBaseRelativePath(Nav.Uri)));
-        await term;
-    }
-
-    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
-    {
-        string relative = Nav.ToBaseRelativePath(e.Location);
-        if (AccountCheckRules.IsListAddress(relative))
+        if (!Enum.TryParse(e.Value?.ToString(), out StaffEmploymentFilter work))
         {
-            _ = InvokeAsync(() =>
-            {
-                Portraits.Refresh();
-                return People.ShowAsync(StaffListFilter.FromAddress(relative));
-            });
+            return Task.CompletedTask;
         }
+
+        // Whoever works here has no term that is over.
+        return RunAsync(People.ApplyAsync(People.Filter with { Employment = work, RetentionOver = work != StaffEmploymentFilter.Working && People.Filter.RetentionOver }));
     }
 
-    private Task OnSearch(ChangeEventArgs e) => People.SetSearchAsync(e.Value?.ToString());
+    private Task OnDepartment(ChangeEventArgs e) => RunAsync(People.SetDepartmentAsync(e.Value?.ToString()));
 
-    private void OnWork(ChangeEventArgs e)
-    {
-        if (Enum.TryParse(e.Value?.ToString(), out StaffEmploymentFilter work))
-        {
-            // Whoever works here has no term that is over.
-            Choose(People.Filter with { Employment = work, RetentionOver = work != StaffEmploymentFilter.Working && People.Filter.RetentionOver });
-        }
-    }
+    private Task OnRole(ChangeEventArgs e)
+        => RunAsync(People.ApplyAsync(People.Filter with { RoleId = Guid.TryParseExact(e.Value?.ToString(), "N", out Guid id) ? id : Guid.Empty }));
 
     private void OnContract(ChangeEventArgs e)
     {
@@ -340,12 +523,14 @@
         }
     }
 
+    // Records use the names of the choices; the list of accounts keeps the words of the address, as it always has.
+    private string SignInValue(PeopleSignInFilter signIn) => Records ? signIn.ToString() : StaffListFilter.Keyword(signIn);
+
     private void OnSignIn(ChangeEventArgs e)
     {
-        if (Enum.TryParse(e.Value?.ToString(), out PeopleSignInFilter signIn))
-        {
-            Choose(People.Filter with { SignIn = signIn });
-        }
+        string value = e.Value?.ToString() ?? string.Empty;
+        PeopleSignInFilter signIn = Records && Enum.TryParse(value, out PeopleSignInFilter named) ? named : StaffListFilter.SignInOf(value);
+        Choose(People.Filter with { SignIn = signIn });
     }
 
     // Somebody whose term is over has left, so choosing it also shows who has left.
@@ -356,10 +541,65 @@
             Employment = over && People.Filter.Employment == StaffEmploymentFilter.Working ? StaffEmploymentFilter.All : People.Filter.Employment,
         });
 
-    // The address holds the filters: choosing one navigates, and the location change applies it.
-    private void Choose(StaffListFilter filter) => Nav.NavigateTo("members" + filter.ToQueryString());
+    private void Choose(StaffListFilter filter) => _ = RunAsync(People.ApplyAsync(filter));
 
-    private string Format(string key, object value) => string.Format(System.Globalization.CultureInfo.CurrentCulture, L[key].Value, value);
+    // The same head again turns the order round; another one starts its own way.
+    private Task SortByAsync(string order, bool firstDescending)
+        => SortAsync(order, People.Order == order ? !People.Descending : firstDescending);
+
+    private Task SortAsync(string order, bool descending) => RunAsync(People.OrderByAsync(order, descending));
+
+    private Task TurnAsync(int page) => RunAsync(People.TurnAsync(page));
+
+    private Task ResizeAsync(int size) => RunAsync(People.ResizeAsync(size));
+
+    // The address follows what was chosen at once; the read is already under way.
+    private async Task RunAsync(Task read)
+    {
+        Keep(replace: false);
+        await read;
+        Keep(replace: true);
+    }
+
+    private void Keep(bool replace)
+    {
+        string current = Nav.ToBaseRelativePath(Nav.Uri);
+        string wanted = People.Address();
+        if (AccountCheckRules.IsListAddress(current) && current != wanted)
+        {
+            Nav.NavigateTo(wanted, replace: replace);
+        }
+    }
+
+    private string Format(string key, object value) => string.Format(CultureInfo.CurrentCulture, L[key].Value, value);
+
+    protected override async Task OnInitializedAsync()
+    {
+        Nav.LocationChanged += OnLocationChanged;
+        await People.ShowAsync(Nav.ToBaseRelativePath(Nav.Uri));
+        Keep(replace: true);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Selects && Accounts.Bulk.SelectableCount > 0)
+        {
+            await Js.InvokeVoidAsync("nxMixed", _head, Accounts.Bulk.SomeVisibleSelected);
+        }
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        string relative = Nav.ToBaseRelativePath(e.Location);
+        if (AccountCheckRules.IsListAddress(relative))
+        {
+            _ = InvokeAsync(() =>
+            {
+                Portraits.Refresh();
+                return People.ShowAsync(relative);
+            });
+        }
+    }
 
     public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
 }

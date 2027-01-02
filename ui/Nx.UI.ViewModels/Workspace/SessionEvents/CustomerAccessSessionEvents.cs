@@ -20,7 +20,7 @@ namespace Nx.UI.ViewModels.Workspace.SessionEvents;
 /// <summary>Takes customer conversations off the screen when the right to read them is lost, and loads them when it is back.</summary>
 internal sealed class CustomerAccessSessionEvents : IDisposable
 {
-    private readonly ICustomerAccessWorkspaceSession? _access;
+    private readonly ICustomerAccessWorkspaceSession _access;
     private readonly IUIDispatcher _dispatcher;
     private readonly RoomStateCache _cache;
     private readonly ActiveRoomViewModel _room;
@@ -44,7 +44,7 @@ internal sealed class CustomerAccessSessionEvents : IDisposable
         Func<Task> load,
         Action<bool> changed)
     {
-        _access = session as ICustomerAccessWorkspaceSession;
+        _access = session;
         _dispatcher = dispatcher;
         _cache = cache;
         _room = room;
@@ -54,13 +54,13 @@ internal sealed class CustomerAccessSessionEvents : IDisposable
         _closer = closer;
         _load = load;
         _changed = changed;
-        _access?.CustomerAccessChanged += this.OnCustomerAccessChanged;
+        _access.CustomerAccessChanged += this.OnCustomerAccessChanged;
     }
 
     public void Dispose()
     {
         _disposed = true;
-        _access?.CustomerAccessChanged -= this.OnCustomerAccessChanged;
+        _access.CustomerAccessChanged -= this.OnCustomerAccessChanged;
     }
 
     private void OnCustomerAccessChanged(bool withheld)

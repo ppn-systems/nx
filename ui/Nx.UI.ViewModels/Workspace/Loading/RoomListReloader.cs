@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
@@ -99,7 +98,7 @@ internal sealed class RoomListReloader : IDisposable
     private IReadOnlyList<ConversationRoomItem> WithOverseenRoom(IReadOnlyList<ConversationRoomItem> rooms)
     {
         // A list asked for before the right was lost can answer after it.
-        if (_session is ICustomerAccessWorkspaceSession { IsCustomerAccessWithheld: true })
+        if (_session.IsCustomerAccessWithheld)
         {
             rooms = [.. rooms.Where(static r => r.Section != WorkspaceSection.Omnichannel)];
         }

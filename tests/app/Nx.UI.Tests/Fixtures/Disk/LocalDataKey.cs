@@ -10,7 +10,6 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Socket.Identity.Abstractions;
 using Nx.Socket.Identity.Sessions;
-using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace.Abstractions;
 using Xunit;
 
@@ -38,6 +37,6 @@ internal static class LocalDataKey
     public static async Task OpenAsync(IWorkspaceSession session)
     {
         using CancellationTokenSource limit = new(TimeSpan.FromSeconds(30));
-        Assert.True(await ((ILocalDataWorkspaceSession)session).OpenLocalDataAsync(limit.Token).ConfigureAwait(true));
+        Assert.True(await session.OpenLocalDataAsync(limit.Token).ConfigureAwait(true));
     }
 }

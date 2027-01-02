@@ -1,4 +1,5 @@
 @using System.Globalization
+@using System.Linq
 @inject IStringLocalizer<Strings> L
 @inject IJSRuntime Js
 
@@ -150,6 +151,8 @@ else if (Total > 0)
     private bool _asking;
     private bool _focusAsk;
     private int _shown;
+    private int _shownSize;
+    private bool _seen;
     private ElementReference _ask;
 
     [Parameter] public Kind Form { get; set; }
@@ -230,8 +233,6 @@ else if (Total > 0)
 
     [Parameter] public EventCallback OnFirst { get; set; }
 
-    protected override void OnInitialized() => _shown = Page;
-
     // The list is where the change is seen; it is there once the rows of the new page are.
     protected override void OnParametersSet()
     {
@@ -240,13 +241,17 @@ else if (Total > 0)
             return;
         }
 
-        if (Form == Kind.Numbers && Page != _shown || Form == Kind.Directions && _pressed)
+        // A change of size keeps the focus on its control. A page past the end that is corrected while the list is first
+        // read was never shown, so neither the focus nor the scroll moves.
+        if (Form == Kind.Numbers && _seen && Page != _shown && Size == _shownSize || Form == Kind.Directions && _pressed)
         {
             _move = true;
             _pressed = false;
         }
 
         _shown = Page;
+        _shownSize = Size;
+        _seen |= Total > 0 && Page <= PageState.Pages(Total, Size);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -294,9 +299,19 @@ else if (Total > 0)
     private Task JumpAsync(string? text)
     {
         _asking = false;
-        return int.TryParse(text?.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int page)
-            ? TurnAsync(Math.Clamp(page, 1, PageState.Pages(Total, Size)))
-            : Task.CompletedTask;
+        string typed = text?.Trim() ?? string.Empty;
+        if (!int.TryParse(typed, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int page))
+        {
+            if (typed.Length == 0 || !typed.All(char.IsAsciiDigit))
+            {
+                return Task.CompletedTask;
+            }
+
+            // Too long for an int, and so far beyond the end.
+            page = int.MaxValue;
+        }
+
+        return TurnAsync(Math.Clamp(page, 1, PageState.Pages(Total, Size)));
     }
 
     private void Ask()

@@ -606,7 +606,7 @@ public sealed class RoomFirstLoadPushTests
     private IWorkspaceSession CreateSession()
     {
         IReadOnlyList<ConversationRoomItem> rooms = [Room(s_roomA, "kênh-a", s_now), Room(s_roomB, "kênh-b", s_now.AddMinutes(-5))];
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = session.Account.Returns(TestAccounts.Descriptor(s_sender));
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));

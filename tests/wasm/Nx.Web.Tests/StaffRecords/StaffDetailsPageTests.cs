@@ -458,11 +458,15 @@ public sealed partial class StaffDetailsPageTests : CrmHarness
         this.Fake(nodes);
         DomRenderer page = await this.RenderAsync<Members>().ConfigureAwait(true);
 
+        // The sentence is behind an entry of the page's menu; every reader of records has it.
+        Assert.False(await HasAsync(page, "staff-retention").ConfigureAwait(true));
+        await page.ClickAsync(await page.ByIdAsync("members-retention").ConfigureAwait(true)).ConfigureAwait(true);
+
         Assert.True(await HasAsync(page, "staff-retention").ConfigureAwait(true));
-        Assert.Equal(changes, await HasAsync(page, "staff-retention-change").ConfigureAwait(true));
+        Assert.Equal(changes, await HasAsync(page, "rt-months").ConfigureAwait(true));
+        Assert.Equal(changes, await HasAsync(page, "rt-save").ConfigureAwait(true));
         if (changes)
         {
-            await page.ClickAsync(await page.ByIdAsync("staff-retention-change").ConfigureAwait(true)).ConfigureAwait(true);
             Assert.Equal(string.Empty, (await page.ByIdAsync("rt-months").ConfigureAwait(true)).Attribute("value") ?? string.Empty);
             await page.RaiseAsync(await page.ByIdAsync("rt-months").ConfigureAwait(true), "oninput", new ChangeEventArgs { Value = "36" }).ConfigureAwait(true);
             DomNode form = (await page.FindAsync(static n => n.Tag == "form" && n.Attribute("aria-labelledby") == "rt-title").ConfigureAwait(true))!;

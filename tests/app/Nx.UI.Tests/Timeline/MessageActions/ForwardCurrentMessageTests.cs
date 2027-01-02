@@ -650,7 +650,7 @@ public sealed class ForwardCurrentMessageTests
             bool fromACustomerConversation = false,
             Guid storedFile = default)
         {
-            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+            IWorkspaceSession session = TestSessions.Substitute();
             SessionStub.SignIn(session, s_me);
             ChatMessageItem source = new()
             {

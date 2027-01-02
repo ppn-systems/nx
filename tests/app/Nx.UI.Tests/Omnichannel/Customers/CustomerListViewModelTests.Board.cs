@@ -222,7 +222,7 @@ public sealed partial class CustomerListViewModelTests
     public async Task TheNumberOnTheTab_IsThereAsSoonAsTheWorkspaceIs()
     {
         this._care.Customers.Add(Entry("Vy", Guid.NewGuid(), due: s_now.AddHours(-1), taskMember: ChannelSessionFixture.Me));
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create([OmnichannelPermissions.Read]), withConnection: true);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create([OmnichannelPermissions.Read]));
         _ = session.CustomerCareClient.Returns(this._care);
 
         WorkspaceViewModel vm = new(session, new SingleThreadUIDispatcher(), this._loc, new FakeFilePickerService(), this._time);

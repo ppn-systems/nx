@@ -6,11 +6,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using NSubstitute;
+using NSubstitute.Extensions;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Identity.Abstractions;
 using Nx.Socket.Identity.Members;
+using Nx.Socket.Identity;
 using Nx.Socket.Identity.StaffRecords;
 
 namespace Nx.Web.Tests.StaffRecords;
@@ -96,6 +98,34 @@ internal sealed partial class FakeStaffRecords
         => _records[id] = change(_records[id]) with { Version = _records[id].Version + 1 };
 
     public void Remove(Guid id) => _ = _records.Remove(id);
+
+    /// <summary>
+    /// Answers a numbered page the way the server does: the rows of that page, how many match, and the departments of the
+    /// records. A question without a page is answered as before.
+    /// </summary>
+    public void ServeNumbered()
+        => _ = this.Client.Configure().ListPeopleAsync(default!, default).ReturnsForAnyArgs(call => Task.FromResult(this.Numbered(call.ArgAt<PeopleQuery>(0))));
+
+    private (OpStatus, PeoplePage?) Numbered(PeopleQuery query)
+    {
+        (OpStatus status, PeoplePage? all) = this.List(query);
+        if (query.Page == 0 || all is null)
+        {
+            return (status, all);
+        }
+
+        List<PersonRow> matching =
+        [
+            .. all.People
+                .Where(r => query.Department.Length == 0 || r.Department == query.Department)
+                .Where(r => query.AccountIds.Count == 0 || query.AccountIds.Contains(r.AccountMemberId)),
+        ];
+        return (status, new PeoplePage(all.Protection, [.. matching.Skip((query.Page - 1) * query.Limit).Take(query.Limit)], null)
+        {
+            Total = new PagedTotal(matching.Count, false),
+            Departments = [.. _records.Values.Select(static r => r.Work.Department).Where(static d => d.Length > 0).Distinct()],
+        });
+    }
 
     private (OpStatus, PeoplePage?) List(PeopleQuery query)
     {

@@ -9,6 +9,7 @@ using NSubstitute;
 using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace.Connection;
 using Xunit;
@@ -22,13 +23,13 @@ namespace Nx.UI.Tests.Workspace.Loading;
 public sealed class WorkspaceConnectionTests
 {
     private readonly IWorkspaceSession _session =
-        Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        TestSessions.Substitute();
 
     private readonly List<WorkspaceConnectionState> _states = [];
     private readonly List<TaskCompletionSource> _resyncs = [];
     private int _dropped;
 
-    private ISessionConnectionWorkspaceSession Source => (ISessionConnectionWorkspaceSession)_session;
+    private ISessionConnectionWorkspaceSession Source => _session;
 
     [Fact]
     public void RestoresWhileAResyncRuns_StartNoSecondOne()

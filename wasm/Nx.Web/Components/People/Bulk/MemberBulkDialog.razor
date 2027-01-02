@@ -57,6 +57,17 @@
                             </ul>
                         }
                     }
+                    @if (Bulk.NeedsTypedCount)
+                    {
+                        <div class="field">
+                            <label class="field__label" for="bulk-count">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Bulk_TypeCount"].Value, Bulk.Targets.Count)</label>
+                            <FieldError For="bulk-count" Error="@(Bulk.CountErrorKey is null ? null : L[Bulk.CountErrorKey].Value)">
+                                <ChildContent Context="field">
+                                    <input id="bulk-count" @attributes="field" type="text" inputmode="numeric" autocomplete="off" disabled="@Bulk.IsPreparing" value="@Bulk.TypedCount" @oninput="e => Bulk.TypedCount = e.Value?.ToString() ?? string.Empty" />
+                                </ChildContent>
+                            </FieldError>
+                        </div>
+                    }
                     @if (Bulk.ErrorKey is not null)
                     {
                         <p class="error" role="alert">@L[Bulk.ErrorKey]</p>

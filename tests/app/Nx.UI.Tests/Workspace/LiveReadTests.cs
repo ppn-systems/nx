@@ -15,6 +15,7 @@ using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Workspace.Notifications;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
@@ -255,7 +256,7 @@ public sealed class LiveReadTests
     [Fact]
     public async Task AFailedCall_GoesAgainWithTheReloadAfterAReconnect()
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         NotifyLevelWorkspaceHarness h = await StartAsync(session).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
@@ -265,7 +266,7 @@ public sealed class LiveReadTests
             _ = Assert.Single(Marks(h));
             Answer(h, OpStatus.Ok);
 
-            ((ISessionConnectionWorkspaceSession)h.Session).ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
+            h.Session.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
 
             Assert.Equal([(s_room, 2L), (s_room, 2L)], Marks(h));
         }
@@ -376,7 +377,7 @@ public sealed class LiveReadTests
     [InlineData(true, 10)]
     public async Task AReplyAboveWhichTheRowsAreNotHeld_KeepsTheRowsCount(bool own, int expected)
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         NotifyLevelWorkspaceHarness h = await StartAsync(session).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
@@ -399,7 +400,7 @@ public sealed class LiveReadTests
     [Fact]
     public async Task AReplyBelowAGapWiderThanAPageInTheOpenRoom_KeepsTheRowsCount()
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         NotifyLevelWorkspaceHarness h = await StartAsync(session).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
@@ -442,7 +443,7 @@ public sealed class LiveReadTests
     [InlineData(true)]
     public async Task APushWhileTheOpenRoomReloads_IsOwedOnlyWhenTheReloadBringsTheRows(bool fails)
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         NotifyLevelWorkspaceHarness h = await StartWithARowAsync(session).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
@@ -465,7 +466,7 @@ public sealed class LiveReadTests
     [Fact]
     public async Task AReloadAfterAFailedOne_OwesWhatItBrought()
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         NotifyLevelWorkspaceHarness h = await StartWithARowAsync(session).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
@@ -486,7 +487,7 @@ public sealed class LiveReadTests
     [Fact]
     public async Task APushThatTheReloadedRowsDoNotReach_IsNotOwed()
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         NotifyLevelWorkspaceHarness h = await StartWithARowAsync(session).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
@@ -505,7 +506,7 @@ public sealed class LiveReadTests
     [Fact]
     public async Task ComingIntoViewWhileTheOpenRoomReloads_OwesNothingFromTheList()
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         NotifyLevelWorkspaceHarness h = await StartWithARowAsync(session).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
@@ -528,7 +529,7 @@ public sealed class LiveReadTests
     [Fact]
     public async Task ALoadThatBringsNothingIntoAnEmptyRoom_ReportsNothingUntilOneSucceeds()
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         NotifyLevelWorkspaceHarness h = new([Room(s_room), Room(s_other) with { LastSeq = 5, UnreadCount = 5 }], session: session);
         await using (h.Vm.ConfigureAwait(true))
         {
@@ -557,7 +558,7 @@ public sealed class LiveReadTests
     [InlineData(OpStatus.Forbidden)]
     public async Task APositionRefusedForGood_IsNotSentAgain_WhateverHappens(OpStatus refusal)
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         NotifyLevelWorkspaceHarness h = await StartAsync(session).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
@@ -680,7 +681,7 @@ public sealed class LiveReadTests
     [InlineData(Removal.CustomerConversationGone, false)]
     public async Task ARoomThatIsBackWithNothingNewAfterARefusal_IsMarkedWhenOpened(Removal removal, bool open)
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         ConversationRoomItem other = Room(s_other) with { LastSeq = 5, UnreadCount = 3 };
         NotifyLevelWorkspaceHarness h = new([Room(s_room), other], session: session);
         await using (h.Vm.ConfigureAwait(true))
@@ -723,7 +724,7 @@ public sealed class LiveReadTests
     public async Task ARefusalThatAnswersAfterTheRoomWasRemovedAndCameBack_DoesNotHoldItsMarkBack()
     {
         ConversationRoomItem other = Room(s_other) with { LastSeq = 5, UnreadCount = 3 };
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         NotifyLevelWorkspaceHarness h = new([Room(s_room), other], session: session);
         await using (h.Vm.ConfigureAwait(true))
         {
@@ -752,7 +753,7 @@ public sealed class LiveReadTests
     [Fact]
     public async Task APositionStillOwedForARemovedRoom_IsNotSent()
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         NotifyLevelWorkspaceHarness h = new([Room(s_room), Room(s_other) with { LastSeq = 5, UnreadCount = 3 }], session: session);
         await using (h.Vm.ConfigureAwait(true))
         {
@@ -796,7 +797,7 @@ public sealed class LiveReadTests
         => _ = h.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
 
     private static void Reconnect(NotifyLevelWorkspaceHarness h)
-        => ((ISessionConnectionWorkspaceSession)h.Session).ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
+        => h.Session.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
 
     private static async Task<NotifyLevelWorkspaceHarness> StartAsync(IWorkspaceSession? connection = null)
     {
