@@ -1,6 +1,9 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using Nalix.Hosting;
+using Nx.Handlers.Omnichannel;
+using Nx.Handlers.Session;
 using System;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -530,5 +533,88 @@ internal static class OmnichannelComposition
         ArgumentNullException.ThrowIfNull(stores);
 
         return new MediaAccess(stores.Media, routing.Settings);
+    }
+
+    /// <summary>Maps the handlers of this area; a null member of <paramref name="services"/> maps nothing.</summary>
+    internal static void MapHandlers(INetworkApplicationBuilder builder, ConnectionRegistry registry, HostServices services)
+    {
+        if (services.Omnichannel is { } omnichannel)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelAccountHandlers(omnichannel.Accounts, omnichannel.AccountManager, omnichannel.TokenAccounts, registry));
+            _ = builder.MapHandlers(() => new OmnichannelConversationHandlers(omnichannel.Sync, omnichannel.Outbound, omnichannel.Assignment, omnichannel.Markers, omnichannel.MessageActions, registry));
+            _ = builder.MapHandlers(() => new OmnichannelMessageActionHandlers(omnichannel.MessageActions, registry));
+            _ = builder.MapHandlers(() => new OmnichannelGroupParticipantHandlers(omnichannel.Sync, registry));
+            _ = builder.MapHandlers(() => new OmnichannelHistoryHandlers(omnichannel.History, registry));
+        }
+
+        if (services.CareReports is { } careReportService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelReportHandlers(careReportService, registry));
+        }
+
+        if (services.OmnichannelRouting is { } omniRoutingService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelRoutingHandlers(omniRoutingService, registry));
+        }
+
+        if (services.OmnichannelProxies is { } omniProxyService)
+        {
+            _ = builder.MapHandlers(() => new EgressProxyHandlers(omniProxyService, registry));
+        }
+
+        if (services.OmnichannelTags is { } omniTagService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelTagHandlers(omniTagService, registry));
+        }
+
+        if (services is { OmnichannelDeals: { } omniDealService, OmnichannelDealPipelines: { } omniDealPipelineService })
+        {
+            _ = builder.MapHandlers(() => new OmnichannelDealHandlers(omniDealService, omniDealPipelineService, registry));
+        }
+
+        if (services.OmnichannelQuickReplies is { } omniQuickReplyService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelQuickReplyHandlers(omniQuickReplyService, registry));
+        }
+
+        if (services.OmnichannelContacts is { } contactService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelContactHandlers(contactService, registry));
+        }
+
+        if (services.OmnichannelFollowUps is { } followUpService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelFollowUpHandlers(followUpService, registry));
+        }
+
+        if (services.CustomerList is { } customerListService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelCustomerHandlers(customerListService, registry));
+        }
+
+        if (services.CustomerBook is { } customerBookService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelCustomerBookHandlers(customerBookService, registry));
+        }
+
+        if (services.InboxFilters is { } inboxFilterService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelInboxFilterHandlers(inboxFilterService, registry));
+        }
+
+        if (services.OmnichannelPolls is { } pollService && services.OmnichannelPollActions is { } pollActionService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelPollHandlers(pollService, pollActionService, registry));
+        }
+
+        if (services.OmnichannelFriendRequests is { } friendService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelFriendRequestHandlers(friendService, registry));
+        }
+
+        if (services.OmnichannelFriendInvites is { } inviteService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelFriendInviteHandlers(inviteService, registry));
+        }
     }
 }

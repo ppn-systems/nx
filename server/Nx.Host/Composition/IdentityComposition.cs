@@ -1,6 +1,11 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using Nalix.Hosting;
+using Nx.Handlers.Identity;
+using Nx.Handlers.Push;
+using Nx.Handlers.Realtime;
+using Nx.Handlers.Session;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -350,5 +355,90 @@ internal static class IdentityComposition
             ("NX_BOOTSTRAP_OWNER_PASSWORD", options.BootstrapOwnerPassword),
         ];
         return string.Join(", ", required.Where(v => string.IsNullOrWhiteSpace(v.Value)).Select(v => v.Name));
+    }
+
+    /// <summary>Maps the handlers of this area; a null member of <paramref name="services"/> maps nothing.</summary>
+    internal static void MapHandlers(
+        INetworkApplicationBuilder builder,
+        ConnectionRegistry registry,
+        HostServices services,
+        RealtimePublisher? realtimePublisher)
+    {
+        MapIdentityHandlers(builder, registry, services, realtimePublisher);
+        MapAdministrationHandlers(builder, registry, services);
+    }
+
+    private static void MapIdentityHandlers(INetworkApplicationBuilder builder, ConnectionRegistry registry, HostServices services, RealtimePublisher? realtimePublisher)
+    {
+        IdentityServices? identityServices = services.Identity;
+        if (identityServices is not null && realtimePublisher is not null)
+        {
+            _ = builder.MapHandlers(() => new IdentityHandlers(identityServices.Sessions, registry, realtimePublisher, services.Chat?.RoomBinder));
+            _ = builder.MapHandlers(() => new MemberAccountHandlers(identityServices.Members, registry, realtimePublisher, services.Chat?.RoomBinder));
+        }
+
+        if (services.PushDevices is { } pushDeviceService)
+        {
+            _ = builder.MapHandlers(() => new PushDeviceHandlers(pushDeviceService, registry));
+        }
+
+        if (identityServices is not null)
+        {
+            _ = builder.MapHandlers(() => new OrganizationRbacHandlers(identityServices.Rbac, registry));
+        }
+    }
+
+    private static void MapAdministrationHandlers(INetworkApplicationBuilder builder, ConnectionRegistry registry, HostServices services)
+    {
+        if (services.AuditLog is { } auditLogService)
+        {
+            _ = builder.MapHandlers(() => new AuditLogHandlers(auditLogService, registry));
+        }
+
+        if (services.PrivacyNotices is { } privacyNoticeService)
+        {
+            _ = builder.MapHandlers(() => new PrivacyNoticeHandlers(privacyNoticeService, registry));
+        }
+
+        if (services.LocalDataKeyShares is { } localDataKeyShareService)
+        {
+            _ = builder.MapHandlers(() => new LocalDataKeyShareHandlers(localDataKeyShareService, registry));
+        }
+
+        if (services.DataSubjects is { } dataSubjectService)
+        {
+            _ = builder.MapHandlers(() => new DataSubjectHandlers(dataSubjectService, registry));
+        }
+
+        if (services.OrganizationUnits is { } organizationUnitService)
+        {
+            _ = builder.MapHandlers(() => new OrganizationUnitHandlers(organizationUnitService, registry));
+        }
+
+        if (services.OrganizationSettings is { } organizationSettingsService)
+        {
+            _ = builder.MapHandlers(() => new OrganizationSettingsHandlers(organizationSettingsService, registry));
+        }
+
+        if (services.Announcements is { } announcementService)
+        {
+            _ = builder.MapHandlers(() => new AnnouncementHandlers(announcementService, registry));
+        }
+
+        if (services.StaffRecords is { } staffRecordService && services.People is { } peopleService
+            && services.StaffReminders is { } staffReminderService)
+        {
+            _ = builder.MapHandlers(() => new StaffRecordHandlers(staffRecordService, peopleService, staffReminderService, registry));
+        }
+
+        if (services.StaffFiles is { } staffFileService)
+        {
+            _ = builder.MapHandlers(() => new StaffFileHandlers(staffFileService, registry));
+        }
+
+        if (services.MemberAdmin is { } memberAdminService)
+        {
+            _ = builder.MapHandlers(() => new MemberAdminHandlers(memberAdminService, registry));
+        }
     }
 }

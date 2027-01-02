@@ -1,6 +1,9 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using Nalix.Hosting;
+using Nx.Handlers.Session;
+using Nx.Handlers.Storage;
 using System;
 using Microsoft.Extensions.Logging;
 using Nx.Application.Storage;
@@ -87,5 +90,29 @@ internal static class StorageComposition
             },
             Writer = storageWriter,
         };
+    }
+
+    /// <summary>Maps the handlers of this area; a null member of <paramref name="services"/> maps nothing.</summary>
+    internal static void MapHandlers(INetworkApplicationBuilder builder, ConnectionRegistry registry, HostServices services)
+    {
+        if (services.Storage is { } storageService)
+        {
+            _ = builder.MapHandlers(() => new StorageHandlers(storageService, registry));
+        }
+
+        if (services.StorageUsage is { } storageUsageService)
+        {
+            _ = builder.MapHandlers(() => new StorageUsageHandlers(storageUsageService, registry));
+        }
+
+        if (services.FileLibrary is { } fileLibraryService)
+        {
+            _ = builder.MapHandlers(() => new FileLibraryHandlers(fileLibraryService, registry));
+        }
+
+        if (services.FileDeletion is { } fileDeletionService)
+        {
+            _ = builder.MapHandlers(() => new FileDeletionHandlers(fileDeletionService, registry));
+        }
     }
 }

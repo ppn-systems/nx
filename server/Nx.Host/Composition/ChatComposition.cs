@@ -1,6 +1,9 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using Nalix.Hosting;
+using Nx.Handlers.Chat;
+using Nx.Handlers.Session;
 using System;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -95,5 +98,29 @@ internal static class ChatComposition
             Reactions = reactions,
             Polls = polls,
         };
+    }
+
+    /// <summary>Maps the handlers of this area; a null member of <paramref name="services"/> maps nothing.</summary>
+    internal static void MapHandlers(INetworkApplicationBuilder builder, ConnectionRegistry registry, HostServices services)
+    {
+        ChatServices? chatServices = services.Chat;
+        if (chatServices is null)
+        {
+            return;
+        }
+
+        _ = builder.MapHandlers(() => new ChatHandlers(chatServices.Messaging, chatServices.Sync, registry));
+        _ = builder.MapHandlers(() => new ChatRoomHandlers(chatServices.RoomCreation, chatServices.RoomMembership, registry));
+        _ = builder.MapHandlers(() => new ChatLabelHandlers(chatServices.Labels, registry));
+        _ = builder.MapHandlers(() => new ChatContactHandlers(chatServices.Contacts, registry));
+        _ = builder.MapHandlers(() => new ChatModerationHandlers(chatServices.Moderation, registry));
+        _ = builder.MapHandlers(() => new ChatRoomAdministrationHandlers(chatServices.Administration, registry));
+        _ = builder.MapHandlers(() => new ChatPreferenceHandlers(chatServices.Preferences, registry));
+        _ = builder.MapHandlers(() => new ChatBoardHandlers(chatServices.Board, registry));
+        _ = builder.MapHandlers(() => new ChatMessageActionHandlers(chatServices.MessageActions, registry));
+        _ = builder.MapHandlers(() => new ChatOverseeHandlers(chatServices.Oversee, registry));
+        _ = builder.MapHandlers(() => new ChatPresenceHandlers(chatServices.Presence, registry));
+        _ = builder.MapHandlers(() => new ChatReactionHandlers(chatServices.Reactions, registry));
+        _ = builder.MapHandlers(() => new ChatPollHandlers(chatServices.Polls, registry));
     }
 }
