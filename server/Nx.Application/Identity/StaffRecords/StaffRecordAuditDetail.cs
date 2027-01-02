@@ -22,8 +22,8 @@ internal static class StaffRecordAuditDetail
     ];
 
     /// <summary>The names of the changed fields of a staff record, never their values.</summary>
-    public static string StaffFieldsChanged(IReadOnlyList<string> fields)
-        => AuditDetailJson.Write(w => AuditDetailJson.WriteWords(w, AuditDetailKeys.Fields, fields));
+    public static string StaffFieldsChanged(IReadOnlyList<AuditFieldName> fields)
+        => AuditDetailJson.Write(w => AuditDetailJson.WriteWords(w, AuditDetailKeys.Fields, AuditFieldName.NamesOf(fields)));
 
     /// <summary>The kind of staff-record row and what happened to it.</summary>
     public static string StaffRowChanged(string row, string change)
@@ -73,11 +73,11 @@ internal static class StaffRecordAuditDetail
         });
 
     /// <summary>A changed file: the names of the changed fields, and the kind before and after.</summary>
-    public static string StaffFileChanged(Guid fileId, IReadOnlyList<string> fields, StaffFileKind before, StaffFileKind after)
+    public static string StaffFileChanged(Guid fileId, IReadOnlyList<AuditFieldName> fields, StaffFileKind before, StaffFileKind after)
         => AuditDetailJson.Write(w =>
         {
             w.WriteString(AuditDetailKeys.FileId, fileId);
-            AuditDetailJson.WriteWords(w, AuditDetailKeys.Fields, fields);
+            AuditDetailJson.WriteWords(w, AuditDetailKeys.Fields, AuditFieldName.NamesOf(fields));
             w.WriteStartObject(AuditDetailKeys.Before);
             w.WriteNumber(AuditDetailKeys.FileKind, (byte)before);
             w.WriteEndObject();

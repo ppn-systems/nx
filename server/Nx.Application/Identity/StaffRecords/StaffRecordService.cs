@@ -154,7 +154,7 @@ public sealed class StaffRecordService : IStaffRecordService
                 member,
                 assignments,
                 audit,
-                StaffRecordAudit.Entry(context, AuditAction.StaffRecordChanged, recordId, StaffRecordAuditDetail.StaffFieldsChanged(["account"]), member.CreatedAt),
+                StaffRecordAudit.Entry(context, AuditAction.StaffRecordChanged, recordId, StaffRecordAuditDetail.StaffFieldsChanged([AuditFieldName.StaffAccount]), member.CreatedAt),
                 stamp,
                 ct),
             ct).ConfigureAwait(false);

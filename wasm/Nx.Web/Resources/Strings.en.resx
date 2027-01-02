@@ -460,6 +460,7 @@
   <data name="Audit_Detail_inherits" xml:space="preserve"><value>Inherits</value></data>
   <data name="Audit_Detail_roles" xml:space="preserve"><value>Roles</value></data>
   <data name="Audit_Detail_fields" xml:space="preserve"><value>Changed fields</value></data>
+  <data name="Audit_Field_link" xml:space="preserve"><value>Linked contract or event</value></data>
   <data name="Audit_Detail_proxyRemoved" xml:space="preserve"><value>Proxy removed</value></data>
   <data name="Audit_Refusal_11" xml:space="preserve"><value>Another answer of this account was just made</value></data>
   <data name="Audit_Refusal_12" xml:space="preserve"><value>The last answer left a note; it has to wait</value></data>

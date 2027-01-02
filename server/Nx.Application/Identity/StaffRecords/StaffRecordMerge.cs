@@ -50,7 +50,7 @@ internal static class StaffRecordMerge
             MemberId = stays.MemberId ?? goes.MemberId,
             Email = stays.Email.Length == 0 ? goes.Email : stays.Email,
         };
-        List<string> fields = [.. StaffRecordEditor.Changes(stays, merged).Select(static f => f.Name)];
+        List<AuditFieldName> fields = [.. StaffRecordEditor.Changes(stays, merged).Select(static f => f.Field)];
         List<AuditLogEntry> audits =
         [
             StaffRecordAudit.Entry(

@@ -89,7 +89,8 @@ public static class AuditDetailReader
     {
         foreach (JsonProperty property in root.EnumerateObject())
         {
-            if (Array.IndexOf(s_hiddenKeys, property.Name) >= 0 || (skipChange && property.Name is AuditDetailKeys.Before or AuditDetailKeys.After))
+            if (Array.IndexOf(s_hiddenKeys, property.Name) >= 0 || (skipChange && property.Name is AuditDetailKeys.Before or AuditDetailKeys.After)
+                || IsNothing(property.Name, property.Value))
             {
                 continue;
             }
@@ -103,8 +104,8 @@ public static class AuditDetailReader
     {
         if (before.ValueKind != JsonValueKind.Object || after.ValueKind != JsonValueKind.Object)
         {
-            // The new value stands for the pair: its label names the one line.
-            items.Add(new AuditDetailItem(AuditDetailKeys.After, true, Values(after), Values(before)));
+            // The new value stands for the pair: its label names the one line. A term of 0 months is no term.
+            items.Add(new AuditDetailItem(AuditDetailKeys.After, true, Term(after), Term(before)));
             return;
         }
 
@@ -124,6 +125,27 @@ public static class AuditDetailReader
                 items.Add(new AuditDetailItem(property.Name, IsKnown(property.Name), [], Values(property.Value)));
             }
         }
+    }
+
+    private static List<string> Term(JsonElement months)
+        => months.ValueKind == JsonValueKind.Number && months.GetRawText() == "0" ? [] : Values(months);
+
+    // What stands for "none" is no line: null, an empty id, and the cursor and sequence numbers of a first or empty page.
+    private static bool IsNothing(string key, JsonElement value)
+    {
+        if (value.ValueKind == JsonValueKind.Number)
+        {
+            // The server reads "from the newest" as the greatest number.
+            return key switch
+            {
+                AuditDetailKeys.BeforeSeq => value.TryGetInt64(out long before) && before is 0 or long.MaxValue,
+                AuditDetailKeys.FromSeq or AuditDetailKeys.ToSeq => value.GetRawText() == "0",
+                _ => false,
+            };
+        }
+
+        return value.ValueKind == JsonValueKind.Null
+            || (value.ValueKind == JsonValueKind.String && value.TryGetGuid(out Guid id) && id == Guid.Empty);
     }
 
     // A byte count is read as a size, a time or a day as a date; a 0 means "none" and stays as written.
@@ -155,7 +177,7 @@ public static class AuditDetailReader
                 values.Add(Scalar(child));
             }
         }
-        else
+        else if (element.ValueKind != JsonValueKind.Null)
         {
             values.Add(Scalar(element));
         }

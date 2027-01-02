@@ -61,6 +61,40 @@ public sealed partial class AuditDetailGuardTests
             "in a method that takes ids, numbers, dates, enums or fixed words, with the keys of AuditDetailKeys.\n" + string.Join('\n', wrong));
     }
 
+    // A list of changed fields is written from AuditFieldName alone, whose every name the portal has a word for.
+    [Fact]
+    public void EveryListOfChangedFields_IsWrittenFromAuditFieldName()
+    {
+        List<string> wrong = [];
+        int written = 0;
+        int passed = 0;
+        foreach (string file in RepositoryLayout.SourceFiles("server"))
+        {
+            string code = WithoutComments(File.ReadAllText(file));
+            bool writes = code.Contains("AuditDetailJson", StringComparison.Ordinal);
+            foreach (string line in code.Split('\n'))
+            {
+                // The one writer that takes the names as text: each of its callers is held to the rule in its place.
+                bool passes = line.Contains("AuditDetail.MemberFields(", StringComparison.Ordinal);
+                bool list = writes && line.Contains("AuditDetailKeys.Fields", StringComparison.Ordinal)
+                    && !line.Contains("AuditDetailKeys.Fields, fieldNames)", StringComparison.Ordinal);
+                passed += passes ? 1 : 0;
+                written += list ? 1 : 0;
+                if ((passes || list) && !line.Contains("AuditFieldName.NamesOf(", StringComparison.Ordinal))
+                {
+                    wrong.Add($"{RepositoryLayout.Relative(file)}: {line.Trim()}");
+                }
+            }
+        }
+
+        Assert.NotEqual(0, written);
+        Assert.NotEqual(0, passed);
+        Assert.True(
+            wrong.Count == 0,
+            "A list of changed fields takes AuditFieldName values: add the field to AuditFieldName (with its word in the portal) " +
+            "and write AuditFieldName.NamesOf(fields).\n" + string.Join('\n', wrong));
+    }
+
     [Theory]
     [InlineData("""w.WriteString("name", value);""")]
     [InlineData("""w.WriteStartObject("before");""")]

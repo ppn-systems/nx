@@ -460,6 +460,7 @@
   <data name="Audit_Detail_inherits" xml:space="preserve"><value>Kế thừa</value></data>
   <data name="Audit_Detail_roles" xml:space="preserve"><value>Vai trò</value></data>
   <data name="Audit_Detail_fields" xml:space="preserve"><value>Trường đã sửa</value></data>
+  <data name="Audit_Field_link" xml:space="preserve"><value>Hợp đồng hoặc sự kiện đi kèm</value></data>
   <data name="Audit_Detail_proxyRemoved" xml:space="preserve"><value>Đã gỡ proxy</value></data>
   <data name="Audit_Refusal_11" xml:space="preserve"><value>Vừa có một câu trả lời khác của tài khoản này</value></data>
   <data name="Audit_Refusal_12" xml:space="preserve"><value>Lần trả lời trước còn lưu ý, cần đợi một lúc</value></data>

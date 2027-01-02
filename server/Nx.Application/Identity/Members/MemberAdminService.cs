@@ -248,15 +248,15 @@ public sealed class MemberAdminService : IMemberAdminService
         // What changed is judged by the store, against the row it holds locked.
         AuditLogEntry AuditFor(bool nameChanges, bool emailChanges)
         {
-            List<string> changed = new(2);
+            List<AuditFieldName> changed = new(2);
             if (nameChanges)
             {
-                changed.Add("displayName");
+                changed.Add(AuditFieldName.MemberDisplayName);
             }
 
             if (emailChanges)
             {
-                changed.Add("email");
+                changed.Add(AuditFieldName.MemberEmail);
             }
 
             return AuditLogEntry.Create(
@@ -265,7 +265,7 @@ public sealed class MemberAdminService : IMemberAdminService
                 AuditAction.MemberUpdatedByAdmin,
                 _timeProvider.GetUtcNow(),
                 targetMemberId: target.Id,
-                detailJson: AuditDetail.MemberFields(changed));
+                detailJson: AuditDetail.MemberFields(AuditFieldName.NamesOf(changed)));
         }
 
         MemberMutationOutcome outcome = await _administrationStore

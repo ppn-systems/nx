@@ -88,7 +88,7 @@ public sealed class AuditDetailTableTests
             ChannelAuditDetail.FriendInvite(s_a, s_b, s_c, null)),
         Row("""{"channelAccountId":"0199aaaa-0000-7000-8000-000000000001","refusal":5}""", ChannelAuditDetail.FriendAttemptRefused(s_a, 5)),
 
-        Row("""{"fields":["account"]}""", StaffRecordAuditDetail.StaffFieldsChanged(["account"])),
+        Row("""{"fields":["account"]}""", StaffRecordAuditDetail.StaffFieldsChanged([AuditFieldName.StaffAccount])),
         Row("""{"row":"salary","change":"added"}""", StaffRecordAuditDetail.StaffRowChanged("salary", "added")),
         Row("""{"reminder":"paper","change":"hidden","hiddenUntil":20270101}""", StaffRecordAuditDetail.StaffReminderChanged("paper", 20270101)),
         Row("""{"reminder":"paper","change":"shown"}""", StaffRecordAuditDetail.StaffReminderChanged("paper", 0)),
@@ -98,7 +98,7 @@ public sealed class AuditDetailTableTests
         Row("""{"leavingDate":0,"termMonths":0}""", StaffRecordAuditDetail.StaffRecordDeleted(0, 0, [])),
         Row("""{"fileId":"0199aaaa-0000-7000-8000-000000000001","fileKind":5}""", StaffRecordAuditDetail.StaffFile(s_a, StaffFileKind.Cv)),
         Row("""{"fileId":"0199aaaa-0000-7000-8000-000000000001","fields":["kind"],"before":{"fileKind":1},"after":{"fileKind":5}}""",
-            StaffRecordAuditDetail.StaffFileChanged(s_a, ["kind"], StaffFileKind.Contract, StaffFileKind.Cv)),
+            StaffRecordAuditDetail.StaffFileChanged(s_a, [AuditFieldName.FileKind], StaffFileKind.Contract, StaffFileKind.Cv)),
         Row("""{"before":0,"after":24}""", StaffRecordAuditDetail.StaffRetentionChanged(0, 24)),
 
         Row("""{"before":{"storageLimitBytes":0},"after":{"storageLimitBytes":1610612736}}""", FileAuditDetail.StorageLimit(0, 1610612736)),
@@ -181,7 +181,7 @@ public sealed class AuditDetailTableTests
     {
         object? hidden = typeof(AuditLogSql).GetField("OnlyTiesAnAccount", BindingFlags.NonPublic | BindingFlags.Static)?.GetRawConstantValue();
 
-        Assert.Equal($"'{StaffRecordAuditDetail.StaffFieldsChanged(["account"])}'::jsonb", hidden);
+        Assert.Equal($"'{StaffRecordAuditDetail.StaffFieldsChanged([AuditFieldName.StaffAccount])}'::jsonb", hidden);
     }
 
     [Fact]
