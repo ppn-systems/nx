@@ -17,7 +17,7 @@ using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Sessions;
 using Nx.Domain.Push;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Chat.Contacts;
+using Nx.Infrastructure.Persistence.Chat.Friends;
 using Nx.Infrastructure.Persistence.Chat.Rooms;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Identity.Members;

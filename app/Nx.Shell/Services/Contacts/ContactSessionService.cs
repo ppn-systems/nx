@@ -10,7 +10,7 @@ using Nx.Contracts.Common;
 using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Chat.Abstractions;
-using Nx.Socket.Chat.Contacts;
+using Nx.Socket.Chat.Friends;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Storage.Abstractions;

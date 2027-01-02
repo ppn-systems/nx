@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Common;
 
-namespace Nx.Socket.Chat.Contacts;
+namespace Nx.Socket.Chat.Friends;
 
 /// <summary>
 /// Outcome of <see cref="Chat.Abstractions.IFriendSocketClient.SendFriendRequestAsync"/>.

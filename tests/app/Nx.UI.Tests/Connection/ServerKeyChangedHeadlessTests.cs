@@ -27,7 +27,7 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Shell.Platform;
 using Nx.Shell.Services.Connection;
 using Nx.Shell.Services.Session;
-using Nx.Socket.Chat.Contacts;
+using Nx.Socket.Chat.Friends;
 using Nx.Socket.Chat.Rooms;
 using Nx.Socket.Connection;
 using Nx.Socket.Connection.Abstractions;

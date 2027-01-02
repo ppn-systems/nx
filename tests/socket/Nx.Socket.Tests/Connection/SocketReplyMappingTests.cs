@@ -15,7 +15,7 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Contracts.Storage.S2C;
-using Nx.Socket.Chat.Contacts;
+using Nx.Socket.Chat.Friends;
 using Nx.Socket.Connection;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Identity.Members;

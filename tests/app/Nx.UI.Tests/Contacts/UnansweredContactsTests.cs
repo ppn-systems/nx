@@ -13,7 +13,7 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Contacts;
 using Nx.Socket.Chat.Abstractions;
-using Nx.Socket.Chat.Contacts;
+using Nx.Socket.Chat.Friends;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform.Abstractions;

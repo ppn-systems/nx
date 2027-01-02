@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
-using Nx.Socket.Chat.Contacts;
+using Nx.Socket.Chat.Friends;
 using Nx.Socket.Chat.Labels;
 using Nx.Socket.Chat.Messages;
 using Nx.Socket.Chat.Polls;

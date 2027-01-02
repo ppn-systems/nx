@@ -10,7 +10,7 @@ using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Chat.Friends;
 using Nx.Domain.Identifiers;
-using Nx.Infrastructure.Persistence.Chat.Contacts;
+using Nx.Infrastructure.Persistence.Chat.Friends;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat.Contacts;

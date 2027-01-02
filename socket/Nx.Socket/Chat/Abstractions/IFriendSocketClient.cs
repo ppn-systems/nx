@@ -5,7 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Socket.Chat.Contacts;
+using Nx.Socket.Chat.Friends;
 
 namespace Nx.Socket.Chat.Abstractions;
 

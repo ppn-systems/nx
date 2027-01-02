@@ -15,7 +15,8 @@ using Nx.Application.Chat.Rooms;
 using Nx.Handlers.Chat;
 using Nx.Handlers.Session;
 using Nx.Infrastructure.Persistence.Chat.Board;
-using Nx.Infrastructure.Persistence.Chat.Contacts;
+using Nx.Infrastructure.Persistence.Chat.Friends;
+using Nx.Infrastructure.Persistence.Chat.Labels;
 using Nx.Infrastructure.Persistence.Chat.Messages;
 using Nx.Infrastructure.Persistence.Chat.Rooms;
 

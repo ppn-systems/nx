@@ -22,7 +22,7 @@ using Nx.Handlers.Session;
 namespace Nx.Handlers.Chat;
 
 /// <summary>Handles intra-organization friend, friend-request, group-invitation, and stranger-privacy packets.</summary>
-[PacketHandler("Nx.Chat.Contacts")]
+[PacketHandler("Nx.Chat.Friends")]
 public sealed class ChatFriendHandlers
 {
     private readonly IFriendshipService _friends;

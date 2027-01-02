@@ -22,7 +22,7 @@ using Nx.Contracts.Identity.Sessions.C2S;
 using Nx.Contracts.Identity.Sessions.S2C;
 using Nx.Socket.Chat.Abstractions;
 using Nx.Socket.Chat.Administration;
-using Nx.Socket.Chat.Contacts;
+using Nx.Socket.Chat.Friends;
 using Nx.Socket.Chat.Labels;
 using Nx.Socket.Chat.Messages;
 using Nx.Socket.Chat.Oversee;

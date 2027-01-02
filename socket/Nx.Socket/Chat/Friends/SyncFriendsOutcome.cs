@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Socket.Chat.Rooms;
 
-namespace Nx.Socket.Chat.Contacts;
+namespace Nx.Socket.Chat.Friends;
 
 /// <summary>
 /// Outcome of <see cref="Chat.Abstractions.IFriendSocketClient.SyncFriendsAsync"/>.

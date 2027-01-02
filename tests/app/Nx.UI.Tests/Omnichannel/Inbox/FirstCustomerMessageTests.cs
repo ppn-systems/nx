@@ -11,7 +11,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Omnichannel;
-using Nx.Socket.Chat.Contacts;
+using Nx.Socket.Chat.Friends;
 using Nx.Socket.Chat.Rooms;
 using Nx.Socket.Omnichannel.Conversations;
 using Nx.Socket.Omnichannel.Messages;

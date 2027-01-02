@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Session;
-using Nx.Socket.Chat.Contacts;
+using Nx.Socket.Chat.Friends;
 using Nx.Socket.Chat.Rooms;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Omnichannel.Contacts;

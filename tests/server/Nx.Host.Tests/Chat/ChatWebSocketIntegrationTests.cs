@@ -32,7 +32,7 @@ using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
 using Nx.Server.TestDoubles.Storage;
-using Nx.Socket.Chat.Contacts;
+using Nx.Socket.Chat.Friends;
 using Nx.Socket.Chat.Labels;
 using Nx.Socket.Chat.Messages;
 using Nx.Socket.Chat.Rooms;

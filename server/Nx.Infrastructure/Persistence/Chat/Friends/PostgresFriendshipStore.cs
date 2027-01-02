@@ -10,7 +10,7 @@ using Nx.Abstractions.Persistence.Chat.Friends;
 using Nx.Domain.Chat.Friends;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Infrastructure.Persistence.Chat.Contacts;
+namespace Nx.Infrastructure.Persistence.Chat.Friends;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IFriendshipStore"/>.

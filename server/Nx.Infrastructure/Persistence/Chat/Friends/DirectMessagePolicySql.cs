@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.Infrastructure.Persistence.Chat.Contacts;
+namespace Nx.Infrastructure.Persistence.Chat.Friends;
 
 /// <summary>Whether a member takes direct messages from strangers.</summary>
 internal static class DirectMessagePolicySql

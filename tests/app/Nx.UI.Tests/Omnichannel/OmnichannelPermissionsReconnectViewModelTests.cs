@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.Socket.Chat.Contacts;
+using Nx.Socket.Chat.Friends;
 using Nx.Socket.Omnichannel.Conversations;
 using Nx.Socket.Omnichannel.Messages;
 using Nx.UI.Core.Localization;

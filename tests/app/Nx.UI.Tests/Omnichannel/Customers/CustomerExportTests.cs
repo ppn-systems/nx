@@ -17,7 +17,7 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Omnichannel.Conversations;
-using Nx.Socket.Chat.Contacts;
+using Nx.Socket.Chat.Friends;
 using Nx.Socket.Chat.Messages;
 using Nx.Socket.Chat.Rooms;
 using Nx.Socket.Identity.Abstractions;

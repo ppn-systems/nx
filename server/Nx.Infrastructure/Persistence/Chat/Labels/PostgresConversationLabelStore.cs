@@ -13,7 +13,7 @@ using Nx.Domain.Chat;
 using Nx.Domain.Chat.Labels;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Infrastructure.Persistence.Chat.Contacts;
+namespace Nx.Infrastructure.Persistence.Chat.Labels;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IConversationLabelStore"/>.

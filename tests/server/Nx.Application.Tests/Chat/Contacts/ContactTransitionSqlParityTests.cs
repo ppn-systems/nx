@@ -4,7 +4,7 @@
 using System;
 using Nx.Domain.Chat.Friends;
 using Nx.Domain.Chat.Rooms;
-using Nx.Infrastructure.Persistence.Chat.Contacts;
+using Nx.Infrastructure.Persistence.Chat.Friends;
 using Nx.Infrastructure.Persistence.Chat.Rooms;
 using Xunit;
 

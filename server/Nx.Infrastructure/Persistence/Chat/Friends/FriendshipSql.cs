@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Chat.Contacts;
+namespace Nx.Infrastructure.Persistence.Chat.Friends;
 
 /// <summary>Friendships and friend requests.</summary>
 internal static class FriendshipSql

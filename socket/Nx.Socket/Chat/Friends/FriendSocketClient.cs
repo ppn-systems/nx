@@ -16,7 +16,7 @@ using Nx.Socket.Chat.Rooms;
 using Nx.Socket.Connection;
 using Nx.Socket.Connection.Abstractions;
 
-namespace Nx.Socket.Chat.Contacts;
+namespace Nx.Socket.Chat.Friends;
 
 /// <summary>Friends, friend requests and room invitations.</summary>
 internal sealed class FriendSocketClient : IFriendSocketClient

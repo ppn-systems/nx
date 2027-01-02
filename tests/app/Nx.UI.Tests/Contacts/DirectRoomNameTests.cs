@@ -13,7 +13,7 @@ using NSubstitute.ExceptionExtensions;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.Socket.Chat.Contacts;
+using Nx.Socket.Chat.Friends;
 using Nx.Socket.Chat.Messages;
 using Nx.Socket.Chat.Rooms;
 using Nx.Socket.Identity.Members;

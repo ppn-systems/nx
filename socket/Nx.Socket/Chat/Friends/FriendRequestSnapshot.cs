@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Socket.Chat.Contacts;
+namespace Nx.Socket.Chat.Friends;
 
 /// <summary>
 /// Client snapshot of a pending intra-organization friend request.

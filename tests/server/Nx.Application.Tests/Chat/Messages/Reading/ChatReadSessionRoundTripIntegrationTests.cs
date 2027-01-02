@@ -15,7 +15,7 @@ using Nx.Domain.Chat.Board;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat.Board;
-using Nx.Infrastructure.Persistence.Chat.Contacts;
+using Nx.Infrastructure.Persistence.Chat.Friends;
 using Nx.Infrastructure.Persistence.Chat.Messages;
 using Nx.Infrastructure.Persistence.Chat.Rooms;
 using Nx.Infrastructure.Persistence.Storage;

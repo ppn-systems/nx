@@ -16,7 +16,7 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Shell.Services.Omnichannel;
-using Nx.Socket.Chat.Contacts;
+using Nx.Socket.Chat.Friends;
 using Nx.Socket.Omnichannel.Accounts;
 using Nx.Socket.Omnichannel.Contacts;
 using Nx.Socket.Omnichannel.Conversations;
