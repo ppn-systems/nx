@@ -357,10 +357,6 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
         return Task.FromResult(OpStatus.Ok);
     }
 
-    /// <inheritdoc />
-    public Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default)
-        => throw new NotSupportedException();
-
     private ConversationMemberItem? FindDirectoryMember(Guid memberId)
     {
         foreach (List<ConversationMemberItem> list in _members.Values)

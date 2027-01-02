@@ -342,8 +342,6 @@ public sealed class ComposerRoomAttachmentTests
         h.Vm.MessageComposer.ComposerText = "đang gõ";
         _ = h.Presence.SendTypingAsync(s_internal, false, Arg.Any<CancellationToken>())
             .Returns<Task>(_ => throw new InvalidOperationException("offline"));
-        _ = h.Session.SendTypingAsync(s_internal, false, Arg.Any<CancellationToken>())
-            .Returns<Task>(_ => throw new InvalidOperationException("offline"));
 
         await h.OpenAsync(s_customer).ConfigureAwait(true);
 

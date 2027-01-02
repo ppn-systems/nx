@@ -182,7 +182,7 @@ public sealed class GroupConversationOutboundTests
             Assert.DoesNotContain(session.ReceivedCalls(), c => c.GetMethodInfo().Name.Contains("Seen", StringComparison.Ordinal));
             Assert.DoesNotContain(
                 session.ReceivedCalls(),
-                c => c.GetMethodInfo().Name.StartsWith("Send", StringComparison.Ordinal) && c.GetMethodInfo().Name != "SendTypingAsync");
+                c => c.GetMethodInfo().Name.StartsWith("Send", StringComparison.Ordinal));
         }
     }
 

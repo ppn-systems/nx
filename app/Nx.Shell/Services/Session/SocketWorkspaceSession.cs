@@ -483,10 +483,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
             : SocketCallGuard.RefusableAsync(() => _socket.Messages.MarkRoomReadAsync(roomId, upToRoomSeq, ct), static status => status);
 
     /// <inheritdoc />
-    public Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default)
-        => this.Presence.SendTypingAsync(roomId, isTyping, ct);
-
-    /// <inheritdoc />
     public Task UnregisterPushAsync(CancellationToken ct = default)
         => _push is null ? Task.CompletedTask : _push.SignOutAsync(ct);
 

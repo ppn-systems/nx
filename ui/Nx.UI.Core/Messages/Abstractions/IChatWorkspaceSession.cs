@@ -84,7 +84,4 @@ public interface IChatWorkspaceSession : IAsyncDisposable
 
     /// <summary>Other members' typing and read positions (ephemeral presence).</summary>
     IRoomPresenceSource Presence { get; }
-
-    /// <summary>Notifies the room whether the local user is currently typing.</summary>
-    Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default);
 }
