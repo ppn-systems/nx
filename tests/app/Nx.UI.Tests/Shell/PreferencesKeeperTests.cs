@@ -6,11 +6,13 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Storage.Preferences;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.ViewModels.Settings;
@@ -212,18 +214,58 @@ public sealed class PreferencesKeeperTests : IDisposable
         Assert.Equal((string.Empty, string.Empty, string.Empty), (after.LastServerHost, after.LastOrganizationSlug, after.LastEmail));
     }
 
+    // What a restored session does as the app starts, before the file has answered or after.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhatTheFileHoldsAlready_IsNotWrittenAgain(bool beforeTheLoad)
+    {
+        JsonFileUserPreferencesStore store = new(_path);
+        await store.SaveAsync(new UserPreferences
+        {
+            LastShownScopeKey = Scope,
+            LastServerHost = "chat.example.com",
+            LastOrganizationSlug = "vi-du",
+            LastEmail = "an@example.com",
+            CustomerViewChoices = new Dictionary<string, CustomerViewChoice> { [Scope] = new() { Board = true } },
+        }).ConfigureAwait(true);
+        CountingStore counting = new(store);
+        PreferencesKeeper keeper = new(counting, startsWithSystemByDefault: false);
+        if (!beforeTheLoad)
+        {
+            await keeper.LoadAsync().ConfigureAwait(true);
+        }
+
+        keeper.RememberShownAccount(Scope);
+        keeper.RecordLastSignIn("chat.example.com", "vi-du", "an@example.com");
+        keeper.RememberCustomerView(Scope, board: true);
+        keeper.ForgetShownAccount(OtherScope);
+        keeper.ForgetCustomerView(OtherScope);
+        if (beforeTheLoad)
+        {
+            await keeper.LoadAsync().ConfigureAwait(true);
+        }
+
+        Assert.Equal(0, counting.Saves);
+
+        keeper.RememberCustomerView(Scope, board: false);
+        Assert.Equal(1, counting.Saves);
+    }
+
     [Fact]
     public async Task ALanguageChosenOutsideSettings_IsWrittenWithTheNextChange()
     {
         FakeUserPreferencesStore store = new();
         LocalizationService localization = new();
-        SettingsViewModel settings = Settings(new PreferencesKeeper(store, startsWithSystemByDefault: false), localization);
+        PreferencesKeeper keeper = new(store, startsWithSystemByDefault: false);
+        SettingsViewModel settings = Settings(keeper, localization);
         await settings.LoadAsync().ConfigureAwait(true);
 
         localization.Locale = AppLocale.English;
         Assert.Equal(AppLocale.Vietnamese, (await store.LoadAsync().ConfigureAwait(true)).Locale);
 
-        settings.LockOnIdle = true;
+        // A sign-in that changes nothing of its own takes the language along.
+        keeper.RecordLastSignIn(string.Empty, string.Empty, string.Empty);
         Assert.Equal(AppLocale.English, (await store.LoadAsync().ConfigureAwait(true)).Locale);
     }
 
@@ -276,6 +318,19 @@ public sealed class PreferencesKeeperTests : IDisposable
         Assert.True(loaded.EnableNotifications);
         Assert.True(loaded.SendOnEnter);
         Assert.Equal("K", loaded.QuickSearchKey);
+    }
+
+    private sealed class CountingStore(IUserPreferencesStore inner) : IUserPreferencesStore
+    {
+        public int Saves { get; private set; }
+
+        public Task<UserPreferences> LoadAsync(CancellationToken ct = default) => inner.LoadAsync(ct);
+
+        public Task SaveAsync(UserPreferences preferences, CancellationToken ct = default)
+        {
+            this.Saves++;
+            return inner.SaveAsync(preferences, ct);
+        }
     }
 
     private static SettingsViewModel Settings(PreferencesKeeper keeper, LocalizationService localization)

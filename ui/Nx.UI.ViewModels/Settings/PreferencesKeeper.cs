@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
@@ -22,6 +23,9 @@ public sealed class PreferencesKeeper
     // What is changed meanwhile waits here, to be laid over the loaded values.
     private readonly List<Func<UserPreferences, UserPreferences>> _changedBeforeLoad = [];
 
+    // What the file holds, as far as this keeper knows: a write is made only for something else.
+    private UserPreferences _written;
+
     /// <summary>Initializes a new <see cref="PreferencesKeeper"/>.</summary>
     /// <param name="store">Where the preferences are written.</param>
     /// <param name="startsWithSystemByDefault">Whether the platform starts the app with the system until the member chooses.</param>
@@ -31,6 +35,7 @@ public sealed class PreferencesKeeper
         _store = store;
         _startsWithSystemByDefault = startsWithSystemByDefault;
         this.Current = this.Completed(new UserPreferences());
+        _written = this.Current;
     }
 
     /// <summary>The preferences as they are now; defaults and the changes made so far until they are loaded.</summary>
@@ -45,11 +50,14 @@ public sealed class PreferencesKeeper
     /// <summary>Whether the stored preferences were loaded.</summary>
     public bool IsLoaded { get; private set; }
 
-    /// <summary>Loads the stored preferences and lays the changes made meanwhile over them, which are then written.</summary>
+    /// <summary>
+    /// Loads the stored preferences and lays the changes made meanwhile over them; they are written where they say
+    /// something the file does not.
+    /// </summary>
     public async Task LoadAsync()
     {
-        UserPreferences loaded = await _store.LoadAsync().ConfigureAwait(true);
-        bool changedMeanwhile = _changedBeforeLoad.Count > 0;
+        UserPreferences stored = await _store.LoadAsync().ConfigureAwait(true);
+        UserPreferences loaded = stored;
         foreach (Func<UserPreferences, UserPreferences> change in _changedBeforeLoad)
         {
             loaded = change(loaded);
@@ -58,19 +66,30 @@ public sealed class PreferencesKeeper
         _changedBeforeLoad.Clear();
         this.IsLoaded = true;
         this.Current = this.Completed(loaded);
-        if (changedMeanwhile)
+        _written = this.Completed(stored);
+        if (SaysTheSame(this.Current, _written))
         {
-            _ = _store.SaveAsync(this.Current);
+            // A last sign-in the file keeps although it says to remember none goes with the next write, not at start.
+            _written = _written with
+            {
+                LastServerHost = stored.LastServerHost ?? string.Empty,
+                LastOrganizationSlug = stored.LastOrganizationSlug ?? string.Empty,
+                LastEmail = stored.LastEmail ?? string.Empty,
+            };
+        }
+        else
+        {
+            this.WriteWhatDiffers();
         }
     }
 
-    /// <summary>Applies <paramref name="change"/> and writes the result.</summary>
+    /// <summary>Applies <paramref name="change"/> and writes the result, unless the file holds it already.</summary>
     public void Update(Func<UserPreferences, UserPreferences> change)
     {
         this.Keep(change);
         if (this.IsLoaded)
         {
-            _ = _store.SaveAsync(this.Current);
+            this.WriteWhatDiffers();
         }
     }
 
@@ -166,6 +185,21 @@ public sealed class PreferencesKeeper
     /// <summary>The key of a shortcut as it is stored: one upper-case character, <paramref name="fallback"/> for none.</summary>
     internal static string ShortcutKey(string? key, string fallback)
         => string.IsNullOrWhiteSpace(key) ? fallback : key.Trim().ToUpperInvariant()[..1];
+
+    private void WriteWhatDiffers()
+    {
+        if (!SaysTheSame(this.Current, _written))
+        {
+            _written = this.Current;
+            _ = _store.SaveAsync(this.Current);
+        }
+    }
+
+    // A record compares its dictionary by reference, so that one is compared by its entries.
+    private static bool SaysTheSame(UserPreferences one, UserPreferences other)
+        => one with { CustomerViewChoices = other.CustomerViewChoices } == other
+            && one.CustomerViewChoices.Count == other.CustomerViewChoices.Count
+            && !one.CustomerViewChoices.Except(other.CustomerViewChoices).Any();
 
     private void ChangeAndTell(Func<UserPreferences, UserPreferences> change)
     {

@@ -68,7 +68,7 @@ Typing Vietnamese with Telex or VNI is a first-class requirement (D11), and the 
 ## Preferences
 
 - A preference is a property of `UserPreferences`. Every write goes through `PreferencesKeeper`, as a change of the one thing (`Update(p => p with { ... })`); never build a `UserPreferences` from what a screen holds, or what the screen does not know is reset. A change made before the load is laid over the file.
-- The file is read by a source-generated reader, which gives an absent property `default`, not its initializer: choose a new property's name so that `false` or empty is the safe answer (`HideMessageInNotification`). A new property also needs its value in the list of `PreferencesKeeperTests`.
+- The file is read by a source-generated reader, which gives an absent property `default`, not its initializer: choose a new property's name so that `false` or empty is what a file without it should mean (`HideMessageInNotification`, where that is the text shown). A new property also needs its value in the list of `PreferencesKeeperTests`.
 - A preferences file that is there but cannot be read or parsed gives the idle lock on and notification text hidden; a new value that decides on privacy gets its safe answer there too (`JsonFileUserPreferencesStore`).
 
 ## Local data
