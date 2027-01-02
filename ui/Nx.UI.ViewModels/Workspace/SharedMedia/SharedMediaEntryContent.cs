@@ -12,6 +12,9 @@ public sealed record SharedMediaEntryContent
     /// <summary>Source message identifier.</summary>
     public required Guid MessageId { get; init; }
 
+    /// <summary>True when the source message carries a file, also on the row of a link it holds.</summary>
+    public bool MessageHasFile { get; init; }
+
     /// <summary>S3 storage object identifier (empty for a link).</summary>
     public Guid ObjectId { get; init; }
 

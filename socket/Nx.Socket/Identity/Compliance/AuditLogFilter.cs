@@ -15,9 +15,6 @@ public sealed record AuditLogFilter
     /// <summary>Gets the actor member to match, or <see cref="Guid.Empty"/> for any.</summary>
     public Guid ActorMemberId { get; init; }
 
-    /// <summary>Gets the action to match, or <see cref="AuditAction.None"/> for any.</summary>
-    public AuditAction Action { get; init; }
-
     /// <summary>Gets the target member to match, or <see cref="Guid.Empty"/> for any.</summary>
     public Guid TargetMemberId { get; init; }
 
@@ -33,7 +30,7 @@ public sealed record AuditLogFilter
     /// <summary>Gets the page size.</summary>
     public int Limit { get; init; } = 50;
 
-    /// <summary>Gets the actions of which an entry matches one; when empty, <see cref="Action"/> alone counts.</summary>
+    /// <summary>Gets the actions of which an entry matches one; when empty, any.</summary>
     public IReadOnlyList<AuditAction> Actions { get; init; } = [];
 
     /// <summary>

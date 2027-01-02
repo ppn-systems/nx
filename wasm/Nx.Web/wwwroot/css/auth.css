@@ -1,0 +1,8 @@
+/* Signing in: a word button inside the edge of its field, such as "Hiện" in the password. */
+.field__with { position: relative; }
+.field__with input { padding-right: 72px; }
+.field__with .btn { position: absolute; top: 50%; right: 4px; min-height: 36px; transform: translateY(-50%); }
+
+@media (pointer: coarse) {
+    .field__with .btn { min-height: 44px; }
+}

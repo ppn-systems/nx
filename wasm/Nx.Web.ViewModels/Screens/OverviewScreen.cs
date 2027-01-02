@@ -159,8 +159,7 @@ public sealed class OverviewScreen
     /// (data requests, sign-ins, storage, what is due for employees) or both.
     /// </summary>
     public string InOrderKey
-        // With no channel account there is no channel to speak of.
-        => !this.ShowsChannels || this.ShowsStart ? "Overview_InOrder_System"
+        => !this.ShowsChannels ? "Overview_InOrder_System"
             : this.ChecksSystem ? "Overview_InOrder_Both"
             : "Overview_InOrder_Channels";
 
@@ -169,14 +168,15 @@ public sealed class OverviewScreen
 
     private bool ChecksSystem => this.Requests.IsShown || this.SignIns.IsShown || this.Storage.IsShown || this.ShowsReminders;
 
+    /// <summary>Gets a value indicating whether adding employees is one of the first steps: the member may add them.</summary>
+    public bool OffersAddEmployees => _can(AdminPermissions.MemberRead) && _can(AdminPermissions.MemberCreate);
+
     /// <summary>
-    /// Gets a value indicating whether adding employees is a first step still to do: the member may add them, and there is
-    /// nobody but one account, or the accounts cannot be counted by this member.
+    /// Gets a value indicating whether that step is done: there is more than the one account. False while the accounts
+    /// are not counted, so no step is ticked that was not checked.
     /// </summary>
-    public bool OffersAddEmployees
-        => _can(AdminPermissions.MemberRead) && _can(AdminPermissions.MemberCreate)
-            && (!this.Members.IsShown
-                || (this.Members.Data is { } members && members.Active.Value + members.Invited.Value + members.Disabled.Value <= 1));
+    public bool HasAddedEmployees
+        => this.Members is { IsShown: true, Data: { } members } && members.Active.Value + members.Invited.Value + members.Disabled.Value > 1;
 
     /// <summary>Gets a value indicating whether older data-subject requests exist that the verdict did not look at.</summary>
     public bool OlderRequestsNotChecked => this.Requests.IsShown && this.Requests.Data is { OlderNotChecked: true };
@@ -231,7 +231,10 @@ public sealed class OverviewScreen
         }
     }
 
-    /// <summary>Gets what needs attention, most urgent first. Only loaded data is listed.</summary>
+    /// <summary>Lines of the attention list shown before the rest is asked for.</summary>
+    public const int AttentionShown = 5;
+
+    /// <summary>Gets what needs attention, what is broken or late first. Only loaded data is listed.</summary>
     public OverviewAttention[] Attention
     {
         get
@@ -241,13 +244,13 @@ public sealed class OverviewScreen
             RequestFigures? requests = this.Requests.IsShown ? this.Requests.Data : null;
             SignInFigures? signIns = this.SignIns.IsShown ? this.SignIns.Data : null;
 
-            Add(items, "Overview_Item_Relogin", new OverviewCount(channels?.NeedsRelogin ?? 0), "channels");
+            Add(items, "Overview_Item_Relogin", new OverviewCount(channels?.NeedsRelogin ?? 0), "channels", isBroken: true);
 
             // The rest of what the attention rule finds: not served, or degraded for a while.
             int down = channels is null ? 0 : this.Channels.AttentionCount - channels.NeedsRelogin;
-            Add(items, "Overview_Item_ChannelDown", new OverviewCount(down), "channels");
-            Add(items, "Overview_Item_Overdue", requests?.Overdue ?? default, "data-requests");
-            Add(items, "Overview_Item_Failed", requests?.Failed ?? default, "data-requests");
+            Add(items, "Overview_Item_ChannelDown", new OverviewCount(down), "channels", isBroken: true);
+            Add(items, "Overview_Item_Overdue", requests?.Overdue ?? default, "data-requests", isBroken: true);
+            Add(items, "Overview_Item_Failed", requests?.Failed ?? default, "data-requests", isBroken: true);
             Add(items, "Overview_Item_Blocked", requests?.Blocked ?? default, "data-requests");
             Add(items, "Overview_Item_Lockouts", signIns?.LockoutsLastDay ?? default, "audit");
             if (this.Storage is { IsShown: true, Data: { IsNearLimit: true } level })
@@ -316,8 +319,8 @@ public sealed class OverviewScreen
                 return OverviewVerdict.Incomplete;
             }
 
-            // Nothing was checked when there is no channel account and no other source: no line says all is well.
-            return this.ShowsStart && !this.ChecksSystem ? OverviewVerdict.None : OverviewVerdict.InOrder;
+            // Without a channel nobody can write to the organization: no line says all is well.
+            return this.ShowsStart ? OverviewVerdict.NoChannel : OverviewVerdict.InOrder;
         }
     }
 
@@ -371,11 +374,11 @@ public sealed class OverviewScreen
 
     private void RaiseChanged() => this.Changed?.Invoke();
 
-    private static void Add(List<OverviewAttention> items, string textKey, OverviewCount count, string href)
+    private static void Add(List<OverviewAttention> items, string textKey, OverviewCount count, string href, bool isBroken = false)
     {
         if (count.Value > 0)
         {
-            items.Add(new OverviewAttention(textKey, count, href));
+            items.Add(new OverviewAttention(textKey, count, href, isBroken));
         }
     }
 
@@ -455,10 +458,13 @@ public sealed class OverviewScreen
     private async Task<(OpStatus Status, SignInFigures? Data)> LoadSignInsAsync(IComplianceSocketClient client, CancellationToken ct)
     {
         long dayAgo = _time.GetUtcNow().AddDays(-1).ToUnixTimeMilliseconds();
-        (OpStatus status, IReadOnlyList<AuditEntrySnapshot> locked, bool more) = await client
-            .ListAuditLogAsync(new AuditLogFilter { Action = AuditAction.SignInLockedOut, FromUnixMs = dayAgo, Limit = PageSize }, ct)
+        // The total says how many; one row is the least the server answers with.
+        AuditLogPage locked = await client
+            .ReadAuditLogAsync(new AuditLogFilter { Actions = [AuditAction.SignInLockedOut], FromUnixMs = dayAgo, Limit = 1 }, ct)
             .ConfigureAwait(false);
-        return status == OpStatus.Ok ? (status, new SignInFigures(new OverviewCount(locked.Count, more))) : (status, null);
+        return locked.Status == OpStatus.Ok
+            ? (locked.Status, new SignInFigures(new OverviewCount(locked.Total.Total, locked.Total.IsMore)))
+            : (locked.Status, null);
     }
 
     private static async Task<(OpStatus Status, AdminActivity? Data)> LoadActivityAsync(IComplianceSocketClient client, CancellationToken ct)
@@ -468,12 +474,14 @@ public sealed class OverviewScreen
         bool older = false;
         for (int page = 0; page < ActivityPages; page++)
         {
-            (OpStatus status, IReadOnlyList<AuditEntrySnapshot> entries, bool hasMore) = await client
-                .ListAuditLogAsync(new AuditLogFilter { BeforeId = before, Limit = PageSize }, ct).ConfigureAwait(false);
-            if (status != OpStatus.Ok)
+            AuditLogPage read = await client
+                .ReadAuditLogAsync(new AuditLogFilter { BeforeId = before, Limit = PageSize }, ct).ConfigureAwait(false);
+            if (read.Status != OpStatus.Ok)
             {
-                return (status, null);
+                return (read.Status, null);
             }
+
+            IReadOnlyList<AuditEntrySnapshot> entries = read.Entries;
 
             foreach (AuditEntrySnapshot entry in entries)
             {
@@ -483,8 +491,8 @@ public sealed class OverviewScreen
                 }
             }
 
-            older = hasMore;
-            if (rows.Count >= ActivitySize || !hasMore || entries.Count == 0)
+            older = read.HasMore;
+            if (rows.Count >= ActivitySize || !read.HasMore || entries.Count == 0)
             {
                 break;
             }

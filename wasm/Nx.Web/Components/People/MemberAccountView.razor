@@ -7,6 +7,7 @@
 @using Nx.Contracts.Common
 @using Nx.Contracts.Identity.Members
 @using Nx.Web.ViewModels.Text
+@using Nx.Web.Components.StaffRecords
 
 @* One account: facts, actions, devices and activity. The page of a member and the sign-in tab of a staff record show it. *@
 
@@ -41,7 +42,7 @@
     </div>
 }
 
-@if (_page is not null)
+@if (_page is not null && Body)
 {
     @switch (_page.State)
     {
@@ -81,7 +82,7 @@
                 </div>
             }
 
-            <Fold Kind="staff.account" Title="@L["Member_AccountTitle"]" Empty="!Embedded" Actions="@(Embedded ? Actions(member, directory) : null)">
+            <Fold Kind="staff.account" Title="@L["Member_AccountTitle"]" Empty="!Embedded">
                 <dl id="member-facts" class="facts">
                     @if (Embedded)
                     {
@@ -207,8 +208,11 @@
 
             break;
     }
+}
 
-    <MemberDialogs Screen="_page.Directory" StaysListed="Session.Can(AdminPermissions.StaffRecordRead)" OnStateChanged="StateHasChanged" OnChanged="ChangedAsync" />
+@if (_page is not null)
+{
+    <MemberDialogs Screen="_page.Directory" StaysListed="Session.Can(AdminPermissions.StaffRecordRead)" OnStateChanged="OnDialogState" OnChanged="ChangedAsync" />
 
     <RevokeSessionDialog Screen="_page.Devices" OnConfirm="RevokeAsync" />
 
@@ -238,11 +242,21 @@
     /// <summary>After an action on the account succeeded.</summary>
     [Parameter] public EventCallback OnChanged { get; set; }
 
+    /// <summary>
+    /// Whether the account, its devices and its activity are drawn. The page of a person keeps this view on every tab for
+    /// its dialogs and asks for the parts only on the account tab.
+    /// </summary>
+    [Parameter] public bool Body { get; set; } = true;
+
+    /// <summary>Told what is known of the account, each time that changes, for a page that draws the head itself.</summary>
+    [Parameter] public EventCallback<MemberPageScreen> OnState { get; set; }
+
     private MemberPageScreen? _page;
     private Fold? _devices;
     private Guid _memberId;
     private bool _focusDevices;
     private bool _wantsDevices;
+    private bool _partsAsked;
 
     private string Heading
         => _page?.State == MemberPageState.Ready ? _page.Member!.DisplayName : L["Member_Title"].Value;
@@ -250,9 +264,22 @@
     protected override async Task ReloadAsync()
     {
         Portraits.Refresh();
-        if (_page is not null)
+        if (_page is { } page)
         {
-            await _page.LoadAsync(StateHasChanged);
+            _partsAsked = Body;
+            if (Body)
+            {
+                await page.LoadAsync(StateHasChanged);
+            }
+            else
+            {
+                await page.LoadMemberAsync();
+            }
+
+            if (page == _page)
+            {
+                await OnState.InvokeAsync(page);
+            }
         }
     }
 
@@ -264,8 +291,14 @@
             _focusDevices = FocusDevices;
         }
 
-        if (_page is not null && MemberId == _memberId)
+        if (_page is { } shown && MemberId == _memberId)
         {
+            if (Body && !_partsAsked)
+            {
+                _partsAsked = true;
+                await shown.LoadPartsAsync();
+            }
+
             return;
         }
 
@@ -275,6 +308,18 @@
         _page = new MemberPageScreen(directory, () => Session.DeviceSessions, () => Session.Compliance, Session.Can, MemberId, () => Session.SignOutAsync(), () => Session.SignOutAllDevicesAsync());
         await ReloadAsync();
     }
+
+    private void OnDialogState() => _ = InvokeAsync(async () =>
+    {
+        StateHasChanged();
+        if (_page is { } page)
+        {
+            await OnState.InvokeAsync(page);
+        }
+    });
+
+    /// <summary>Draws again: a dialog was opened by something this view did not draw.</summary>
+    public void Redraw() => StateHasChanged();
 
     private async Task ChangedAsync()
     {
@@ -331,39 +376,18 @@
 
     private RenderFragment AllActivity(DateOnly today) => @<text><a class="btn btn--link" href="@AuditQuery.About(_memberId, today).ToAddress(today)">@L["Member_Activity_All"]</a></text>;
 
-    // "Sửa" stands by itself; the rest is in "…".
-    private RenderFragment Actions(MemberRow member, MembersScreen directory) => @<text>@if (directory.CanEdit(member) || directory.CanAssignRoles || directory.CanExport(member) || directory.CanLock(member) || directory.CanErase(member))
+    // The one main action stands by itself; the rest is in "…".
+    private RenderFragment Actions(MemberRow member, MembersScreen directory) => @<text>@if (AccountMenuItems.Any(directory, member))
     {
     <div id="member-actions" class="cluster">
         @if (directory.CanEdit(member))
         {
-            <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => directory.Edit.Open(member)">@L["Common_Edit"]</button>
+            <button type="button" class="btn btn--secondary btn--sm act-reset person-wide-only" @onclick="() => directory.Reset.Open(member)">@L["Members_Reset"]</button>
         }
-        @if (directory.CanEdit(member) || directory.CanAssignRoles || directory.CanExport(member) || directory.CanLock(member) || directory.CanErase(member))
-        {
-            <ActionMenu Id="member-more" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, member.DisplayName)">
-                @if (directory.CanAssignRoles)
-                {
-                    <button type="button" class="menu__item act-roles" @onclick="() => directory.RoleAssignment.Open(member)">@L["Members_Roles"]</button>
-                }
-                @if (directory.CanEdit(member))
-                {
-                    <button type="button" class="menu__item act-reset" @onclick="() => directory.Reset.Open(member)">@L["Members_Reset"]</button>
-                }
-                @if (directory.CanExport(member))
-                {
-                    <button type="button" class="menu__item act-export" @onclick="() => directory.Export.Open(member)">@L["Dsr_Action_Export"]</button>
-                }
-                @if (directory.CanLock(member))
-                {
-                    <button type="button" class="@("menu__item act-lock" + (member.Status == MemberStatus.Disabled ? string.Empty : " menu__item--danger"))" @onclick="() => directory.Lock.Open(member)">@(member.Status == MemberStatus.Disabled ? L["Members_Unlock"] : L["Members_Lock"])</button>
-                }
-                @if (directory.CanErase(member))
-                {
-                    <button type="button" class="menu__item menu__item--danger act-erase" @onclick="() => directory.Erase.Open(member)">@L["Dsr_Action_Erase"]</button>
-                }
-            </ActionMenu>
-        }
+        <ActionMenu Id="member-more" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, member.DisplayName)">
+            <AccountMenuItems Member="member" Directory="directory" OnPressed="Redraw" />
+            <AccountEraseItem Member="member" Directory="directory" OnPressed="Redraw" />
+        </ActionMenu>
     </div>
     }</text>;
 

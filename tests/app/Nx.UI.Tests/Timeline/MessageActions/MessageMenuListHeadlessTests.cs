@@ -1,7 +1,10 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using CommunityToolkit.Mvvm.Input;
 using System;
+using System.Collections.Generic;
+using System.Threading;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading.Tasks;
@@ -26,6 +29,7 @@ using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Scenes;
+using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
 using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
@@ -313,7 +317,7 @@ public sealed class MessageMenuListHeadlessTests
     [InlineData("removedPicture", "Pin Star Details Recall! Delete!")]
     [InlineData("failed", "Copy Pin Star Details Delete!")]
     [InlineData("sending", "Copy Pin Star Details Delete!")]
-    [InlineData("oversee", "Copy Pin Star Details Delete!")]
+    [InlineData("oversee", "Copy Star Details")]
     public async Task TheListOfARow_HoldsWhatThatMessageAllows(string scene, string expected)
     {
         // A room that is overseen is read by someone who wrote nothing in it and holds no role there.
@@ -345,6 +349,197 @@ public sealed class MessageMenuListHeadlessTests
                 Assert.Equal(expected, Said(row.BuildMenuActions()));
                 return Task.CompletedTask;
             }).ConfigureAwait(true);
+    }
+
+    // Every act of a message, on its row, in the media list and in the photo viewer, as a member and as somebody who
+    // only oversees the same room (D13). The server gives the overseer no file: only one the device holds can be saved.
+    [Theory]
+    [InlineData("text", "Reply Share Picker Chip Copy Pin Edit Star Details Recall! Delete!", "Share Copy Star Details")]
+    [InlineData("file", "Reply Share Picker Chip Download Copy Pin Star Details Recall! Delete! | list: Forward Save Download Delete BulkDelete", "Download Copy Star Details | list: Save Download", "Copy Star Details | list: ")]
+    [InlineData("poll", "Reply Picker Chip Vote ClosePoll Voters Copy Pin Star Details Recall! Delete!", "Copy Star Details")]
+    [InlineData("unsent", "SendAgain Remove Copy Pin Star Details Delete!", "Remove Copy Star Details")]
+    [InlineData("link", "Reply Share Picker Chip Copy Pin Edit Star Details Recall! Delete! | list: Copy Forward Delete BulkDelete", "Share Copy Star Details | list: Copy Forward")]
+    [InlineData("picture", "Reply Share Picker Chip Download Copy Pin Star Details Recall! Delete! | list: Forward Save Download Delete BulkDelete | viewer: Like Forward Copy Save", "Download Copy Star Details | list: Save Download | viewer: Copy Save", "Copy Star Details | list:  | viewer: Copy")]
+    public async Task InAnOverseenRoom_AMessageOffersOnlyWhatReadsCopiesOrStaysOnTheDevice(string scene, string asMember, string asOverseer, string? withoutTheFile = null)
+    {
+        // The overseer may have written here before they left the room, so the message is their own.
+        ChatMessageItem message = Message(1, mine: true) with
+        {
+            CreatedAtUtc = new DateTimeOffset(2026, 12, 23, 7, 55, 0, TimeSpan.Zero),
+            Reactions = [new ReactionSummaryItem("👍", 1, false)],
+            Attachment = scene switch
+            {
+                "file" => ChatAttachmentPreview.Create(Guid.CreateVersion7(), "ke-hoach.pdf", "application/pdf", 2048),
+                "picture" => ChatAttachmentPreview.Create(Guid.CreateVersion7(), "anh.png", "image/png", 2048),
+                _ => null,
+            },
+            Poll = scene == "poll" ? new PollItem { Options = ["Phở", "Cơm"], Counts = [1, 0], VoterCount = 1, ViewerMask = 0, Version = 1 } : null,
+            IsKept = scene == "unsent",
+            DeliveryState = scene == "unsent" ? MessageDeliveryState.Failed : MessageDeliveryState.Sent,
+            IsRefusalTransient = scene == "unsent",
+        };
+        if (scene == "link")
+        {
+            message = message with { Body = "Xem https://example.test/lich-hop" };
+        }
+
+        foreach ((bool overseen, bool held, string expected) in new[]
+        {
+            (false, false, asMember),
+            (true, true, asOverseer),
+            (true, false, withoutTheFile ?? asOverseer),
+        })
+        {
+            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+            _ = session.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(held);
+
+            await ConversationViewHost.RunAsync(
+                () => PhoneRoom.OpenAsync(
+                    [message],
+                    session: session,
+                    shape: room => room with { IsOverseeReadOnly = overseen },
+                    download: overseen && !held ? Task.FromResult<byte[]?>(null) : null),
+                host =>
+                {
+                    MessageEntryViewModel row = host.Workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single();
+
+                    Assert.Equal(expected, Offered(row) + InTheList(host) + InTheViewer(host, row));
+                    return Task.CompletedTask;
+                }).ConfigureAwait(true);
+        }
+    }
+
+    // A tap on the card opens the file, which the server hands to a member only.
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, true)]
+    public async Task ATapOnAFileCard_AsksForTheFileOnlyWhereItCanBeHad(bool overseen, bool held, bool asks)
+    {
+        ChatMessageItem message = Message(1, mine: false) with
+        {
+            Attachment = ChatAttachmentPreview.Create(Guid.CreateVersion7(), "ke-hoach.pdf", "application/pdf", 2048),
+        };
+        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        _ = session.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(held);
+
+        await ConversationViewHost.RunAsync(
+            () => PhoneRoom.OpenAsync([message], session: session, shape: room => room with { IsOverseeReadOnly = overseen }),
+            async host =>
+            {
+                MessageEntryViewModel row = host.Workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single();
+                session.ClearReceivedCalls();
+
+                await row.PrimaryAttachmentCardActionCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await (row.OpenAttachmentCommand is IAsyncRelayCommand { ExecutionTask: { } opening } ? opening : Task.CompletedTask).ConfigureAwait(true);
+
+                Assert.Equal(asks, session.ReceivedCalls().Any(static c => c.GetMethodInfo().Name.Contains("ObjectBytes", StringComparison.Ordinal)));
+            }).ConfigureAwait(true);
+    }
+
+    private static string InTheList(ConversationViewHost host)
+    {
+        RoomSharedMediaViewModel media = host.Workspace.MessageTimeline.SharedMedia;
+        media.Rebuild(PhoneRoom.Room);
+        SharedMediaEntryViewModel[] entries = [.. media.PhotosVideos.Concat(media.Files).Concat(media.Links)];
+        if (entries.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        media.EnterSelectionCommand.Execute(null);
+        foreach (SharedMediaEntryViewModel entry in entries)
+        {
+            entry.ToggleSelectionCommand.Execute(null);
+        }
+
+        string said = Acts(
+            ("Copy", entries[0].CanCopy),
+            ("Forward", entries[0].CanForward),
+            ("Save", entries[0].CanSaveToDevice),
+            ("Download", entries[0].CanDownloadAttachment),
+            ("Delete", entries[0].CanDeleteForMe),
+            ("BulkDelete", media.CanBulkDeleteForMe));
+        media.ClearSelection();
+        return " | list: " + said;
+    }
+
+    private static string InTheViewer(ConversationViewHost host, MessageEntryViewModel row)
+    {
+        if (row.OpenImagePreviewCommand is null)
+        {
+            return string.Empty;
+        }
+
+        row.OpenImagePreviewCommand.Execute(null);
+        PhotoViewerViewModel viewer = host.Workspace.MessageTimeline.PhotoViewer;
+        Assert.True(viewer.IsOpen);
+        string said = Acts(
+            ("Like", viewer.ToggleLikeCommand.CanExecute(null)),
+            ("Forward", viewer.SharePhotoCommand.CanExecute(null)),
+            ("Copy", viewer.CopyImageCommand.CanExecute(null)),
+            ("Save", viewer.CanSave));
+        viewer.IsOpen = false;
+        return " | viewer: " + said;
+    }
+
+    private static string Acts(params (string Act, bool Offered)[] acts)
+        => string.Join(' ', acts.Where(static a => a.Offered).Select(static a => a.Act));
+
+    // The viewer outlives a change of the room: the member leaves it, or an overseer is added to it.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnOpenViewer_FollowsWhetherTheRoomIsOnlyOverseen(bool overseenAtFirst)
+    {
+        ChatMessageItem message = Message(1, mine: false) with
+        {
+            Attachment = ChatAttachmentPreview.Create(Guid.CreateVersion7(), "anh.png", "image/png", 2048),
+        };
+        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        ConversationRoomItem? room = null;
+
+        await ConversationViewHost.RunAsync(
+            () => PhoneRoom.OpenAsync([message], session: session, shape: given => room = given with { IsOverseeReadOnly = overseenAtFirst }),
+            host =>
+            {
+                host.Workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single().OpenImagePreviewCommand!.Execute(null);
+                PhotoViewerViewModel viewer = host.Workspace.MessageTimeline.PhotoViewer;
+
+                foreach (bool overseen in new[] { !overseenAtFirst, overseenAtFirst })
+                {
+                    // The room list is read again, as after a push, and answers the same room with the other flag.
+                    _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>())
+                        .Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room! with { IsOverseeReadOnly = overseen }]));
+                    session.ContactsChanged += Raise.Event<Action>();
+                    host.Pump();
+
+                    Assert.True(viewer.IsOpen);
+                    Assert.Equal(!overseen, viewer.ToggleLikeCommand.CanExecute(null));
+                    Assert.Equal(!overseen, viewer.SharePhotoCommand.CanExecute(null));
+                }
+
+                return Task.CompletedTask;
+            }).ConfigureAwait(true);
+    }
+
+    // What the buttons of a row and of its cards offer, then the lines of its menu. A row held on the device shows no
+    // buttons beside its bubble, only its own two under it.
+    private static string Offered(MessageEntryViewModel row)
+    {
+        string buttons = Acts(
+            ("Reply", row.HasMessageActions && row.CanReply),
+            ("Share", row.HasMessageActions && row.CanShare),
+            ("QuickReact", row.ShowQuickReact),
+            ("Picker", row.HasReactionPicker),
+            ("Chip", row.HasMessageActions && row.Reactions.Any(static c => c.ToggleCommand.CanExecute(null))),
+            ("Download", row.HasDownloadAttachmentAction),
+            ("Vote", row.Poll?.Options.Any(static o => o.VoteCommand.CanExecute(null)) == true),
+            ("ClosePoll", row.Poll?.CanClose == true),
+            ("Voters", row.Poll?.CanOpenVoters == true),
+            ("SendAgain", row.CanSendAgain),
+            ("Remove", row.HasUnsentActions));
+        return buttons.Length > 0 ? buttons + " " + Said(row.BuildMenuActions()) : Said(row.BuildMenuActions());
     }
 
     private static string Said(MessageMenuAction[] menu)

@@ -33,7 +33,7 @@ internal static class ReactionBarBuilder
         ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(msg);
 
-        if (msg.IsInternalNote || msg.IsRecalled || room.IsOverseeReadOnly || !GroupConversationPolicy.AllowsReaction(room))
+        if (msg.IsInternalNote || msg.IsRecalled || MessageActionPolicy.IsReadOnly(room) || !GroupConversationPolicy.AllowsReaction(room))
         {
             return false;
         }

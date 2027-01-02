@@ -281,27 +281,27 @@ public sealed class AccessTokenConnectWebSocketIntegrationTests : IAsyncLifetime
             CustomerBook = new InMemoryCustomerBookStore(),
             InboxFilters = new InMemoryInboxFilterStore(),
         };
-        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => TestHost.Build(
             Options(port),
             NullLogger.Instance,
             realtime =>
             {
                 TestPbkdf2Config.EnsureFastIterations();
-                MemberPermissionResolver permissionResolver = new(_identityStore, _identityStore, _identityStore, realtime, _time);
-                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _identityStore);
-                OrganizationRbacService rbac = new(_identityStore, _identityStore, permissionResolver, realtime, _time);
+                MemberPermissionResolver permissionResolver = new(_identityStore, _identityStore, _identityStore, realtime.Publisher, _time);
+                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime.Publisher, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _identityStore);
+                OrganizationRbacService rbac = new(_identityStore, _identityStore, permissionResolver, realtime.Publisher, _time);
                 IdentitySessionService service = new(
                     _identityStore,
                     _identityStore,
                     _identityStore,
                     authThrottle,
                     permissionResolver,
-                    realtime,
+                    realtime.Publisher,
                     _time,
                     NullLogger<IdentitySessionService>.Instance,
                     new InMemoryPushDeviceRegistry(),
                     _identityStore);
-                return new IdentityServices
+                IdentityServices identity = new()
                 {
                     Sessions = service,
                     Members = members,
@@ -309,17 +309,22 @@ public sealed class AccessTokenConnectWebSocketIntegrationTests : IAsyncLifetime
                     PermissionResolver = permissionResolver,
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
+
+                return new HostServices
+                {
+                    Identity = identity,
+                    Omnichannel = OmnichannelComposition.CreateOmnichannelServices(
+                        stores,
+                        _identityStore,
+                        realtime.Notifiers.Conversations,
+                        _time,
+                        NullLogger.Instance,
+                        new RoutingStores { Settings = routing, Availability = routing, AutoAssign = routing, Queue = routing },
+                        _protector,
+                        _omniStore),
+                };
             },
-            omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelServices(
-                stores,
-                _identityStore,
-                notifiers.Conversations,
-                _time,
-                NullLogger.Instance,
-                new RoutingStores { Settings = routing, Availability = routing, AutoAssign = routing, Queue = routing },
-                _protector,
-                _omniStore),
-            omniAudienceResolver: new EveryoneAudienceResolver())).ConfigureAwait(false);
+            audience: new EveryoneAudienceResolver())).ConfigureAwait(false);
 
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }

@@ -49,8 +49,8 @@ public sealed class MemberSearchPlacesTests
             .Returns(Task.FromResult((OpStatus.Forbidden, (IReadOnlyList<AdminMemberSnapshot>)[])));
         _ = client.Roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, Array.Empty<OrganizationRoleDefinitionWire>())));
-        _ = client.Compliance.ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<AuditEntrySnapshot>)[], false)));
+        _ = client.Compliance.ReadAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new AuditLogPage(OpStatus.Ok, [], false, default)));
         return client;
     }
 
@@ -502,7 +502,7 @@ public sealed class MemberSearchPlacesTests
 
         Assert.Equal(s_far, filter == "actor" ? screen.Query.ActorMemberId : screen.Query.TargetMemberId);
         Assert.Equal("Member 0399", screen.NameOf(s_far));
-        _ = await current.Compliance.Received(1).ListAuditLogAsync(
+        _ = await current.Compliance.Received(1).ReadAuditLogAsync(
             Arg.Is<AuditLogFilter>(f => (filter == "actor" ? f.ActorMemberId : f.TargetMemberId) == s_far), Arg.Any<CancellationToken>());
     }
 

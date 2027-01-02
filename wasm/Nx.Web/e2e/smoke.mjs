@@ -1225,7 +1225,7 @@ async function layoutPages(page, base, visit) {
     for (const [label, person] of people.slice(0, 40).filter(href => href.includes('records/')).entries()) {
         if (label > 3) { break; }
         await go(person, '#staff-tabs');
-        for (const tab of ['personal', 'work', 'contracts', 'pay', 'history', 'files', 'sign-in']) {
+        for (const tab of ['personal', 'contracts', 'history', 'files', 'sign-in']) {
             await page.click(`#staff-tab-${tab}`);
             await page.waitForSelector(`#staff-tab-${tab}[aria-pressed="true"]`);
             await settled(page);
@@ -1372,10 +1372,10 @@ function measureLines() {
 // No entry is "pending": the line, sideways, cut and spacing rules hold on every page. The pages with "tall" start low
 // because of what stands inside them, above their first row, which the frame does not move; every other page starts high.
 const LAYOUT_PAGES = {
+    'person-sign-in': { tall: 'the head of a person holds the facts asked most and the tabs, and the facts of the account stand before its devices' },
+    'person-contracts': { tall: 'the head of a person holds the facts asked most and the tabs above the first contract' },
     members: { tall: 'the bar and how long records are kept' },
-    'person-sign-in': { tall: 'a record has the way back, the missing papers, its tabs and cards before its first table' },
-    'person-contracts': { tall: 'a record has the way back, the missing papers and its tabs before its first row' },
-    overview: { tall: 'figures and cards, not a list' },
+    overview: { tall: 'stays: two columns of cards for acting, not a list; the five lines that need the reader stand first' },
     'staff-reminders': { tall: 'the heading of the reminders' },
     'quick-replies': { tall: 'the sentence about replies and the bar, when the list has a row' },
     availability: { tall: 'the caveat and the number of agents ready' },
@@ -1900,12 +1900,11 @@ async function staffRecords(browser, base, watch, pg) {
     await page.fill('#sp-birth', '1990-01-02');
     await page.click('#staff-save');
     await page.waitForSelector('#staff-edit', { timeout: 30000 });
-    await page.click('#staff-tab-work');
-    await page.click('#staff-edit');
+    await page.click('#staff-work-edit');
     await page.fill('#sw-code', 'NV-THU-01');
     await page.fill('#sw-position', 'Giáo viên');
     await page.click('#staff-save');
-    await page.waitForSelector('#staff-edit', { timeout: 30000 });
+    await page.waitForSelector('#staff-work-edit', { timeout: 30000 });
     await page.reload();
     await page.waitForSelector('#staff-edit', { timeout: 60000 });
     check('a reload on the person shows what was saved', (await page.innerText('main')).includes('NV-THU-01'));
@@ -2124,6 +2123,8 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await page.fill('#sp-phone', '0900000002');
     await page.click('#staff-save');
     await saved();
+    check('after saving, the focus is back on the button that opened the form',
+        await page.waitForFunction(() => document.activeElement?.id === 'staff-edit', null, { timeout: 5000 }).then(() => true, () => false));
 
     await page.click('#staff-papers-edit');
     await page.selectOption('#sd-kind', 'IdCard');
@@ -2159,7 +2160,7 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await page.keyboard.press('Escape');
     await page.waitForSelector('#sr-delete-confirm', { state: 'detached' });
 
-    await tab('pay');
+    await tab('contracts');
     await page.click('#staff-insurance-edit');
     await page.selectOption('#si-social', 'Yes');
     await page.fill('#si-since', '2025-01-02');
@@ -2196,10 +2197,13 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await detailsPicture(page, 'history');
 
     // Each value is opened once and waited for until it is gone by itself.
+    const focusKept = () => page.waitForFunction(() => document.activeElement && document.activeElement !== document.body, null, { timeout: 5000 })
+        .then(() => true, () => false);
     const opened = async (button, shows) => {
         await page.click(button);
         await page.waitForFunction(text => [...document.querySelectorAll('.secret-value')].some(e => e.textContent.includes(text)), shows, { timeout: 30000 });
         const started = Date.now();
+        check(`${button}: the focus stays on the page after the press`, await focusKept());
         await page.waitForSelector('.secret-value', { state: 'detached', timeout: 45000 });
         const seconds = (Date.now() - started) / 1000;
         check(`${button}: the opened value goes by itself after about 30 seconds`, seconds > 20 && seconds < 40, `${seconds}s`);
@@ -2207,7 +2211,7 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await tab('personal');
     await detailsPicture(page, 'personal');
     await opened('#reveal-IdNumber', secrets.idNumber);
-    await tab('pay');
+    await tab('contracts');
     await opened('#reveal-TaxCode', secrets.taxCode);
     await opened('#reveal-AccountNumber', secrets.account);
     await opened('#reveal-Salary', salaryShown);
@@ -2251,8 +2255,10 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await page.click('#rt-save');
     await page.waitForSelector('#rt-save', { state: 'detached', timeout: 30000 });
     await page.goto(recordUrl);
-    await page.waitForSelector('#staff-delete', { timeout: 60000 });
+    await page.waitForSelector('#staff-delete', { state: 'attached', timeout: 60000 });
+    await page.locator('#person-menu').evaluate(menu => menu.showPopover());
     await detailsPicture(page, 'delete-not-yet');
+    await page.keyboard.press('Escape');
     await tab('history');
     await page.click('#staff-leaving-edit');
     await page.fill('#sl-date', '2020-01-02');
@@ -2272,6 +2278,7 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     check('the filter shows who is past the term', (await page.innerText('#people-table')).includes(name));
     await detailsPicture(page, 'list-retention');
     await page.locator(`tr:has(td.person-name a:text-is("${name}")) td.person-name a`).click();
+    await page.click('.page-header__actions .menu__trigger');
     await page.click('#staff-delete-ask');
     await page.waitForSelector('#staff-delete-confirm');
     await detailsPicture(page, 'delete-dialog', false);
@@ -2561,6 +2568,7 @@ async function staffFiles(browser, site, store, watch, pg, host, consoleLines) {
         auditRows(pg, 91) - opened === 2 && auditRows(pg, 92) - fetched === 1, `${auditRows(pg, 91) - opened} ${auditRows(pg, 92) - fetched}`);
 
     // Correct.
+    await openRowMenu(slotFiles(page, SLOT.cv).first());
     await slotFiles(page, SLOT.cv).first().locator('.act-file-edit').click();
     await page.fill('#sf-name', 'so-yeu-da-sua.pdf');
     await page.click('#sf-save');
@@ -2575,6 +2583,7 @@ async function staffFiles(browser, site, store, watch, pg, host, consoleLines) {
     await slotCount(page, SLOT.cv, 1);
     check('a replaced file is gone', (await page.locator(`.file-item[data-file="${old}"]`).count()) === 0);
 
+    await openRowMenu(slotFiles(page, SLOT.cv).first());
     await slotFiles(page, SLOT.cv).first().locator('.act-file-delete').click();
     await page.click('#sf-delete-confirm');
     await slotCount(page, SLOT.cv, 0);
@@ -2594,6 +2603,7 @@ async function staffFiles(browser, site, store, watch, pg, host, consoleLines) {
     await page.waitForFunction(() => (document.getElementById('staff-file-preview-image')?.naturalWidth ?? 0) > 0, null, { timeout: 30000 });
     await page.click('#sf-preview-close');
     await page.waitForSelector('#sf-preview-close', { state: 'detached' });
+    await openRowMenu(slotFiles(page, SLOT.contract).first());
     await slotFiles(page, SLOT.contract).first().locator('.act-file-delete').click();
     await page.click('#sf-delete-confirm');
     await slotCount(page, SLOT.contract, 1);
@@ -4600,8 +4610,14 @@ async function auditFlow(page, base, memberName, watch) {
     await settled();
     await page.locator('tr.audit-row').first().waitFor();
     check('a ready question over several actions lists only those, and is in the address', await onlyRoles(), (await texts()).join(' | '));
-    await rows.first().locator('button:has-text("Chi tiết")').click();
-    check('detail opens in place with labelled values', (await page.locator('dl.audit-values dt').count()) > 0);
+    await rows.locator('button.act-detail').first().click();
+    await page.locator('#audit-entry').waitFor();
+    check('the detail opens in a panel with labelled values and takes the focus', (await page.locator('#audit-entry dl.audit-facts dt').count()) > 2
+        && await page.evaluate(() => !!document.activeElement.closest('#audit-entry')));
+    await page.keyboard.press('Escape');
+    await page.locator('#audit-entry').waitFor({ state: 'detached' });
+    check('Escape closes the panel and gives the focus back to its row',
+        await page.evaluate(() => document.activeElement.classList.contains('act-detail')));
 
     await page.reload();
     await page.locator('tr.audit-row').first().waitFor({ timeout: 60000 });
@@ -4613,7 +4629,25 @@ async function auditFlow(page, base, memberName, watch) {
     await page.click('#audit-side-target');
     await closePanel(page);
     await page.fill('#au-person', memberName.toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''));
-    await page.click(`.person-results button:text-is("${memberName}")`);
+    await page.locator(`.person-results button:text-is("${memberName}")`).waitFor();
+    const person = () => page.$eval('#au-person', box => ({
+        role: box.getAttribute('role'), expanded: box.getAttribute('aria-expanded'),
+        active: document.getElementById(box.getAttribute('aria-activedescendant') ?? '')?.textContent.trim() ?? '',
+        focused: document.activeElement === box,
+    }));
+    await page.focus('#au-person');
+    await page.keyboard.press('ArrowDown');
+    const walked = await person();
+    check('the people found are a combobox walked with the arrows, the focus staying in the box',
+        walked.role === 'combobox' && walked.expanded === 'true' && walked.active === memberName && walked.focused, JSON.stringify(walked));
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.getElementById('au-person').getAttribute('aria-expanded') === 'false');
+    check('Escape closes the list and leaves the focus in the box', (await person()).focused);
+    await page.fill('#au-person', '');
+    await page.fill('#au-person', memberName.toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''));
+    await page.locator(`.person-results button:text-is("${memberName}")`).waitFor();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
     await page.waitForURL(/[?&]target=[0-9a-f-]{36}/);
     await settled();
     check('a member found by search filters the log, by id only', !page.url().includes('Smoke') && (await texts()).length > 0 && (await texts()).every(t => t.includes(memberName)), page.url());
@@ -4642,9 +4676,9 @@ async function auditFlow(page, base, memberName, watch) {
     check('a person in a row filters by them', (await page.locator('#audit-active .chip').count()) === 1);
 
     await what('q-Oversee');
-    await page.waitForSelector('#audit-empty-clear', { timeout: 30000 });
+    await page.waitForSelector('.state--empty .act-clear-filters', { timeout: 30000 });
     check('an empty result names the filters and offers to clear them', (await page.locator('.state--empty').innerText()).includes(OWNER_NAME));
-    await page.click('#audit-empty-clear');
+    await page.click('.state--empty .act-clear-filters');
     await page.waitForURL(/\/audit$/);
 
     // Back and forward move every control of the filter bar with the address, also a select the user has touched.
@@ -4697,7 +4731,7 @@ async function auditFlow(page, base, memberName, watch) {
     await page.fill('#au-to', '2020-01-02');
     await page.click('#audit-apply');
     await page.waitForURL(/from=2020-01-01&to=2020-01-02/);
-    await page.waitForSelector('#audit-empty-clear', { timeout: 30000 });
+    await page.waitForSelector('.state--empty .act-clear-filters', { timeout: 30000 });
     check('an own range is in the address', true);
     const link = `${base}/audit?from=2020-01-01&to=2030-01-01&question=roles`;
 
@@ -5212,8 +5246,8 @@ async function memberPictures(browser, base, store, watch, pg, consoleLines) {
     await drawn('the head of a person', page.locator('#person-head canvas'), 5, 5, green);
     await pictureShots(page, 'person');
 
-    await page.click('#staff-tab-work');
-    await page.click('#staff-edit');
+    await page.click('#staff-tab-personal');
+    await page.click('#staff-work-edit');
     await page.click('#sw-manager-pick');
     await page.waitForSelector('#pp-results li', { timeout: 30000 });
     const found = page.locator('#pp-results li', { hasText: PICTURE_OWNERS.turned }).first().locator('.portrait canvas');
@@ -5804,9 +5838,11 @@ async function main() {
         check('a member lands on /overview after sign-in', page.url().endsWith('/overview'));
         check('the overview comes first in the navigation', (await page.locator('.areas a.area').first().getAttribute('href')) === 'overview');
         const verdict = (await page.innerText('#overview-verdict')).trim();
-        check('with no channel account the green line speaks of the system alone', verdict === 'Hệ thống đang ổn', verdict);
-        const team = await page.innerText('#overview-members');
-        check('the team card counts the owner as active', team.includes('0 kênh và 1 nhân viên đang hoạt động'), team);
+        const noChannel = 'Chưa kết nối kênh nào, nên khách chưa nhắn tới được.';
+        check('with no channel account the overview says so and never that all is well', verdict === noChannel, verdict);
+        const team = (await page.innerText('#overview-members')).replace(/\s+/g, ' ');
+        check('the team card counts the owner as active',
+            team.includes('Kênh đang hoạt động 0 / 0') && team.includes('Nhân viên đang hoạt động 1'), team);
         check('on a first day both first steps are offered',
             (await page.locator('#overview-start-channel').count()) === 1 && (await page.locator('#overview-start-member').count()) === 1);
         check('the customer block shows its four numbers', (await page.locator('#overview-care .stat').count()) === 4);
@@ -5816,8 +5852,8 @@ async function main() {
         await page.reload();
         await page.waitForSelector('#overview-care .notice', { timeout: 60000 });
         await page.waitForSelector('#overview-activity .activity li', { timeout: 60000 });
-        check('a failing customer block leaves the verdict green and offers no retry of it',
-            (await page.innerText('#overview-verdict')).trim() === 'Hệ thống đang ổn' && (await page.locator('#overview-verdict-retry').count()) === 0);
+        check('a failing customer block leaves the verdict as it is and offers no retry of it',
+            (await page.innerText('#overview-verdict')).trim() === noChannel && (await page.locator('#overview-verdict-retry').count()) === 0);
         psql(pg, 'nx_admin_smoke', 'GRANT SELECT ON omni_care_count TO nx_app');
         await page.click('#overview-care .act-retry');
         await page.waitForSelector('#overview-care .stat', { timeout: 30000 });
@@ -5974,7 +6010,7 @@ async function main() {
             const reloginItem = page.locator('#overview-verdict .verdict-list a[href="channels"]');
             await reloginItem.waitFor({ timeout: 30000 });
             check('the overview verdict names the account that needs a sign-in',
-                (await reloginItem.innerText()).trim() === '1 tài khoản kênh cần đăng nhập lại', await reloginItem.innerText());
+                (await reloginItem.innerText()).replace(/\s+/g, ' ').trim() === 'Tài khoản kênh cần đăng nhập lại 1', await reloginItem.innerText());
             check('the overview does not repeat it in the relogin notice', (await page.locator('#relogin-notice').count()) === 0);
             const size = page.viewportSize();
             await page.setViewportSize({ width: 1366, height: 768 });
@@ -6629,9 +6665,10 @@ async function main() {
                     }
                     for (const [view, query] of [['audit-roles', '?from=2020-01-01&to=2030-01-01&question=roles'], ['audit-empty', '?from=2020-01-01&to=2020-01-02&action=13']]) {
                         await shot.goto(`${site.base}/audit${query}`);
-                        await shot.waitForSelector(view === 'audit-empty' ? '#audit-empty-clear' : 'tr.audit-row', { timeout: 60000 });
+                        await shot.waitForSelector(view === 'audit-empty' ? '.state--empty .act-clear-filters' : 'tr.audit-row', { timeout: 60000 });
                         if (view === 'audit-roles') {
-                            await shot.locator('tr.audit-row button:has-text("Chi tiết")').first().click();
+                            await shot.locator('tr.audit-row button.act-detail').first().click();
+                            await shot.click('#audit-entry-close');
                             await shot.click('#audit-filter');
                             await shot.fill('#au-person', 'chu');
                         }

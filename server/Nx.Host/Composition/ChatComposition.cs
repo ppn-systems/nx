@@ -3,6 +3,7 @@
 
 using System;
 using Microsoft.Extensions.Logging;
+using Nalix.Hosting;
 using Npgsql;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Storage;
@@ -11,6 +12,8 @@ using Nx.Application.Chat;
 using Nx.Application.Chat.Board;
 using Nx.Application.Chat.Messages;
 using Nx.Application.Chat.Rooms;
+using Nx.Handlers.Chat;
+using Nx.Handlers.Session;
 using Nx.Infrastructure.Persistence.Chat.Board;
 using Nx.Infrastructure.Persistence.Chat.Contacts;
 using Nx.Infrastructure.Persistence.Chat.Messages;
@@ -95,5 +98,43 @@ internal static class ChatComposition
             Reactions = reactions,
             Polls = polls,
         };
+    }
+
+    /// <summary>Adds the chat services to <paramref name="services"/>.</summary>
+    internal static HostServices Compose(HostServices services, HostRealtime realtime, PostgresStores stores, ILoggerFactory loggerFactory)
+        => services with
+        {
+            Chat = CreateChatServices(
+                stores.Chat,
+                stores.Members,
+                realtime.Publisher,
+                TimeProvider.System,
+                loggerFactory.CreateLogger("Nx.Application.Chat"),
+                stores.StorageObjects,
+                realtime.Presence),
+        };
+
+    /// <summary>Maps the handlers of this area; a null member of <paramref name="services"/> maps nothing.</summary>
+    internal static void MapHandlers(INetworkApplicationBuilder builder, ConnectionRegistry registry, HostServices services)
+    {
+        ChatServices? chatServices = services.Chat;
+        if (chatServices is null)
+        {
+            return;
+        }
+
+        _ = builder.MapHandlers(() => new ChatHandlers(chatServices.Messaging, chatServices.Sync, registry));
+        _ = builder.MapHandlers(() => new ChatRoomHandlers(chatServices.RoomCreation, chatServices.RoomMembership, registry));
+        _ = builder.MapHandlers(() => new ChatLabelHandlers(chatServices.Labels, registry));
+        _ = builder.MapHandlers(() => new ChatContactHandlers(chatServices.Contacts, registry));
+        _ = builder.MapHandlers(() => new ChatModerationHandlers(chatServices.Moderation, registry));
+        _ = builder.MapHandlers(() => new ChatRoomAdministrationHandlers(chatServices.Administration, registry));
+        _ = builder.MapHandlers(() => new ChatPreferenceHandlers(chatServices.Preferences, registry));
+        _ = builder.MapHandlers(() => new ChatBoardHandlers(chatServices.Board, registry));
+        _ = builder.MapHandlers(() => new ChatMessageActionHandlers(chatServices.MessageActions, registry));
+        _ = builder.MapHandlers(() => new ChatOverseeHandlers(chatServices.Oversee, registry));
+        _ = builder.MapHandlers(() => new ChatPresenceHandlers(chatServices.Presence, registry));
+        _ = builder.MapHandlers(() => new ChatReactionHandlers(chatServices.Reactions, registry));
+        _ = builder.MapHandlers(() => new ChatPollHandlers(chatServices.Polls, registry));
     }
 }

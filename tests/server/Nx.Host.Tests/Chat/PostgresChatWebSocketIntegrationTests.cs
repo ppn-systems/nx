@@ -123,27 +123,27 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
 
         ConnectionAuthThrottle authThrottle = new();
 
-        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => TestHost.Build(
             Options(port),
             NullLogger.Instance,
             realtime =>
             {
                 TestPbkdf2Config.EnsureFastIterations();
-                MemberPermissionResolver permissionResolver = new(identityStore.Roles, identityStore.RoleBatch, identityStore.Members, realtime, TimeProvider.System);
-                MemberAccountService members = new(identityStore.Members, identityStore.Credentials, identityStore.Roles, identityStore.Sessions, realtime, TimeProvider.System, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), identityStore.Organizations);
-                OrganizationRbacService rbac = new(identityStore.Roles, identityStore.Members, permissionResolver, realtime, TimeProvider.System);
+                MemberPermissionResolver permissionResolver = new(identityStore.Roles, identityStore.RoleBatch, identityStore.Members, realtime.Publisher, TimeProvider.System);
+                MemberAccountService members = new(identityStore.Members, identityStore.Credentials, identityStore.Roles, identityStore.Sessions, realtime.Publisher, TimeProvider.System, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), identityStore.Organizations);
+                OrganizationRbacService rbac = new(identityStore.Roles, identityStore.Members, permissionResolver, realtime.Publisher, TimeProvider.System);
                 IdentitySessionService service = new(
                     identityStore.Organizations,
                     identityStore.Members,
                     identityStore.Sessions,
                     authThrottle,
                     permissionResolver,
-                    realtime,
+                    realtime.Publisher,
                     TimeProvider.System,
                     NullLogger<IdentitySessionService>.Instance,
                     new InMemoryPushDeviceRegistry(),
                     identityStore.AuditWriter);
-                return new IdentityServices
+                IdentityServices identity = new()
                 {
                     Sessions = service,
                     Members = members,
@@ -151,15 +151,20 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
                     PermissionResolver = permissionResolver,
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
-            },
-            chatFactory: (realtime, presence) => ChatComposition.CreateChatServices(
-                chatStores,
-                identityStore.Members,
-                realtime,
-                TimeProvider.System,
-                NullLogger.Instance,
-                new InMemoryStorageObjectStore(),
-                presence))).ConfigureAwait(false);
+
+                return new HostServices
+                {
+                    Identity = identity,
+                    Chat = ChatComposition.CreateChatServices(
+                        chatStores,
+                        identityStore.Members,
+                        realtime.Publisher,
+                        TimeProvider.System,
+                        NullLogger.Instance,
+                        new InMemoryStorageObjectStore(),
+                        realtime.Presence),
+                };
+            })).ConfigureAwait(false);
 
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }
