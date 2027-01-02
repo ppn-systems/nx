@@ -6,7 +6,7 @@ using Nx.Abstractions.Identity;
 using Nx.Contracts.Identity.Announcements;
 using Nx.Domain.Identity;
 
-namespace Nx.Handlers.Internal;
+namespace Nx.Handlers.Mapping;
 
 internal static class AnnouncementWireMapper
 {

@@ -19,8 +19,8 @@ using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.ViewModels.Workspace.Filters;
 using Nx.UI.ViewModels.Collections;
-using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 using Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 
 namespace Nx.UI.ViewModels.Workspace.Customers;
@@ -118,7 +118,27 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         _room = room;
         _requestAvatar = requestAvatar;
         this.Add = new CustomerAddViewModel(_book, localization, time, this.OpenNewAsync);
-        this.Search = new MemberSearch(_session, _loc, _time, this.ShowColleagues);
+        this.Assignee = new AssigneeFilterViewModel(
+            _session,
+            _loc,
+            _time,
+            new AssigneeFilterKeys(
+                "BookColumnPerson",
+                "BookAny",
+                "BookMe",
+                "BookNobody",
+                "BookColleague",
+                "AddMembersSearchPlaceholder",
+                "AddMembersSearchPlaceholder"),
+            () => _permissions().CanAssign,
+            this.OnAssigneeChosen);
+        this.Dates = new DateRangeFilter(
+            _loc,
+            _time,
+            ["BookAny", "BookToday", "BookWeek", "BookMonth", "BookRange"],
+            static select => new CustomerBookChoiceViewModel(select),
+            this.OnPeriodChosen);
+        this.Dates.DaysPicked += this.OnDaysPicked;
         this.ShowFilterChoices();
         this.Screen = new(time, dispatcher.Post);
         this.Screen.Changed += this.ShowState;

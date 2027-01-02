@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Chat.Messages;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Xunit;
 
 namespace Nx.Host.Tests.Chat;
