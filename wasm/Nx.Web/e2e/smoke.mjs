@@ -1377,8 +1377,6 @@ const LAYOUT_PAGES = {
     'person-contracts': { tall: 'a record has the way back, the missing papers and its tabs before its first row' },
     overview: { tall: 'figures and cards, not a list' },
     'staff-reminders': { tall: 'the heading of the reminders' },
-    'quick-replies': { tall: 'the sentence about replies and the bar, when the list has a row' },
-    availability: { tall: 'the caveat and the number of agents ready' },
     announcements: { tall: 'the intro and the running and planned announcements' },
     storage: { tall: 'the use and the limit are figures before the first row' },
     statistics: { tall: 'the help, the bar and the figures' },
@@ -6064,7 +6062,6 @@ async function main() {
             check('the availability page says a returning customer may still go to their old agent',
                 (await page.locator('#availability-caveat').innerText()).includes('Khách cũ quay lại'));
             const ownerAgent = page.locator(`#availability-agents tr:has(td.cell-name:has-text("${OWNER_NAME}"))`);
-            await openRowMenu(ownerAgent);
             await ownerAgent.locator('.act-set-Away').click();
             await page.waitForSelector('#availability-confirm');
             check('setting the last agent away asks for a confirmation', (await ready()) === '1');
@@ -6085,7 +6082,6 @@ async function main() {
             await stateShots('routing-warning');
             await page.click('#routing-nobody-warning a');
             await page.waitForSelector('#availability-agents tbody tr', { timeout: 30000 });
-            await openRowMenu(ownerAgent);
             await ownerAgent.locator('.act-set-Available').click();
             await page.waitForFunction(() => document.getElementById('availability-ready')?.textContent === '1');
             check('setting the agent back to available clears the warning', (await page.locator('#availability-nobody').count()) === 0);

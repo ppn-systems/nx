@@ -24,6 +24,15 @@ table.grid .cell-fix { width: 1%; white-space: nowrap; }
     table.grid.grid--brief tbody tr > td.cell-check + td { flex: 1 1 0; }
 }
 
+/* Ticking rows for a change of several. On a phone the head is out of sight, so the box for the whole page stays in view. */
+.select-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (max-width: 899.98px) {
+    table.grid.grid--selects thead { position: static; display: block; width: auto; height: auto; overflow: visible; clip: auto; }
+    table.grid.grid--selects thead tr, table.grid.grid--selects thead th.cell-fix { display: block; width: auto; padding: var(--space-2) var(--space-4); }
+    table.grid.grid--selects thead th:not(.cell-fix) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .grid--selects .select-words { position: static; width: auto; height: auto; overflow: visible; clip: auto; font-weight: 500; }
+}
+
 /* On duty: small figures that filter. */
 .duty-figures { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .duty-figure { display: inline-flex; align-items: center; gap: var(--space-3); min-height: 44px; padding: var(--space-2) var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius); background: var(--surface-1); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }

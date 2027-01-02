@@ -136,14 +136,17 @@ else
         bool bulk = _screen.CanManage;
     }
     <div class="table-wrap">
-        <table class="grid grid--brief" id="availability-agents">
+        <table class="@("grid grid--brief" + (bulk ? " grid--selects" : string.Empty))" id="availability-agents">
             <thead>
                 <tr>
                     @if (bulk)
                     {
                         <th class="cell-fix">
-                            <input type="checkbox" id="availability-select-page" aria-label="@L["Availability_SelectPage"]" disabled="@(choosable.Count == 0)"
-                                   checked="@(choosable.Count > 0 && choosable.All(r => _screen.IsSelected(r.MemberId)))" @onchange="e => SelectPage(choosable, e)" />
+                            <label class="check">
+                                <input type="checkbox" id="availability-select-page" disabled="@(choosable.Count == 0)"
+                                       checked="@(choosable.Count > 0 && choosable.All(r => _screen.IsSelected(r.MemberId)))" @onchange="e => SelectPage(choosable, e)" />
+                                <span class="select-words">@L["Availability_SelectPage"]</span>
+                            </label>
                         </th>
                     }
                     <th>@L["Availability_Col_Name"]</th><th>@L["Availability_Col_State"]</th><th class="cell-num">@L["Availability_Col_Unreplied"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th>
@@ -161,8 +164,10 @@ else
                             <td class="cell-fix cell-check">
                                 @if (choices.Count > 0)
                                 {
-                                    <input type="checkbox" class="act-select" aria-label="@Format("Availability_Select", name)" checked="@_screen.IsSelected(row.MemberId)"
-                                           @onchange="e => _screen.Select(row.MemberId, e.Value is true)" />
+                                    <label class="check">
+                                        <input type="checkbox" class="act-select" checked="@_screen.IsSelected(row.MemberId)" @onchange="e => _screen.Select(row.MemberId, e.Value is true)" />
+                                        <span class="visually-hidden">@Format("Availability_Select", name)</span>
+                                    </label>
                                 }
                             </td>
                         }
