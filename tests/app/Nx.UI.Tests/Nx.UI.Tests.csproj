@@ -18,6 +18,7 @@
 
     <ItemGroup>
         <EmbeddedResource Include="LocalStore\Files\store-1.zip" LogicalName="store-1.zip" />
+        <EmbeddedResource Include="LocalStore\Files\store-1-members.zip" LogicalName="store-1-members.zip" />
     </ItemGroup>
 
     <ItemGroup>

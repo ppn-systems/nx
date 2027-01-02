@@ -2460,4 +2460,22 @@
   <data name="Proxy_Total" xml:space="preserve"><value>Proxies: {0}</value></data>
   <data name="Staff_DeleteRow_Title" xml:space="preserve"><value>Delete the entry</value></data>
   <data name="StaffFile_Delete_Title" xml:space="preserve"><value>Delete the file</value></data>
+  <data name="Pager_Of" xml:space="preserve"><value>of</value></data>
+  <data name="Pager_OfMoreThan" xml:space="preserve"><value>of more than</value></data>
+  <data name="Pager_MoreThan" xml:space="preserve"><value>More than</value></data>
+  <data name="Pager_Size" xml:space="preserve"><value>Rows per page</value></data>
+  <data name="Pager_Previous" xml:space="preserve"><value>Previous</value></data>
+  <data name="Pager_Next" xml:space="preserve"><value>Next</value></data>
+  <data name="Pager_Label" xml:space="preserve"><value>Pages: {0}</value></data>
+  <data name="Pager_Page" xml:space="preserve"><value>Page {0}</value></data>
+  <data name="Pager_PageOf" xml:space="preserve"><value>Page {0}/{1}</value></data>
+  <data name="Pager_Jump" xml:space="preserve"><value>Go to page</value></data>
+  <data name="Pager_JumpRange" xml:space="preserve"><value>Go to page, from 1 to {0}</value></data>
+  <data name="Pager_Limit" xml:space="preserve"><value>Only the first {0} {1} can be shown. Narrow the filter to see the rest.</value></data>
+  <data name="Noun_Person" xml:space="preserve"><value>person</value></data>
+  <data name="Noun_People" xml:space="preserve"><value>people</value></data>
+  <data name="Noun_Unit" xml:space="preserve"><value>group</value></data>
+  <data name="Noun_Units" xml:space="preserve"><value>groups</value></data>
+  <data name="Noun_QuickReply" xml:space="preserve"><value>quick reply</value></data>
+  <data name="Noun_QuickReplies" xml:space="preserve"><value>quick replies</value></data>
 </root>

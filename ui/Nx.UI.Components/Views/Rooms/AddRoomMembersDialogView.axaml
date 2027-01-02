@@ -53,7 +53,7 @@
                                     <AutomationProperties.Name>
                                         <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
                                             <Binding Path="DisplayName" />
-                                            <Binding Path="RoleLabel" />
+                                            <Binding Path="SecondLine" />
                                             <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
                                                 <Binding Path="IsAlreadyJoined" />
                                                 <Binding Path="JoinedLabel" />
@@ -69,7 +69,7 @@
                                         <controls:AvatarBadgeControl Grid.Column="2" Initials="{Binding Initials}" ColorIndex="{Binding ColorIndex}" AvatarSize="34" InitialsFontSize="12" />
                                         <StackPanel Grid.Column="4" VerticalAlignment="Center" Spacing="1">
                                             <TextBlock Text="{Binding DisplayName}" AutomationProperties.AccessibilityView="Raw" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                                            <TextBlock Text="{Binding RoleLabel}" AutomationProperties.AccessibilityView="Raw" FontSize="11.5" Foreground="{DynamicResource Nx.TextMuted}" />
+                                            <TextBlock Text="{Binding SecondLine}" AutomationProperties.AccessibilityView="Raw" FontSize="11.5" Foreground="{DynamicResource Nx.TextMuted}" />
                                         </StackPanel>
                                         <TextBlock Grid.Column="5" Text="{Binding JoinedLabel}" AutomationProperties.AccessibilityView="Raw" IsVisible="{Binding IsAlreadyJoined}" FontSize="11.5" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
                                     </Grid>

@@ -69,6 +69,7 @@ description: >-
 - A page's head is title, count, at most one secondary and one main action, and "…". A count is written only when the page holds the whole list.
 - A page of the menu has its menu word as title. The words are a shop's words, not the product's: the areas are Overview, Customers, People, Channels, Company and Log.
 - The overview shows no contact, message or phone number, its green line claims only what was checked, and its customer figures are no part of that verdict.
+- The foot of a list is `Pager`, nothing else: page numbers where the browser holds the list or the server gives a total and any page, "load more" where it gives the next part only, two directions for a list that grows at its top. A column head that orders is `SortHead`. Names and search words never enter the address (README, "Lists").
 - A line of controls over a list is `ListToolbar`, nothing else: no page lays out its own. A question before an act is `ConfirmDialog`, red (`Danger`) only where the act cannot be taken back.
 - Blocks that belong together stand `--space-4` apart, one rule in `css/layout.css`; a new wrapper with a gap is added to that rule. The way back stands on the title's left edge, above it. The smoke run measures both.
 - A part folds (`Fold`) only where a page has two or more long parts. Folding hides what is already there: it asks the server nothing, shows no secret again, keeps a part with a form or an error open, and remembers by kind of part in memory only.

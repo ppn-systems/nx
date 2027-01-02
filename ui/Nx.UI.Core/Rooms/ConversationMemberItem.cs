@@ -17,8 +17,13 @@ public sealed record ConversationMemberItem
     /// <summary>Display name.</summary>
     public required string DisplayName { get; init; }
 
-    /// <summary>Role label (e.g. <c>Chủ phòng</c>, <c>Điều phối</c>, <c>Thành viên</c>).</summary>
-    public string RoleLabel { get; init; } = string.Empty;
+    /// <summary>E-mail address of an organization directory entry; empty for a room member.</summary>
+    public string Email
+    {
+        get;
+        // The source-generated reader of the local store sets a name that a row lacks to null.
+        init => field = value ?? string.Empty;
+    } = string.Empty;
 
     /// <summary>Room member role.</summary>
     public RoomMemberRole Role { get; init; } = RoomMemberRole.Member;

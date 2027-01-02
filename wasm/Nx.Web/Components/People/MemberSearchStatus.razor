@@ -22,10 +22,9 @@ else if (Search.HasNoMatches)
 }
 else if (Search.HasMore)
 {
-    <div class="cluster member-search-more">
+    <Pager Class="member-search-more" ButtonClass="btn--sm member-search-load-more" MoreText="@L["Search_LoadMore"]" OnMore="LoadMoreAsync">
         <span class="field__help">@L["Search_HasMore"]</span>
-        <button type="button" class="btn btn--secondary btn--sm member-search-load-more" @onclick="LoadMoreAsync">@L["Search_LoadMore"]</button>
-    </div>
+    </Pager>
 }
 
 @code {

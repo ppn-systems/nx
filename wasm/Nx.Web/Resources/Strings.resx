@@ -2460,4 +2460,22 @@
   <data name="Proxy_Total" xml:space="preserve"><value>{0} proxy</value></data>
   <data name="Staff_DeleteRow_Title" xml:space="preserve"><value>Xóa mục</value></data>
   <data name="StaffFile_Delete_Title" xml:space="preserve"><value>Xóa tệp</value></data>
+  <data name="Pager_Of" xml:space="preserve"><value>trong</value></data>
+  <data name="Pager_OfMoreThan" xml:space="preserve"><value>trong hơn</value></data>
+  <data name="Pager_MoreThan" xml:space="preserve"><value>Hơn</value></data>
+  <data name="Pager_Size" xml:space="preserve"><value>Hàng mỗi trang</value></data>
+  <data name="Pager_Previous" xml:space="preserve"><value>Trước</value></data>
+  <data name="Pager_Next" xml:space="preserve"><value>Tiếp</value></data>
+  <data name="Pager_Label" xml:space="preserve"><value>Phân trang: {0}</value></data>
+  <data name="Pager_Page" xml:space="preserve"><value>Trang {0}</value></data>
+  <data name="Pager_PageOf" xml:space="preserve"><value>Trang {0}/{1}</value></data>
+  <data name="Pager_Jump" xml:space="preserve"><value>Đến trang</value></data>
+  <data name="Pager_JumpRange" xml:space="preserve"><value>Đến trang, từ 1 đến {0}</value></data>
+  <data name="Pager_Limit" xml:space="preserve"><value>Chỉ xem được {0} {1} đầu. Hãy lọc hẹp hơn để thấy phần còn lại.</value></data>
+  <data name="Noun_Person" xml:space="preserve"><value>người</value></data>
+  <data name="Noun_People" xml:space="preserve"><value>người</value></data>
+  <data name="Noun_Unit" xml:space="preserve"><value>nhóm</value></data>
+  <data name="Noun_Units" xml:space="preserve"><value>nhóm</value></data>
+  <data name="Noun_QuickReply" xml:space="preserve"><value>câu trả lời</value></data>
+  <data name="Noun_QuickReplies" xml:space="preserve"><value>câu trả lời</value></data>
 </root>
