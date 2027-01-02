@@ -257,7 +257,7 @@
 0x4053 Nx.Contracts.Omnichannel.Contacts.S2C.GetContactReply | 0:Status:OpStatus | 1:Contact:ContactWire
 0x4054 Nx.Contracts.Omnichannel.Contacts.C2S.UpdateContact | 0:ContactId:Guid | 1:DisplayName:String | 2:Phone:String
 0x4058 Nx.Contracts.Omnichannel.Contacts.C2S.MergeContacts | 0:TargetContactId:Guid | 1:SourceContactIds:Guid[]
-0x4064 Nx.Contracts.Omnichannel.Messages.C2S.ReactMessage | 0:ConversationId:Guid | 1:MessageId:Guid | 2:Reaction:Reaction
+0x4064 Nx.Contracts.Omnichannel.Messages.C2S.SetChannelMessageReaction | 0:ConversationId:Guid | 1:MessageId:Guid | 2:Reaction:Reaction
 0x4065 Nx.Contracts.Omnichannel.Messages.C2S.RecallChannelMessage | 0:ConversationId:Guid | 1:MessageId:Guid
 0x4070 Nx.Contracts.Omnichannel.FriendRequests.C2S.FindChannelFriendByPhone | 0:ChannelAccountId:Guid | 1:Phone:String
 0x4071 Nx.Contracts.Omnichannel.FriendRequests.S2C.ChannelFriendRequestStartedReply | 0:Status:OpStatus | 1:Refusal:ChannelFriendRequestRefusal | 2:RequestId:Guid

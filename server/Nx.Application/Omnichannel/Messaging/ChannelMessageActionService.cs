@@ -74,7 +74,7 @@ public sealed class ChannelMessageActionService : IChannelMessageActionService
     }
 
     /// <inheritdoc />
-    public async Task<OpStatus> ReactMessageAsync(
+    public async Task<OpStatus> SetChannelMessageReactionAsync(
         RequestContext context,
         Guid conversationId,
         Guid messageId,

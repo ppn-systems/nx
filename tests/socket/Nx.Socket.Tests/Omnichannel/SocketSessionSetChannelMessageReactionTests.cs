@@ -9,16 +9,16 @@ using Xunit;
 
 namespace Nx.Socket.Tests.Omnichannel;
 
-public sealed class SocketSessionReactMessageTests
+public sealed class SocketSessionSetChannelMessageReactionTests
 {
     [Fact]
-    public void ReactMessage_Populate_RoundTripsTheRequest()
+    public void SetChannelMessageReaction_Populate_RoundTripsTheRequest()
     {
         Guid conversationId = Guid.CreateVersion7();
         Guid messageId = Guid.CreateVersion7();
-        using ReactMessage req = new();
-        ChannelMessageSocketClient.PopulateReactMessage(req, conversationId, messageId, Reaction.Heart);
-        using ReactMessage copy = ReactMessage.Deserialize(req.Serialize());
+        using SetChannelMessageReaction req = new();
+        ChannelMessageSocketClient.PopulateSetChannelMessageReaction(req, conversationId, messageId, Reaction.Heart);
+        using SetChannelMessageReaction copy = SetChannelMessageReaction.Deserialize(req.Serialize());
         Assert.Equal(conversationId, copy.ConversationId);
         Assert.Equal(messageId, copy.MessageId);
         Assert.Equal(Reaction.Heart, copy.Reaction);

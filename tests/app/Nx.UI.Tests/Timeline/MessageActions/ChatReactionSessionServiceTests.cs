@@ -150,7 +150,7 @@ public sealed class ChatReactionSessionServiceTests
         Assert.Equal(Like, Assert.Single(internalChips).Emoji);
         Assert.Empty(omniChips);
         _ = await chatSocket.Received(1).SetReactionAsync(s_room, s_message, Like, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await omniSocket.DidNotReceive().ReactMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Nx.Contracts.Omnichannel.Messages.Reaction>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await omniSocket.DidNotReceive().SetChannelMessageReactionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Nx.Contracts.Omnichannel.Messages.Reaction>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Theory]

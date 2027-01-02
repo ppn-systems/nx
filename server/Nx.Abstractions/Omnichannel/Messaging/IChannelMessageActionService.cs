@@ -13,7 +13,7 @@ namespace Nx.Abstractions.Omnichannel.Messaging;
 public interface IChannelMessageActionService
 {
     /// <summary>Applies the caller's reaction to a message through the provider.</summary>
-    Task<OpStatus> ReactMessageAsync(
+    Task<OpStatus> SetChannelMessageReactionAsync(
         RequestContext context,
         Guid conversationId,
         Guid messageId,

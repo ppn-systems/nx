@@ -14,10 +14,10 @@ namespace Nx.Contracts.Omnichannel.Messages.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class ReactMessage : PacketBase<ReactMessage>, IPacketStaticOpcode
+public sealed partial class SetChannelMessageReaction : PacketBase<SetChannelMessageReaction>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => OmnichannelOpCode.ReactMessage;
+    public static ushort StaticOpCode => OmnichannelOpCode.SetChannelMessageReaction;
 
     /// <summary>Conversation identifier.</summary>
     [SerializeOrder(0)]

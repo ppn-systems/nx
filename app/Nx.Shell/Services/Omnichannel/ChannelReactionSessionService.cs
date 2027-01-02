@@ -80,7 +80,7 @@ internal sealed class ChannelReactionSessionService
             }
         }
 
-        OpStatus status = await SocketCallGuard.RefusableAsync(() => _socket.ReactMessageAsync(roomId, messageId, reaction, ct), static refused => refused).ConfigureAwait(false);
+        OpStatus status = await SocketCallGuard.RefusableAsync(() => _socket.SetChannelMessageReactionAsync(roomId, messageId, reaction, ct), static refused => refused).ConfigureAwait(false);
         if (status == OpStatus.Unavailable)
         {
             await _rooms.MarkSendUnavailableAsync(roomId, ct).ConfigureAwait(false);

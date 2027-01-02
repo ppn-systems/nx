@@ -1230,7 +1230,7 @@ public sealed class OmnichannelServiceTests
             (await service.Sync.SyncConversationAsync(context, conversationId, 0, 10).ConfigureAwait(false)).Status,
             (await service.Sync.GetGroupParticipantsAsync(context, conversationId).ConfigureAwait(false)).Status,
             (await service.History.LoadOlderAsync(context, conversationId, long.MaxValue, 10, default).ConfigureAwait(false)).Status,
-            await service.MessageActions.ReactMessageAsync(context, conversationId, messageId, Reaction.Like).ConfigureAwait(false),
+            await service.MessageActions.SetChannelMessageReactionAsync(context, conversationId, messageId, Reaction.Like).ConfigureAwait(false),
             await service.MessageActions.RecallMessageAsync(context, conversationId, messageId).ConfigureAwait(false),
             await service.MessageActions.MarkReadAsync(context, conversationId, 1).ConfigureAwait(false),
             (await service.Outbound.SendChannelMessageAsync(context, new SendChannelMessageCommand(conversationId, Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, [])).ConfigureAwait(false)).Status,

@@ -144,7 +144,7 @@ public static class OmnichannelOpCode
     public const ushort MergeContacts = 0x4058;
 
     /// <summary>Client request reacting to a message. Replies with <c>MutationResult</c>.</summary>
-    public const ushort ReactMessage = 0x4064;
+    public const ushort SetChannelMessageReaction = 0x4064;
 
     /// <summary>Client request recalling an agent-sent message for both sides. Replies with <c>MutationResult</c>.</summary>
     public const ushort RecallChannelMessage = 0x4065;
