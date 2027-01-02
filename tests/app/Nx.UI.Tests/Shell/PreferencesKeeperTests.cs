@@ -227,6 +227,57 @@ public sealed class PreferencesKeeperTests : IDisposable
         Assert.Equal(AppLocale.English, (await store.LoadAsync().ConfigureAwait(true)).Locale);
     }
 
+    [Theory]
+    [InlineData("{ \"LockOnIdle\": true, ")]
+    [InlineData("{ \"LockOnIdle\": \"yes\" }")]
+    [InlineData("null")]
+    [InlineData("")]
+    public async Task AFileThatCannotBeParsed_LocksWhenIdle_AndKeepsMessageTextOutOfNotifications(string content)
+    {
+        await File.WriteAllTextAsync(_path, content).ConfigureAwait(true);
+
+        UserPreferences loaded = await new JsonFileUserPreferencesStore(_path).LoadAsync().ConfigureAwait(true);
+
+        AssertClosed(loaded);
+    }
+
+    [Fact]
+    public async Task AFileThatCannotBeRead_LocksWhenIdle_AndKeepsMessageTextOutOfNotifications()
+    {
+        await new JsonFileUserPreferencesStore(_path).SaveAsync(new UserPreferences()).ConfigureAwait(true);
+        FileStream held = new(_path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        await using (held.ConfigureAwait(true))
+        {
+            AssertClosed(await new JsonFileUserPreferencesStore(_path).LoadAsync().ConfigureAwait(true));
+        }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("{}")]
+    public async Task AMissingFile_OrAnAbsentField_LocksNothing_AndShowsTheText(string? content)
+    {
+        if (content is not null)
+        {
+            await File.WriteAllTextAsync(_path, content).ConfigureAwait(true);
+        }
+
+        UserPreferences loaded = await new JsonFileUserPreferencesStore(_path).LoadAsync().ConfigureAwait(true);
+
+        Assert.False(loaded.LockOnIdle);
+        Assert.False(loaded.HideMessageInNotification);
+    }
+
+    // The rest is as on a first start.
+    private static void AssertClosed(UserPreferences loaded)
+    {
+        Assert.True(loaded.LockOnIdle);
+        Assert.True(loaded.HideMessageInNotification);
+        Assert.True(loaded.EnableNotifications);
+        Assert.True(loaded.SendOnEnter);
+        Assert.Equal("K", loaded.QuickSearchKey);
+    }
+
     private static SettingsViewModel Settings(PreferencesKeeper keeper, LocalizationService localization)
     {
         FakeTimeProvider time = new();
