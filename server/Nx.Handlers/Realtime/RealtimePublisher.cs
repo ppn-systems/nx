@@ -14,7 +14,7 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Chat.Board;
-using Nx.Domain.Chat.Contacts;
+using Nx.Domain.Chat.Labels;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Roles;
@@ -143,11 +143,11 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
         CancellationToken ct = default)
         => _chat.PublishConversationLabelsChangedAsync(organizationId, memberId, labels, excludeConnectionKey, ct);
 
-    public Task PublishContactsChangedAsync(
+    public Task PublishFriendsChangedAsync(
         OrganizationId organizationId,
         MemberId memberId,
         CancellationToken ct = default)
-        => _chat.PublishContactsChangedAsync(organizationId, memberId, ct);
+        => _chat.PublishFriendsChangedAsync(organizationId, memberId, ct);
 
     public Task DisconnectDeviceSessionAsync(
         OrganizationId organizationId,

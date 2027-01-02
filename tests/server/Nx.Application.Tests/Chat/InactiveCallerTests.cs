@@ -6,7 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
-using Nx.Abstractions.Chat.Contacts;
+using Nx.Abstractions.Chat.Labels;
 using Nx.Abstractions.Chat.Rooms;
 using Nx.Abstractions.Context;
 using Nx.Application.Tests.Identity.Members;

@@ -66,7 +66,7 @@ public sealed partial class SocketRequestRetryTests
         ["SyncConversationLabels"] = "the workspace loads it again after a reconnect",
         ["ListTags"] = "the workspace loads it again after a reconnect",
         ["ListChannelAccounts"] = "the workspace loads it again after a reconnect",
-        ["SyncContacts"] = "the workspace loads it again after a reconnect",
+        ["SyncFriends"] = "the workspace loads it again after a reconnect",
         ["SyncRoom"] = "the open conversation is refreshed after a reconnect",
         ["SyncConversation"] = "the open conversation is refreshed after a reconnect",
     };

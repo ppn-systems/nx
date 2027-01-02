@@ -73,7 +73,7 @@ internal static class ChatComposition
         RoomPreferenceService preferences = new(stores.RoomAccess, stores.Preferences, stores.Pins, stores.Search, memberDirectory, realtime, time);
         RoomBoardService board = new(stores.RoomAccess, stores.Board, stores.SendPrecheck, time);
         RoomInvitationService invitations = new(stores.Invitations, stores.Rooms, stores.RoomAccess, memberDirectory, realtime, realtime, time);
-        FriendshipService contacts = new(stores.Friendships, stores.DirectMessagePolicy, stores.Invitations, memberDirectory, realtime, invitations, time);
+        FriendshipService friends = new(stores.Friendships, stores.DirectMessagePolicy, stores.Invitations, memberDirectory, realtime, invitations, time);
         RoomOverseeService oversee = new(stores.Oversee, memberDirectory, time);
         RoomPresenceService roomPresence = new(stores.Rooms, stores.RoomAccess, presence);
         RoomMessageActionService messageActions = new(stores.RoomAccess, stores.Mutations, realtime, time, logger);
@@ -91,7 +91,7 @@ internal static class ChatComposition
             Administration = administration,
             Preferences = preferences,
             Board = board,
-            Contacts = contacts,
+            Friends = friends,
             Oversee = oversee,
             Presence = roomPresence,
             MessageActions = messageActions,
@@ -126,7 +126,7 @@ internal static class ChatComposition
         _ = builder.MapHandlers(() => new ChatHandlers(chatServices.Messaging, chatServices.Sync, registry));
         _ = builder.MapHandlers(() => new ChatRoomHandlers(chatServices.RoomCreation, chatServices.RoomMembership, registry));
         _ = builder.MapHandlers(() => new ChatLabelHandlers(chatServices.Labels, registry));
-        _ = builder.MapHandlers(() => new ChatContactHandlers(chatServices.Contacts, registry));
+        _ = builder.MapHandlers(() => new ChatFriendHandlers(chatServices.Friends, registry));
         _ = builder.MapHandlers(() => new ChatModerationHandlers(chatServices.Moderation, registry));
         _ = builder.MapHandlers(() => new ChatRoomAdministrationHandlers(chatServices.Administration, registry));
         _ = builder.MapHandlers(() => new ChatPreferenceHandlers(chatServices.Preferences, registry));

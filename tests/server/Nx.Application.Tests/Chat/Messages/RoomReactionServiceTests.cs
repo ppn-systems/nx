@@ -19,7 +19,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
-using Nx.Domain.Chat.Contacts;
+using Nx.Domain.Chat.Labels;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
@@ -436,7 +436,7 @@ public sealed class RoomReactionServiceTests
         public Task PublishConversationLabelsChangedAsync(OrganizationId organizationId, MemberId memberId, IReadOnlyList<ConversationLabelRecord> labels, ulong? excludeConnectionKey = null, CancellationToken ct = default)
             => Task.CompletedTask;
 
-        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        public Task PublishFriendsChangedAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
             => Task.CompletedTask;
     }
 }

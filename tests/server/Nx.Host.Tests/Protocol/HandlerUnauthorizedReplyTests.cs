@@ -9,7 +9,8 @@ using NSubstitute;
 using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Networking.Packets;
 using Nx.Abstractions.Chat.Board;
-using Nx.Abstractions.Chat.Contacts;
+using Nx.Abstractions.Chat.Friends;
+using Nx.Abstractions.Chat.Labels;
 using Nx.Abstractions.Chat.Messages;
 using Nx.Abstractions.Chat.Rooms;
 using Nx.Abstractions.Identity;
@@ -21,8 +22,8 @@ using Nx.Abstractions.Push;
 using Nx.Abstractions.Storage;
 using Nx.Contracts.Chat.Board.C2S;
 using Nx.Contracts.Chat.Board.S2C;
-using Nx.Contracts.Chat.Contacts.C2S;
-using Nx.Contracts.Chat.Contacts.S2C;
+using Nx.Contracts.Chat.Friends.C2S;
+using Nx.Contracts.Chat.Friends.S2C;
 using Nx.Contracts.Chat.Labels.C2S;
 using Nx.Contracts.Chat.Labels.S2C;
 using Nx.Contracts.Chat.Messages.C2S;
@@ -71,12 +72,12 @@ public sealed class HandlerUnauthorizedReplyTests
 
     private static readonly Dictionary<string, Func<Task>> s_rows = new(StringComparer.Ordinal)
     {
-        ["HandleSyncContacts"] = Row<SyncContacts, SyncContactsReply>(
-            s => new ChatContactHandlers(s.Of<IFriendshipService>(), NewRegistry()).HandleSyncContactsAsync,
+        ["HandleSyncFriends"] = Row<SyncFriends, SyncFriendsReply>(
+            s => new ChatFriendHandlers(s.Of<IFriendshipService>(), NewRegistry()).HandleSyncFriendsAsync,
             x => (x.Status, x.AllowStrangerMessages, x.Friends.Length, x.IncomingRequests.Length, x.OutgoingRequests.Length, x.RoomInvitations.Length),
             (OpStatus.Unauthorized, true, 0, 0, 0, 0)),
         ["HandleSendFriendRequest"] = Row<SendFriendRequest, SendFriendRequestReply>(
-            s => new ChatContactHandlers(s.Of<IFriendshipService>(), NewRegistry()).HandleSendFriendRequestAsync,
+            s => new ChatFriendHandlers(s.Of<IFriendshipService>(), NewRegistry()).HandleSendFriendRequestAsync,
             x => (x.Status, x.RequestId, x.AutoAccepted),
             (OpStatus.Unauthorized, Guid.Empty, false),
             static p => { p.TargetMemberId = Guid.CreateVersion7(); p.Greeting = "hi"; }),

@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Chat.Polls.C2S;
 using Nx.Contracts.Chat.Board.C2S;
-using Nx.Contracts.Chat.Contacts.C2S;
+using Nx.Contracts.Chat.Friends.C2S;
 using Nx.Contracts.Chat.Labels.C2S;
 using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Contracts.Chat.Rooms.C2S;

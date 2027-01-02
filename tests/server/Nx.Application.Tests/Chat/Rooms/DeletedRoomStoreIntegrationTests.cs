@@ -27,7 +27,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Storage;
 using Nx.Domain.Chat.Board;
-using Nx.Domain.Chat.Contacts;
+using Nx.Domain.Chat.Labels;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Roles;

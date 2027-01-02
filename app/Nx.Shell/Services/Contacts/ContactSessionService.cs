@@ -20,13 +20,13 @@ namespace Nx.Shell.Services.Contacts;
 /// <summary>Contacts, friend requests, room invitations and stranger-messaging privacy over the socket.</summary>
 internal sealed class ContactSessionService : IContactWorkspaceSession
 {
-    private readonly IContactSocketClient _socket;
+    private readonly IFriendSocketClient _socket;
 
     private readonly ILocalWorkspaceStore? _store;
 
     private readonly IWorkspaceSessionState? _state;
 
-    public ContactSessionService(IContactSocketClient socket, ILocalWorkspaceStore? store = null, IWorkspaceSessionState? state = null)
+    public ContactSessionService(IFriendSocketClient socket, ILocalWorkspaceStore? store = null, IWorkspaceSessionState? state = null)
     {
         ArgumentNullException.ThrowIfNull(socket);
         _socket = socket;
@@ -38,7 +38,7 @@ internal sealed class ContactSessionService : IContactWorkspaceSession
 
     public async Task<ContactsSnapshot> LoadContactsAsync(CancellationToken ct = default)
     {
-        SyncContactsOutcome outcome = await _socket.SyncContactsAsync(ct).ConfigureAwait(false);
+        SyncFriendsOutcome outcome = await _socket.SyncFriendsAsync(ct).ConfigureAwait(false);
         if (!outcome.IsOk)
         {
             return ContactsSnapshot.Empty;

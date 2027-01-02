@@ -4,12 +4,12 @@
 using System;
 using System.Collections.Generic;
 using Nx.Abstractions.Chat.Board;
-using Nx.Abstractions.Chat.Contacts;
+using Nx.Abstractions.Chat.Labels;
 using Nx.Abstractions.Chat.Messages;
 using Nx.Abstractions.Chat.Rooms;
 using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Contracts.Chat.Board;
-using Nx.Contracts.Chat.Contacts;
+using Nx.Contracts.Chat.Friends;
 using Nx.Contracts.Chat.Labels;
 using Nx.Contracts.Chat.Labels.C2S;
 using Nx.Contracts.Chat.Administration;
@@ -21,7 +21,8 @@ using Nx.Contracts.Chat.Polls.C2S;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.C2S;
 using Nx.Domain.Chat.Board;
-using Nx.Domain.Chat.Contacts;
+using Nx.Domain.Chat.Friends;
+using Nx.Domain.Chat.Labels;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
@@ -481,18 +482,18 @@ internal static class ChatWireMapper
         return wires;
     }
 
-    public static FriendContactWire[] ToWireFriends(IReadOnlyList<FriendContactRecord> friends)
+    public static FriendWire[] ToWireFriends(IReadOnlyList<FriendContactRecord> friends)
     {
         if (friends.Count == 0)
         {
             return [];
         }
 
-        FriendContactWire[] wires = new FriendContactWire[friends.Count];
+        FriendWire[] wires = new FriendWire[friends.Count];
         for (int i = 0; i < friends.Count; i++)
         {
             FriendContactRecord f = friends[i];
-            wires[i] = new FriendContactWire
+            wires[i] = new FriendWire
             {
                 MemberId = f.MemberId.Value,
                 DisplayName = f.DisplayName,

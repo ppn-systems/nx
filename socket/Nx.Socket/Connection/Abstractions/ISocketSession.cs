@@ -21,7 +21,7 @@ public interface ISocketSession : ISocketConnection, IRateLimitSignal
     IRoomSocketClient Rooms { get; }
 
     /// <summary>Friends, friend requests and room invitations.</summary>
-    IContactSocketClient Contacts { get; }
+    IFriendSocketClient Friends { get; }
 
     /// <summary>Personal conversation labels.</summary>
     IConversationLabelSocketClient Labels { get; }

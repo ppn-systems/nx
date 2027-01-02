@@ -321,7 +321,7 @@ internal static class WorkspaceModelMapper
             UpdatedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(s.UpdatedAtUnixMs),
         };
 
-    public static ContactsSnapshot MapContacts(SyncContactsOutcome outcome)
+    public static ContactsSnapshot MapContacts(SyncFriendsOutcome outcome)
     {
         List<FriendContactItem> friends = new(outcome.Friends.Count);
         for (int i = 0; i < outcome.Friends.Count; i++)

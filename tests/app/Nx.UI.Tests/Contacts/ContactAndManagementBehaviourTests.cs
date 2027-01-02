@@ -63,8 +63,8 @@ public sealed class ContactAndManagementBehaviourTests
         {
             int raised = 0;
             h.Session.Contacts.ContactsChanged += () => raised++;
-            _ = h.Socket.Contacts.SendRoomInvitationAsync(s_id, s_id, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-            _ = h.Socket.Contacts.SetStrangerMessagingPrivacyAsync(true, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = h.Socket.Friends.SendRoomInvitationAsync(s_id, s_id, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = h.Socket.Friends.SetStrangerMessagingPrivacyAsync(true, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
             Assert.Equal(OpStatus.Ok, await h.Session.Contacts.SendRoomInvitationAsync(s_id, s_id).ConfigureAwait(true));
             Assert.Equal(OpStatus.Ok, await h.Session.Contacts.SetStrangerMessagingPrivacyAsync(true).ConfigureAwait(true));
@@ -289,12 +289,12 @@ public sealed class ContactAndManagementBehaviourTests
 
     private static void Arrange(SessionHarness h, OpStatus status)
     {
-        _ = h.Socket.Contacts.SendFriendRequestAsync(s_id, "hi", "src", Arg.Any<CancellationToken>())
+        _ = h.Socket.Friends.SendFriendRequestAsync(s_id, "hi", "src", Arg.Any<CancellationToken>())
             .Returns(new SendFriendRequestOutcome(status, s_id, false));
-        _ = h.Socket.Contacts.RespondFriendRequestAsync(s_id, true, Arg.Any<CancellationToken>()).Returns(status);
-        _ = h.Socket.Contacts.CancelFriendRequestAsync(s_id, Arg.Any<CancellationToken>()).Returns(status);
-        _ = h.Socket.Contacts.RemoveFriendAsync(s_id, Arg.Any<CancellationToken>()).Returns(status);
-        _ = h.Socket.Contacts.RespondRoomInvitationAsync(s_id, true, Arg.Any<CancellationToken>()).Returns(status);
+        _ = h.Socket.Friends.RespondFriendRequestAsync(s_id, true, Arg.Any<CancellationToken>()).Returns(status);
+        _ = h.Socket.Friends.CancelFriendRequestAsync(s_id, Arg.Any<CancellationToken>()).Returns(status);
+        _ = h.Socket.Friends.RemoveFriendAsync(s_id, Arg.Any<CancellationToken>()).Returns(status);
+        _ = h.Socket.Friends.RespondRoomInvitationAsync(s_id, true, Arg.Any<CancellationToken>()).Returns(status);
     }
 
     private static Task Invoke(SessionHarness h, string call)

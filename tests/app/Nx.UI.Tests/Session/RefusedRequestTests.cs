@@ -51,7 +51,7 @@ public sealed class RefusedRequestTests
         {
             ISocketSession socket = harness.Socket;
             RequestRejectedException rejected = new(ProtocolReason.FORBIDDEN, ProtocolAdvice.NONE, 0x2010, 7, TimeSpan.Zero, 0);
-            _ = socket.Contacts.SendFriendRequestAsync(default, default!, default!, default).ThrowsAsyncForAnyArgs(rejected);
+            _ = socket.Friends.SendFriendRequestAsync(default, default!, default!, default).ThrowsAsyncForAnyArgs(rejected);
             _ = socket.Members.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default, default)
                 .ThrowsAsyncForAnyArgs(rejected);
             _ = socket.Storage.RequestObjectUploadTicketAsync(default, default, default!, default!, default, default, default, default)
@@ -88,8 +88,8 @@ public sealed class RefusedRequestTests
             _ = socket.Messages.RecallMessageAsync(default, default, default).ThrowsAsyncForAnyArgs(failure);
             _ = socket.Messages.HideMessageForMeAsync(default, default, default).ThrowsAsyncForAnyArgs(failure);
             _ = socket.Messages.SetMessagePinnedAsync(default, default, default, default).ThrowsAsyncForAnyArgs(failure);
-            _ = socket.Contacts.RemoveFriendAsync(default, default).ThrowsAsyncForAnyArgs(failure);
-            _ = socket.Contacts.RespondRoomInvitationAsync(default, default, default).ThrowsAsyncForAnyArgs(failure);
+            _ = socket.Friends.RemoveFriendAsync(default, default).ThrowsAsyncForAnyArgs(failure);
+            _ = socket.Friends.RespondRoomInvitationAsync(default, default, default).ThrowsAsyncForAnyArgs(failure);
             _ = socket.Conversations.SetConversationAssigneesAsync(default, default!, default).ThrowsAsyncForAnyArgs(failure);
             _ = socket.Oversee.ListOverseeRoomsAsync(default, default, default).ThrowsAsyncForAnyArgs(failure);
             SocketWorkspaceSession session = harness.Session;
@@ -166,8 +166,8 @@ public sealed class RefusedRequestTests
             _ = socket.Rooms.DeleteRoomAsync(default, default).ThrowsAsyncForAnyArgs(limited);
             _ = socket.Rooms.ClearRoomHistoryAsync(default, default, default).ThrowsAsyncForAnyArgs(limited);
             _ = socket.Rooms.DeleteRoomBoardItemAsync(default, default, default).ThrowsAsyncForAnyArgs(limited);
-            _ = socket.Contacts.RespondFriendRequestAsync(default, default, default).ThrowsAsyncForAnyArgs(limited);
-            _ = socket.Contacts.CancelFriendRequestAsync(default, default).ThrowsAsyncForAnyArgs(limited);
+            _ = socket.Friends.RespondFriendRequestAsync(default, default, default).ThrowsAsyncForAnyArgs(limited);
+            _ = socket.Friends.CancelFriendRequestAsync(default, default).ThrowsAsyncForAnyArgs(limited);
             SocketWorkspaceSession session = harness.Session;
             Guid room = SessionHarness.Room;
             Guid member = SessionHarness.Other;

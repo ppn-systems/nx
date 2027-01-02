@@ -3,7 +3,7 @@ Nx.Contracts.Chat.Administration.C2S.ListAdministeredRoomMembers.Query | chars |
 Nx.Contracts.Chat.Administration.C2S.ListAdministeredRooms.Query | chars | const=128
 Nx.Contracts.Chat.Board.C2S.UpsertRoomBoardItem.Content | chars | const=2064
 Nx.Contracts.Chat.Board.C2S.UpsertRoomBoardItem.Title | chars | const=184
-Nx.Contracts.Chat.Contacts.C2S.SendFriendRequest.Greeting | chars | const=364
+Nx.Contracts.Chat.Friends.C2S.SendFriendRequest.Greeting | chars | const=364
 Nx.Contracts.Chat.Labels.C2S.SetRoomConversationLabels.LabelIds | array | const=32
 Nx.Contracts.Chat.Labels.C2S.UpsertConversationLabel.Name | chars | const=104
 Nx.Contracts.Chat.Labels.C2S.UpsertConversationLabel.RoomIds | array | const=1000

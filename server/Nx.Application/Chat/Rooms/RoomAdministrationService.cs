@@ -235,7 +235,7 @@ public sealed class RoomAdministrationService : IRoomAdministrationService
 
             foreach (ClosedRoomInvitation invitation in change.SettledInvitations)
             {
-                await _chatNotifier.PublishContactsChangedAsync(
+                await _chatNotifier.PublishFriendsChangedAsync(
                     context.OrganizationId,
                     invitation.InviteeId,
                     CancellationToken.None).ConfigureAwait(false);
@@ -280,7 +280,7 @@ public sealed class RoomAdministrationService : IRoomAdministrationService
         await this.NotifyAsync(context.OrganizationId, memberId, roomId, RoomListChangeKind.Left).ConfigureAwait(false);
         if (!change.CancelledInvitationId.IsEmpty)
         {
-            await _chatNotifier.PublishContactsChangedAsync(
+            await _chatNotifier.PublishFriendsChangedAsync(
                 context.OrganizationId,
                 memberId,
                 CancellationToken.None).ConfigureAwait(false);

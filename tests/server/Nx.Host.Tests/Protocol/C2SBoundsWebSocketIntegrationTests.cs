@@ -13,7 +13,8 @@ using Nalix.Codec.Security.Hashing;
 using Nalix.SDK.Options;
 using NSubstitute;
 using Nx.Abstractions.Chat.Board;
-using Nx.Abstractions.Chat.Contacts;
+using Nx.Abstractions.Chat.Friends;
+using Nx.Abstractions.Chat.Labels;
 using Nx.Abstractions.Chat.Messages;
 using Nx.Abstractions.Chat.Rooms;
 using Nx.Abstractions.Context;
@@ -145,7 +146,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
                         Moderation = Substitute.For<IRoomModerationService>(),
                         Preferences = Substitute.For<IRoomPreferenceService>(),
                         Board = Substitute.For<IRoomBoardService>(),
-                        Contacts = Substitute.For<IFriendshipService>(),
+                        Friends = Substitute.For<IFriendshipService>(),
                         Oversee = Substitute.For<IRoomOverseeService>(),
                         Presence = Substitute.For<IRoomPresenceService>(),
                         MessageActions = Substitute.For<IRoomMessageActionService>(),

@@ -552,8 +552,8 @@ public sealed class CustomerUnreadTests
             // A history that loads: it has nothing beyond what was pushed.
             _ = w.Harness.Socket.ChannelMessages.SyncConversationAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(call => new SyncConversationOutcome(OpStatus.Ok, false, call.Arg<long>(), []));
-            _ = w.Harness.Socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>())
-                .Returns(new SyncContactsOutcome(OpStatus.Ok, true, [], [], [], []));
+            _ = w.Harness.Socket.Friends.SyncFriendsAsync(Arg.Any<CancellationToken>())
+                .Returns(new SyncFriendsOutcome(OpStatus.Ok, true, [], [], [], []));
             _ = w.Harness.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(new GetChannelContactOutcome(OpStatus.NotFound, null));
             _ = w.Harness.Socket.Rooms.ListRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())

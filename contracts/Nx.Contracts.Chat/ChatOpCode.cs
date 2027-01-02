@@ -139,10 +139,10 @@ public static class ChatOpCode
     public const ushort HideMessageForMe = 0x205C;
 
     /// <summary>Client request synchronizing personal contacts, friend requests, group invitations, and stranger privacy.</summary>
-    public const ushort SyncContacts = 0x2060;
+    public const ushort SyncFriends = 0x2060;
 
     /// <summary>Server reply carrying the member's contacts, friend requests, group invitations, and stranger privacy.</summary>
-    public const ushort SyncContactsReply = 0x2061;
+    public const ushort SyncFriendsReply = 0x2061;
 
     /// <summary>Client request sending an intra-organization friend request with an optional greeting.</summary>
     public const ushort SendFriendRequest = 0x2062;
@@ -274,7 +274,7 @@ public static class ChatOpCode
     public const ushort ConversationLabelsChangedEvent = 0x2802;
 
     /// <summary>Unsolicited server push notifying a member of friend, request, invitation, or privacy changes.</summary>
-    public const ushort ContactsChangedEvent = 0x2803;
+    public const ushort FriendsChangedEvent = 0x2803;
 
     /// <summary>Unsolicited ephemeral server push telling room members that another member started or stopped typing.</summary>
     public const ushort RoomTypingEvent = 0x2804;

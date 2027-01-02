@@ -160,7 +160,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
 
         if (!settledInvitationId.IsEmpty)
         {
-            await _chatNotifier.PublishContactsChangedAsync(
+            await _chatNotifier.PublishFriendsChangedAsync(
                 context.OrganizationId,
                 context.MemberId,
                 ct).ConfigureAwait(false);
@@ -257,7 +257,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
 
             foreach (ClosedRoomInvitation invitation in settled)
             {
-                await _chatNotifier.PublishContactsChangedAsync(
+                await _chatNotifier.PublishFriendsChangedAsync(
                     context.OrganizationId,
                     invitation.InviteeId,
                     ct).ConfigureAwait(false);
@@ -338,7 +338,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
 
         if (!cancelledInvitationId.IsEmpty)
         {
-            await _chatNotifier.PublishContactsChangedAsync(
+            await _chatNotifier.PublishFriendsChangedAsync(
                 context.OrganizationId,
                 context.MemberId,
                 ct).ConfigureAwait(false);

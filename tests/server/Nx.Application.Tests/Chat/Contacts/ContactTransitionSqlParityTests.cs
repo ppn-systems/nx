@@ -2,7 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Domain.Chat.Contacts;
+using Nx.Domain.Chat.Friends;
 using Nx.Domain.Chat.Rooms;
 using Nx.Infrastructure.Persistence.Chat.Contacts;
 using Nx.Infrastructure.Persistence.Chat.Rooms;

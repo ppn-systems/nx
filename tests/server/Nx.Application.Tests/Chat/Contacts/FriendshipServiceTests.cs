@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
-using Nx.Abstractions.Chat.Contacts;
+using Nx.Abstractions.Chat.Friends;
 using Nx.Abstractions.Chat.Messages;
 using Nx.Abstractions.Chat.Rooms;
 using Nx.Abstractions.Context;
@@ -21,7 +21,7 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Chat.Board;
-using Nx.Domain.Chat.Contacts;
+using Nx.Domain.Chat.Labels;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
@@ -72,7 +72,7 @@ public sealed class FriendshipServiceTests
         Assert.False(sentReq.AutoAccepted);
         Assert.Contains(realtime.ContactEvents, e => e.MemberId == bobA);
 
-        SyncContactsResult bobSync = await service.SyncContactsAsync(ctxBob).ConfigureAwait(true);
+        SyncFriendsResult bobSync = await service.SyncFriendsAsync(ctxBob).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, bobSync.Status);
         _ = Assert.Single(bobSync.IncomingRequests);
 
@@ -83,7 +83,7 @@ public sealed class FriendshipServiceTests
         Assert.Equal(OpStatus.Ok, mutualReq.Status);
         Assert.True(mutualReq.AutoAccepted);
 
-        SyncContactsResult aliceAfterMutual = await service.SyncContactsAsync(ctxAlice).ConfigureAwait(true);
+        SyncFriendsResult aliceAfterMutual = await service.SyncFriendsAsync(ctxAlice).ConfigureAwait(true);
         _ = Assert.Single(aliceAfterMutual.Friends);
         Assert.Equal(bobA, aliceAfterMutual.Friends[0].MemberId);
 
@@ -220,7 +220,7 @@ public sealed class FriendshipServiceTests
 
         // Intra-organization group invitation: Alice invites Bob -> Bob accepts -> Bob joins roomA.
         Assert.Equal(OpStatus.Ok, await service.SendRoomInvitationAsync(ctxAlice, roomA, bobA).ConfigureAwait(true));
-        SyncContactsResult bobSync = await service.SyncContactsAsync(ctxBob).ConfigureAwait(true);
+        SyncFriendsResult bobSync = await service.SyncFriendsAsync(ctxBob).ConfigureAwait(true);
         RoomInvitationRecord invite = Assert.Single(bobSync.RoomInvitations);
         Assert.Equal(roomA, invite.RoomId);
 
@@ -231,7 +231,7 @@ public sealed class FriendshipServiceTests
         RoomMemberRecord? bobMembership = await chatStore.GetRoomMemberAsync(organizationA, roomA, bobA).ConfigureAwait(true);
         Assert.NotNull(bobMembership);
 
-        SyncContactsResult carolSync = await service.SyncContactsAsync(ctxCarol).ConfigureAwait(true);
+        SyncFriendsResult carolSync = await service.SyncFriendsAsync(ctxCarol).ConfigureAwait(true);
         Assert.Empty(carolSync.Friends);
         Assert.Empty(carolSync.IncomingRequests);
         Assert.Empty(carolSync.RoomInvitations);
@@ -317,7 +317,7 @@ public sealed class FriendshipServiceTests
         public Task PublishRoomListChangedAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, RoomListChangeKind changeKind, long lastReadSeq = 0, int mentionCount = 0, CancellationToken ct = default) => Task.CompletedTask;
         public Task PublishConversationLabelsChangedAsync(OrganizationId organizationId, MemberId memberId, IReadOnlyList<ConversationLabelRecord> labels, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 
-        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        public Task PublishFriendsChangedAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
         {
             _ = ct;
             this.ContactEvents.Add((organizationId, memberId));

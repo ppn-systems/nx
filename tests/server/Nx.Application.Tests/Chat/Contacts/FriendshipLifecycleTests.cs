@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
-using Nx.Abstractions.Chat.Contacts;
+using Nx.Abstractions.Chat.Friends;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Abstractions.Realtime;
@@ -19,7 +19,8 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Chat.Board;
-using Nx.Domain.Chat.Contacts;
+using Nx.Domain.Chat.Friends;
+using Nx.Domain.Chat.Labels;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
@@ -55,7 +56,7 @@ public sealed class FriendshipLifecycleTests
 
         foreach (RequestContext ctx in new[] { f.Alice, f.Bob })
         {
-            SyncContactsResult sync = await f.Service.SyncContactsAsync(ctx).ConfigureAwait(true);
+            SyncFriendsResult sync = await f.Service.SyncFriendsAsync(ctx).ConfigureAwait(true);
             Assert.Empty(sync.Friends);
             Assert.Empty(sync.IncomingRequests);
             Assert.Empty(sync.OutgoingRequests);
@@ -72,7 +73,7 @@ public sealed class FriendshipLifecycleTests
 
         Assert.Equal(OpStatus.NotFound, await f.Service.CancelFriendRequestAsync(f.Alice, sent.RequestId).ConfigureAwait(true));
 
-        SyncContactsResult sync = await f.Service.SyncContactsAsync(f.Alice).ConfigureAwait(true);
+        SyncFriendsResult sync = await f.Service.SyncFriendsAsync(f.Alice).ConfigureAwait(true);
         FriendContactRecord friend = Assert.Single(sync.Friends);
         Assert.Equal(s_bob, friend.MemberId);
     }
@@ -97,7 +98,7 @@ public sealed class FriendshipLifecycleTests
         Assert.Equal(OpStatus.NotFound, await f.Service.RespondFriendRequestAsync(f.Carol, sent.RequestId, true).ConfigureAwait(true));
         Assert.Equal(OpStatus.NotFound, await f.Service.CancelFriendRequestAsync(f.Bob, sent.RequestId).ConfigureAwait(true));
 
-        SyncContactsResult bob = await f.Service.SyncContactsAsync(f.Bob).ConfigureAwait(true);
+        SyncFriendsResult bob = await f.Service.SyncFriendsAsync(f.Bob).ConfigureAwait(true);
         Assert.Equal(sent.RequestId, Assert.Single(bob.IncomingRequests).Id);
         Assert.Empty(bob.Friends);
     }
@@ -181,10 +182,10 @@ public sealed class FriendshipLifecycleTests
 
         (OrganizationId OrganizationId, MemberId MemberId) evt = Assert.Single(f.Realtime.ContactEvents);
         Assert.Equal(s_alice, evt.MemberId);
-        Assert.False((await f.Service.SyncContactsAsync(f.Alice).ConfigureAwait(true)).AllowStrangerMessages);
+        Assert.False((await f.Service.SyncFriendsAsync(f.Alice).ConfigureAwait(true)).AllowStrangerMessages);
 
         Assert.Equal(OpStatus.Ok, await f.Service.SetStrangerMessagingPrivacyAsync(f.Alice, true).ConfigureAwait(true));
-        Assert.True((await f.Service.SyncContactsAsync(f.Alice).ConfigureAwait(true)).AllowStrangerMessages);
+        Assert.True((await f.Service.SyncFriendsAsync(f.Alice).ConfigureAwait(true)).AllowStrangerMessages);
     }
 
     [Theory]
@@ -204,7 +205,7 @@ public sealed class FriendshipLifecycleTests
 
         OpStatus status = operation switch
         {
-            0 => (await svc.SyncContactsAsync(eve).ConfigureAwait(true)).Status,
+            0 => (await svc.SyncFriendsAsync(eve).ConfigureAwait(true)).Status,
             1 => (await svc.SendFriendRequestAsync(eve, s_alice, "hi", "chat").ConfigureAwait(true)).Status,
             2 => await svc.RespondFriendRequestAsync(eve, FriendRequestId.NewVersion7(), true).ConfigureAwait(true),
             3 => await svc.CancelFriendRequestAsync(eve, FriendRequestId.NewVersion7()).ConfigureAwait(true),
@@ -328,7 +329,7 @@ public sealed class FriendshipLifecycleTests
         public Task PublishRoomListChangedAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, RoomListChangeKind changeKind, long lastReadSeq = 0, int mentionCount = 0, CancellationToken ct = default) => Task.CompletedTask;
         public Task PublishConversationLabelsChangedAsync(OrganizationId organizationId, MemberId memberId, IReadOnlyList<ConversationLabelRecord> labels, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 
-        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        public Task PublishFriendsChangedAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
         {
             _ = ct;
             this.ContactEvents.Add((organizationId, memberId));

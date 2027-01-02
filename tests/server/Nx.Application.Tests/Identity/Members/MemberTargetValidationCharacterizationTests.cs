@@ -30,7 +30,7 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Chat.Board;
-using Nx.Domain.Chat.Contacts;
+using Nx.Domain.Chat.Labels;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
@@ -533,7 +533,7 @@ public sealed class MemberTargetValidationCharacterizationTests
             System.Threading.CancellationToken ct = default)
             => System.Threading.Tasks.Task.CompletedTask;
 
-        public System.Threading.Tasks.Task PublishContactsChangedAsync(
+        public System.Threading.Tasks.Task PublishFriendsChangedAsync(
             OrganizationId organizationId,
             MemberId memberId,
             System.Threading.CancellationToken ct = default)

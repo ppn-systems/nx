@@ -1320,7 +1320,7 @@ public sealed class CustomerAccessTests
         _ = h.Socket.Members.DirectoryPageAsync().Returns(NameDirectory.Page((OpStatus.Ok, [])));
         _ = h.Socket.QuickReplies.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListQuickRepliesOutcome(OpStatus.Ok, []));
         _ = h.Socket.Tags.ListTagsAsync(true, Arg.Any<CancellationToken>()).Returns(new ListTagsOutcome(OpStatus.Ok, []));
-        _ = h.Socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>()).Returns(new SyncContactsOutcome(OpStatus.Ok, true, [], [], [], []));
+        _ = h.Socket.Friends.SyncFriendsAsync(Arg.Any<CancellationToken>()).Returns(new SyncFriendsOutcome(OpStatus.Ok, true, [], [], [], []));
         return h;
     }
 

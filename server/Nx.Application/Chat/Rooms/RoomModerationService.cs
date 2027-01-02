@@ -129,7 +129,7 @@ public sealed class RoomModerationService : IRoomModerationService
         await _chatNotifier.PublishRoomMembersChangedAsync(context.OrganizationId, roomId, context.ConnectionKey, CancellationToken.None).ConfigureAwait(false);
         if (!cancelledInvitationId.IsEmpty)
         {
-            await _chatNotifier.PublishContactsChangedAsync(
+            await _chatNotifier.PublishFriendsChangedAsync(
                 context.OrganizationId,
                 targetMemberId,
                 CancellationToken.None).ConfigureAwait(false);

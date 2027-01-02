@@ -127,7 +127,7 @@ public sealed class MergedCustomerAndRemovedTagTests
             Task sync = reconnect ? h.Vm.SyncWorkspaceAsync() : Task.CompletedTask;
             if (!reconnect)
             {
-                h.PushContactsChanged();
+                h.PushFriendsChanged();
             }
 
             await Until(() => h.Asked(s_new)).ConfigureAwait(true);
@@ -329,7 +329,7 @@ public sealed class MergedCustomerAndRemovedTagTests
             int reads = h.Reads;
             h.PushConversation(s_old);
             // A list reload that does not open the conversation again.
-            h.PushContactsChanged();
+            h.PushFriendsChanged();
 
             Assert.Equal(reads, h.Reads);
             Assert.Equal(OldPhone, h.Info.CustomerPhone);
@@ -428,7 +428,7 @@ public sealed class MergedCustomerAndRemovedTagTests
         {
             Inbox h = new() { _tags = tags };
             ISocketSession socket = Substitute.For<ISocketSession>();
-            _ = socket.Contacts.SubscribeContactsChanged(Arg.Do<Action>(cb => h._contacts = cb));
+            _ = socket.Friends.SubscribeFriendsChanged(Arg.Do<Action>(cb => h._contacts = cb));
             _ = socket.Conversations.SubscribeConversationChanged(Arg.Do<Action<ConversationSnapshot>>(cb => h._conversation = cb));
             _ = socket.ChannelContacts.SubscribeChannelContactChanged(Arg.Do<Action<ChannelContactSnapshot>>(cb => h._contact = cb));
             _ = socket.Rooms.ListRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -439,7 +439,7 @@ public sealed class MergedCustomerAndRemovedTagTests
                 .Returns(call => new SyncConversationOutcome(OpStatus.Ok, false, 0, []));
             _ = socket.Members.DirectoryPageAsync().Returns(NameDirectory.Page((OpStatus.Ok, [])));
             _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(OpStatus.Ok, []));
-            _ = socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>()).Returns(new SyncContactsOutcome(OpStatus.Ok, true, [], [], [], []));
+            _ = socket.Friends.SyncFriendsAsync(Arg.Any<CancellationToken>()).Returns(new SyncFriendsOutcome(OpStatus.Ok, true, [], [], [], []));
             _ = socket.QuickReplies.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListQuickRepliesOutcome(OpStatus.Ok, []));
             _ = socket.Tags.ListTagsAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(new ListTagsOutcome(
                 OpStatus.Ok,
@@ -493,7 +493,7 @@ public sealed class MergedCustomerAndRemovedTagTests
         public void PushContact(Guid contactId, string phone)
             => _contact!(new ChannelContactSnapshot(contactId, this.Names.GetValueOrDefault(contactId, "Khách"), phone));
 
-        public void PushContactsChanged() => _contacts!();
+        public void PushFriendsChanged() => _contacts!();
 
         public async Task<ConversationRoomItem> StoredAsync()
             => (await this.Session.LoadCachedRoomsAsync().ConfigureAwait(true)).Single(r => r.RoomId == s_room);

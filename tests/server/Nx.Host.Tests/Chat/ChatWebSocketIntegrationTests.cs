@@ -756,7 +756,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
 
         TaskCompletionSource bobPrivacyPushTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource bobRequestPushTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        using IDisposable subBobContacts = bob.Contacts.SubscribeContactsChanged(() =>
+        using IDisposable subBobContacts = bob.Friends.SubscribeFriendsChanged(() =>
         {
             // The push carries nothing: the first is Bob's own privacy change, the next Alice's request.
             if (!bobPrivacyPushTcs.TrySetResult())
@@ -765,7 +765,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             }
         });
 
-        Assert.Equal(OpStatus.Ok, await bob.Contacts.SetStrangerMessagingPrivacyAsync(false).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await bob.Friends.SetStrangerMessagingPrivacyAsync(false).ConfigureAwait(true));
         await bobPrivacyPushTcs.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
         OpenRoomOutcome dm = await alice.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
@@ -777,19 +777,19 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Forbidden, blocked.Status);
 
         SendFriendRequestOutcome sentReq = await alice
-            .Contacts.SendFriendRequestAsync(_bobId.Value, "Xin chào Bob", "chat")
+            .Friends.SendFriendRequestAsync(_bobId.Value, "Xin chào Bob", "chat")
             .ConfigureAwait(true);
         Assert.True(sentReq.IsOk);
 
         await bobRequestPushTcs.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
-        SyncContactsOutcome bobContacts = await bob.Contacts.SyncContactsAsync().ConfigureAwait(true);
+        SyncFriendsOutcome bobContacts = await bob.Friends.SyncFriendsAsync().ConfigureAwait(true);
         Assert.True(bobContacts.IsOk);
         FriendRequestSnapshot incoming = Assert.Single(bobContacts.IncomingRequests);
         Assert.Equal("Xin chào Bob", incoming.Greeting);
         Assert.Equal("chat", incoming.Source);
 
-        Assert.Equal(OpStatus.Ok, await bob.Contacts.RespondFriendRequestAsync(incoming.RequestId, true).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await bob.Friends.RespondFriendRequestAsync(incoming.RequestId, true).ConfigureAwait(true));
 
         SendMessageOutcome allowed = await alice
             .Messages.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "Chào bạn Bob!")
@@ -938,9 +938,9 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(alice, "alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
             _ = await this.SignInAsync(bob, "bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
 
-            SendFriendRequestOutcome sent = await alice.Contacts.SendFriendRequestAsync(_bobId.Value, "hi", label).ConfigureAwait(true);
+            SendFriendRequestOutcome sent = await alice.Friends.SendFriendRequestAsync(_bobId.Value, "hi", label).ConfigureAwait(true);
             Assert.True(sent.IsOk);
-            SyncContactsOutcome contacts = await bob.Contacts.SyncContactsAsync().ConfigureAwait(true);
+            SyncFriendsOutcome contacts = await bob.Friends.SyncFriendsAsync().ConfigureAwait(true);
             Assert.True(contacts.IsOk);
             return Assert.Single(contacts.IncomingRequests).Source;
         }
@@ -1036,12 +1036,12 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.NotFound, await alice.Rooms.RemoveRoomMemberAsync(room.RoomId, daveId.Value).ConfigureAwait(true));
             await ExpectAsync("remove again").ConfigureAwait(true);
 
-            Assert.Equal(OpStatus.Ok, await alice.Contacts.SendRoomInvitationAsync(room.RoomId, daveId.Value).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await alice.Friends.SendRoomInvitationAsync(room.RoomId, daveId.Value).ConfigureAwait(true));
             await ExpectAsync("invite").ConfigureAwait(true);
 
-            SyncContactsOutcome contacts = await dave.Contacts.SyncContactsAsync().ConfigureAwait(true);
+            SyncFriendsOutcome contacts = await dave.Friends.SyncFriendsAsync().ConfigureAwait(true);
             Guid invitationId = Assert.Single(contacts.RoomInvitations).InvitationId;
-            Assert.Equal(OpStatus.Ok, await dave.Contacts.RespondRoomInvitationAsync(invitationId, accept: true).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await dave.Friends.RespondRoomInvitationAsync(invitationId, accept: true).ConfigureAwait(true));
             await ExpectAsync("accept", "alice", "bob", "carol", "carolPhone").ConfigureAwait(true);
         }
         finally

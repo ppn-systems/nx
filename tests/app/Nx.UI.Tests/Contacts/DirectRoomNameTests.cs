@@ -197,8 +197,8 @@ public sealed class DirectRoomNameTests
         // The name is learnt, and the news of it still waits when a contacts change replaces the list and names the rows.
         scene.Lists(("Lan", s_lan));
         _ = await scene.Harness.Session.MemberDirectory.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
-        _ = scene.Harness.Socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>())
-            .Returns(new SyncContactsOutcome(OpStatus.Ok, true, [], [], [], []));
+        _ = scene.Harness.Socket.Friends.SyncFriendsAsync(Arg.Any<CancellationToken>())
+            .Returns(new SyncFriendsOutcome(OpStatus.Ok, true, [], [], [], []));
         await scene.Vm.Contacts.RefreshAsync().ConfigureAwait(true);
         scene.AssertOpen(s_standIn);
         scene.Ui.RunAll();
@@ -406,8 +406,8 @@ public sealed class DirectRoomNameTests
         public Scene(ILocalWorkspaceStore? store = null)
         {
             this.Harness = new SessionHarness([], store: store);
-            _ = this.Harness.Socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>())
-                .Returns(new SyncContactsOutcome(OpStatus.Ok, true, [Friend(s_lan), Friend(s_minh)], [], [], []));
+            _ = this.Harness.Socket.Friends.SyncFriendsAsync(Arg.Any<CancellationToken>())
+                .Returns(new SyncFriendsOutcome(OpStatus.Ok, true, [Friend(s_lan), Friend(s_minh)], [], [], []));
             _ = this.Harness.Socket.Rooms.ListRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Ok, (IReadOnlyList<RoomBoardItemSnapshot>)[]));
             _ = this.Harness.Socket.Rooms.ListMutualGroupsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())

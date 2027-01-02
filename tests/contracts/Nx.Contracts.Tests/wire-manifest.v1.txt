@@ -164,16 +164,16 @@
 0x2059 Nx.Contracts.Chat.Board.S2C.UpsertRoomBoardItemReply | 0:Status:OpStatus | 1:Item:RoomBoardItemWire
 0x205A Nx.Contracts.Chat.Board.C2S.DeleteRoomBoardItem | 0:RoomId:Guid | 1:ItemId:Guid
 0x205C Nx.Contracts.Chat.Messages.C2S.HideMessageForMe | 0:RoomId:Guid | 1:MessageId:Guid
-0x2060 Nx.Contracts.Chat.Contacts.C2S.SyncContacts | 
-0x2061 Nx.Contracts.Chat.Contacts.S2C.SyncContactsReply | 0:Status:OpStatus | 1:AllowStrangerMessages:Boolean | 2:Friends:FriendContactWire[] | 3:IncomingRequests:FriendRequestWire[] | 4:OutgoingRequests:FriendRequestWire[] | 5:RoomInvitations:RoomInvitationWire[]
-0x2062 Nx.Contracts.Chat.Contacts.C2S.SendFriendRequest | 0:TargetMemberId:Guid | 1:Greeting:String | 2:Source:FriendRequestSource
-0x2063 Nx.Contracts.Chat.Contacts.S2C.SendFriendRequestReply | 0:Status:OpStatus | 1:RequestId:Guid | 2:AutoAccepted:Boolean
-0x2064 Nx.Contracts.Chat.Contacts.C2S.RespondFriendRequest | 0:RequestId:Guid | 1:Accept:Boolean
-0x2066 Nx.Contracts.Chat.Contacts.C2S.CancelFriendRequest | 0:RequestId:Guid
-0x2068 Nx.Contracts.Chat.Contacts.C2S.RemoveFriend | 0:PeerMemberId:Guid
+0x2060 Nx.Contracts.Chat.Friends.C2S.SyncFriends | 
+0x2061 Nx.Contracts.Chat.Friends.S2C.SyncFriendsReply | 0:Status:OpStatus | 1:AllowStrangerMessages:Boolean | 2:Friends:FriendWire[] | 3:IncomingRequests:FriendRequestWire[] | 4:OutgoingRequests:FriendRequestWire[] | 5:RoomInvitations:RoomInvitationWire[]
+0x2062 Nx.Contracts.Chat.Friends.C2S.SendFriendRequest | 0:TargetMemberId:Guid | 1:Greeting:String | 2:Source:FriendRequestSource
+0x2063 Nx.Contracts.Chat.Friends.S2C.SendFriendRequestReply | 0:Status:OpStatus | 1:RequestId:Guid | 2:AutoAccepted:Boolean
+0x2064 Nx.Contracts.Chat.Friends.C2S.RespondFriendRequest | 0:RequestId:Guid | 1:Accept:Boolean
+0x2066 Nx.Contracts.Chat.Friends.C2S.CancelFriendRequest | 0:RequestId:Guid
+0x2068 Nx.Contracts.Chat.Friends.C2S.RemoveFriend | 0:PeerMemberId:Guid
 0x206A Nx.Contracts.Chat.Rooms.C2S.SendRoomInvitation | 0:RoomId:Guid | 1:InviteeMemberId:Guid
 0x206C Nx.Contracts.Chat.Rooms.C2S.RespondRoomInvitation | 0:InvitationId:Guid | 1:Accept:Boolean
-0x206E Nx.Contracts.Chat.Contacts.C2S.SetStrangerMessagingPrivacy | 0:AllowStrangerMessages:Boolean
+0x206E Nx.Contracts.Chat.Friends.C2S.SetStrangerMessagingPrivacy | 0:AllowStrangerMessages:Boolean
 0x2070 Nx.Contracts.Chat.Oversee.C2S.ListOverseeRooms | 0:Limit:Int32 | 1:AfterRoomId:Guid
 0x2071 Nx.Contracts.Chat.Oversee.S2C.ListOverseeRoomsReply | 0:Status:OpStatus | 1:HasMore:Boolean | 2:Rooms:OverseeRoomWire[]
 0x2072 Nx.Contracts.Chat.Oversee.C2S.ReadOverseeRoomHistory | 0:RoomId:Guid | 1:BeforeRoomSeq:Int64 | 2:Limit:Int32
@@ -209,7 +209,7 @@
 0x2800 Nx.Contracts.Chat.Messages.S2C.RoomTimelineEvent | 0:Message:MessageWire | 1:QuotedSenderMemberId:Guid
 0x2801 Nx.Contracts.Chat.Rooms.S2C.RoomListChangedEvent | 0:RoomId:Guid | 1:ChangeKind:RoomListChangeKind | 2:LastReadSeq:Int64 | 3:MentionCount:Int32
 0x2802 Nx.Contracts.Chat.Labels.S2C.ConversationLabelsChangedEvent | 0:Labels:ConversationLabelWire[]
-0x2803 Nx.Contracts.Chat.Contacts.S2C.ContactsChangedEvent | 
+0x2803 Nx.Contracts.Chat.Friends.S2C.FriendsChangedEvent | 
 0x2804 Nx.Contracts.Chat.Messages.S2C.RoomTypingEvent | 0:RoomId:Guid | 1:MemberId:Guid | 2:IsTyping:Boolean
 0x2805 Nx.Contracts.Chat.Messages.S2C.RoomReadReceiptEvent | 0:RoomId:Guid | 1:MemberId:Guid | 2:LastReadSeq:Int64
 0x2806 Nx.Contracts.Chat.Rooms.S2C.RoomMembersChangedEvent | 0:RoomId:Guid

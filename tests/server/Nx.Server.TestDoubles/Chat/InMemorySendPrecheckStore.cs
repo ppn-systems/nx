@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence;
-using Nx.Abstractions.Persistence.Chat.Contacts;
+using Nx.Abstractions.Persistence.Chat.Friends;
 using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms;
