@@ -115,7 +115,7 @@ public sealed partial class ChannelMentionPickerViewModel : ObservableObject, ID
     public string PartialHint => _loc.GroupParticipantsPartialHint;
 
     /// <summary>Localized mention-limit text.</summary>
-    public string LimitText => _loc.Format("ChannelMentionLimitFormat", ComposerLimits.MaxChannelMentions);
+    public string LimitText => _loc.Format(nameof(LocalizationService.ChannelMentionLimitFormat), ComposerLimits.MaxChannelMentions);
 
     /// <summary>Selects the conversation; cancels the running load and drops the previous names when it changed.</summary>
     public void SetConversation(Guid conversationId)

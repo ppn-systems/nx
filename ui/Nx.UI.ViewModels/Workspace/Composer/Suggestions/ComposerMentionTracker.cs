@@ -61,7 +61,7 @@ internal sealed class ComposerMentionTracker
             _lastLimitExceeded = this.Resolve(body, members, selfId, allowAll).MemberIds.Count > MaxMentionsPerMessage;
         }
 
-        return _lastLimitExceeded ? loc.Format("MentionLimitExceededFormat", MaxMentionsPerMessage) : string.Empty;
+        return _lastLimitExceeded ? loc.Format(nameof(LocalizationService.MentionLimitExceededFormat), MaxMentionsPerMessage) : string.Empty;
     }
 
     /// <summary>

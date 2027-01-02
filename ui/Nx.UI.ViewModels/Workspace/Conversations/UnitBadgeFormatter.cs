@@ -16,9 +16,9 @@ public static class UnitBadgeFormatter
         ArgumentNullException.ThrowIfNull(loc);
         return kind switch
         {
-            OrganizationUnitKind.Class => loc.Get("Room_UnitBadge_Class"),
-            OrganizationUnitKind.Campus => loc.Get("Room_UnitBadge_Campus"),
-            OrganizationUnitKind.Team => loc.Get("Room_UnitBadge_Team"),
+            OrganizationUnitKind.Class => loc.Room_UnitBadge_Class,
+            OrganizationUnitKind.Campus => loc.Room_UnitBadge_Campus,
+            OrganizationUnitKind.Team => loc.Room_UnitBadge_Team,
             OrganizationUnitKind.None => string.Empty,
             _ => string.Empty,
         };

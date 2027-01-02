@@ -228,9 +228,9 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     internal void ShowStranger(bool isStranger, LocalizationService loc)
     {
         this.IsCustomerStranger = isStranger;
-        this.StrangerText = isStranger ? loc.Get("CustomerStrangerPill") : string.Empty;
+        this.StrangerText = isStranger ? loc.CustomerStrangerPill : string.Empty;
         this.AccessibleName = isStranger
-            ? string.Format(loc.ActiveCulture, loc.Get("CustomerStrangerNameFormat"), this.Title)
+            ? string.Format(loc.ActiveCulture, loc.CustomerStrangerNameFormat, this.Title)
             : this.Title;
     }
 

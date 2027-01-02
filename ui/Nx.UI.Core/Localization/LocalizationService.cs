@@ -101,11 +101,11 @@ public sealed partial class LocalizationService : INotifyPropertyChanged
 
     /// <summary>Formats <paramref name="count"/> new messages pill label.</summary>
     public string FormatNewMessagesPill(int count)
-        => this.Format("NewMessagesPillFormat", count);
+        => this.Format(nameof(this.NewMessagesPillFormat), count);
 
     /// <summary>Formats member count subtitle.</summary>
     public string FormatMemberCount(int count)
         => count == 1
-            ? this.Format("MemberCountSingularFormat", count)
-            : this.Format("MemberCountFormat", count);
+            ? this.Format(nameof(this.MemberCountSingularFormat), count)
+            : this.Format(nameof(this.MemberCountFormat), count);
 }

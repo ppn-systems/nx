@@ -152,7 +152,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     public string TofuDialogDescription
         => this.PendingTofuServer is null
             ? string.Empty
-            : _loc.Format("TofuDialogDescriptionFormat", this.PendingTofuServer.DisplayHost);
+            : _loc.Format(nameof(LocalizationService.TofuDialogDescriptionFormat), this.PendingTofuServer.DisplayHost);
 
     /// <summary>True when the server is pinned and Email+Password credentials are non-empty.</summary>
     public bool CanSignInWithPassword
@@ -309,7 +309,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
             // A changed server key reads as it does after the probe.
             (this.ErrorTitle, this.ErrorMessage) = outcome.Connection == ServerProbeStatus.HostKeyMismatch
                 ? ConnectionErrorLocalizer.DescribeConnectionFailure(_loc, new ServerConnectionOutcome(false, ServerProbeStatus.HostKeyMismatch, null, null), this.ServerUrlInput)
-                : (_loc.Get("ErrorSignInTitle"), ConnectionErrorLocalizer.DescribeSignInFailure(_loc, outcome));
+                : (_loc.ErrorSignInTitle, ConnectionErrorLocalizer.DescribeSignInFailure(_loc, outcome));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -362,8 +362,8 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     public void ShowSessionEndedNotice()
     {
         this.HasError = true;
-        this.ErrorTitle = _loc.Get("SessionEndedTitle");
-        this.ErrorMessage = _loc.Get("SessionEndedMessage");
+        this.ErrorTitle = _loc.SessionEndedTitle;
+        this.ErrorMessage = _loc.SessionEndedMessage;
     }
 
     private void ShowStorageFailure(int form)
@@ -374,8 +374,8 @@ public sealed partial class ChooseServerViewModel : ObservableObject
         }
 
         this.HasError = true;
-        this.ErrorTitle = _loc.Get("ErrorDeviceStorageTitle");
-        this.ErrorMessage = _loc.Get("ErrorDeviceStorageMessage");
+        this.ErrorTitle = _loc.ErrorDeviceStorageTitle;
+        this.ErrorMessage = _loc.ErrorDeviceStorageMessage;
     }
 
     private void ClearError()

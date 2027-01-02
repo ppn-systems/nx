@@ -165,7 +165,7 @@ public sealed partial class QuickBoardDialogViewModel : ObservableObject
             : Contracts.Chat.Board.RoomBoardItemKind.Note;
         if (title.Length == 0)
         {
-            this.Notice.Show(_loc.Get("BoardTitleRequired"));
+            this.Notice.Show(_loc.BoardTitleRequired);
             return;
         }
 
@@ -212,7 +212,7 @@ public sealed partial class QuickBoardDialogViewModel : ObservableObject
         string summary = string.IsNullOrEmpty(content) ? title : $"{title} — {content}";
         if (dueAt is { } at)
         {
-            summary = _loc.Format("BoardReminderPostFormat", summary, ReminderTimeViewModel.Text(at, _time, _loc));
+            summary = _loc.Format(nameof(LocalizationService.BoardReminderPostFormat), summary, ReminderTimeViewModel.Text(at, _time, _loc));
         }
 
         await post(summary).ConfigureAwait(true);

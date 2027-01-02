@@ -46,8 +46,8 @@ public sealed class ReplyWindowViewModel : ObservableObject, IDisposable
 
             long minutes = (long)Math.Ceiling(left.TotalMinutes);
             return minutes < 60
-                ? _loc.Format("ReplyWindowTimeLeftMinutesFormat", minutes)
-                : _loc.Format("ReplyWindowTimeLeftHoursFormat", minutes / 60, minutes % 60);
+                ? _loc.Format(nameof(LocalizationService.ReplyWindowTimeLeftMinutesFormat), minutes)
+                : _loc.Format(nameof(LocalizationService.ReplyWindowTimeLeftHoursFormat), minutes / 60, minutes % 60);
         }
     }
 

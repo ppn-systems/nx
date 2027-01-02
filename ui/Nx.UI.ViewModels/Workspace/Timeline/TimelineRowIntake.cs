@@ -293,7 +293,7 @@ internal sealed class TimelineRowIntake(
 
         LastMessageAttachmentKind attachment = RoomPreviewText.AttachmentKindOf(message);
         string text = RoomPreviewText.Body(message.IsRecalled, message.Body, attachment, room.ExternalChannel, loc);
-        return message.IsInternalNote ? loc.Get("PreviewInternalNotePrefix") + text : text;
+        return message.IsInternalNote ? loc.PreviewInternalNotePrefix + text : text;
     }
 
     // The row built from the reply of a send says "waiting" and has no change cursor. The server's change can arrive

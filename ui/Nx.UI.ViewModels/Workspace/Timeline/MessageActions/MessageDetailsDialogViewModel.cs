@@ -174,7 +174,7 @@ public sealed partial class MessageDetailsDialogViewModel : ObservableObject
         this.SeenByText = _seenByTextOf?.Invoke(message) ?? string.Empty;
         string shownBody = MessageBodyDisplay.Resolve(message.Body, _externalChannelOf?.Invoke(message.RoomId), _loc);
         this.Body = message.IsRecalled
-            ? _loc.Get("MessageRecalledTombstone")
+            ? _loc.MessageRecalledTombstone
             : (!string.IsNullOrWhiteSpace(shownBody) ? shownBody
                 : message.Attachment?.FileName ?? RoomPreviewText.RemovedFileNotice(message.RemovedFile, _loc));
     }

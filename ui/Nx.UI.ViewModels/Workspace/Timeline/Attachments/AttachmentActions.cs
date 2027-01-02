@@ -100,7 +100,7 @@ internal sealed class AttachmentActions(
     {
         if (filePicker.IsHandheld && count > 0)
         {
-            notice.Show(count == 1 ? loc.AttachmentSavedNotice : loc.Format("AttachmentBulkSavedFormat", count));
+            notice.Show(count == 1 ? loc.AttachmentSavedNotice : loc.Format(nameof(LocalizationService.AttachmentBulkSavedFormat), count));
         }
     }
 

@@ -152,7 +152,7 @@ public sealed partial class RoomPeerRelationshipViewModel : ObservableObject
         CancellationToken ct = default)
     {
         string effectiveGreeting = string.IsNullOrWhiteSpace(greeting)
-            ? _loc.Format("ContactsDefaultGreetingFormat", _session.Account.DisplayName)
+            ? _loc.Format(nameof(LocalizationService.ContactsDefaultGreetingFormat), _session.Account.DisplayName)
             : greeting.Trim();
 
         (bool done, _) = await notice

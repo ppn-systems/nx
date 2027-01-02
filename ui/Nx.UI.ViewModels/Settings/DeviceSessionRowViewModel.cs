@@ -36,10 +36,10 @@ public sealed partial class DeviceSessionRowViewModel : ObservableObject
     public bool IsCurrent => this.Item.IsCurrent;
 
     /// <summary>Gets the day of the sign-in.</summary>
-    public string SignedInText => this.L.Format("SettingsDeviceSignedInFormat", this.Day(this.Item.SignedInAt));
+    public string SignedInText => this.L.Format(nameof(LocalizationService.SettingsDeviceSignedInFormat), this.Day(this.Item.SignedInAt));
 
     /// <summary>Gets the day the device was last active; never a time, the server records it about once a day.</summary>
-    public string LastActiveText => this.L.Format("SettingsDeviceLastActiveFormat", this.Day(this.Item.LastSeenAt));
+    public string LastActiveText => this.L.Format(nameof(LocalizationService.SettingsDeviceLastActiveFormat), this.Day(this.Item.LastSeenAt));
 
     /// <summary>True while the row asks whether to sign the device out.</summary>
     [ObservableProperty]

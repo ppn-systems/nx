@@ -90,7 +90,7 @@ public sealed partial class RoomMembersViewModel : ObservableObject
     private void ShowTotal(int count)
     {
         this.CountText = _loc.FormatMemberCount(count);
-        this.RowText = _loc.Format("MembersRowFormat", count);
+        this.RowText = _loc.Format(nameof(LocalizationService.MembersRowFormat), count);
     }
 
     /// <summary>

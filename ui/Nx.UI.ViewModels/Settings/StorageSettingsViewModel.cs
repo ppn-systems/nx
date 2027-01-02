@@ -120,10 +120,10 @@ public sealed partial class StorageSettingsViewModel : ObservableObject
         this.HasClearableMedia = snapshot.MediaBytes > 0;
         this.HasDriveFigures = snapshot.DriveCapacityBytes > 0;
         this.SystemDataSizeFormatted = StorageSizeFormatter.FormatBytes(snapshot.SystemDataBytes);
-        this.DriveFreeFormatted = _loc.Format("SettingsStorageFreeFormat", StorageSizeFormatter.FormatBytes(snapshot.DriveFreeBytes));
+        this.DriveFreeFormatted = _loc.Format(nameof(LocalizationService.SettingsStorageFreeFormat), StorageSizeFormatter.FormatBytes(snapshot.DriveFreeBytes));
 
         string formattedTime = snapshot.MeasuredAtUtc.ToLocalTime().ToString("HH:mm - dd/MM/yyyy", CultureInfo.InvariantCulture);
-        this.LastUpdatedText = _loc.Format("SettingsStorageUpdatedFormat", formattedTime);
+        this.LastUpdatedText = _loc.Format(nameof(LocalizationService.SettingsStorageUpdatedFormat), formattedTime);
 
         (double appWidth, double otherWidth, double freeWidth) = StorageBarLayoutCalculator.Compute(snapshot);
 
