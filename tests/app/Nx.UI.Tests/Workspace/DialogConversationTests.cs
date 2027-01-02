@@ -166,7 +166,7 @@ public sealed class DialogConversationTests
             await merge.ConfirmMergeCustomersCommand.ExecuteAsync(null).ConfigureAwait(true);
             await merge.ConfirmMergeCustomersCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.DidNotReceiveWithAnyArgs().MergeOmnichannelCustomersAsync(default, default!).ConfigureAwait(true);
+            _ = await session.CustomerContacts.DidNotReceiveWithAnyArgs().MergeOmnichannelCustomersAsync(default, default!).ConfigureAwait(true);
         });
 
     [Fact]

@@ -337,7 +337,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IDisposabl
         try
         {
             (OpStatus status, string? phone) = await _session
-                .LoadCustomerPhoneAsync(room.RoomId)
+                .CustomerContacts.LoadCustomerPhoneAsync(room.RoomId)
                 .ConfigureAwait(true);
 
             // An answer about the contact the conversation had before a merge changes nothing.
@@ -480,7 +480,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IDisposabl
         try
         {
             status = await _session
-                .UpdateOmnichannelCustomerInfoAsync(roomId, nextName, nextPhone)
+                .CustomerContacts.UpdateOmnichannelCustomerInfoAsync(roomId, nextName, nextPhone)
                 .ConfigureAwait(true);
         }
         catch (Exception ex) when (SessionCallGuard.IsFailure(ex))
@@ -605,11 +605,11 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IDisposabl
     }
 
     /// <summary>"Merge customers" flow of the omnichannel details pane.</summary>
-    public OmnichannelMergeViewModel OmnichannelMerge => field ??= new(_session, _loc, _room, () => _omnichannel.Permissions.CanHandle, () => _cache.Rooms);
+    public OmnichannelMergeViewModel OmnichannelMerge => field ??= new(_session.CustomerContacts, _loc, _room, () => _omnichannel.Permissions.CanHandle, () => _cache.Rooms);
 
     /// <summary>The line on the customer card about other customers with the same phone number.</summary>
     public PhoneDuplicateViewModel PhoneDuplicates => field ??= new(
-        _session,
+        _session.CustomerContacts,
         _loc,
         () => this.CanMergeCustomer,
         duplicate => this.DuplicateOpened?.Invoke(duplicate) ?? Task.CompletedTask,

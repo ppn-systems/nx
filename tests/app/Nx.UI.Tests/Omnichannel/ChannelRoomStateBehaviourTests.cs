@@ -158,7 +158,7 @@ public sealed class ChannelRoomStateBehaviourTests
             SessionHarness h = new(s_readHandle, store: store);
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_room)).ConfigureAwait(true);
             _ = h.Socket.ChannelContacts.UpdateChannelContactAsync(ChannelSnapshots.Contact, "Lan", "0901", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-            _ = await h.Session.UpdateOmnichannelCustomerInfoAsync(s_room, "Lan", "0901").ConfigureAwait(true);
+            _ = await h.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(s_room, "Lan", "0901").ConfigureAwait(true);
             await h.DisposeAsync().ConfigureAwait(true);
 
             Assert.True(Directory.Exists(path));

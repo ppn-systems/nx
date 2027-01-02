@@ -40,7 +40,7 @@ public sealed class ChannelContactAndAccountBehaviourTests
         await using (denied.ConfigureAwait(true))
         {
             await denied.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_roomA)).ConfigureAwait(true);
-            Assert.Equal(OpStatus.Forbidden, await denied.Session.UpdateOmnichannelCustomerInfoAsync(s_roomA, "  ", "1").ConfigureAwait(true));
+            Assert.Equal(OpStatus.Forbidden, await denied.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(s_roomA, "  ", "1").ConfigureAwait(true));
             await AssertNoContactCallAsync(denied).ConfigureAwait(true);
         }
 
@@ -51,10 +51,10 @@ public sealed class ChannelContactAndAccountBehaviourTests
                 ChannelSnapshots.Conv(s_roomA),
                 ChannelSnapshots.Conv(s_roomB, contact: Guid.Empty)).ConfigureAwait(true);
 
-            Assert.Equal(OpStatus.Invalid, await h.Session.UpdateOmnichannelCustomerInfoAsync(s_roomA, "   ", "1").ConfigureAwait(true));
-            Assert.Equal(OpStatus.Invalid, await h.Session.UpdateOmnichannelCustomerInfoAsync(Guid.NewGuid(), string.Empty, "1").ConfigureAwait(true));
-            Assert.Equal(OpStatus.NotFound, await h.Session.UpdateOmnichannelCustomerInfoAsync(Guid.NewGuid(), "Lan", "1").ConfigureAwait(true));
-            Assert.Equal(OpStatus.NotFound, await h.Session.UpdateOmnichannelCustomerInfoAsync(s_roomB, "Lan", "1").ConfigureAwait(true));
+            Assert.Equal(OpStatus.Invalid, await h.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(s_roomA, "   ", "1").ConfigureAwait(true));
+            Assert.Equal(OpStatus.Invalid, await h.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(Guid.NewGuid(), string.Empty, "1").ConfigureAwait(true));
+            Assert.Equal(OpStatus.NotFound, await h.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(Guid.NewGuid(), "Lan", "1").ConfigureAwait(true));
+            Assert.Equal(OpStatus.NotFound, await h.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(s_roomB, "Lan", "1").ConfigureAwait(true));
             await AssertNoContactCallAsync(h).ConfigureAwait(true);
         }
     }

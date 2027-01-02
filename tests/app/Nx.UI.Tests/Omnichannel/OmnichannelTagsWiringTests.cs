@@ -148,7 +148,7 @@ internal static class ChannelVmFixture
         _ = session.QuickReplies.LoadQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new LoadQuickRepliesResult(OpStatus.Ok, replies ?? [])));
         _ = session.Labels.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         _ = session.Tags.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(labels ?? []));
-        _ = session.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, "0901234567")));
+        _ = session.CustomerContacts.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, "0901234567")));
         return session;
     }
 
@@ -186,14 +186,14 @@ public sealed class OmnichannelTagsWiringTests
             async Task<ConversationRoomItem> StoredAsync()
                 => (await f.Session.LoadCachedRoomsAsync().ConfigureAwait(true)).Single(r => r.RoomId == room);
 
-            Assert.Equal(OpStatus.Invalid, await f.Session.UpdateOmnichannelCustomerInfoAsync(room, " ", "0901234567").ConfigureAwait(true));
-            Assert.Equal(OpStatus.Ok, await f.Session.UpdateOmnichannelCustomerInfoAsync(room, "Lan Anh", "0901234567").ConfigureAwait(true));
+            Assert.Equal(OpStatus.Invalid, await f.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(room, " ", "0901234567").ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await f.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(room, "Lan Anh", "0901234567").ConfigureAwait(true));
             Assert.Equal("Lan Anh", (await StoredAsync().ConfigureAwait(true)).ContactName);
 
             // As after an erasure: the title stays, the name is gone.
             f.PushContact(new ChannelContactSnapshot(ChannelSessionFixture.ContactA, string.Empty, string.Empty));
             string title = (await StoredAsync().ConfigureAwait(true)).Title;
-            Assert.Equal(OpStatus.Ok, await f.Session.UpdateOmnichannelCustomerInfoAsync(room, string.Empty, "0901234567").ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await f.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(room, string.Empty, "0901234567").ConfigureAwait(true));
             Assert.Equal(title, (await StoredAsync().ConfigureAwait(true)).Title);
             Assert.Equal(string.Empty, (await StoredAsync().ConfigureAwait(true)).ContactName);
             _ = await f.Socket.ChannelContacts.Received(1)

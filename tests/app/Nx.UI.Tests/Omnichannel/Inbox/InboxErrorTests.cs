@@ -478,7 +478,7 @@ public sealed class InboxErrorTests
                         .Returns(_late.Task);
                     return this.Vm.Room.QuickLabels.Items[0].ToggleCommand.ExecuteAsync(null);
                 case Writer.Contact:
-                    _ = this.Session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+                    _ = this.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                         .Returns(_late.Task);
                     this.Vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
                     return this.Vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null);
@@ -582,7 +582,7 @@ public sealed class InboxErrorTests
                     await this.Vm.CustomerInfo.OmnichannelAssignment.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
                     break;
                 case Writer.Contact:
-                    _ = this.Session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+                    _ = this.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                         .Returns(Task.FromResult(status));
                     this.Vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
                     await this.Vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);

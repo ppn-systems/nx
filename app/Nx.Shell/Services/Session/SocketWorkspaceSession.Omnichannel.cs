@@ -126,7 +126,4 @@ public sealed partial class SocketWorkspaceSession
 
     private Task<IReadOnlyList<ChatMessageItem>> LoadRoutedMessagesAsync(Guid roomId, CancellationToken ct)
         => _oversee.Contains(roomId) ? this.NamedAsync(_oversee.LoadMessagesAsync(roomId, ct), ct) : _omnichannelRooms.LoadMessagesAsync(roomId, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> MergeOmnichannelCustomersAsync(Guid roomId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default) => new ChannelContactMergeService(_socket.ChannelContacts, this, _channelRoomStore).MergeAsync(roomId, sourceContactIds, ct);
 }

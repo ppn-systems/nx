@@ -107,7 +107,7 @@ public sealed class CustomerRowsHeadlessTests
         CustomerRowsScene scene = await CustomerRowsScene.OpenAsync(
             room, [CustomerRowsScene.Map(room, 1, "xin chào", MessageDirection.Inbound)]).ConfigureAwait(true);
         TaskCompletionSource<OpStatus> saved = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = scene.Session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = scene.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(saved.Task);
 
         await scene.RunAsync(async host =>
@@ -454,7 +454,7 @@ public sealed class CustomerRowsHeadlessTests
         ConversationRoomItem room = CustomerRowsScene.Customer("8431234567890");
         CustomerRowsScene scene = await CustomerRowsScene.OpenAsync(
             room, [CustomerRowsScene.Map(room, 1, "xin chào", MessageDirection.Inbound)]).ConfigureAwait(true);
-        _ = scene.Session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = scene.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
 
         await scene.RunAsync(async host =>

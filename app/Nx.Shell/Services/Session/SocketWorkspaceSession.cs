@@ -301,6 +301,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     /// <inheritdoc />
     public IChannelAccountWorkspaceSession ChannelAccounts => _channelAccounts;
 
+    /// <inheritdoc />
+    public ICustomerContactWorkspaceSession CustomerContacts => _channelContacts;
+
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
         get => this.Account;

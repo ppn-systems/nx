@@ -138,8 +138,8 @@ public sealed class RefusedRequestTests
         {
             OmnichannelPermissions = OmnichannelPermissionSet.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle, OmnichannelPermissions.Assign),
         };
-        ChannelContactMergeService service = new(socket.ChannelContacts, state, rooms);
-        Task<OpStatus> Merge() => service.MergeAsync(room, [Guid.CreateVersion7()], CancellationToken.None);
+        ChannelContactSessionService service = new(socket.ChannelContacts, state, rooms);
+        Task<OpStatus> Merge() => service.MergeOmnichannelCustomersAsync(room, [Guid.CreateVersion7()], CancellationToken.None);
 
         if (timesOut)
         {

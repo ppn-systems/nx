@@ -257,7 +257,7 @@ public sealed class RefusedElsewhereTests
     {
         IWorkspaceSession session = Session(Customer(s_room, Guid.CreateVersion7(), "Lan"), Customer(s_otherRoom, Guid.CreateVersion7(), "Hoa"));
         TaskCompletionSource<OpStatus> answer = new();
-        _ = session.MergeOmnichannelCustomersAsync(default, default!).ReturnsForAnyArgs(answer.Task);
+        _ = session.CustomerContacts.MergeOmnichannelCustomersAsync(default, default!).ReturnsForAnyArgs(answer.Task);
         WorkspaceViewModel vm = await OpenInboxAsync(session).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         Nx.UI.ViewModels.Workspace.Omnichannel.Contacts.OmnichannelMergeViewModel merge = vm.CustomerInfo.OmnichannelMerge;
@@ -291,7 +291,7 @@ public sealed class RefusedElsewhereTests
     {
         IWorkspaceSession session = Session(Customer(s_room, Guid.CreateVersion7(), "Lan"), Customer(s_otherRoom, Guid.CreateVersion7(), "Hoa"));
         TaskCompletionSource<OpStatus> answer = new();
-        _ = session.UpdateOmnichannelCustomerInfoAsync(default, default!, default!).ReturnsForAnyArgs(answer.Task);
+        _ = session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(default, default!, default!).ReturnsForAnyArgs(answer.Task);
         WorkspaceViewModel vm = await OpenInboxAsync(session).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
@@ -325,7 +325,7 @@ public sealed class RefusedElsewhereTests
         Guid contact = Guid.CreateVersion7();
         IWorkspaceSession session = Session(Customer(s_room, contact, "Lan"));
         TaskCompletionSource<OpStatus> answer = new();
-        _ = session.UpdateOmnichannelCustomerInfoAsync(default, default!, default!).ReturnsForAnyArgs(answer.Task);
+        _ = session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(default, default!, default!).ReturnsForAnyArgs(answer.Task);
         WorkspaceViewModel vm = await OpenInboxAsync(session).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
@@ -350,7 +350,7 @@ public sealed class RefusedElsewhereTests
     {
         IWorkspaceSession session = Session(Customer(s_room, Guid.CreateVersion7(), "Lan"));
         TaskCompletionSource<OpStatus> answer = new();
-        _ = session.UpdateOmnichannelCustomerInfoAsync(default, default!, default!).ReturnsForAnyArgs(answer.Task);
+        _ = session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(default, default!, default!).ReturnsForAnyArgs(answer.Task);
         WorkspaceViewModel vm = await OpenInboxAsync(session).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
@@ -400,7 +400,7 @@ public sealed class RefusedElsewhereTests
     {
         IWorkspaceSession session = Session(Customer(s_room, Guid.CreateVersion7(), "Lan"), Customer(s_otherRoom, Guid.CreateVersion7(), "Hoa"));
         TaskCompletionSource<OpStatus> answer = new();
-        _ = session.UpdateOmnichannelCustomerInfoAsync(default, default!, default!).ReturnsForAnyArgs(answer.Task);
+        _ = session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(default, default!, default!).ReturnsForAnyArgs(answer.Task);
         WorkspaceViewModel vm = await OpenInboxAsync(session).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
@@ -409,7 +409,7 @@ public sealed class RefusedElsewhereTests
         Task sent = vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null);
 
         // The server applied the save; only its answer is still missing.
-        _ = session.LoadCustomerPhoneAsync(s_room, Arg.Any<CancellationToken>())
+        _ = session.CustomerContacts.LoadCustomerPhoneAsync(s_room, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus, string)>((OpStatus.Ok, "0900000002")));
         await vm.SelectRoomAsync(s_otherRoom).ConfigureAwait(true);
         await vm.SelectRoomAsync(s_room).ConfigureAwait(true);

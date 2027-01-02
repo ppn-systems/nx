@@ -69,7 +69,7 @@ public sealed class SectionSwitchTests
         });
         Hold(scene, Customer(1), r => r with { ChannelContactId = contact });
         Hold(scene, Customer(2), r => r with { IsGroup = true, ExternalChannel = ChannelKind.FacebookPage });
-        _ = scene.Session.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = scene.Session.CustomerContacts.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus, string)>((OpStatus.Ok, Handle)));
         _ = scene.Session.Tags.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
             [new ConversationLabelItem { LabelId = Guid.CreateVersion7(), Name = "thẻ", RoomIds = [] }]));
@@ -188,7 +188,7 @@ public sealed class SectionSwitchTests
             page[^1] = page[^1] with { Body = "https://example.test/cua-khach" };
             _ = s.Session.LoadCachedMessagesAsync(Customer(2), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(page));
             _ = s.Session.LoadMessagesAsync(Customer(2), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(page));
-            _ = s.Session.LoadCustomerPhoneAsync(Customer(2), Arg.Any<CancellationToken>()).Returns(late.Task);
+            _ = s.Session.CustomerContacts.LoadCustomerPhoneAsync(Customer(2), Arg.Any<CancellationToken>()).Returns(late.Task);
         }).ConfigureAwait(true);
         await using (scene.ConfigureAwait(true))
         {
@@ -791,7 +791,7 @@ public sealed class SectionSwitchTests
         {
             _ = scene.Session.ChannelAccounts.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
             TaskCompletionSource<(OpStatus, string)> contact = new();
-            _ = scene.Session.LoadCustomerPhoneAsync(Customer(0), Arg.Any<CancellationToken>()).Returns(contact.Task);
+            _ = scene.Session.CustomerContacts.LoadCustomerPhoneAsync(Customer(0), Arg.Any<CancellationToken>()).Returns(contact.Task);
             Task switching = ToCustomersAsync(scene);
 
             await ToInternalAsync(scene).ConfigureAwait(true);
