@@ -107,7 +107,7 @@ table.grid tr.dsr-detail td { background: var(--state-hover); }
 table.grid.people-grid,
 .people-grid thead,
 .people-grid tbody { display: block; }
-.people-grid { --track-check: 0px; --track-roles: 0px; --track-more: 0px; --track-marks: 0px; --track-start: 0px; --track-signin: 128px; }
+.people-grid { --track-check: 0px; --track-roles: 0px; --track-more: 0px; --track-marks: 0px; --track-start: 0px; --track-signin: 160px; }
 .people-grid--records { --track-marks: 160px; --track-start: 96px; }
 .people-grid--selects { --track-check: 20px; }
 .people-grid--admin { --track-roles: minmax(0, 1.5fr); --track-more: 36px; }
