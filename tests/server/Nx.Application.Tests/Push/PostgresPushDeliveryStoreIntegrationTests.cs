@@ -168,6 +168,24 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         }
     }
 
+    [Theory]
+    [InlineData(257)]
+    [InlineData(-255)]
+    public async Task ClaimPushJobs_ADeviceNumberThatDoesNotFitTheEnum_IsNoMember(short stored)
+    {
+        (OrganizationId organization, MemberId member, RoomId room) = await this.SeedOrganizationAsync("no-member").ConfigureAwait(true);
+        Guid session = await this.InsertSessionAsync(organization, member).ConfigureAwait(true);
+        PushDeviceRecord device = await _store!.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Fcm, PushPlatform.Android, "out-of-range") with { DeviceSessionId = session }).ConfigureAwait(true);
+        // Only a write from outside the store can hold such a number; its low byte here is 1, which is a member of both enums.
+        await this.ExecAsync($"UPDATE push_device SET provider = {stored}, platform = {stored} WHERE id = '{device.Id}';").ConfigureAwait(true);
+        _ = await this.InsertOutboxAsync(organization, member, room, seq: 1).ConfigureAwait(true);
+
+        PushJob job = Assert.Single(await _store.ClaimPushJobsAsync(organization, 10).ConfigureAwait(true));
+
+        PushDeviceRecord read = Assert.Single(job.Devices);
+        Assert.Equal(((PushProvider)0, (PushPlatform)0), (read.Provider, read.Platform));
+    }
+
     [Fact]
     public async Task ClaimPushJobs_TwoConcurrentClaimers_AreDisjoint()
     {

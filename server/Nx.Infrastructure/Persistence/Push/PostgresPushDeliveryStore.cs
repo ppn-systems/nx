@@ -294,14 +294,22 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
             Id = reader.GetGuid(1),
             MemberId = new MemberId(reader.GetGuid(2)),
             DeviceSessionId = await reader.ReadNullableGuidAsync(3, ct).ConfigureAwait(false),
-            Provider = (PushProvider)reader.GetInt16(4),
-            Platform = (PushPlatform)reader.GetInt16(5),
+            Provider = (PushProvider)ReadByteValue(reader, 4),
+            Platform = (PushPlatform)ReadByteValue(reader, 5),
             Token = reader.GetString(6),
             AppId = reader.GetString(7),
             Locale = reader.GetString(8),
             CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(9, ct).ConfigureAwait(false),
             UpdatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false),
         };
+
+    // The columns are smallint and the enums a byte: a number that does not fit reads as 0, which is no member, so that it is
+    // never cut down to one.
+    private static byte ReadByteValue(NpgsqlDataReader reader, int ordinal)
+    {
+        short stored = reader.GetInt16(ordinal);
+        return stored is >= 0 and <= byte.MaxValue ? (byte)stored : (byte)0;
+    }
 
     private static string Truncate(string? error)
         => string.IsNullOrEmpty(error) ? string.Empty : error.Length <= 200 ? error : error[..200];
