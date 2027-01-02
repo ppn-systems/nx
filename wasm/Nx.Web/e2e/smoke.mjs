@@ -1381,6 +1381,7 @@ const LAYOUT_PAGES = {
     files: { tall: 'the sentence that every look is recorded stays under the title, above the bar' },
     rooms: { tall: 'the intro and the bar' },
     statistics: { tall: 'at 1366 px the bar and the head of the first section stand above its figures' },
+    'deal-stages': { tall: 'the pipeline, its mark, who uses it and the number of its steps stand above its table (894)' },
 };
 
 // With NX_SMOKE_SHOTS only: each page of the check as it was measured, some also dark, and the audit page in the other brand.

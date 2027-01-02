@@ -165,7 +165,14 @@ table.grid.people-grid td.person-sign-in { white-space: normal; line-height: 1.4
 /* On a phone: the name, position and department (or the e-mail), a line on sign-in only when unusual, and what needs
    attention. The rest is on the person's page. */
 @media (max-width: 899.98px) {
-    table.grid.people-grid tbody tr { grid-template-columns: var(--track-check) 32px auto minmax(0, 1fr) var(--track-more); grid-template-rows: auto; height: auto; min-height: 60px; padding: 10px var(--space-2) 10px var(--space-3); }
+    /* A row wraps, so that two marks share a line where it has room; the box, the picture and the menu stand beside it. */
+    .people-grid { --picture-at: var(--space-3); --words-at: calc(var(--picture-at) + 32px + var(--space-3)); }
+    .people-grid--selects { --picture-at: calc(var(--space-3) * 2 + var(--track-check)); }
+    table.grid.people-grid tbody tr { display: flex; flex-wrap: wrap; align-content: center; align-items: center; column-gap: var(--space-2); height: auto; min-height: 60px; padding: 10px var(--space-2) 10px var(--words-at); }
+    table.grid.people-grid tbody td.cell-select, table.grid.people-grid tbody td.cell-portrait { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; }
+    table.grid.people-grid tbody td.cell-select { left: var(--space-3); width: var(--track-check); }
+    table.grid.people-grid tbody td.cell-portrait { left: var(--picture-at); width: 32px; }
+    table.grid.people-grid tbody td.actions { position: absolute; top: var(--space-2); right: var(--space-2); }
     /* What is wrong stands on one line under the job, how the person signs in first, and only where something is. */
     table.grid.people-grid td { overflow: hidden; }
     .people-grid td.cell-mail,
@@ -174,18 +181,13 @@ table.grid.people-grid td.person-sign-in { white-space: normal; line-height: 1.4
     .people-grid .person-sign-in:not(:has(.badge)),
     .people-grid .last-seen { display: none; }
     /* There is no pointer to ask for a title here: a long name takes a second line. */
-    table.grid.people-grid td.cell-name { grid-column: 3 / span 2; overflow: visible; overflow-wrap: anywhere; white-space: normal; }
-    /* A name alone stands in the middle of its row. */
-    table.grid.people-grid tbody tr { align-content: center; }
-    .people-grid td.person-work { grid-column: 3 / span 2; }
+    table.grid.people-grid td.cell-name { flex: 0 0 100%; padding-right: var(--track-more); overflow: visible; overflow-wrap: anywhere; white-space: normal; }
+    table.grid.people-grid td.person-work { flex: 0 0 100%; padding-right: var(--track-more); }
     .people-grid td.person-work:empty { display: none; }
-    .people-grid .person-sign-in { grid-column: 3; grid-row: 3; margin-top: var(--space-1); }
-    .people-grid .person-marks { grid-column: 4; grid-row: 3; margin-top: var(--space-1); }
-    .people-grid tr:not(:has(> .person-sign-in .badge)) > .person-marks { grid-column: 3 / span 2; }
+    table.grid.people-grid td:is(.person-sign-in, .person-marks) { flex: 0 1 auto; max-width: 100%; margin-top: var(--space-1); }
     /* A target of 44 px that takes no more room in the row than its words. */
     table.grid.people-grid td.cell-name > a { padding-block: 12px; margin-block: -12px; }
-    .people-grid .actions { grid-column: 5; }
-    table.grid.people-grid tr:has(> td.actions > .menu__trigger) > td.cell-name { display: block; min-height: 0; padding: 0; }
+    table.grid.people-grid tr:has(> td.actions > .menu__trigger) > td.cell-name { display: block; min-height: 0; padding: 0 var(--track-more) 0 0; }
     table.grid.people-grid td.actions > .menu__trigger { position: static; }
     .people-grid--selects { --track-check: 24px; }
     .people-grid--admin { --track-more: 44px; }
