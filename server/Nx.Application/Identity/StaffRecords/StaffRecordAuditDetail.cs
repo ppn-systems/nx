@@ -13,6 +13,14 @@ namespace Nx.Application.Identity.StaffRecords;
 /// <summary>The detail of the audit rows of staff records and their files.</summary>
 internal static class StaffRecordAuditDetail
 {
+    // In the order of StaffFileKind, from Contract on.
+    private static readonly string[] s_filesKeys =
+    [
+        AuditDetailKeys.FilesContract, AuditDetailKeys.FilesIdCardFront, AuditDetailKeys.FilesIdCardBack,
+        AuditDetailKeys.FilesDegree, AuditDetailKeys.FilesCv, AuditDetailKeys.FilesDecision,
+        AuditDetailKeys.FilesHealthCertificate, AuditDetailKeys.FilesOther,
+    ];
+
     /// <summary>The names of the changed fields of a staff record, never their values.</summary>
     public static string StaffFieldsChanged(IReadOnlyList<string> fields)
         => AuditDetailJson.Write(w => AuditDetailJson.WriteWords(w, AuditDetailKeys.Fields, fields));
@@ -86,20 +94,11 @@ internal static class StaffRecordAuditDetail
             w.WriteNumber(AuditDetailKeys.After, afterMonths);
         });
 
-    // NotGiven is refused before a file is stored and has no constant; it, like a kind of a newer release, keeps the same
-    // form of key.
+    // NotGiven, which is refused before a file is stored, and a kind of a newer release have no constant; they keep the
+    // same form of key.
     private static string FilesKey(StaffFileKind kind)
-        => kind switch
-        {
-            StaffFileKind.Contract => AuditDetailKeys.FilesContract,
-            StaffFileKind.IdCardFront => AuditDetailKeys.FilesIdCardFront,
-            StaffFileKind.IdCardBack => AuditDetailKeys.FilesIdCardBack,
-            StaffFileKind.Degree => AuditDetailKeys.FilesDegree,
-            StaffFileKind.Cv => AuditDetailKeys.FilesCv,
-            StaffFileKind.Decision => AuditDetailKeys.FilesDecision,
-            StaffFileKind.HealthCertificate => AuditDetailKeys.FilesHealthCertificate,
-            StaffFileKind.Other => AuditDetailKeys.FilesOther,
-            StaffFileKind.NotGiven => "files" + kind,
-            _ => "files" + kind,
-        };
+    {
+        int index = (int)kind - (int)StaffFileKind.Contract;
+        return index >= 0 && index < s_filesKeys.Length ? s_filesKeys[index] : "files" + kind;
+    }
 }
