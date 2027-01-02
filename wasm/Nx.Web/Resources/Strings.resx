@@ -2481,8 +2481,7 @@
   <data name="Files_Fact_Type" xml:space="preserve"><value>Định dạng</value></data>
   <data name="Files_HasText" xml:space="preserve"><value>Tin nhắn có kèm chữ. Thư viện không hiện chữ.</value></data>
   <data name="Files_Why_Closed" xml:space="preserve"><value>Tệp của kênh riêng và tin nhắn 1-1 không được mở ở đây, với bất kỳ ai.</value></data>
-  <data name="Files_Why_Staff" xml:space="preserve"><value>Tệp này được mở trong hồ sơ nhân viên.</value></data>
-  <data name="Files_Why_Export" xml:space="preserve"><value>Bản xuất dữ liệu được tải ở nơi đã yêu cầu xuất, không phải ở đây.</value></data>
+  <data name="Files_Why_Elsewhere" xml:space="preserve"><value>Tệp này không mở ở thư viện tệp.</value></data>
   <data name="Files_Why_NoPreview" xml:space="preserve"><value>Loại tệp này không xem trước được ở đây, chỉ tải xuống.</value></data>
   <data name="Files_Why_TooLarge" xml:space="preserve"><value>Ảnh quá lớn để xem ở đây, chỉ tải xuống.</value></data>
   <data name="Files_Why_NoAddress" xml:space="preserve"><value>Chưa xem được ảnh này ở đây.</value></data>
@@ -2529,8 +2528,7 @@
   <data name="Files_End_Failed" xml:space="preserve"><value>Máy chủ không xử lý được yêu cầu.</value></data>
   <data name="Files_NoDelete_Customer" xml:space="preserve"><value>Không tin nhắn nào đang giữ tệp này (ảnh đại diện của khách hoặc tệp của câu trả lời nhanh) nên không xóa ở đây.</value></data>
   <data name="Files_NoDelete_Profile" xml:space="preserve"><value>Ảnh đại diện và logo được đổi ở nơi đã đặt chúng, không xóa ở đây.</value></data>
-  <data name="Files_NoDelete_Staff" xml:space="preserve"><value>Tệp này được xóa trong hồ sơ nhân viên.</value></data>
-  <data name="Files_NoDelete_Export" xml:space="preserve"><value>Bản xuất dữ liệu không xóa ở đây.</value></data>
+  <data name="Files_NoDelete_Elsewhere" xml:space="preserve"><value>Tệp này không xóa ở đây.</value></data>
   <data name="Files_NoDelete_Unused" xml:space="preserve"><value>Tệp không dùng ở đâu chưa xóa được ở đây.</value></data>
   <data name="Files_Figures" xml:space="preserve"><value>Số liệu</value></data>
   <data name="Files_Top_Help" xml:space="preserve"><value>Nhấn một tên để chỉ xem tệp của người đó hoặc nơi đó.</value></data>

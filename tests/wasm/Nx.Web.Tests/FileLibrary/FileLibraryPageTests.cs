@@ -89,10 +89,10 @@ public sealed class FileLibraryPageTests : CrmHarness
         Assert.Contains("Files_AlsoElsewhere", openCard.Text, StringComparison.Ordinal);
         Assert.Contains(openCard.All(), static n => n.Has("data-library-tile"));
 
-        foreach ((LibraryFileSnapshot file, string where) in new[] { (closed, "Files_Where_Private"), (direct, "Files_Where_Direct") })
+        foreach (LibraryFileSnapshot file in new[] { closed, direct })
         {
             DomNode card = await CardAsync(page, file).ConfigureAwait(true);
-            Assert.Contains(where, card.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("Files_Where", card.Text, StringComparison.Ordinal);
             Assert.DoesNotContain("Nhóm kín", card.Text, StringComparison.Ordinal);
             Assert.Contains(card.All(), static n => n.HasClass("file-mark--lock"));
             Assert.DoesNotContain(card.All(), static n => n.Has("data-library-tile") || n.Tag == "canvas");
@@ -124,6 +124,20 @@ public sealed class FileLibraryPageTests : CrmHarness
         await page.ClickAsync(card).ConfigureAwait(true);
 
         Assert.Contains("Files_Kind_Document", (await page.ByIdAsync("files-detail-title").ConfigureAwait(true)).Text, StringComparison.Ordinal);
+
+        // No place, on the card or in the panel; a file of a staff record has no sender and no time either.
+        DomNode panel = Assert.Single(await page.NodesAsync().ConfigureAwait(true), static n => n.HasClass("panel-side"));
+        foreach (DomNode shown in new[] { card, panel })
+        {
+            Assert.DoesNotContain("Files_Where", shown.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("Files_Fact_Where", shown.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("Files_Fact_Pixels", shown.Text, StringComparison.Ordinal);
+        }
+
+        bool elsewhere = place == LibraryPlace.StaffRecord;
+        Assert.Equal(elsewhere, !panel.Text.Contains("Files_Fact_When", StringComparison.Ordinal));
+        Assert.Equal(elsewhere, !card.All().Any(static n => n.HasClass("file-card__when")));
+        Assert.Equal(elsewhere, panel.Text.Contains("Files_Why_Elsewhere", StringComparison.Ordinal));
         Assert.DoesNotContain(
             await page.NodesAsync().ConfigureAwait(true),
             static n => n.Text.Contains(Name, StringComparison.Ordinal)
