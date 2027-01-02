@@ -7,8 +7,8 @@ using Nx.Socket.Identity;
 
 namespace Nx.Socket.Chat.Administration;
 
-/// <summary>One keyset page of administered channels.</summary>
-public sealed record AdministeredRoomsOutcome(OpStatus Status, IReadOnlyList<AdministeredRoomSnapshot> Rooms, bool HasMore)
+/// <summary>One numbered page of administered channels.</summary>
+public sealed record AdministeredRoomsOutcome(OpStatus Status, IReadOnlyList<AdministeredRoomSnapshot> Rooms)
 {
     /// <summary>Every channel that matches, not only this page.</summary>
     public PagedTotal Total { get; init; }

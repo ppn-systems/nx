@@ -175,7 +175,6 @@ internal static class DeadMemberAllowList
         ["RoomStateCache.Time"] = "The workspace sets the clock; the getter pairs with KeptMessages.Time.",
         ["ServerOptions.ConfiguredHostKey"] = "The configured server; the options tests read it.",
         ["AdministeredRoomMembersOutcome.HasMore"] = "Of the cursor read of members of a room; the portal numbers that list and asks 'Total' instead.",
-        ["AdministeredRoomsOutcome.HasMore"] = "Of the cursor read of rooms; the portal numbers that list and asks 'Total' instead.",
     };
 
     public static readonly Dictionary<string, string> EnumMembers = new(StringComparer.Ordinal)

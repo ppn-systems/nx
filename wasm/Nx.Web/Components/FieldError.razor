@@ -1,7 +1,9 @@
 @inject IJSRuntime Js
 
 @* A field and, under it, what is wrong with it. The field takes the attributes handed to it, so that a screen reader reads
-   the words with the field, and the first wrong field takes the focus when its words appear. *@
+   the words with the field, and the first wrong field takes the focus when its words appear. A field with a line of help
+   names it in HelpId and sets no aria-describedby of its own: an error is then read before the help and never takes it
+   away. *@
 
 @ChildContent(Attributes)
 @if (Error is not null)
@@ -18,14 +20,33 @@
     /// <summary>What is wrong, in the reader's words; null when nothing is.</summary>
     [Parameter] public string? Error { get; set; }
 
+    /// <summary>The id of the line of help of the field; null when it has none.</summary>
+    [Parameter] public string? HelpId { get; set; }
+
     /// <summary>The field, which splats the attributes it is given.</summary>
     [Parameter, EditorRequired] public RenderFragment<IReadOnlyDictionary<string, object>> ChildContent { get; set; } = default!;
 
     private string ErrorId => For + "-error";
 
-    private IReadOnlyDictionary<string, object> Attributes => Error is null
-        ? new Dictionary<string, object>()
-        : new Dictionary<string, object> { ["aria-invalid"] = "true", ["aria-describedby"] = ErrorId };
+    private IReadOnlyDictionary<string, object> Attributes
+    {
+        get
+        {
+            Dictionary<string, object> attributes = new();
+            string? described = Error is null ? HelpId : HelpId is null ? ErrorId : ErrorId + " " + HelpId;
+            if (Error is not null)
+            {
+                attributes["aria-invalid"] = "true";
+            }
+
+            if (described is not null)
+            {
+                attributes["aria-describedby"] = described;
+            }
+
+            return attributes;
+        }
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

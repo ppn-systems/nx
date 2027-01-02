@@ -31,8 +31,8 @@
             <div class="setting__fields stack">
                 <div class="field">
                     <label class="field__label" for="settings-name">@L["Settings_Name_Label"]</label>
-                    <FieldError For="settings-name" Error="@NameError">
-                        <input id="settings-name" type="text" autocomplete="organization" maxlength="@OrganizationSettingsScreen.MaxNameLength" aria-describedby="settings-name-help" value="@(_name ?? Session.OrganizationName)" @oninput="OnNameInput" @attributes="context" />
+                    <FieldError For="settings-name" HelpId="settings-name-help" Error="@NameError">
+                        <input id="settings-name" type="text" autocomplete="organization" maxlength="@OrganizationSettingsScreen.MaxNameLength" value="@(_name ?? Session.OrganizationName)" @oninput="OnNameInput" @attributes="context" />
                     </FieldError>
                     <p id="settings-name-help" class="field__help">@L["Settings_Name_Hint"]</p>
                 </div>
@@ -87,9 +87,9 @@
         {
             <div class="field">
                 <label class="field__label" for="sr-password">@L["SignInRules_Password"]</label>
-                <FieldError For="sr-password" Error="@PasswordError">
+                <FieldError For="sr-password" HelpId="sr-password-help" Error="@PasswordError">
                     <span class="field__unit-row">
-                        <input id="sr-password" type="number" inputmode="numeric" min="@SignInRulesScreen.LowestPasswordLength" max="@SignInRulesScreen.HighestPasswordLength" disabled="@(!_rules.CanManage)" @bind="_rules.MinPasswordLength" @bind:after='() => _calledOut.Remove("sr-password")' aria-describedby="sr-password-help" @attributes="context" />
+                        <input id="sr-password" type="number" inputmode="numeric" min="@SignInRulesScreen.LowestPasswordLength" max="@SignInRulesScreen.HighestPasswordLength" disabled="@(!_rules.CanManage)" @bind="_rules.MinPasswordLength" @bind:after='() => _calledOut.Remove("sr-password")' @attributes="context" />
                         <span>@L["Unit_Characters"]</span>
                     </span>
                 </FieldError>
@@ -97,9 +97,9 @@
             </div>
             <div class="field">
                 <label class="field__label" for="sr-idle">@L["SignInRules_Idle"]</label>
-                <FieldError For="sr-idle" Error="@IdleError">
+                <FieldError For="sr-idle" HelpId="sr-idle-help" Error="@IdleError">
                     <span class="field__unit-row">
-                        <input id="sr-idle" type="number" inputmode="numeric" min="1" max="@SignInRulesScreen.HighestIdleDays" disabled="@(!_rules.CanManage)" @bind="_rules.SessionIdleDays" @bind:after="ForgetSessionFaults" aria-describedby="sr-idle-help" @attributes="context" />
+                        <input id="sr-idle" type="number" inputmode="numeric" min="1" max="@SignInRulesScreen.HighestIdleDays" disabled="@(!_rules.CanManage)" @bind="_rules.SessionIdleDays" @bind:after="ForgetSessionFaults" @attributes="context" />
                         <span>@L["Unit_Days"]</span>
                     </span>
                 </FieldError>
@@ -107,9 +107,9 @@
             </div>
             <div class="field">
                 <label class="field__label" for="sr-max">@L["SignInRules_Max"]</label>
-                <FieldError For="sr-max" Error="@MaxError">
+                <FieldError For="sr-max" HelpId="sr-max-help" Error="@MaxError">
                     <span class="field__unit-row">
-                        <input id="sr-max" type="number" inputmode="numeric" min="1" max="@SignInRulesScreen.HighestMaxDays" disabled="@(!_rules.CanManage)" @bind="_rules.SessionMaxDays" @bind:after='() => _calledOut.Remove("sr-max")' aria-describedby="sr-max-help" @attributes="context" />
+                        <input id="sr-max" type="number" inputmode="numeric" min="1" max="@SignInRulesScreen.HighestMaxDays" disabled="@(!_rules.CanManage)" @bind="_rules.SessionMaxDays" @bind:after='() => _calledOut.Remove("sr-max")' @attributes="context" />
                         <span>@L["Unit_Days"]</span>
                     </span>
                 </FieldError>

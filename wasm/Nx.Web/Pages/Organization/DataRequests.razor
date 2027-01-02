@@ -93,7 +93,7 @@
             <div id="dsr-detail" class="dialog panel-side dsr-detail" role="dialog" aria-modal="true" aria-labelledby="dsr-detail-title">
                 <div class="dialog__header panel-side__header">
                     <h2 id="dsr-detail-title">@L[DataRequestsScreen.KindKey(shown.Kind)]</h2>
-                    <button id="dsr-detail-close" type="button" class="btn btn--secondary btn--sm btn--icon" data-dialog-cancel aria-label="@L["Common_Close"]" @onclick="() => _screen.Toggle(shown.RequestId)">×</button>
+                    <button id="dsr-detail-close" type="button" class="btn btn--secondary btn--sm btn--icon" data-dialog-cancel aria-label="@L["Common_Close"]" @onclick="() => _screen.Toggle(shown.RequestId)"><span class="btn__glyph btn__glyph--close" aria-hidden="true"></span></button>
                 </div>
                 <div class="dialog__body stack stack--sm">
                     <dl class="audit-values">
