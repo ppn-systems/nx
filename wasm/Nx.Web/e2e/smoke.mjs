@@ -3002,7 +3002,13 @@ async function bulkShots(page, dir, name) {
     await sleep(300);
     await page.screenshot({ path: join(dir, `${name}-bulk-selection.png`), fullPage: true });
     check(`${name} selection: no horizontal page overflow`, (await overflow()) <= 0);
-    await page.click('#bulk-lock');
+    // A narrow bar shows its first act alone: locking is in its menu.
+    if (await page.locator('#bulk-lock').isVisible()) {
+        await page.click('#bulk-lock');
+    } else {
+        await page.click('#bulk-more');
+        await page.click('#bulk-bar .act-lock');
+    }
     await sleep(500);
     await page.screenshot({ path: join(dir, `${name}-bulk-confirm.png`) });
     await page.keyboard.press('Escape');
