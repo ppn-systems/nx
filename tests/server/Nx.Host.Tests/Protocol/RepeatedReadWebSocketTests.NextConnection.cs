@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Exceptions;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Sessions;
 using Nx.Socket.Chat.Rooms;
 using Nx.Socket.Connection;
 using Xunit;
@@ -116,6 +117,23 @@ public sealed partial class RepeatedReadWebSocketTests
             await ReconnectAsync(session).ConfigureAwait(true);
             await this.ControlAsync(session).ConfigureAwait(true);
             Assert.Equal(1, _handlers.MemberRequests);
+        }
+    }
+
+    [Fact]
+    public async Task SessionRevokedByTheServer_BeforeItCloses_EndsTheReadWithoutAWait()
+    {
+        SocketSession session = await this.SignedInAsync().ConfigureAwait(true);
+        await using (session.ConfigureAwait(true))
+        {
+            TaskCompletionSource<SessionRevokeReason> told = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            using IDisposable subscription = session.DeviceSessions.SubscribeSessionRevoked(reason => told.TrySetResult(reason));
+            _handlers.Revokes = true;
+            Task pending = session.Rooms.ListRoomMembersAsync(Guid.CreateVersion7());
+
+            // The app hears it too, and the read does not sit out its deadline.
+            Assert.Equal(SessionRevokeReason.AdminRevoked, await told.Task.WaitAsync(s_limit).ConfigureAwait(true));
+            _ = await Assert.ThrowsAsync<NetworkException>(() => pending.WaitAsync(s_limit)).ConfigureAwait(true);
         }
     }
 

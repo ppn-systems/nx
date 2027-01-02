@@ -133,6 +133,9 @@ public sealed partial class RepeatedReadWebSocketTests : IAsyncLifetime
 
         public bool MustChangePassword { get; set; }
 
+        /// <summary>Whether the server says that it ended the session before it closes on a member list.</summary>
+        public bool Revokes { get; set; }
+
         /// <summary>
         /// How many member lists the server closes the connection on. With none, the first one gets no answer.
         /// </summary>
@@ -182,6 +185,11 @@ public sealed partial class RepeatedReadWebSocketTests : IAsyncLifetime
             int request = Interlocked.Increment(ref _memberRequests);
             if (this.MemberRequestsToClose is { } toClose && request <= toClose)
             {
+                if (this.Revokes)
+                {
+                    return RevokeAndCloseAsync(context);
+                }
+
                 context.Connection.Disconnect("test: closed before the answer");
                 return ValueTask.CompletedTask;
             }
@@ -221,6 +229,17 @@ public sealed partial class RepeatedReadWebSocketTests : IAsyncLifetime
             _ = Interlocked.Increment(ref _sends);
             context.Connection.Disconnect("test: closed before the answer");
             return ValueTask.CompletedTask;
+        }
+
+        private static async ValueTask RevokeAndCloseAsync(IPacketContext<ListRoomMembers> context)
+        {
+            using (PacketScope<SessionRevokedEvent> lease = PacketFactory<SessionRevokedEvent>.Acquire())
+            {
+                lease.Value.Reason = SessionRevokeReason.AdminRevoked;
+                await context.Sender.SendAsync(lease.Value).ConfigureAwait(false);
+            }
+
+            context.Connection.Disconnect("test: session revoked");
         }
 
         private static RoomMemberWire[] MembersOf(Guid member) => [new RoomMemberWire { MemberId = member }];
