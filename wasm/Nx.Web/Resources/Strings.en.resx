@@ -2460,8 +2460,7 @@
   <data name="Files_Fact_Type" xml:space="preserve"><value>Format</value></data>
   <data name="Files_HasText" xml:space="preserve"><value>The message also has text. The library never shows it.</value></data>
   <data name="Files_Why_Closed" xml:space="preserve"><value>Files of private channels and of 1-1 messages are not opened here, by anybody.</value></data>
-  <data name="Files_Why_Staff" xml:space="preserve"><value>This file is opened in the staff record.</value></data>
-  <data name="Files_Why_Export" xml:space="preserve"><value>An export of data is downloaded where it was requested, not here.</value></data>
+  <data name="Files_Why_Elsewhere" xml:space="preserve"><value>This file is not opened in the file library.</value></data>
   <data name="Files_Why_NoPreview" xml:space="preserve"><value>This kind of file has no preview here, only the download.</value></data>
   <data name="Files_Why_TooLarge" xml:space="preserve"><value>The picture is too large to show here; download it.</value></data>
   <data name="Files_Why_NoAddress" xml:space="preserve"><value>This picture cannot be shown here.</value></data>
@@ -2508,8 +2507,7 @@
   <data name="Files_End_Failed" xml:space="preserve"><value>The server could not take the request.</value></data>
   <data name="Files_NoDelete_Customer" xml:space="preserve"><value>No message holds this file (a customer’s picture or the file of a quick reply), so it is not deleted here.</value></data>
   <data name="Files_NoDelete_Profile" xml:space="preserve"><value>Profile pictures and logos are changed where they were set, not deleted here.</value></data>
-  <data name="Files_NoDelete_Staff" xml:space="preserve"><value>This file is deleted in the staff record.</value></data>
-  <data name="Files_NoDelete_Export" xml:space="preserve"><value>An export of data is not deleted here.</value></data>
+  <data name="Files_NoDelete_Elsewhere" xml:space="preserve"><value>This file is not deleted here.</value></data>
   <data name="Files_NoDelete_Unused" xml:space="preserve"><value>A file nothing uses cannot be deleted here yet.</value></data>
   <data name="Files_Figures" xml:space="preserve"><value>Figures</value></data>
   <data name="Files_Top_Help" xml:space="preserve"><value>Press a name to see only the files of that person or place.</value></data>

@@ -74,7 +74,7 @@
                         <td class="actions">
                             @if (_screen.CanDownload(item))
                             {
-                                <button type="button" class="btn btn--secondary btn--sm act-download" @onclick="() => DownloadAsync(item)">@L["Dsr_Download"]</button>
+                                <button type="button" class="btn btn--secondary btn--sm act-download" disabled="@_downloading" aria-busy="@(_downloading ? "true" : "false")" @onclick="() => DownloadAsync(item)">@L["Dsr_Download"]</button>
                             }
                             <button type="button" aria-haspopup="dialog" class="btn btn--link btn--sm act-open" @onclick="() => _screen.Toggle(item.RequestId)">@L["Audit_Expand"]</button>
                         </td>
@@ -130,6 +130,7 @@
 @code {
     private DataRequestsScreen? _screen;
     private bool _downloading;
+    private bool _gone;
 
     protected override async Task OnInitializedAsync()
     {
@@ -175,11 +176,18 @@
 
     private async Task DownloadAsync(DataSubjectRequestSnapshot item)
     {
+        // One press, one link: every link given out is recorded.
+        if (_downloading)
+        {
+            return;
+        }
+
         // The presigned URL is a bearer credential: it goes straight to the browser and is never stored or logged.
         _downloading = true;
         string? url = await _screen!.GetDownloadUrlAsync(item);
         _downloading = false;
-        if (url is not null)
+        // A late answer does not move a browser that has left this page or signed out.
+        if (url is not null && !_gone)
         {
             Nav.NavigateTo(url, forceLoad: true);
             url = null;
@@ -190,6 +198,7 @@
 
     protected override void Dispose(bool disposing)
     {
+        _gone = true;
         if (disposing && _screen is not null)
         {
             _screen.Changed -= OnChanged;
