@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
+using Nx.Contracts.Identity.Audit;
 using Nx.Web.ViewModels.Text;
 
 namespace Nx.Web.ViewModels.Screens.AuditLog;
@@ -18,20 +19,35 @@ public sealed record AuditDetailItem(string Key, bool IsKnown, IReadOnlyList<str
 /// <summary>
 /// Parses the JSON <c>Detail</c> of an audit entry. The result is data to be rendered as escaped text, never as markup.
 /// </summary>
-public static class AuditDetail
+public static class AuditDetailReader
 {
+    // Every key has a label in both languages (Audit_Detail_<key>) or stands among the hidden ones.
     private static readonly string[] s_knownKeys =
     [
-        "slug", "priority", "permissions", "inherits", "roles", "fields", "refusal", "requestId", "failure", "lockoutSeconds", "kind",
-        "added", "removed", "roomAdded", "roomRemoved", "count", "fromSeq", "toSeq", "state", "owner", "closed",
-        "reason", "minPasswordLength", "sessionIdleDays", "sessionMaxDays", "maxDevices", "storageLimitBytes", "filters",
-        "row", "change", "value", "leavingDate", "termMonths", "fileId", "fileKind", "filesContract", "filesIdCardFront",
-        "filesIdCardBack", "filesDegree", "filesCv", "filesDecision", "filesHealthCertificate", "filesOther",
-        "reminder", "hiddenUntil", "conversationId", "messageId", "pollAct", "pollLimit",
-        "sort", "placeKind", "mediaKind", "senderId", "roomId", "contactId", "fromUnixMs", "toUnixMs", "minSizeBytes", "fromDirect", "objectId",
-        "objectIds", "refusedCount", "fileLimit", "sizeBytes", "channelKind", "warningVersion",
+        AuditDetailKeys.Slug, AuditDetailKeys.Priority, AuditDetailKeys.Permissions, AuditDetailKeys.Inherits, AuditDetailKeys.Roles,
+        AuditDetailKeys.Fields, AuditDetailKeys.Via, AuditDetailKeys.Count, AuditDetailKeys.Filters, AuditDetailKeys.State,
+        AuditDetailKeys.Reason, AuditDetailKeys.Before, AuditDetailKeys.After, AuditDetailKeys.MinPasswordLength,
+        AuditDetailKeys.SessionIdleDays, AuditDetailKeys.SessionMaxDays, AuditDetailKeys.MaxDevices, AuditDetailKeys.Failure,
+        AuditDetailKeys.LockoutSeconds, AuditDetailKeys.Kind, AuditDetailKeys.Added, AuditDetailKeys.Removed, AuditDetailKeys.RoomAdded,
+        AuditDetailKeys.RoomRemoved, AuditDetailKeys.Owner, AuditDetailKeys.Closed, AuditDetailKeys.AfterRoomId, AuditDetailKeys.BeforeSeq,
+        AuditDetailKeys.Limit, AuditDetailKeys.FromSeq, AuditDetailKeys.ToSeq, AuditDetailKeys.SurvivorId, AuditDetailKeys.MergedIds,
+        AuditDetailKeys.ConversationCount, AuditDetailKeys.ChannelKind, AuditDetailKeys.WarningVersion, AuditDetailKeys.ProxyId,
+        AuditDetailKeys.RequestId, AuditDetailKeys.ConversationId, AuditDetailKeys.MessageId, AuditDetailKeys.PollAct,
+        AuditDetailKeys.PollLimit, AuditDetailKeys.Refusal, AuditDetailKeys.Row, AuditDetailKeys.Change, AuditDetailKeys.Reminder,
+        AuditDetailKeys.HiddenUntil, AuditDetailKeys.Value, AuditDetailKeys.LeavingDate, AuditDetailKeys.TermMonths, AuditDetailKeys.FileId,
+        AuditDetailKeys.FileKind, AuditDetailKeys.FilesContract, AuditDetailKeys.FilesIdCardFront, AuditDetailKeys.FilesIdCardBack,
+        AuditDetailKeys.FilesDegree, AuditDetailKeys.FilesCv, AuditDetailKeys.FilesDecision, AuditDetailKeys.FilesHealthCertificate,
+        AuditDetailKeys.FilesOther, AuditDetailKeys.StorageLimitBytes, AuditDetailKeys.Sort, AuditDetailKeys.PlaceKind,
+        AuditDetailKeys.MediaKind, AuditDetailKeys.SenderId, AuditDetailKeys.RoomId, AuditDetailKeys.ContactId, AuditDetailKeys.FromUnixMs,
+        AuditDetailKeys.ToUnixMs, AuditDetailKeys.MinSizeBytes, AuditDetailKeys.FromDirect, AuditDetailKeys.ObjectId,
+        AuditDetailKeys.ObjectIds, AuditDetailKeys.RefusedCount, AuditDetailKeys.SizeBytes, AuditDetailKeys.FileLimit,
     ];
-    private static readonly string[] s_hiddenKeys = ["channelAccountId"];
+
+    private static readonly string[] s_hiddenKeys =
+    [
+        // The channel account the row is about: it is the row's own target, which the sentence already speaks of.
+        AuditDetailKeys.ChannelAccountId,
+    ];
 
     /// <summary>Parses <paramref name="detail"/>; text that is not a JSON object yields one unknown item holding the raw text.</summary>
     public static AuditDetailItem[] Parse(string? detail)
@@ -50,8 +66,8 @@ public static class AuditDetail
             }
 
             List<AuditDetailItem> items = [];
-            if (document.RootElement.TryGetProperty("before", out JsonElement before)
-                && document.RootElement.TryGetProperty("after", out JsonElement after))
+            if (document.RootElement.TryGetProperty(AuditDetailKeys.Before, out JsonElement before)
+                && document.RootElement.TryGetProperty(AuditDetailKeys.After, out JsonElement after))
             {
                 AddChanges(items, before, after);
                 AddProperties(items, document.RootElement, skipChange: true);
@@ -73,7 +89,7 @@ public static class AuditDetail
     {
         foreach (JsonProperty property in root.EnumerateObject())
         {
-            if (Array.IndexOf(s_hiddenKeys, property.Name) >= 0 || (skipChange && property.Name is "before" or "after"))
+            if (Array.IndexOf(s_hiddenKeys, property.Name) >= 0 || (skipChange && property.Name is AuditDetailKeys.Before or AuditDetailKeys.After))
             {
                 continue;
             }
@@ -87,7 +103,8 @@ public static class AuditDetail
     {
         if (before.ValueKind != JsonValueKind.Object || after.ValueKind != JsonValueKind.Object)
         {
-            items.Add(new AuditDetailItem(string.Empty, false, Values(after), Values(before)));
+            // The new value stands for the pair: its label names the one line.
+            items.Add(new AuditDetailItem(AuditDetailKeys.After, true, Values(after), Values(before)));
             return;
         }
 
@@ -109,15 +126,19 @@ public static class AuditDetail
         }
     }
 
-    // A byte count is read as a size and a time as a date; a byte count of 0 means "none" and stays as written.
+    // A byte count is read as a size, a time or a day as a date; a 0 means "none" and stays as written.
     private static List<string> Readable(string key, List<string> values)
         => key switch
         {
-            "storageLimitBytes" or "minSizeBytes" => values.ConvertAll(static v
+            AuditDetailKeys.StorageLimitBytes or AuditDetailKeys.MinSizeBytes => values.ConvertAll(static v
                 => long.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out long bytes) && bytes > 0 ? ByteText.Format(bytes) : v),
-            "fromUnixMs" or "toUnixMs" => values.ConvertAll(static v
+            AuditDetailKeys.FromUnixMs or AuditDetailKeys.ToUnixMs => values.ConvertAll(static v
                 => long.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out long ms) && ms <= DateTimeOffset.MaxValue.ToUnixTimeMilliseconds()
                     ? DateTimeOffset.FromUnixTimeMilliseconds(ms).ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)
+                    : v),
+            AuditDetailKeys.HiddenUntil or AuditDetailKeys.LeavingDate => values.ConvertAll(static v
+                => DateOnly.TryParseExact(v, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day)
+                    ? day.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)
                     : v),
             _ => values,
         };

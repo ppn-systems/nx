@@ -6,11 +6,14 @@ namespace Nx.Web.ViewModels.Screens.AuditLog;
 /// <summary>The mark an audit entry carries.</summary>
 public enum AuditCategory
 {
-    /// <summary>A routine entry.</summary>
+    /// <summary>No group fits; the page says "other".</summary>
     None,
 
     /// <summary>Sign-in and session security.</summary>
     Security,
+
+    /// <summary>The same group for an entry that asks for no second look: a sign-in that succeeded.</summary>
+    RoutineSecurity,
 
     /// <summary>Who may do what.</summary>
     Access,
