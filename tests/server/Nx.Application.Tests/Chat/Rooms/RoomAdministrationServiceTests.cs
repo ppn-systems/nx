@@ -18,18 +18,16 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Common;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat.Rooms;
@@ -393,17 +391,7 @@ public sealed class RoomAdministrationServiceTests
             .First(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
         _identity.CreateProvisionedMemberAsync(
             organization,
-            new MemberRecord
-            {
-                OrganizationId = organization,
-                Id = memberId,
-                DisplayName = displayName,
-                EmailNormalized = $"{memberId.Value:N}@nx.vn",
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                PasswordHash = "test-hash",
-                CreatedAt = now,
-            },
+            TestMembers.Record(organization, memberId, displayName, $"{memberId.Value:N}@nx.vn", now),
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
@@ -429,16 +417,6 @@ public sealed class RoomAdministrationServiceTests
             AuthorityTier = PermissionLevel.GUEST,
             Permissions = permission is null ? [Permissions.ChatMessagePost] : [permission],
         };
-        return new RequestContext(
-            organization,
-            memberId,
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            OrganizationCapabilities.None,
-            EffectivePermissionSet.FromDefinitions([custom]),
-            1,
-            1UL,
-            CancellationToken.None);
+        return TestRequests.Context(organization, memberId, EffectivePermissionSet.FromDefinitions([custom]));
     }
 }

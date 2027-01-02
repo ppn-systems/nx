@@ -21,13 +21,11 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat.Labels;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Infrastructure.Migrations;
@@ -36,6 +34,7 @@ using Nx.Infrastructure.Persistence.Chat.Contacts;
 using Nx.Infrastructure.Persistence.Chat.Messages;
 using Nx.Infrastructure.Persistence.Chat.Rooms;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Storage;
@@ -314,12 +313,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
     }
 
     internal RequestContext Context(OrganizationId organization, MemberId member)
-    {
-        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(organization, this.Now);
-        EffectivePermissionSet permissions = EffectivePermissionSet.FromDefinitions(
-            [.. roles.Where(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))]);
-        return new RequestContext(organization, member, DeviceSessionId.NewVersion7(), Guid.NewGuid(), OrganizationRole.Member, OrganizationCapabilities.None, permissions, 1, 1, CancellationToken.None);
-    }
+        => TestRequests.Context(organization, member, TestRequests.SystemRolePermissions(organization, SystemRoleCatalog.MemberSlug));
 
     /// <summary>Registers a push device for the member, without which no push row is written for them.</summary>
     internal async Task<Guid> AddDeviceAsync(OrganizationId organization, MemberId member)
@@ -334,17 +328,13 @@ internal sealed class SendPathHarness : IAsyncDisposable
     {
         await this.Identity.Credentials.CreateProvisionedMemberAsync(
             organization,
-            new MemberRecord
-            {
-                OrganizationId = organization,
-                Id = memberId,
-                DisplayName = "Member " + memberId.Value.ToString("N")[..6],
-                EmailNormalized = $"{memberId.Value:N}@nx.vn",
-                Role = OrganizationRole.Member,
-                Status = status,
-                PasswordHash = "test-hash",
-                CreatedAt = this.Now,
-            },
+            TestMembers.Record(
+                organization,
+                memberId,
+                "Member " + memberId.Value.ToString("N")[..6],
+                $"{memberId.Value:N}@nx.vn",
+                this.Now,
+                status: status),
             [new MemberRoleAssignment(memberRoleId, null)],
             new AuditLogEntry
             {

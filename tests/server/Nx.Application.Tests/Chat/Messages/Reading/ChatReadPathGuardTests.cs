@@ -21,7 +21,6 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Chat.Board;
 using Nx.Domain.Chat.Labels;
@@ -29,11 +28,11 @@ using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat.Messages.Reading;
@@ -274,17 +273,7 @@ public sealed class ChatReadPathGuardTests
         RoleId roleId = roles.First(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
         _identity.CreateProvisionedMemberAsync(
             tenant,
-            new MemberRecord
-            {
-                OrganizationId = tenant,
-                Id = memberId,
-                DisplayName = displayName,
-                EmailNormalized = $"{memberId.Value:N}@nx.vn",
-                Role = OrganizationRole.Member,
-                Status = status,
-                PasswordHash = "test-hash",
-                CreatedAt = now,
-            },
+            TestMembers.Record(tenant, memberId, displayName, $"{memberId.Value:N}@nx.vn", now, status: status),
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
@@ -302,21 +291,7 @@ public sealed class ChatReadPathGuardTests
         => this.Context(organization ?? _organization, memberId);
 
     private RequestContext Context(OrganizationId organization, MemberId memberId)
-    {
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organization, _time.GetUtcNow());
-        OrganizationRoleDefinition[] assigned = [.. systemRoles.Where(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
-        return new RequestContext(
-            organization,
-            memberId,
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            OrganizationCapabilities.None,
-            EffectivePermissionSet.FromDefinitions(assigned),
-            1,
-            1UL,
-            CancellationToken.None);
-    }
+        => TestRequests.Context(organization, memberId, TestRequests.SystemRolePermissions(organization, SystemRoleCatalog.MemberSlug));
 
     private sealed class NullNotifier : IRoomPresenceNotifier
     {

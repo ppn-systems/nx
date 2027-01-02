@@ -17,18 +17,17 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat.Labels;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat.Messages;
@@ -367,17 +366,7 @@ public sealed class RoomReactionServiceTests
         RoleId roleId = roles.First(r => string.Equals(r.Slug, slug, StringComparison.Ordinal)).Id;
         _identity.CreateProvisionedMemberAsync(
             _organization,
-            new MemberRecord
-            {
-                OrganizationId = _organization,
-                Id = memberId,
-                DisplayName = "member",
-                EmailNormalized = $"{memberId.Value:N}@nx.vn",
-                Role = role,
-                Status = MemberStatus.Active,
-                PasswordHash = "test-hash",
-                CreatedAt = now,
-            },
+            TestMembers.Record(_organization, memberId, "member", $"{memberId.Value:N}@nx.vn", now, role),
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
@@ -398,17 +387,7 @@ public sealed class RoomReactionServiceTests
             definition = definition with { Permissions = [.. definition.Permissions.Where(p => !string.Equals(p, Permissions.ChatMessagePost, StringComparison.Ordinal))] };
         }
 
-        return new RequestContext(
-            _organization,
-            memberId,
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            OrganizationCapabilities.None,
-            EffectivePermissionSet.FromDefinitions([definition]),
-            1,
-            101,
-            CancellationToken.None);
+        return TestRequests.Context(_organization, memberId, EffectivePermissionSet.FromDefinitions([definition]), connectionKey: 101);
     }
 
     private sealed class RecordingNotifier : IChatRealtimeNotifier

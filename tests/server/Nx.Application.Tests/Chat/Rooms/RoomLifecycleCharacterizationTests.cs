@@ -18,16 +18,15 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat.Labels;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat.Rooms;
@@ -338,17 +337,7 @@ public sealed class RoomLifecycleCharacterizationTests
         {
             IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(s_organization, DateTimeOffset.UtcNow);
             OrganizationRoleDefinition[] member = [.. roles.Where(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
-            return new RequestContext(
-                s_organization,
-                s_creator,
-                DeviceSessionId.NewVersion7(),
-                Guid.NewGuid(),
-                OrganizationRole.Member,
-                OrganizationCapabilities.None,
-                EffectivePermissionSet.FromDefinitions(member),
-                1,
-                77,
-                CancellationToken.None);
+            return TestRequests.Context(s_organization, s_creator, EffectivePermissionSet.FromDefinitions(member), connectionKey: 77);
         }
 
         private static RoomMemberRecord Row(RoomId room, MemberId member, RoomMemberRole role, long clearedBefore)
@@ -365,17 +354,7 @@ public sealed class RoomLifecycleCharacterizationTests
         private Task SeedMemberAsync(MemberId member, MemberStatus status)
             => _identity.CreateProvisionedMemberAsync(
                 s_organization,
-                new MemberRecord
-                {
-                    OrganizationId = s_organization,
-                    Id = member,
-                    DisplayName = "Member",
-                    EmailNormalized = $"{member.Value:N}@example.test",
-                    PasswordHash = "unused",
-                    Role = OrganizationRole.Member,
-                    Status = status,
-                    CreatedAt = _time.GetUtcNow(),
-                },
+                TestMembers.Record(s_organization, member, "Member", $"{member.Value:N}@example.test", _time.GetUtcNow(), status: status) with { PasswordHash = "unused" },
                 [],
                 new AuditLogEntry
                 {

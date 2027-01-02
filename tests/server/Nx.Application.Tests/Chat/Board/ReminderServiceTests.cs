@@ -3,8 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -15,17 +13,16 @@ using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat;
 using Nx.Domain.Chat.Board;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat.Board;
@@ -171,21 +168,7 @@ public sealed class ReminderServiceTests
     }
 
     private RequestContext Context(MemberId member, OrganizationRole role = OrganizationRole.Member)
-    {
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(_organization, s_now);
-        OrganizationRoleDefinition[] assigned = [.. systemRoles.Where(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
-        return new RequestContext(
-            _organization,
-            member,
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            role,
-            OrganizationCapabilities.None,
-            EffectivePermissionSet.FromDefinitions(assigned),
-            1,
-            1,
-            CancellationToken.None);
-    }
+        => TestRequests.Context(_organization, member, TestRequests.SystemRolePermissions(_organization, SystemRoleCatalog.MemberSlug), role);
 
     private Task<(OpStatus Status, RoomBoardItemRecord? Item)> ReminderAsync(MemberId member, RoomId room, BoardItemId? itemId, DateTimeOffset due)
         => _service.UpsertRoomBoardItemAsync(this.Context(member), itemId, room, RoomBoardItemKind.Reminder, "t", "c", due, false);
@@ -211,17 +194,7 @@ public sealed class ReminderServiceTests
         }).GetAwaiter().GetResult();
         _identity.CreateProvisionedMemberAsync(
             _organization,
-            new MemberRecord
-            {
-                OrganizationId = _organization,
-                Id = member,
-                DisplayName = "Member",
-                EmailNormalized = $"{member.Value:N}@nx.vn",
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                PasswordHash = "test-hash",
-                CreatedAt = s_now,
-            },
+            TestMembers.Record(_organization, member, "Member", $"{member.Value:N}@nx.vn", s_now),
             [],
             new AuditLogEntry
             {

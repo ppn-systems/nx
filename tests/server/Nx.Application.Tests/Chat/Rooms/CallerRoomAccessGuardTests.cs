@@ -25,11 +25,11 @@ using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -278,17 +278,7 @@ public sealed class CallerRoomAccessGuardTests
         RoleId roleId = roles.First(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
         _identity.CreateProvisionedMemberAsync(
             _organization,
-            new MemberRecord
-            {
-                OrganizationId = _organization,
-                Id = memberId,
-                DisplayName = displayName,
-                EmailNormalized = $"{memberId.Value:N}@nx.vn",
-                Role = OrganizationRole.Member,
-                Status = status,
-                PasswordHash = "test-hash",
-                CreatedAt = now,
-            },
+            TestMembers.Record(_organization, memberId, displayName, $"{memberId.Value:N}@nx.vn", now, status: status),
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
@@ -303,21 +293,7 @@ public sealed class CallerRoomAccessGuardTests
     }
 
     private RequestContext Context(MemberId memberId, OrganizationRole role, OrganizationId? organization = null)
-    {
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(_organization, _time.GetUtcNow());
-        OrganizationRoleDefinition[] assigned = [.. systemRoles.Where(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
-        return new RequestContext(
-            organization ?? _organization,
-            memberId,
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            role,
-            OrganizationCapabilities.None,
-            EffectivePermissionSet.FromDefinitions(assigned),
-            1,
-            1UL,
-            CancellationToken.None);
-    }
+        => TestRequests.Context(organization ?? _organization, memberId, TestRequests.SystemRolePermissions(_organization, SystemRoleCatalog.MemberSlug), role);
 
     private sealed class NoopRealtime : IRealtimePublisher
     {

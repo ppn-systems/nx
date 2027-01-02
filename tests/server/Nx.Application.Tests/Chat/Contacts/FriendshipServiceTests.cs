@@ -17,8 +17,6 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Chat.Board;
 using Nx.Domain.Chat.Labels;
@@ -26,10 +24,10 @@ using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat.Contacts;
@@ -270,17 +268,7 @@ public sealed class FriendshipServiceTests
         TimeProvider time)
         => store.CreateProvisionedMemberAsync(
             organizationId,
-            new MemberRecord
-            {
-                OrganizationId = organizationId,
-                Id = memberId,
-                DisplayName = displayName,
-                EmailNormalized = email,
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                PasswordHash = "pbkdf2-test",
-                CreatedAt = time.GetUtcNow(),
-            },
+            TestMembers.Record(organizationId, memberId, displayName, email, time.GetUtcNow()) with { PasswordHash = "pbkdf2-test" },
             [],
             new AuditLogEntry
             {

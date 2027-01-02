@@ -17,7 +17,6 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat.Labels;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
@@ -26,6 +25,7 @@ using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat.Rooms.Invitations;
@@ -219,17 +219,7 @@ public sealed class RoomInvitationAcceptServiceTests
         public static IMemberDirectoryReader ActiveDirectory(MemberStatus status = MemberStatus.Active)
         {
             IMemberDirectoryReader directory = Substitute.For<IMemberDirectoryReader>();
-            _ = directory.GetMemberAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult<MemberRecord?>(new MemberRecord
-            {
-                OrganizationId = s_organization,
-                Id = s_invitee,
-                DisplayName = "invitee",
-                EmailNormalized = "invitee@a.vn",
-                Role = OrganizationRole.Member,
-                Status = status,
-                PasswordHash = "x",
-                CreatedAt = DateTimeOffset.UnixEpoch,
-            }));
+            _ = directory.GetMemberAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult<MemberRecord?>(TestMembers.Record(s_organization, s_invitee, "invitee", "invitee@a.vn", DateTimeOffset.UnixEpoch, status: status) with { PasswordHash = "x" }));
             return directory;
         }
 

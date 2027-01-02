@@ -10,19 +10,17 @@ using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Infrastructure.Persistence.Chat.Messages;
 using Nx.Infrastructure.Persistence.Chat.Rooms;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -198,17 +196,7 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
 
         await identityStore.Credentials.CreateProvisionedMemberAsync(
             organizationId,
-            new MemberRecord
-            {
-                OrganizationId = organizationId,
-                Id = memberId,
-                DisplayName = displayName,
-                EmailNormalized = email,
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                PasswordHash = "test-hash",
-                CreatedAt = now,
-            },
+            TestMembers.Record(organizationId, memberId, displayName, email, now),
             [new MemberRoleAssignment(memberRoleId, null)],
             new AuditLogEntry
             {

@@ -18,8 +18,6 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Chat.Board;
 using Nx.Domain.Chat.Labels;
@@ -29,6 +27,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
@@ -188,17 +187,7 @@ public sealed class ConversationLabelServiceTests
         TimeProvider time)
         => store.CreateProvisionedMemberAsync(
             organizationId,
-            new MemberRecord
-            {
-                OrganizationId = organizationId,
-                Id = memberId,
-                DisplayName = displayName,
-                EmailNormalized = email,
-                PasswordHash = "unused",
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                CreatedAt = time.GetUtcNow(),
-            },
+            TestMembers.Record(organizationId, memberId, displayName, email, time.GetUtcNow()) with { PasswordHash = "unused" },
             [],
             new AuditLogEntry
             {

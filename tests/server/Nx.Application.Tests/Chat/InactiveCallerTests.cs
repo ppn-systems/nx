@@ -17,10 +17,10 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat;
@@ -79,17 +79,7 @@ public sealed class InactiveCallerTests
         MemberId member = MemberId.NewVersion7();
         await identity.CreateProvisionedMemberAsync(
             organization,
-            new MemberRecord
-            {
-                OrganizationId = organization,
-                Id = member,
-                DisplayName = "Thành viên thử",
-                EmailNormalized = $"{member.Value:N}@nx.vn",
-                Role = OrganizationRole.Member,
-                Status = status,
-                PasswordHash = "test-hash",
-                CreatedAt = time.GetUtcNow(),
-            },
+            TestMembers.Record(organization, member, "Thành viên thử", $"{member.Value:N}@nx.vn", time.GetUtcNow(), status: status),
             [new MemberRoleAssignment(role, null)],
             new AuditLogEntry
             {
