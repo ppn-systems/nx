@@ -19,7 +19,7 @@
     }
 </div>
 
-<div class="tabs" role="group" aria-label="@L["Roles_ViewMode"]">
+<div class="tabs role-views" role="group" aria-label="@L["Roles_ViewMode"]">
     <button id="roles-tab-list" type="button" aria-pressed="@(_screen.IsComparing ? "false" : "true")" @onclick="() => _screen.IsComparing = false">@L["Roles_Tab_List"]</button>
     <button id="roles-tab-compare" type="button" aria-pressed="@(_screen.IsComparing ? "true" : "false")" @onclick="() => _screen.IsComparing = true">@L["Roles_Tab_Compare"]</button>
 </div>
