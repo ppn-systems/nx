@@ -19,6 +19,7 @@ using Nx.Application.Identity.StaffRecords;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.People;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
