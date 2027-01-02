@@ -53,7 +53,7 @@ internal static class PostgresHost
                 await PostgresRuntimeRoleGuard.InspectAsync(dataSource, cts.Token).ConfigureAwait(false);
             if (roleStatus.IsPrivileged)
             {
-                if (!PostgresRuntimeRoleGuard.IsDevelopment(options.EnvironmentName))
+                if (!options.IsDevelopment)
                 {
                     logger.PrivilegedRoleRefused(roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity);
                     Environment.ExitCode = 78;
