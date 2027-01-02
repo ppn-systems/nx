@@ -48,7 +48,7 @@ public sealed class ProfileSessionServiceTests
         string? nameWhenDownloadStarted = null;
         MemberProfileSnapshot snapshot = ContactAndManagementBehaviourTests.Snapshot("Tên mới") with { AvatarObjectId = avatar };
         ArrangeUpdate(socket, OpStatus.Ok, snapshot);
-        _ = socket.Storage.RequestObjectDownloadAsync(avatar, Arg.Any<CancellationToken>()).Returns(ci =>
+        _ = socket.Storage.RequestObjectDownloadTicketAsync(avatar, Arg.Any<CancellationToken>()).Returns(ci =>
         {
             nameWhenDownloadStarted = state.Account.DisplayName;
             return new ObjectDownloadTicketOutcome(OpStatus.Fault, string.Empty, string.Empty);

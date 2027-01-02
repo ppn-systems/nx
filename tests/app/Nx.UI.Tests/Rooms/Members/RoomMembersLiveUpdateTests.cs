@@ -489,8 +489,8 @@ public sealed class RoomMembersLiveUpdateTests
             scene.Members = [scene.Me(RoomMemberRole.Member), Owner, Lan];
             _ = scene._harness.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => scene.Rooms());
             _ = scene._harness.Socket.Rooms.ListRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ => scene.ListAsync());
-            _ = scene._harness.Socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>())
-                .Returns(new SyncContactsOutcome(OpStatus.Ok, true, [], [], [], []));
+            _ = scene._harness.Socket.Friends.SyncFriendsAsync(Arg.Any<CancellationToken>())
+                .Returns(new SyncFriendsOutcome(OpStatus.Ok, true, [], [], [], []));
             // The history answers, so the room counts as loaded and its rows are rebuilt as in the app.
             _ = scene._harness.Socket.Messages.SyncRoomAsync(default, default)
                 .ReturnsForAnyArgs(new SyncRoomOutcome(OpStatus.Ok, HasMore: false, Messages: []));

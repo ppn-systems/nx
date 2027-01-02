@@ -270,9 +270,9 @@ public sealed class StorageLinkTests
     public async Task TicketRequests_AskTheSidecarForNothing()
     {
         StorageService service = this.Service(_links);
-        RequestObjectUploadOutcome upload = await service.RequestUploadAsync(this.Owner(), Logo("image/png")).ConfigureAwait(true);
+        RequestObjectUploadTicketOutcome upload = await service.RequestUploadAsync(this.Owner(), Logo("image/png")).ConfigureAwait(true);
         Assert.True(await _objects.CommitObjectAsync(_organization, upload.ObjectId, _owner, _time.GetUtcNow()).ConfigureAwait(true));
-        RequestObjectDownloadOutcome download = await service.RequestDownloadAsync(this.Owner(), upload.ObjectId).ConfigureAwait(true);
+        RequestObjectDownloadTicketOutcome download = await service.RequestDownloadAsync(this.Owner(), upload.ObjectId).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, upload.Status);
         Assert.Equal(OpStatus.Ok, download.Status);
@@ -294,7 +294,7 @@ public sealed class StorageLinkTests
         Assert.Equal("*", link.Headers["If-None-Match"]);
     }
 
-    private static RequestObjectUploadCommand Logo(string contentType) => new()
+    private static RequestObjectUploadTicketCommand Logo(string contentType) => new()
     {
         Purpose = StorageObjectPurpose.OrganizationLogo,
         OriginalFileName = "logo.png",

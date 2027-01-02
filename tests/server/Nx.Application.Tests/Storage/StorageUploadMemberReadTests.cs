@@ -59,7 +59,7 @@ public sealed class StorageUploadMemberReadTests
     {
         RoomId room = this.SeedRoom(_organization, RoomKind.PrivateChannel, _alice);
 
-        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, _alice), Command(StorageObjectPurpose.RoomAvatar, room)).ConfigureAwait(true);
+        RequestObjectUploadTicketOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, _alice), Command(StorageObjectPurpose.RoomAvatar, room)).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, outcome.Status);
         Assert.Equal(1, _directory.GetMemberCalls);
@@ -70,7 +70,7 @@ public sealed class StorageUploadMemberReadTests
     {
         RoomId room = this.SeedRoom(_organization, RoomKind.PrivateChannel, _alice);
 
-        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, _alice), Command(StorageObjectPurpose.ChatAttachment, room)).ConfigureAwait(true);
+        RequestObjectUploadTicketOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, _alice), Command(StorageObjectPurpose.ChatAttachment, room)).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, outcome.Status);
         Assert.Equal(1, _directory.GetMemberCalls);
@@ -79,7 +79,7 @@ public sealed class StorageUploadMemberReadTests
     [Fact]
     public async Task RequestUpload_RoomlessAvatarOrProfile_ReadsTheMemberOnce()
     {
-        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, _alice), Command(StorageObjectPurpose.UserAvatar, null)).ConfigureAwait(true);
+        RequestObjectUploadTicketOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, _alice), Command(StorageObjectPurpose.UserAvatar, null)).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, outcome.Status);
         Assert.Equal(1, _directory.GetMemberCalls);
@@ -94,7 +94,7 @@ public sealed class StorageUploadMemberReadTests
         this.SeedMember(_organization, bob, "Bob", OrganizationRole.Member, MemberStatus.Disabled);
         RoomId room = this.SeedRoom(_organization, RoomKind.PrivateChannel, _alice, bob);
 
-        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, bob), Command(purpose, room)).ConfigureAwait(true);
+        RequestObjectUploadTicketOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, bob), Command(purpose, room)).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, outcome.Status);
     }
@@ -107,7 +107,7 @@ public sealed class StorageUploadMemberReadTests
         MemberId bob = MemberId.NewVersion7();
         this.SeedMember(_organization, bob, "Bob", OrganizationRole.Member, MemberStatus.Disabled);
 
-        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, bob), Command(purpose, default(RoomId))).ConfigureAwait(true);
+        RequestObjectUploadTicketOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, bob), Command(purpose, default(RoomId))).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, outcome.Status);
     }
@@ -121,7 +121,7 @@ public sealed class StorageUploadMemberReadTests
         MemberId bob = MemberId.NewVersion7();
         this.SeedMember(_organization, bob, "Bob", OrganizationRole.Member, MemberStatus.Active);
 
-        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, bob, OrganizationRole.Member), Command(purpose, default(RoomId))).ConfigureAwait(true);
+        RequestObjectUploadTicketOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, bob, OrganizationRole.Member), Command(purpose, default(RoomId))).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, outcome.Status);
         Assert.Equal(1, _directory.GetMemberCalls);
@@ -139,7 +139,7 @@ public sealed class StorageUploadMemberReadTests
 
         // Mallory is active in her own organization, but her session is bound to the other organization's id space:
         // the room belongs to _organization, so she cannot reach it through her own context.
-        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, mallory), Command(purpose, room)).ConfigureAwait(true);
+        RequestObjectUploadTicketOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, mallory), Command(purpose, room)).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, outcome.Status);
     }
@@ -147,7 +147,7 @@ public sealed class StorageUploadMemberReadTests
     [Fact]
     public async Task RequestUpload_UnknownRoom_ReturnsNotFound()
     {
-        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, _alice), Command(StorageObjectPurpose.ChatAttachment, RoomId.NewVersion7())).ConfigureAwait(true);
+        RequestObjectUploadTicketOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, _alice), Command(StorageObjectPurpose.ChatAttachment, RoomId.NewVersion7())).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, outcome.Status);
     }
@@ -159,7 +159,7 @@ public sealed class StorageUploadMemberReadTests
         this.SeedMember(_organization, bob, "Bob", OrganizationRole.Member, MemberStatus.Active);
         RoomId room = this.SeedRoom(_organization, RoomKind.PrivateChannel, _alice);
 
-        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, bob), Command(StorageObjectPurpose.ChatAttachment, room)).ConfigureAwait(true);
+        RequestObjectUploadTicketOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, bob), Command(StorageObjectPurpose.ChatAttachment, room)).ConfigureAwait(true);
 
         Assert.Equal(ChatDomainPolicy.ResolveNonMemberStatus(RoomKind.PrivateChannel), outcome.Status);
         Assert.Equal(OpStatus.NotFound, outcome.Status);
@@ -168,7 +168,7 @@ public sealed class StorageUploadMemberReadTests
     [Fact]
     public async Task RequestUpload_EmptyOrganization_ReturnsUnauthorizedWithoutReads()
     {
-        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(default, _alice), Command(StorageObjectPurpose.ChatAttachment, RoomId.NewVersion7())).ConfigureAwait(true);
+        RequestObjectUploadTicketOutcome outcome = await _storage.RequestUploadAsync(Context(default, _alice), Command(StorageObjectPurpose.ChatAttachment, RoomId.NewVersion7())).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Unauthorized, outcome.Status);
         Assert.Equal(0, _directory.GetMemberCalls);
@@ -187,7 +187,7 @@ public sealed class StorageUploadMemberReadTests
         StorageService storage = new(_storageStore, _chatStore, _chatStore, _directory, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, new StorageQuota(usage, _time, null));
         RoomId? room = purpose is StorageObjectPurpose.ChatAttachment or StorageObjectPurpose.RoomAvatar ? this.SeedRoom(_organization, RoomKind.PrivateChannel, _alice) : null;
 
-        RequestObjectUploadOutcome outcome = await storage.RequestUploadAsync(Context(_organization, _alice), Command(purpose, room)).ConfigureAwait(true);
+        RequestObjectUploadTicketOutcome outcome = await storage.RequestUploadAsync(Context(_organization, _alice), Command(purpose, room)).ConfigureAwait(true);
 
         Assert.Equal(expected, outcome.Status);
         Assert.Equal(expected == OpStatus.Ok, outcome.PresignTicket.Length > 0);
@@ -201,9 +201,9 @@ public sealed class StorageUploadMemberReadTests
     [InlineData("text/plain", 1024L, OpStatus.Invalid)]
     public async Task RequestUpload_OrganizationLogo_TakesOnlyAShownImageWithinTheLimit(string contentType, long size, OpStatus expected)
     {
-        RequestObjectUploadCommand command = Command(StorageObjectPurpose.OrganizationLogo, null) with { ContentType = contentType, SizeBytes = size };
+        RequestObjectUploadTicketCommand command = Command(StorageObjectPurpose.OrganizationLogo, null) with { ContentType = contentType, SizeBytes = size };
 
-        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, _alice), command).ConfigureAwait(true);
+        RequestObjectUploadTicketOutcome outcome = await _storage.RequestUploadAsync(Context(_organization, _alice), command).ConfigureAwait(true);
 
         Assert.Equal(expected, outcome.Status);
     }
@@ -214,7 +214,7 @@ public sealed class StorageUploadMemberReadTests
         MemberId bob = MemberId.NewVersion7();
         this.SeedMember(_organization, bob, "Bob", OrganizationRole.Member, MemberStatus.Active);
 
-        RequestObjectUploadOutcome outcome = await _storage.RequestUploadAsync(
+        RequestObjectUploadTicketOutcome outcome = await _storage.RequestUploadAsync(
             Context(_organization, bob, OrganizationRole.Member), Command(StorageObjectPurpose.OrganizationLogo, null)).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, outcome.Status);
@@ -228,7 +228,7 @@ public sealed class StorageUploadMemberReadTests
         OrganizationId other = OrganizationId.NewVersion7();
         MemberId mallory = MemberId.NewVersion7();
         this.SeedMember(other, mallory, "Mallory", OrganizationRole.Owner, MemberStatus.Active);
-        RequestObjectUploadOutcome upload = await _storage.RequestUploadAsync(
+        RequestObjectUploadTicketOutcome upload = await _storage.RequestUploadAsync(
             Context(_organization, _alice), Command(StorageObjectPurpose.OrganizationLogo, null)).ConfigureAwait(true);
         Assert.True(await _storageStore.CommitObjectAsync(_organization, upload.ObjectId, _alice, _time.GetUtcNow()).ConfigureAwait(true));
 
@@ -236,7 +236,7 @@ public sealed class StorageUploadMemberReadTests
         Assert.Equal(OpStatus.NotFound, (await _storage.RequestDownloadAsync(Context(other, mallory), upload.ObjectId).ConfigureAwait(true)).Status);
     }
 
-    private static RequestObjectUploadCommand Command(StorageObjectPurpose purpose, RoomId? room) => new()
+    private static RequestObjectUploadTicketCommand Command(StorageObjectPurpose purpose, RoomId? room) => new()
     {
         Purpose = purpose,
         OriginalFileName = purpose == StorageObjectPurpose.ChatAttachment ? "note.txt" : "pic.png",

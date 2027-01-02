@@ -988,14 +988,14 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             await SignInAsync(agent, "omni-a", "agent@omni-a.vn").ConfigureAwait(true);
 
             // Not yet assigned: the agent holds the handle permission but is neither assignee nor assigner.
-            using MutationResult unassignedReact = await CallAsync<ReactMessage, MutationResult>(agent, p =>
+            using MutationResult unassignedReact = await CallAsync<SetChannelMessageReaction, MutationResult>(agent, p =>
             {
                 p.ConversationId = conversation.Id;
                 p.MessageId = inbound.Id;
                 p.Reaction = Reaction.Heart;
             }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Forbidden, unassignedReact.Status);
-            Assert.Equal(OmnichannelOpCode.ReactMessage, unassignedReact.RequestOpCode);
+            Assert.Equal(OmnichannelOpCode.SetChannelMessageReaction, unassignedReact.RequestOpCode);
 
             using MutationResult assigned = await CallAsync<SetConversationAssignees, MutationResult>(owner, p =>
             {
@@ -1004,16 +1004,16 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, assigned.Status);
 
-            using MutationResult react = await CallAsync<ReactMessage, MutationResult>(agent, p =>
+            using MutationResult react = await CallAsync<SetChannelMessageReaction, MutationResult>(agent, p =>
             {
                 p.ConversationId = conversation.Id;
                 p.MessageId = inbound.Id;
                 p.Reaction = Reaction.Heart;
             }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, react.Status);
-            Assert.Equal(OmnichannelOpCode.ReactMessage, react.RequestOpCode);
+            Assert.Equal(OmnichannelOpCode.SetChannelMessageReaction, react.RequestOpCode);
 
-            using MutationResult badReact = await CallAsync<ReactMessage, MutationResult>(agent, p =>
+            using MutationResult badReact = await CallAsync<SetChannelMessageReaction, MutationResult>(agent, p =>
             {
                 p.ConversationId = conversation.Id;
                 p.MessageId = inbound.Id;
@@ -1142,7 +1142,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 p.Enabled = true;
             }).ConfigureAwait(true);
             await ExpectForbiddenAsync<MarkConversationRead>(plain, OmnichannelOpCode.MarkConversationRead, p => p.ConversationId = id).ConfigureAwait(true);
-            await ExpectForbiddenAsync<ReactMessage>(plain, OmnichannelOpCode.ReactMessage, p =>
+            await ExpectForbiddenAsync<SetChannelMessageReaction>(plain, OmnichannelOpCode.SetChannelMessageReaction, p =>
             {
                 p.ConversationId = id;
                 p.MessageId = id;

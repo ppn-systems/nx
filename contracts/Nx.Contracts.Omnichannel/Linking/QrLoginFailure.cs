@@ -16,10 +16,10 @@ public enum QrLoginFailure : byte
     ProxyUnavailable = 1,
 
     /// <summary>The platform did not answer in time, could not be reached, or answered with a server error.</summary>
-    ZaloUnreachable = 2,
+    ProviderUnreachable = 2,
 
     /// <summary>The platform answered and said no.</summary>
-    ZaloRefused = 3,
+    ProviderRefused = 3,
 
     /// <summary>The phone confirmed, but the session the platform gave could not be used.</summary>
     SessionNotConfirmed = 4,

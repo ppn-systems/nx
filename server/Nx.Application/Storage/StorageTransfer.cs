@@ -49,7 +49,7 @@ internal sealed class StorageTransfer
     /// </summary>
     public async Task<PreparedUpload> PrepareAsync(
         RequestContext context,
-        RequestObjectUploadCommand command,
+        RequestObjectUploadTicketCommand command,
         string fileName,
         string contentType,
         RoomId? roomId,

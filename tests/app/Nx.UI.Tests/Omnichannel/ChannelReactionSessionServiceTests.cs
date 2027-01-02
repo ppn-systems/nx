@@ -43,14 +43,14 @@ public sealed class ChannelReactionSessionServiceTests
     [InlineData(Reaction.Wow, Wow)]
     [InlineData(Reaction.Cry, "\U0001F62D")]
     [InlineData(Reaction.Angry, "\U0001F621")]
-    public async Task Toggle_EachOfSixKinds_CallsReactMessageWithMatchingEnum(Reaction expected, string emoji)
+    public async Task Toggle_EachOfSixKinds_CallsSetChannelMessageReactionWithMatchingEnum(Reaction expected, string emoji)
     {
         Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
-        _ = f.Socket.ReactMessageAsync(s_room, s_message, expected, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = f.Socket.SetChannelMessageReactionAsync(s_room, s_message, expected, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
         IReadOnlyList<ReactionSummaryItem> result = (await f.Service.ToggleAsync(s_room, s_message, emoji, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
-        _ = await f.Socket.Received(1).ReactMessageAsync(s_room, s_message, expected, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.Received(1).SetChannelMessageReactionAsync(s_room, s_message, expected, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal(new ReactionSummaryItem(emoji, 1, true), Assert.Single(result));
     }
 
@@ -58,7 +58,7 @@ public sealed class ChannelReactionSessionServiceTests
     public async Task Toggle_OkReplacesOwnReaction_KeepsCustomerChip_AndPersists()
     {
         Fixture f = await Fixture.CreateAsync([new ReactionSummaryItem(Wow, 1, false), new ReactionSummaryItem(Thumb, 1, true)]).ConfigureAwait(true);
-        _ = f.Socket.ReactMessageAsync(s_room, s_message, Reaction.Heart, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = f.Socket.SetChannelMessageReactionAsync(s_room, s_message, Reaction.Heart, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
         IReadOnlyList<ReactionSummaryItem> result = (await f.Service.ToggleAsync(s_room, s_message, Heart, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
@@ -82,7 +82,7 @@ public sealed class ChannelReactionSessionServiceTests
     public async Task Toggle_Unavailable_FlagsRoomAndKeepsReactions()
     {
         Fixture f = await Fixture.CreateAsync([new ReactionSummaryItem(Wow, 1, false)]).ConfigureAwait(true);
-        _ = f.Socket.ReactMessageAsync(s_room, s_message, Reaction.Heart, Arg.Any<CancellationToken>()).Returns(OpStatus.Unavailable);
+        _ = f.Socket.SetChannelMessageReactionAsync(s_room, s_message, Reaction.Heart, Arg.Any<CancellationToken>()).Returns(OpStatus.Unavailable);
         List<ConversationRoomItem> raised = [];
         f.Rooms.RoomChanged += raised.Add;
 
@@ -139,7 +139,7 @@ public sealed class ChannelReactionSessionServiceTests
     public async Task Toggle_ServerErrorStatus_ReturnsUnchangedList(OpStatus status)
     {
         Fixture f = await Fixture.CreateAsync([new ReactionSummaryItem(Wow, 1, false)]).ConfigureAwait(true);
-        _ = f.Socket.ReactMessageAsync(s_room, s_message, Reaction.Heart, Arg.Any<CancellationToken>()).Returns(status);
+        _ = f.Socket.SetChannelMessageReactionAsync(s_room, s_message, Reaction.Heart, Arg.Any<CancellationToken>()).Returns(status);
 
         IReadOnlyList<ReactionSummaryItem> result = (await f.Service.ToggleAsync(s_room, s_message, Heart, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
@@ -156,7 +156,7 @@ public sealed class ChannelReactionSessionServiceTests
         Exception failure = timesOut
             ? new TimeoutException()
             : new RequestRejectedException(ProtocolReason.FORBIDDEN, ProtocolAdvice.NONE, 0x2010, 7, TimeSpan.Zero, 0);
-        _ = f.Socket.ReactMessageAsync(default, default, default, default).ThrowsAsyncForAnyArgs(failure);
+        _ = f.Socket.SetChannelMessageReactionAsync(default, default, default, default).ThrowsAsyncForAnyArgs(failure);
         Task<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> Toggle()
             => f.Service.ToggleAsync(s_room, s_message, Heart, CancellationToken.None);
 
@@ -221,6 +221,6 @@ public sealed class ChannelReactionSessionServiceTests
         }
 
         public async Task AssertNothingSentAsync()
-            => _ = await this.Socket.DidNotReceiveWithAnyArgs().ReactMessageAsync(default, default, default, default).ConfigureAwait(false);
+            => _ = await this.Socket.DidNotReceiveWithAnyArgs().SetChannelMessageReactionAsync(default, default, default, default).ConfigureAwait(false);
     }
 }

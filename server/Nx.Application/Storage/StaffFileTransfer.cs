@@ -80,7 +80,7 @@ public sealed class StaffFileTransfer : IStaffFileTransfer
             return new RequestObjectUploadLinkOutcome { Status = OpStatus.Forbidden };
         }
 
-        RequestObjectUploadCommand command = new()
+        RequestObjectUploadTicketCommand command = new()
         {
             Purpose = StorageObjectPurpose.StaffRecordFile,
             OriginalFileName = fileName,

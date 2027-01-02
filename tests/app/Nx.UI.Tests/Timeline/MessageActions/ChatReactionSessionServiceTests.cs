@@ -150,7 +150,7 @@ public sealed class ChatReactionSessionServiceTests
         Assert.Equal(Like, Assert.Single(internalChips).Emoji);
         Assert.Empty(omniChips);
         _ = await chatSocket.Received(1).SetReactionAsync(s_room, s_message, Like, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await omniSocket.DidNotReceive().ReactMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Nx.Contracts.Omnichannel.Messages.Reaction>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await omniSocket.DidNotReceive().SetChannelMessageReactionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Nx.Contracts.Omnichannel.Messages.Reaction>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Theory]
@@ -218,7 +218,7 @@ public sealed class SocketWorkspaceReactionTests
         _ = socket.Messages.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>()).Returns(Substitute.For<IDisposable>());
         _ = socket.Rooms.SubscribeRoomListChanged(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
         _ = socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Contacts.SubscribeContactsChanged(Arg.Any<Action>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Friends.SubscribeFriendsChanged(Arg.Any<Action>()).Returns(Substitute.For<IDisposable>());
         _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<Nx.Socket.Omnichannel.Messages.ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
         _ = socket.Conversations.SubscribeConversationChanged(Arg.Any<Action<Nx.Socket.Omnichannel.Conversations.ConversationSnapshot>>()).Returns(Substitute.For<IDisposable>());
         _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())

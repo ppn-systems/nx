@@ -7,7 +7,7 @@ using Nx.Contracts.Common;
 namespace Nx.Socket.Chat.Contacts;
 
 /// <summary>
-/// Outcome of <see cref="Chat.Abstractions.IContactSocketClient.SendFriendRequestAsync"/>.
+/// Outcome of <see cref="Chat.Abstractions.IFriendSocketClient.SendFriendRequestAsync"/>.
 /// </summary>
 public sealed record SendFriendRequestOutcome(OpStatus Status, Guid RequestId, bool AutoAccepted)
 {

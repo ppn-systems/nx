@@ -135,7 +135,7 @@ internal sealed class SessionHarness : IAsyncDisposable
         "SubscribeRoomListChanged",
         "SubscribeRoomMembersChanged",
         "SubscribeConversationLabelsChanged",
-        "SubscribeContactsChanged",
+        "SubscribeFriendsChanged",
         "SubscribeChannelMessages",
         "SubscribeConversationChanged",
         "SubscribeConversationRemoved",
@@ -187,11 +187,11 @@ internal sealed class SessionHarness : IAsyncDisposable
             });
         _ = this.Socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>())
             .Returns(_ => this.Subscribed("SubscribeConversationLabelsChanged"));
-        _ = this.Socket.Contacts.SubscribeContactsChanged(Arg.Any<Action>())
+        _ = this.Socket.Friends.SubscribeFriendsChanged(Arg.Any<Action>())
             .Returns(ci =>
             {
                 _contacts = ci.Arg<Action>();
-                return this.Subscribed("SubscribeContactsChanged");
+                return this.Subscribed("SubscribeFriendsChanged");
             });
         _ = this.Socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<ChannelMessageSnapshot>>())
             .Returns(ci =>

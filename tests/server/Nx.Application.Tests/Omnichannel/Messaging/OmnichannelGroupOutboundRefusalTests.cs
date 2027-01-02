@@ -155,12 +155,12 @@ public sealed class OmnichannelGroupOutboundRefusalTests
     }
 
     [Fact]
-    public async Task ReactMessage_OnAZaloGroupMessage_ReturnsOk_AndEnqueuesOneReactJob()
+    public async Task SetChannelMessageReaction_OnAZaloGroupMessage_ReturnsOk_AndEnqueuesOneReactJob()
     {
         OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord inbound = _store.SeedMessage(Message(s_groupId, MessageDirection.Inbound, null));
 
-        Assert.Equal(OpStatus.Ok, await service.MessageActions.ReactMessageAsync(Assigner(s_agent), s_groupId, inbound.Id, Reaction.Heart).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.MessageActions.SetChannelMessageReactionAsync(Assigner(s_agent), s_groupId, inbound.Id, Reaction.Heart).ConfigureAwait(true));
 
         OutboundJobRecord job = Assert.Single(_store.OutboundJobs);
         Assert.Equal(OutboundJobKind.React, job.Kind);
@@ -168,12 +168,12 @@ public sealed class OmnichannelGroupOutboundRefusalTests
     }
 
     [Fact]
-    public async Task ReactMessage_OnAFacebookGroupMessage_ReturnsInvalid_AndQueuesNoJob()
+    public async Task SetChannelMessageReaction_OnAFacebookGroupMessage_ReturnsInvalid_AndQueuesNoJob()
     {
         OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord inbound = _store.SeedMessage(Message(s_facebookGroupId, MessageDirection.Inbound, null));
 
-        Assert.Equal(OpStatus.Invalid, await service.MessageActions.ReactMessageAsync(Assigner(s_agent), s_facebookGroupId, inbound.Id, Reaction.Heart).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.MessageActions.SetChannelMessageReactionAsync(Assigner(s_agent), s_facebookGroupId, inbound.Id, Reaction.Heart).ConfigureAwait(true));
         Assert.Empty(_store.OutboundJobs);
     }
 

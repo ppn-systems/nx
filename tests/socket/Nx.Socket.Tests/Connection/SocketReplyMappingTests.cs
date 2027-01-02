@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Codec.DataFrames;
-using Nx.Contracts.Chat.Contacts.S2C;
+using Nx.Contracts.Chat.Friends.S2C;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Members.S2C;
@@ -31,10 +31,10 @@ public sealed class SocketReplyMappingTests
     [Fact]
     public async Task ObjectDownloadTicket_KeepsTheAddressAndTheTicketApart()
     {
-        using RequestObjectDownloadReply reply = new() { Status = OpStatus.Ok, SidecarBaseUrl = "https://files.test", PresignTicket = "ticket-1" };
+        using RequestObjectDownloadTicketReply reply = new() { Status = OpStatus.Ok, SidecarBaseUrl = "https://files.test", PresignTicket = "ticket-1" };
         using CannedChannel channel = new(reply);
 
-        ObjectDownloadTicketOutcome ticket = await new StorageSocketClient(channel).RequestObjectDownloadAsync(Guid.CreateVersion7()).ConfigureAwait(true);
+        ObjectDownloadTicketOutcome ticket = await new StorageSocketClient(channel).RequestObjectDownloadTicketAsync(Guid.CreateVersion7()).ConfigureAwait(true);
 
         Assert.Equal(new ObjectDownloadTicketOutcome(OpStatus.Ok, "https://files.test", "ticket-1"), ticket);
     }
@@ -56,14 +56,14 @@ public sealed class SocketReplyMappingTests
     }
 
     [Fact]
-    public void ContactsChangedPush_ReachesTheSubscriber()
+    public void FriendsChangedPush_ReachesTheSubscriber()
     {
         using CannedChannel channel = new(reply: null);
         int calls = 0;
-        using IDisposable subscription = new ContactSocketClient(channel).SubscribeContactsChanged(() => calls++);
-        using ContactsChangedEvent pushed = new();
+        using IDisposable subscription = new FriendSocketClient(channel).SubscribeFriendsChanged(() => calls++);
+        using FriendsChangedEvent pushed = new();
 
-        ((Action<ContactsChangedEvent>)channel.Subscriber!)(pushed);
+        ((Action<FriendsChangedEvent>)channel.Subscriber!)(pushed);
 
         Assert.Equal(1, calls);
     }

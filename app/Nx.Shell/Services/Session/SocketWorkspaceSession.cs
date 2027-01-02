@@ -104,7 +104,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         _objectTransfer = new WorkspaceObjectTransferService(socket.Storage, storageClient ?? new SidecarStorageHttpClient(account.ScopeKey, time: _time));
         _store.FilesReleased += _objectTransfer.Release;
         _quickReplies = new QuickReplySessionService(socket.QuickReplies, this);
-        _contacts = new ContactSessionService(socket.Contacts, _store, this);
+        _contacts = new ContactSessionService(socket.Friends, _store, this);
         _profile = new ProfileSessionService(socket.Members, _objectTransfer, this, this.WithProfileNameLearnt);
         _channelRoomStore = new ChannelRoomStore(_store, _time) { AfterRoomChanged = this.ReleaseWaiting };
         _store.IsTaken = _channelRoomStore.IsTaken;
@@ -161,7 +161,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         }).OnPush));
         _subscriptions.Add(_socket.Rooms.SubscribeRoomMembersChanged(roomId => this.RoomMembersChanged?.Invoke(roomId)));
         _subscriptions.Add(_socket.Labels.SubscribeConversationLabelsChanged(_labels.OnPush));
-        _subscriptions.Add(_socket.Contacts.SubscribeContactsChanged(_contacts.OnContactsChanged));
+        _subscriptions.Add(_socket.Friends.SubscribeFriendsChanged(_contacts.OnContactsChanged));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelMessages(this.OnChannelMessagePush));
         _subscriptions.Add(_socket.Conversations.SubscribeConversationChanged(this.OnConversationPush));
         _subscriptions.Add(_socket.Conversations.SubscribeConversationRemoved(this.OnConversationRemovedPush));

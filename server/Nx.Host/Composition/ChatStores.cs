@@ -3,7 +3,8 @@
 
 using System;
 using Nx.Abstractions.Persistence.Chat.Board;
-using Nx.Abstractions.Persistence.Chat.Contacts;
+using Nx.Abstractions.Persistence.Chat.Friends;
+using Nx.Abstractions.Persistence.Chat.Labels;
 using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Abstractions.Persistence.Chat.Rooms;
 

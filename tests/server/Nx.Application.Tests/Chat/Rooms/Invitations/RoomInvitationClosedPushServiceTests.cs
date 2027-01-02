@@ -138,7 +138,7 @@ public sealed class RoomInvitationClosedPushServiceTests
         object?[][] pushes =
         [
             .. _notifier.ReceivedCalls()
-                .Where(static c => c.GetMethodInfo().Name == nameof(IChatRealtimeNotifier.PublishContactsChangedAsync))
+                .Where(static c => c.GetMethodInfo().Name == nameof(IChatRealtimeNotifier.PublishFriendsChangedAsync))
                 .Select(static c => c.GetArguments()[..2]),
         ];
 

@@ -176,14 +176,14 @@ public sealed class OmnichannelRealtimeNotifierTests
         TestConnection own = _kit.Connect(organization, requester);
         TestConnection otherMember = _kit.Connect(organization, RealtimeIds.NewMember());
         TestConnection foreignSameId = _kit.Connect(otherOrganization, requester);
-        QrLoginUpdate update = new(Guid.NewGuid(), QrLoginStatus.Failed, string.Empty, 0, string.Empty, QrLoginFailure.ZaloRefused);
+        QrLoginUpdate update = new(Guid.NewGuid(), QrLoginStatus.Failed, string.Empty, 0, string.Empty, QrLoginFailure.ProviderRefused);
 
         await this.Create().ChannelAccounts.PublishQrLoginUpdatedAsync(organization, requester, update, CancellationToken.None);
 
         Assert.Empty(_kit.Broadcaster.Multicasts);
         Assert.Equal([QrLoginUpdatedEvent.StaticOpCode], own.OpCodes);
         using QrLoginUpdatedEvent received = QrLoginUpdatedEvent.Deserialize(own.Received[0].Bytes);
-        Assert.Equal(QrLoginFailure.ZaloRefused, received.Failure);
+        Assert.Equal(QrLoginFailure.ProviderRefused, received.Failure);
         Assert.Empty(otherMember.Received);
         Assert.Empty(foreignSameId.Received);
     }

@@ -306,10 +306,10 @@ public sealed class WaitingReplyTests
 
         foreach (Workspace w in new[] { waiting, sent })
         {
-            _ = w.Harness.Socket.ChannelMessages.ReactMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Reaction>(), Arg.Any<CancellationToken>())
+            _ = w.Harness.Socket.ChannelMessages.SetChannelMessageReactionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Reaction>(), Arg.Any<CancellationToken>())
                 .Returns(OpStatus.Ok);
             await ((IAsyncRelayCommand<string>)w.Row.QuickReactCommand).ExecuteAsync(w.Row.ReactionChoices[0].Emoji).ConfigureAwait(true);
-            _ = await w.Harness.Socket.ChannelMessages.ReceivedWithAnyArgs(1).ReactMessageAsync(default, default, default, default).ConfigureAwait(true);
+            _ = await w.Harness.Socket.ChannelMessages.ReceivedWithAnyArgs(1).SetChannelMessageReactionAsync(default, default, default, default).ConfigureAwait(true);
 
             w.ServerTakesText(s_other);
             w.Row.ShareCommand.Execute(null);
@@ -484,7 +484,7 @@ public sealed class WaitingReplyTests
         public TaskCompletionSource<SendChannelMessageOutcome> ServerHoldsFile()
         {
             Guid objectId = this.UploadedObjectId;
-            _ = this.Harness.Socket.Storage.RequestObjectUploadAsync(
+            _ = this.Harness.Socket.Storage.RequestObjectUploadTicketAsync(
                     Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.example.test", "ticket"));
             _ = this.Harness.Socket.Storage.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);

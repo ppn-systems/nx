@@ -21,9 +21,9 @@ public sealed class UnavailableStorageServiceTests
     [Fact]
     public async Task RequestUpload_RepliesUnavailableWithoutObjectOrTicket()
     {
-        RequestObjectUploadOutcome outcome = await _service.RequestUploadAsync(
+        RequestObjectUploadTicketOutcome outcome = await _service.RequestUploadAsync(
             default,
-            new RequestObjectUploadCommand
+            new RequestObjectUploadTicketCommand
             {
                 Purpose = StorageObjectPurpose.ChatAttachment,
                 OriginalFileName = "file.png",
@@ -44,7 +44,7 @@ public sealed class UnavailableStorageServiceTests
     [Fact]
     public async Task RequestDownload_RepliesUnavailableWithoutTicket()
     {
-        RequestObjectDownloadOutcome outcome = await _service.RequestDownloadAsync(default, s_objectId);
+        RequestObjectDownloadTicketOutcome outcome = await _service.RequestDownloadAsync(default, s_objectId);
 
         Assert.Equal(OpStatus.Unavailable, outcome.Status);
         Assert.Empty(outcome.SidecarBaseUrl);

@@ -36,8 +36,8 @@ public sealed class ProfileMediaDownloadTests
         using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
         TaskCompletionSource<ObjectDownloadTicketOutcome> avatarGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource coverRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = socket.Storage.RequestObjectDownloadAsync(s_avatar, Arg.Any<CancellationToken>()).Returns(avatarGate.Task);
-        _ = socket.Storage.RequestObjectDownloadAsync(s_cover, Arg.Any<CancellationToken>()).Returns(callInfo =>
+        _ = socket.Storage.RequestObjectDownloadTicketAsync(s_avatar, Arg.Any<CancellationToken>()).Returns(avatarGate.Task);
+        _ = socket.Storage.RequestObjectDownloadTicketAsync(s_cover, Arg.Any<CancellationToken>()).Returns(callInfo =>
         {
             _ = callInfo.ArgAt<Guid>(0);
             _ = coverRequested.TrySetResult();
@@ -61,7 +61,7 @@ public sealed class ProfileMediaDownloadTests
         using HttpClient http = new(new FakeSidecarHandler());
         using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
         TaskCompletionSource<ObjectDownloadTicketOutcome> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = socket.Storage.RequestObjectDownloadAsync(s_avatar, Arg.Any<CancellationToken>()).Returns(gate.Task);
+        _ = socket.Storage.RequestObjectDownloadTicketAsync(s_avatar, Arg.Any<CancellationToken>()).Returns(gate.Task);
 
         // The ticket stays pending until both profile slots have joined the same in-flight download.
         Task<(byte[]? AvatarBytes, byte[]? CoverBytes)> pending = transfer.DownloadProfileMediaAsync(s_avatar, s_avatar);
@@ -70,7 +70,7 @@ public sealed class ProfileMediaDownloadTests
 
         Assert.Null(avatar);
         Assert.Null(cover);
-        _ = socket.Storage.Received(1).RequestObjectDownloadAsync(s_avatar, Arg.Any<CancellationToken>());
+        _ = socket.Storage.Received(1).RequestObjectDownloadTicketAsync(s_avatar, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -93,9 +93,9 @@ public sealed class ProfileMediaDownloadTests
         ISocketSession socket = Substitute.For<ISocketSession>();
         using HttpClient http = new(new FakeSidecarHandler());
         using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
-        _ = socket.Storage.RequestObjectDownloadAsync(s_avatar, Arg.Any<CancellationToken>())
+        _ = socket.Storage.RequestObjectDownloadTicketAsync(s_avatar, Arg.Any<CancellationToken>())
             .Returns<Task<ObjectDownloadTicketOutcome>>(_ => throw new InvalidOperationException("avatar down"));
-        _ = socket.Storage.RequestObjectDownloadAsync(s_cover, Arg.Any<CancellationToken>()).Returns(Task.FromResult(Fault));
+        _ = socket.Storage.RequestObjectDownloadTicketAsync(s_cover, Arg.Any<CancellationToken>()).Returns(Task.FromResult(Fault));
 
         _ = await Assert.ThrowsAsync<InvalidOperationException>(() => transfer.DownloadProfileMediaAsync(s_avatar, s_cover)).ConfigureAwait(true);
     }

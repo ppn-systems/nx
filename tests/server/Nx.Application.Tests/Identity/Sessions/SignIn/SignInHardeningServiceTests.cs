@@ -20,7 +20,7 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Chat.Board;
-using Nx.Domain.Chat.Contacts;
+using Nx.Domain.Chat.Labels;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
@@ -405,7 +405,7 @@ public sealed class SignInHardeningServiceTests
             CancellationToken ct = default)
             => Task.CompletedTask;
 
-        public Task PublishContactsChangedAsync(
+        public Task PublishFriendsChangedAsync(
             OrganizationId organizationId,
             MemberId memberId,
             CancellationToken ct = default)

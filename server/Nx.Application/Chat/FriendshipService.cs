@@ -5,17 +5,17 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Abstractions.Chat.Contacts;
+using Nx.Abstractions.Chat.Friends;
 using Nx.Abstractions.Chat.Rooms;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
-using Nx.Abstractions.Persistence.Chat.Contacts;
+using Nx.Abstractions.Persistence.Chat.Friends;
 using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Access;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
-using Nx.Domain.Chat.Contacts;
+using Nx.Domain.Chat.Friends;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Members;
@@ -64,11 +64,11 @@ public sealed class FriendshipService : IFriendshipService
     }
 
     /// <inheritdoc />
-    public async Task<SyncContactsResult> SyncContactsAsync(RequestContext context, CancellationToken ct = default)
+    public async Task<SyncFriendsResult> SyncFriendsAsync(RequestContext context, CancellationToken ct = default)
     {
         if (!await this.IsActiveCallerAsync(context, ct).ConfigureAwait(false))
         {
-            return new SyncContactsResult { Status = OpStatus.Forbidden };
+            return new SyncFriendsResult { Status = OpStatus.Forbidden };
         }
 
         bool allowStrangers = await _directMessagePolicyStore
@@ -87,7 +87,7 @@ public sealed class FriendshipService : IFriendshipService
             .ListPendingRoomInvitationsAsync(context.OrganizationId, context.MemberId, ct)
             .ConfigureAwait(false);
 
-        return new SyncContactsResult
+        return new SyncFriendsResult
         {
             Status = OpStatus.Ok,
             AllowStrangerMessages = allowStrangers,
@@ -160,11 +160,11 @@ public sealed class FriendshipService : IFriendshipService
 
         if (autoAccepted)
         {
-            await _chatNotifier.PublishContactsChangedAsync(
+            await _chatNotifier.PublishFriendsChangedAsync(
                 context.OrganizationId,
                 context.MemberId,
                 ct).ConfigureAwait(false);
-            await _chatNotifier.PublishContactsChangedAsync(
+            await _chatNotifier.PublishFriendsChangedAsync(
                 context.OrganizationId,
                 targetMemberId,
                 ct).ConfigureAwait(false);
@@ -316,7 +316,7 @@ public sealed class FriendshipService : IFriendshipService
             .SetAllowStrangerMessagesAsync(context.OrganizationId, context.MemberId, allowStrangerMessages, ct)
             .ConfigureAwait(false);
 
-        await _chatNotifier.PublishContactsChangedAsync(
+        await _chatNotifier.PublishFriendsChangedAsync(
             context.OrganizationId,
             context.MemberId,
             ct).ConfigureAwait(false);
@@ -338,7 +338,7 @@ public sealed class FriendshipService : IFriendshipService
         MemberId second,
         CancellationToken ct)
     {
-        await _chatNotifier.PublishContactsChangedAsync(organizationId, first, ct).ConfigureAwait(false);
-        await _chatNotifier.PublishContactsChangedAsync(organizationId, second, ct).ConfigureAwait(false);
+        await _chatNotifier.PublishFriendsChangedAsync(organizationId, first, ct).ConfigureAwait(false);
+        await _chatNotifier.PublishFriendsChangedAsync(organizationId, second, ct).ConfigureAwait(false);
     }
 }

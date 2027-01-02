@@ -6,8 +6,8 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Abstractions.Persistence.Chat.Contacts;
-using Nx.Domain.Chat.Contacts;
+using Nx.Abstractions.Persistence.Chat.Friends;
+using Nx.Domain.Chat.Friends;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Infrastructure.Persistence.Chat.Contacts;

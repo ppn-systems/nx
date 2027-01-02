@@ -275,7 +275,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
 
         _ = socket.Tags.ListTagsAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(new ListTagsOutcome(OpStatus.Ok, []));
 
-        _ = socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>()).Returns(new SyncContactsOutcome(OpStatus.Ok, true, [], [], [], []));
+        _ = socket.Friends.SyncFriendsAsync(Arg.Any<CancellationToken>()).Returns(new SyncFriendsOutcome(OpStatus.Ok, true, [], [], [], []));
 
         // The workspace owns the session and disposes it.
         // A clock that stands still: a slow runner must not bring up the loading blocks in front of the texts asked for.

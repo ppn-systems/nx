@@ -415,7 +415,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
 
         foreach (RequestContext caller in new[] { this.Caller(organization, "owner"), this.Caller(organization, "member"), this.Caller(organization, "member", organization.Member) })
         {
-            RequestObjectUploadCommand command = new()
+            RequestObjectUploadTicketCommand command = new()
             {
                 Purpose = StorageObjectPurpose.StaffRecordFile,
                 OriginalFileName = "a.pdf",

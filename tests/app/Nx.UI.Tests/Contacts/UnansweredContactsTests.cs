@@ -42,7 +42,7 @@ public sealed class UnansweredContactsTests
     private static readonly Guid[] s_friends =
         [.. Enumerable.Range(1, 6).Select(static i => Guid.Parse($"01930000-0000-7000-8000-0000000000b{i}"))];
 
-    private readonly IContactSocketClient _socket = Substitute.For<IContactSocketClient>();
+    private readonly IFriendSocketClient _socket = Substitute.For<IFriendSocketClient>();
     private readonly LocalWorkspaceStore _store = MemoryStore.Open("0123456789abcdef");
 
     [Fact]
@@ -82,8 +82,8 @@ public sealed class UnansweredContactsTests
     public async Task WhileTheReadIsHeld_AChatShowsNoBanner_AndTheAnswerDecides()
     {
         await this.StoreRoomsFromServerAsync().ConfigureAwait(true);
-        TaskCompletionSource<SyncContactsOutcome> held = new();
-        _ = _socket.SyncContactsAsync(Arg.Any<CancellationToken>()).Returns(held.Task);
+        TaskCompletionSource<SyncFriendsOutcome> held = new();
+        _ = _socket.SyncFriendsAsync(Arg.Any<CancellationToken>()).Returns(held.Task);
         WorkspaceViewModel vm = this.Workspace();
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
@@ -106,8 +106,8 @@ public sealed class UnansweredContactsTests
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await vm.InitializeAsync().ConfigureAwait(true);
 
-        _ = _socket.SyncContactsAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new SyncContactsOutcome(OpStatus.Ok, true, [], [], [], [])));
+        _ = _socket.SyncFriendsAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new SyncFriendsOutcome(OpStatus.Ok, true, [], [], [], [])));
         await vm.Contacts.RefreshAsync().ConfigureAwait(true);
 
         Assert.Equal(0, vm.Contacts.Friends.TotalFriendsCount);
@@ -213,7 +213,7 @@ public sealed class UnansweredContactsTests
                 Assert.Equal([s_strangerRoom], await StrangersAsync(store).ConfigureAwait(true));
 
                 // Now a friend: the next answered read takes the flag away.
-                _ = _socket.SyncContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new SyncContactsOutcome(
+                _ = _socket.SyncFriendsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new SyncFriendsOutcome(
                     OpStatus.Ok, true, [new FriendContactSnapshot(s_stranger, "Bạn", "ban@example.test", Guid.Empty)], [], [], [])));
                 _ = await new ContactSessionService(_socket, store).LoadContactsAsync().ConfigureAwait(true);
             }).ConfigureAwait(true);
@@ -251,22 +251,22 @@ public sealed class UnansweredContactsTests
     private static List<Guid> Listed(WorkspaceViewModel vm)
         => [.. vm.ConversationList.Conversations.Select(static r => r.RoomId).Order()];
 
-    private static SyncContactsOutcome Outcome(OpStatus status)
+    private static SyncFriendsOutcome Outcome(OpStatus status)
         => status == OpStatus.Ok
-            ? new SyncContactsOutcome(
+            ? new SyncFriendsOutcome(
                 status,
                 true,
                 [.. s_friends.Select(static id => new FriendContactSnapshot(id, "Bạn", "ban@example.test", Guid.Empty))],
                 [new FriendRequestSnapshot(Guid.CreateVersion7(), Guid.CreateVersion7(), "Người gửi", "gui@example.test", Guid.Empty, "chào", "search", 0)],
                 [],
                 [])
-            : new SyncContactsOutcome(status, false, [], [], [], []);
+            : new SyncFriendsOutcome(status, false, [], [], [], []);
 
     private static List<ConversationRoomItem> ServerRooms()
         => [.. s_friends.Select(static (peer, i) => Direct(Guid.Parse($"01930000-0000-7000-8000-0000000000c{i + 1}"), peer)), Direct(s_strangerRoom, s_stranger)];
 
     private void ServerAnswers(OpStatus status)
-        => _ = _socket.SyncContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(Outcome(status)));
+        => _ = _socket.SyncFriendsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(Outcome(status)));
 
     private async Task StoreRoomsFromServerAsync()
     {

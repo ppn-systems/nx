@@ -18,7 +18,7 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Chat.Board;
-using Nx.Domain.Chat.Contacts;
+using Nx.Domain.Chat.Labels;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
@@ -50,7 +50,7 @@ public sealed class RoomInvitationServiceTests
         Fixture f = await Fixture.CreateAsync();
 
         Assert.Equal(OpStatus.NotFound, await f.Service.SendRoomInvitationAsync(f.Bob, s_roomA, s_carol).ConfigureAwait(true));
-        Assert.Empty((await f.Service.SyncContactsAsync(f.Carol).ConfigureAwait(true)).RoomInvitations);
+        Assert.Empty((await f.Service.SyncFriendsAsync(f.Carol).ConfigureAwait(true)).RoomInvitations);
     }
 
     [Fact]
@@ -143,7 +143,7 @@ public sealed class RoomInvitationServiceTests
 
         Assert.Equal(OpStatus.Ok, await f.Service.SendRoomInvitationAsync(f.Alice, s_roomA, s_bob).ConfigureAwait(true));
 
-        _ = Assert.Single((await f.Service.SyncContactsAsync(f.Bob).ConfigureAwait(true)).RoomInvitations);
+        _ = Assert.Single((await f.Service.SyncFriendsAsync(f.Bob).ConfigureAwait(true)).RoomInvitations);
         (OrganizationId OrganizationId, MemberId MemberId) evt = Assert.Single(f.Realtime.ContactEvents);
         Assert.Equal(s_bob, evt.MemberId);
     }
@@ -153,7 +153,7 @@ public sealed class RoomInvitationServiceTests
     {
         Fixture f = await Fixture.CreateAsync();
         Assert.Equal(OpStatus.Ok, await f.Service.SendRoomInvitationAsync(f.Alice, s_roomA, s_bob).ConfigureAwait(true));
-        RoomInvitationRecord invite = Assert.Single((await f.Service.SyncContactsAsync(f.Bob).ConfigureAwait(true)).RoomInvitations);
+        RoomInvitationRecord invite = Assert.Single((await f.Service.SyncFriendsAsync(f.Bob).ConfigureAwait(true)).RoomInvitations);
         f.Realtime.ContactEvents.Clear();
 
         Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Bob, invite.Id, false).ConfigureAwait(true));
@@ -324,7 +324,7 @@ public sealed class RoomInvitationServiceTests
 
         public Task PublishConversationLabelsChangedAsync(OrganizationId organizationId, MemberId memberId, IReadOnlyList<ConversationLabelRecord> labels, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 
-        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        public Task PublishFriendsChangedAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
         {
             _ = ct;
             this.ContactEvents.Add((organizationId, memberId));

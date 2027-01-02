@@ -32,13 +32,13 @@ public sealed class OmnichannelMessageActionHandlers
     }
 
     /// <summary>Opcode <c>0x4064</c>. Reacts to a message.</summary>
-    [PacketOpcode(OmnichannelOpCode.ReactMessage)]
+    [PacketOpcode(OmnichannelOpCode.SetChannelMessageReaction)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(30, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationHandle)]
-    public ValueTask HandleReactMessageAsync(IPacketContext<ReactMessage> context)
+    public ValueTask HandleSetChannelMessageReactionAsync(IPacketContext<SetChannelMessageReaction> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid conversationId = context.Packet.ConversationId;
@@ -48,7 +48,7 @@ public sealed class OmnichannelMessageActionHandlers
             context,
             _registry,
             (_messageActions, conversationId, messageId, reaction),
-            static (rc, state, ct) => state._messageActions.ReactMessageAsync(rc, state.conversationId, state.messageId, state.reaction, ct));
+            static (rc, state, ct) => state._messageActions.SetChannelMessageReactionAsync(rc, state.conversationId, state.messageId, state.reaction, ct));
     }
 
     /// <summary>Opcode <c>0x4065</c>. Recalls an agent-sent message for both sides.</summary>

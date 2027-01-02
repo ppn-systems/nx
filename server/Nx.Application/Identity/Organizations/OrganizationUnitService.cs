@@ -310,7 +310,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                     context.OrganizationId,
                     outcome.UnitId,
                     invitation.InviteeId,
-                    token => _notifier.PublishContactsChangedAsync(
+                    token => _notifier.PublishFriendsChangedAsync(
                         context.OrganizationId,
                         invitation.InviteeId,
                         token)).ConfigureAwait(false);

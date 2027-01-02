@@ -46,7 +46,7 @@ public interface IChannelMessageSocketClient
         CancellationToken ct = default);
 
     /// <summary>Sets the caller's reaction on a message of a conversation; <see cref="Reaction.None"/> is refused by the server.</summary>
-    Task<OpStatus> ReactMessageAsync(Guid conversationId, Guid messageId, Reaction reaction, CancellationToken ct = default);
+    Task<OpStatus> SetChannelMessageReactionAsync(Guid conversationId, Guid messageId, Reaction reaction, CancellationToken ct = default);
 
     /// <summary>Recalls an agent-sent Zalo message for both sides; the recalled row arrives through the channel message push.</summary>
     Task<OpStatus> RecallChannelMessageAsync(Guid conversationId, Guid messageId, CancellationToken ct = default);

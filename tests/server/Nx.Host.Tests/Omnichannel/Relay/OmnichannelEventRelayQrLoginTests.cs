@@ -30,8 +30,8 @@ public sealed class OmnichannelEventRelayQrLoginTests
 {
     [Theory]
     [InlineData("proxy_unavailable", QrLoginFailure.ProxyUnavailable)]
-    [InlineData("provider_unreachable", QrLoginFailure.ZaloUnreachable)]
-    [InlineData("provider_refused", QrLoginFailure.ZaloRefused)]
+    [InlineData("provider_unreachable", QrLoginFailure.ProviderUnreachable)]
+    [InlineData("provider_refused", QrLoginFailure.ProviderRefused)]
     [InlineData("material_missing", QrLoginFailure.SessionNotConfirmed)]
     [InlineData("login_failed", QrLoginFailure.SessionNotConfirmed)]
     [InlineData("listener_unavailable", QrLoginFailure.StartingLater)]

@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Chat.Board;
-using Nx.Abstractions.Chat.Contacts;
+using Nx.Abstractions.Chat.Labels;
 using Nx.Abstractions.Chat.Messages;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Realtime;
@@ -28,7 +28,7 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Storage;
 using Nx.Domain.Chat.Board;
-using Nx.Domain.Chat.Contacts;
+using Nx.Domain.Chat.Labels;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
@@ -152,7 +152,7 @@ public sealed class DeletedRoomAccessTests
             ["IRoomSyncService.SyncRoomAsync"] = async s => (await _services.SyncRoomAsync(owner, s.Room, 0, 50).ConfigureAwait(false)).Status,
             ["IRoomSyncService.GetRoomHistoryAsync"] = async s => (await _services.GetRoomHistoryAsync(owner, s.Room, 0, 50).ConfigureAwait(false)).Status,
             ["IRoomSyncService.GetRoomHistoryAroundAsync"] = async s => (await _services.GetRoomHistoryAroundAsync(owner, s.Room, s.Message, 50).ConfigureAwait(false)).Status,
-            ["IStorageService.RequestUploadAsync"] = async s => (await _storage.RequestUploadAsync(owner, new RequestObjectUploadCommand
+            ["IStorageService.RequestUploadAsync"] = async s => (await _storage.RequestUploadAsync(owner, new RequestObjectUploadTicketCommand
             {
                 Purpose = StorageObjectPurpose.ChatAttachment,
                 RoomId = s.Room,
@@ -412,7 +412,7 @@ public sealed class DeletedRoomAccessTests
 
         public Task PublishConversationLabelsChangedAsync(OrganizationId organizationId, MemberId memberId, IReadOnlyList<ConversationLabelRecord> labels, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 
-        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task PublishFriendsChangedAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task PublishOwnPollVoteAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, MessageId messageId, PollRecord poll, ulong exceptConnectionKey, CancellationToken ct = default) => Task.CompletedTask;
 

@@ -98,7 +98,7 @@ public sealed class ZaloSignInReasonTests : IDisposable
         => Assert.Equal(reason, ZaloSignInReason.Of(Thrown(thrown)));
 
     [Fact]
-    public async Task ScanThatZaloRefused_SaysSo()
+    public async Task ScanThatProviderRefused_SaysSo()
     {
         this.Poll(ZaloLoginStatus.Failed, new ZaloLoginFailure(ZaloLoginStep.Confirm, -1025, null, null));
 

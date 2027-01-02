@@ -10,7 +10,7 @@ using Nx.Application.Omnichannel.QuickReplies;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Application.Push;
 using Nx.Contracts.Chat.Board.C2S;
-using Nx.Contracts.Chat.Contacts.C2S;
+using Nx.Contracts.Chat.Friends.C2S;
 using Nx.Contracts.Chat.Labels.C2S;
 using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Contracts.Chat.Rooms.C2S;
@@ -37,7 +37,7 @@ using Nx.Contracts.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Tags.C2S;
 using Nx.Contracts.Storage.C2S;
 using Nx.Domain.Chat;
-using Nx.Domain.Chat.Contacts;
+using Nx.Domain.Chat.Friends;
 using Nx.Domain.Identity.DataSubjects;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
@@ -102,7 +102,7 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("RoutingSettingsWire.Agents", RoutingSettingsWire.MaxAgents, RoutingSettingsRules.MaxAgents, false);
         rows.Add("QuickReplyWire.Body", QuickReplyWire.MaxBody, QuickReplyRules.BodyMaxLength, false);
         rows.Add("QuickReplyWire.AttachmentObjectIds", QuickReplyWire.MaxAttachmentObjectIds, QuickReplyRules.MaxAttachments, false);
-        rows.Add("RequestObjectUpload.ContentType", RequestObjectUpload.MaxContentType, StorageDomainPolicy.MaxContentTypeLength, false);
+        rows.Add("RequestObjectUploadTicket.ContentType", RequestObjectUploadTicket.MaxContentType, StorageDomainPolicy.MaxContentTypeLength, false);
         rows.Add("SetOrganizationName.Name", SetOrganizationName.MaxName, OrganizationNamePolicy.MaxLength, true);
 
         // Trimmed text: wire == service + TextSlack.
@@ -139,7 +139,7 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("UpsertTag.Name", UpsertTag.MaxName, TagRules.NameMaxLength, true);
         rows.Add("QuickReplyWire.Shortcut", QuickReplyWire.MaxShortcut, QuickReplyRules.ShortcutMaxLength, true);
         rows.Add("QuickReplyWire.Title", QuickReplyWire.MaxTitle, QuickReplyService.TitleMaxLength, true);
-        rows.Add("RequestObjectUpload.OriginalFileName", RequestObjectUpload.MaxOriginalFileName, StorageDomainPolicy.MaxFileNameLength, true);
+        rows.Add("RequestObjectUploadTicket.OriginalFileName", RequestObjectUploadTicket.MaxOriginalFileName, StorageDomainPolicy.MaxFileNameLength, true);
         rows.Add("ChangeStaffFile.Name", ChangeStaffFile.MaxName, StaffFileLimits.MaxName, true);
         rows.Add("CompleteStaffFileUpload.Name", CompleteStaffFileUpload.MaxName, StaffFileLimits.MaxName, true);
         rows.Add("RequestStaffFileUpload.ContentType", RequestStaffFileUpload.MaxContentType, StorageDomainPolicy.MaxContentTypeLength, false);

@@ -16,7 +16,7 @@ namespace Nx.Handlers.Mapping;
 
 internal static class StorageWireMapper
 {
-    public static RequestObjectUploadCommand ToUploadCommand(RequestObjectUpload packet)
+    public static RequestObjectUploadTicketCommand ToUploadCommand(RequestObjectUploadTicket packet)
         => new()
         {
             Purpose = packet.Purpose,
@@ -28,7 +28,7 @@ internal static class StorageWireMapper
             ImageHeight = packet.ImageHeight,
         };
 
-    public static RequestObjectUploadCommand ToUploadCommand(RequestObjectUploadLink packet)
+    public static RequestObjectUploadTicketCommand ToUploadCommand(RequestObjectUploadLink packet)
         => new()
         {
             Purpose = packet.Purpose,
@@ -68,7 +68,7 @@ internal static class StorageWireMapper
     }
 
     // Every member of the pooled reply is assigned, so nothing of an earlier answer can remain.
-    public static void Fill(RequestStorageUsageReply reply, StorageUsageOutcome outcome)
+    public static void Fill(GetStorageUsageReply reply, StorageUsageOutcome outcome)
     {
         StorageUsageFigures? figures = outcome.Status == OpStatus.Ok ? outcome.Figures : null;
         reply.Status = outcome.Status;
@@ -86,7 +86,7 @@ internal static class StorageWireMapper
         reply.AsOfUnixMs = figures is null ? 0 : outcome.AsOf.ToUnixTimeMilliseconds();
     }
 
-    public static void Fill(RequestStorageLevelReply reply, StorageLevelOutcome outcome)
+    public static void Fill(GetStorageLevelReply reply, StorageLevelOutcome outcome)
     {
         reply.Status = outcome.Status;
         reply.LimitBytes = outcome.LimitBytes;

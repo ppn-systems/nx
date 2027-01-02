@@ -10,34 +10,34 @@ namespace Nx.Contracts.Storage;
 public static class StorageOpCode
 {
     /// <summary>Client request allocating an object identifier and short-lived upload ticket.</summary>
-    public const ushort RequestObjectUpload = 0x6000;
+    public const ushort RequestObjectUploadTicket = 0x6000;
 
     /// <summary>Server reply carrying the allocated object identifier and signed upload ticket.</summary>
-    public const ushort RequestObjectUploadReply = 0x6001;
+    public const ushort RequestObjectUploadTicketReply = 0x6001;
 
     /// <summary>Client notification confirming object upload completion for server-side commit.</summary>
     public const ushort CompleteObjectUpload = 0x6002;
 
     /// <summary>Client request obtaining a short-lived download ticket for an authorized object.</summary>
-    public const ushort RequestObjectDownload = 0x6004;
+    public const ushort RequestObjectDownloadTicket = 0x6004;
 
     /// <summary>Server reply carrying the signed download ticket and object metadata.</summary>
-    public const ushort RequestObjectDownloadReply = 0x6005;
+    public const ushort RequestObjectDownloadTicketReply = 0x6005;
 
     /// <summary>Client request for the storage use and limit of the organization.</summary>
-    public const ushort RequestStorageUsage = 0x6006;
+    public const ushort GetStorageUsage = 0x6006;
 
     /// <summary>Server reply carrying the storage use and limit.</summary>
-    public const ushort RequestStorageUsageReply = 0x6007;
+    public const ushort GetStorageUsageReply = 0x6007;
 
     /// <summary>Client mutation setting or removing the organization's storage limit.</summary>
     public const ushort SetStorageLimit = 0x6008;
 
     /// <summary>Client request for the use against the limit, without the figures.</summary>
-    public const ushort RequestStorageLevel = 0x6009;
+    public const ushort GetStorageLevel = 0x6009;
 
     /// <summary>Server reply carrying the use and the limit that applies.</summary>
-    public const ushort RequestStorageLevelReply = 0x600A;
+    public const ushort GetStorageLevelReply = 0x600A;
 
     /// <summary>Client request for a finished upload link, for a client that cannot reach the sidecar.</summary>
     public const ushort RequestObjectUploadLink = 0x600C;
@@ -58,10 +58,10 @@ public static class StorageOpCode
     public const ushort ListLibraryFilesReply = 0x6011;
 
     /// <summary>Client request for the figures of the file library.</summary>
-    public const ushort RequestLibraryFigures = 0x6012;
+    public const ushort GetLibraryFigures = 0x6012;
 
     /// <summary>Server reply carrying the figures.</summary>
-    public const ushort RequestLibraryFiguresReply = 0x6013;
+    public const ushort GetLibraryFiguresReply = 0x6013;
 
     /// <summary>Client request for finished links to files of the library.</summary>
     public const ushort RequestLibraryLinks = 0x6014;

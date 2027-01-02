@@ -98,7 +98,7 @@ public sealed class RoomModerationNoticeTests : IDisposable
         await _notifier.Received(1).PublishRoomListChangedAsync(
             _organization, _member, _room, RoomListChangeKind.Left, ct: CancellationToken.None).ConfigureAwait(true);
         await _notifier.Received(1).PublishRoomMembersChangedAsync(_organization, _room, context.ConnectionKey, CancellationToken.None).ConfigureAwait(true);
-        await _notifier.Received(1).PublishContactsChangedAsync(_organization, _member, CancellationToken.None).ConfigureAwait(true);
+        await _notifier.Received(1).PublishFriendsChangedAsync(_organization, _member, CancellationToken.None).ConfigureAwait(true);
     }
 
     [Fact]

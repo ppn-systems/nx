@@ -6,7 +6,8 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Chat.Board;
-using Nx.Abstractions.Chat.Contacts;
+using Nx.Abstractions.Chat.Friends;
+using Nx.Abstractions.Chat.Labels;
 using Nx.Abstractions.Chat.Messages;
 using Nx.Abstractions.Chat.Rooms;
 using Nx.Abstractions.Context;
@@ -419,8 +420,8 @@ internal sealed class ChatTestServices :
         => _board.DeleteRoomBoardItemAsync(context, roomId, itemId, ct);
 
     /// <inheritdoc />
-    public Task<SyncContactsResult> SyncContactsAsync(RequestContext context, CancellationToken ct = default)
-        => _contacts.SyncContactsAsync(context, ct);
+    public Task<SyncFriendsResult> SyncFriendsAsync(RequestContext context, CancellationToken ct = default)
+        => _contacts.SyncFriendsAsync(context, ct);
 
     /// <inheritdoc />
     public Task<SendFriendRequestResult> SendFriendRequestAsync(

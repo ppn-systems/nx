@@ -11,7 +11,7 @@ using Nalix.Codec.Pooling;
 using Nalix.Runtime.Extensions;
 using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Abstractions.Realtime;
-using Nx.Contracts.Chat.Contacts.S2C;
+using Nx.Contracts.Chat.Friends.S2C;
 using Nx.Contracts.Chat.Labels;
 using Nx.Contracts.Chat.Labels.S2C;
 using Nx.Contracts.Chat.Messages;
@@ -19,7 +19,7 @@ using Nx.Contracts.Chat.Polls.S2C;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.S2C;
 using Nx.Domain.Chat.Board;
-using Nx.Domain.Chat.Contacts;
+using Nx.Domain.Chat.Labels;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Handlers.Mapping;
@@ -178,15 +178,15 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IPollRealtim
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "Best-effort contacts push; clients converge via SyncContacts.")]
-    public async Task PublishContactsChangedAsync(
+        Justification = "Best-effort contacts push; clients converge via SyncFriends.")]
+    public async Task PublishFriendsChangedAsync(
         OrganizationId organizationId,
         MemberId memberId,
         CancellationToken ct = default)
     {
         try
         {
-            using PacketScope<ContactsChangedEvent> lease = PacketFactory<ContactsChangedEvent>.Acquire();
+            using PacketScope<FriendsChangedEvent> lease = PacketFactory<FriendsChangedEvent>.Acquire();
             await _broadcaster
                 .MulticastAsync(_groups, RealtimeGroupNames.Member(organizationId, memberId), lease.Value, true, ct)
                 .ConfigureAwait(false);

@@ -15,7 +15,7 @@ namespace Nx.Socket.Storage.Abstractions;
 public interface IStorageSocketClient
 {
     /// <summary>Requests a short-lived upload ticket for private S3 storage.</summary>
-    Task<ObjectUploadTicketOutcome> RequestObjectUploadAsync(
+    Task<ObjectUploadTicketOutcome> RequestObjectUploadTicketAsync(
         StorageObjectPurpose purpose,
         Guid roomId,
         string originalFileName,
@@ -29,7 +29,7 @@ public interface IStorageSocketClient
     Task<OpStatus> CompleteObjectUploadAsync(Guid objectId, CancellationToken ct = default);
 
     /// <summary>Requests a short-lived download ticket for an authorized storage object.</summary>
-    Task<ObjectDownloadTicketOutcome> RequestObjectDownloadAsync(Guid objectId, CancellationToken ct = default);
+    Task<ObjectDownloadTicketOutcome> RequestObjectDownloadTicketAsync(Guid objectId, CancellationToken ct = default);
 
     /// <summary>Requests a finished upload link, for a client that cannot reach the sidecar.</summary>
     Task<ObjectUploadLinkOutcome> RequestObjectUploadLinkAsync(

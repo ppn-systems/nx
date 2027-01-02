@@ -234,16 +234,16 @@ public sealed class WireInputValidationTests
     {
         StorageService storage = new(_storage, _chat, _chat, _identity, new HmacKeccakStorageTicketSigner("unit-test-storage-secret-key-2026"), _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
 
-        RequestObjectUploadOutcome outcome = await storage
+        RequestObjectUploadTicketOutcome outcome = await storage
             .RequestUploadAsync(
                 Ctx(_organization, _alice),
-                new RequestObjectUploadCommand { Purpose = (StorageObjectPurpose)purpose, OriginalFileName = "a.png", ContentType = "image/png", SizeBytes = 10 },
+                new RequestObjectUploadTicketCommand { Purpose = (StorageObjectPurpose)purpose, OriginalFileName = "a.png", ContentType = "image/png", SizeBytes = 10 },
                 CancellationToken.None)
             .ConfigureAwait(true);
-        RequestObjectUploadOutcome omni = await storage
+        RequestObjectUploadTicketOutcome omni = await storage
             .RequestUploadAsync(
                 Ctx(_organization, _alice),
-                new RequestObjectUploadCommand { Purpose = StorageObjectPurpose.OmniMedia, OriginalFileName = "a.png", ContentType = "image/png", SizeBytes = 10 },
+                new RequestObjectUploadTicketCommand { Purpose = StorageObjectPurpose.OmniMedia, OriginalFileName = "a.png", ContentType = "image/png", SizeBytes = 10 },
                 CancellationToken.None)
             .ConfigureAwait(true);
 

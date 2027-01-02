@@ -12,7 +12,7 @@ using Nx.Abstractions.Realtime;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
-using Nx.Domain.Chat.Contacts;
+using Nx.Domain.Chat.Friends;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Members;
@@ -124,7 +124,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
             return outcome;
         }
 
-        await _chatNotifier.PublishContactsChangedAsync(
+        await _chatNotifier.PublishFriendsChangedAsync(
             context.OrganizationId,
             inviteeMemberId,
             ct).ConfigureAwait(false);
@@ -193,13 +193,13 @@ public sealed class RoomInvitationService : IRoomInvitationService
             inviterId = declinedInviterId;
         }
 
-        await _chatNotifier.PublishContactsChangedAsync(
+        await _chatNotifier.PublishFriendsChangedAsync(
             context.OrganizationId,
             context.MemberId,
             ct).ConfigureAwait(false);
         if (!inviterId.IsEmpty)
         {
-            await _chatNotifier.PublishContactsChangedAsync(
+            await _chatNotifier.PublishFriendsChangedAsync(
                 context.OrganizationId,
                 inviterId,
                 ct).ConfigureAwait(false);

@@ -76,8 +76,8 @@ public sealed class OmnichannelPermissionsReconnectViewModelTests
             .Returns(new ListQuickRepliesOutcome(OpStatus.Ok, []));
         _ = fixture.Socket.Tags.ListTagsAsync(true, Arg.Any<CancellationToken>())
             .Returns(new ListTagsOutcome(OpStatus.Ok, []));
-        _ = fixture.Socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>())
-            .Returns(new SyncContactsOutcome(OpStatus.Ok, true, [], [], [], []));
+        _ = fixture.Socket.Friends.SyncFriendsAsync(Arg.Any<CancellationToken>())
+            .Returns(new SyncFriendsOutcome(OpStatus.Ok, true, [], [], [], []));
         return ChannelVmFixture.OpenAsync(fixture.Session, new LocalizationService());
     }
 }

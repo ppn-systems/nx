@@ -67,7 +67,7 @@ public sealed class AbroadSignInTests : IDisposable
     private void Fail(QrLoginFailure failure)
         => this._emit!(new QrLoginSnapshot(this._flow.LoginId, QrLoginStatus.Failed, string.Empty, 0, string.Empty, failure));
 
-    private async Task RefusedAsync(bool existing, QrLoginFailure failure = QrLoginFailure.ZaloRefused)
+    private async Task RefusedAsync(bool existing, QrLoginFailure failure = QrLoginFailure.ProviderRefused)
     {
         this.Open(existing);
         this._flow.AcknowledgedAbroad = true;
@@ -178,9 +178,9 @@ public sealed class AbroadSignInTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false, QrLoginFailure.ZaloRefused)]
+    [InlineData(false, QrLoginFailure.ProviderRefused)]
     [InlineData(false, QrLoginFailure.SessionNotConfirmed)]
-    [InlineData(true, QrLoginFailure.ZaloRefused)]
+    [InlineData(true, QrLoginFailure.ProviderRefused)]
     public async Task RefusedFromAbroad_AddsTheAdvice(bool existing, QrLoginFailure failure)
     {
         await this.RefusedAsync(existing, failure).ConfigureAwait(true);
@@ -190,7 +190,7 @@ public sealed class AbroadSignInTests : IDisposable
     }
 
     [Theory]
-    [InlineData(QrLoginFailure.ZaloUnreachable)]
+    [InlineData(QrLoginFailure.ProviderUnreachable)]
     [InlineData(QrLoginFailure.ProxyUnavailable)]
     [InlineData(QrLoginFailure.Interrupted)]
     public async Task AnotherFailure_HasNoAdvice_AndRetryStartsAtOnce(QrLoginFailure failure)
@@ -212,7 +212,7 @@ public sealed class AbroadSignInTests : IDisposable
         this._flow.ProxyId = proxied ? s_office : Guid.Empty;
         await this._flow.StartAsync().ConfigureAwait(true);
 
-        this.Fail(QrLoginFailure.ZaloRefused);
+        this.Fail(QrLoginFailure.ProviderRefused);
 
         Assert.False(this._flow.ShowsAbroadAdvice);
         await this._flow.RetryAsync().ConfigureAwait(true);

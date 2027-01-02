@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
-using Nx.Domain.Chat.Contacts;
+using Nx.Domain.Chat.Labels;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 
@@ -90,7 +90,7 @@ public interface IChatRealtimeNotifier
     /// Pushes a contact, friend-request, group-invitation, or privacy change notification to all live connections
     /// of <paramref name="memberId"/> in <paramref name="organizationId"/>.
     /// </summary>
-    Task PublishContactsChangedAsync(
+    Task PublishFriendsChangedAsync(
         OrganizationId organizationId,
         MemberId memberId,
         CancellationToken ct = default);

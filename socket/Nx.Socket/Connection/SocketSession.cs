@@ -150,7 +150,7 @@ public sealed class SocketSession : ISocketSession, ISocketRequestChannel
         this.Messages = new ChatMessageSocketClient(this);
         this.Polls = new PollSocketClient(this);
         this.Rooms = new RoomSocketClient(this);
-        this.Contacts = new ContactSocketClient(this);
+        this.Friends = new FriendSocketClient(this);
         this.Labels = new ConversationLabelSocketClient(this);
         this.Oversee = new OverseeSocketClient(this);
         this.RoomAdministration = new RoomAdministrationSocketClient(this);
@@ -194,7 +194,7 @@ public sealed class SocketSession : ISocketSession, ISocketRequestChannel
     public IRoomSocketClient Rooms { get; }
 
     /// <inheritdoc />
-    public IContactSocketClient Contacts { get; }
+    public IFriendSocketClient Friends { get; }
 
     /// <inheritdoc />
     public IConversationLabelSocketClient Labels { get; }

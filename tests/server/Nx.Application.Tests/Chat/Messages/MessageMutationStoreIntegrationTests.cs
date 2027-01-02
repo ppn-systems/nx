@@ -144,14 +144,14 @@ public sealed class MessageMutationStoreIntegrationTests : IAsyncLifetime
             _db.Time,
             "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
 
-        RequestObjectDownloadOutcome before = await storage.RequestDownloadAsync(_db.Context(organization, members[1]), new StorageObjectId(objectId)).ConfigureAwait(true);
+        RequestObjectDownloadTicketOutcome before = await storage.RequestDownloadAsync(_db.Context(organization, members[1]), new StorageObjectId(objectId)).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, before.Status);
 
         _ = await _store.RecallMessageAsync(organization, room, sent.Message.Id, members[0], true, false, ChatDomainPolicy.AuthorRecallWindow, _db.Now).ConfigureAwait(true);
 
         foreach (MemberId member in members)
         {
-            RequestObjectDownloadOutcome after = await storage.RequestDownloadAsync(_db.Context(organization, member), new StorageObjectId(objectId)).ConfigureAwait(true);
+            RequestObjectDownloadTicketOutcome after = await storage.RequestDownloadAsync(_db.Context(organization, member), new StorageObjectId(objectId)).ConfigureAwait(true);
             Assert.Equal(OpStatus.NotFound, after.Status);
         }
     }

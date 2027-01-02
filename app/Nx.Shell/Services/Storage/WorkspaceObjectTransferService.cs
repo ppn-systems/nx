@@ -43,7 +43,7 @@ internal sealed class WorkspaceObjectTransferService : IObjectStorageWorkspaceSe
     {
         ArgumentNullException.ThrowIfNull(file);
 
-        ObjectUploadTicketOutcome ticket = await _socket.RequestObjectUploadAsync(
+        ObjectUploadTicketOutcome ticket = await _socket.RequestObjectUploadTicketAsync(
             purpose,
             roomId,
             file.FileName,
@@ -128,7 +128,7 @@ internal sealed class WorkspaceObjectTransferService : IObjectStorageWorkspaceSe
                 async token =>
                 {
                     ObjectDownloadTicketOutcome ticket = await _socket
-                        .RequestObjectDownloadAsync(objectId, token)
+                        .RequestObjectDownloadTicketAsync(objectId, token)
                         .ConfigureAwait(false);
                     if (!ticket.IsOk || string.IsNullOrWhiteSpace(ticket.SidecarBaseUrl) || string.IsNullOrWhiteSpace(ticket.PresignTicket))
                     {

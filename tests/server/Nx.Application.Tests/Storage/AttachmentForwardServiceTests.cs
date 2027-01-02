@@ -332,7 +332,7 @@ public sealed class AttachmentForwardServiceTests
         return sent;
     }
 
-    private Task<RequestObjectDownloadOutcome> DownloadAsync(StorageObjectId id, MemberId? caller = null)
+    private Task<RequestObjectDownloadTicketOutcome> DownloadAsync(StorageObjectId id, MemberId? caller = null)
         => new StorageService(_objects, _store, _store, _identity, new HmacKeccakStorageTicketSigner("forward-test-storage-secret-key-2026"), _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota())
             .RequestDownloadAsync(this.Ctx(caller ?? _alice), id);
 

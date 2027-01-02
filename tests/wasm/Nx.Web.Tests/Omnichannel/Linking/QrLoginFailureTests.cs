@@ -29,8 +29,8 @@ public sealed class QrLoginFailureTests
     [Theory]
     [InlineData(QrLoginFailure.None, "Không đăng nhập được. Hãy thử lại.")]
     [InlineData(QrLoginFailure.ProxyUnavailable, "Không đăng nhập được vì proxy không dùng được. Hãy kiểm tra proxy rồi thử lại.")]
-    [InlineData(QrLoginFailure.ZaloUnreachable, "Zalo chưa trả lời. Hãy thử lại sau ít phút.")]
-    [InlineData(QrLoginFailure.ZaloRefused, "Zalo từ chối lần đăng nhập này. Hãy thử lại sau ít phút.")]
+    [InlineData(QrLoginFailure.ProviderUnreachable, "Zalo chưa trả lời. Hãy thử lại sau ít phút.")]
+    [InlineData(QrLoginFailure.ProviderRefused, "Zalo từ chối lần đăng nhập này. Hãy thử lại sau ít phút.")]
     [InlineData(QrLoginFailure.SessionNotConfirmed, "Đã quét mã nhưng Zalo chưa cho đăng nhập. Hãy tạo mã mới và quét lại.")]
     [InlineData(QrLoginFailure.AccountGone, "Tài khoản này không còn trong danh sách.")]
     [InlineData(QrLoginFailure.Interrupted, "Bộ kết nối Zalo vừa khởi động lại. Hãy thử lại.")]
@@ -45,8 +45,8 @@ public sealed class QrLoginFailureTests
     }
 
     [Theory]
-    [InlineData(QrLoginFailure.ZaloUnreachable, "Zalo did not answer. Try again in a few minutes.")]
-    [InlineData(QrLoginFailure.ZaloRefused, "Zalo refused this sign-in. Try again in a few minutes.")]
+    [InlineData(QrLoginFailure.ProviderUnreachable, "Zalo did not answer. Try again in a few minutes.")]
+    [InlineData(QrLoginFailure.ProviderRefused, "Zalo refused this sign-in. Try again in a few minutes.")]
     [InlineData(QrLoginFailure.SessionNotConfirmed, "The code was scanned, but Zalo did not allow the sign-in. Create a new code and scan again.")]
     [InlineData(QrLoginFailure.AccountGone, "This account is no longer in the list.")]
     [InlineData(QrLoginFailure.Interrupted, "The Zalo connector has just restarted. Try again.")]

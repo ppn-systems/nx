@@ -439,7 +439,7 @@ public sealed class RetentionPurgeServiceTests
             1,
             CancellationToken.None);
 
-        RequestObjectDownloadOutcome outcome = await storage.RequestDownloadAsync(context, id).ConfigureAwait(true);
+        RequestObjectDownloadTicketOutcome outcome = await storage.RequestDownloadAsync(context, id).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, outcome.Status);
     }

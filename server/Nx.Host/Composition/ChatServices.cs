@@ -2,7 +2,8 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using Nx.Abstractions.Chat.Board;
-using Nx.Abstractions.Chat.Contacts;
+using Nx.Abstractions.Chat.Friends;
+using Nx.Abstractions.Chat.Labels;
 using Nx.Abstractions.Chat.Messages;
 using Nx.Abstractions.Chat.Rooms;
 
@@ -42,7 +43,7 @@ internal sealed record ChatServices
     public required IRoomBoardService Board { get; init; }
 
     /// <summary>Gets the friendship service.</summary>
-    public required IFriendshipService Contacts { get; init; }
+    public required IFriendshipService Friends { get; init; }
 
     /// <summary>Gets the room oversee service.</summary>
     public required IRoomOverseeService Oversee { get; init; }

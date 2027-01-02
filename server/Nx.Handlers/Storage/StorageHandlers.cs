@@ -38,18 +38,18 @@ public sealed class StorageHandlers
     }
 
     /// <summary>Opcode <c>0x6000</c>. Issues a short-lived upload ticket for private S3 storage.</summary>
-    [PacketOpcode(StorageOpCode.RequestObjectUpload)]
+    [PacketOpcode(StorageOpCode.RequestObjectUploadTicket)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public ValueTask HandleRequestObjectUploadAsync(IPacketContext<RequestObjectUpload> context)
+    public ValueTask HandleRequestObjectUploadTicketAsync(IPacketContext<RequestObjectUploadTicket> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        RequestObjectUploadCommand command = StorageWireMapper.ToUploadCommand(context.Packet);
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<RequestObjectUpload, RequestObjectUploadReply, (IStorageService Service, RequestObjectUploadCommand Command), RequestObjectUploadOutcome>(
+        RequestObjectUploadTicketCommand command = StorageWireMapper.ToUploadCommand(context.Packet);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<RequestObjectUploadTicket, RequestObjectUploadTicketReply, (IStorageService Service, RequestObjectUploadTicketCommand Command), RequestObjectUploadTicketOutcome>(
             context,
             this._registry,
             (this._storageService, command),
@@ -90,18 +90,18 @@ public sealed class StorageHandlers
     }
 
     /// <summary>Opcode <c>0x6004</c>. Issues a short-lived download ticket for an authorized storage object.</summary>
-    [PacketOpcode(StorageOpCode.RequestObjectDownload)]
+    [PacketOpcode(StorageOpCode.RequestObjectDownloadTicket)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(60, 20)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public ValueTask HandleRequestObjectDownloadAsync(IPacketContext<RequestObjectDownload> context)
+    public ValueTask HandleRequestObjectDownloadTicketAsync(IPacketContext<RequestObjectDownloadTicket> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
         StorageObjectId objectId = new(context.Packet.ObjectId);
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<RequestObjectDownload, RequestObjectDownloadReply, (IStorageService Service, StorageObjectId ObjectId), RequestObjectDownloadOutcome>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<RequestObjectDownloadTicket, RequestObjectDownloadTicketReply, (IStorageService Service, StorageObjectId ObjectId), RequestObjectDownloadTicketOutcome>(
             context,
             this._registry,
             (this._storageService, objectId),
@@ -131,8 +131,8 @@ public sealed class StorageHandlers
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        RequestObjectUploadCommand command = StorageWireMapper.ToUploadCommand(context.Packet);
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<RequestObjectUploadLink, RequestObjectUploadLinkReply, (IStorageService Service, RequestObjectUploadCommand Command), RequestObjectUploadLinkOutcome>(
+        RequestObjectUploadTicketCommand command = StorageWireMapper.ToUploadCommand(context.Packet);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<RequestObjectUploadLink, RequestObjectUploadLinkReply, (IStorageService Service, RequestObjectUploadTicketCommand Command), RequestObjectUploadLinkOutcome>(
             context,
             this._registry,
             (this._storageService, command),

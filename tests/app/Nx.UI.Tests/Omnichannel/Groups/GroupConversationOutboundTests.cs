@@ -89,15 +89,15 @@ public sealed class GroupConversationOutboundTests
     public async Task ReactionService_InZaloGroup_SendsTheToggle_AndInFacebookGroup_DoesNot()
     {
         (ChannelReactionSessionService zalo, IChannelMessageSocketClient zaloSocket) = await ReactionServiceAsync(ChannelKind.ZaloPersonal).ConfigureAwait(true);
-        _ = zaloSocket.ReactMessageAsync(s_room, s_message, Reaction.Heart, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = zaloSocket.SetChannelMessageReactionAsync(s_room, s_message, Reaction.Heart, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         IReadOnlyList<ReactionSummaryItem> picked = (await zalo.ToggleAsync(s_room, s_message, "\u2764\uFE0F", CancellationToken.None).ConfigureAwait(true)).Reactions;
         _ = Assert.Single(picked);
-        _ = await zaloSocket.Received(1).ReactMessageAsync(s_room, s_message, Reaction.Heart, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await zaloSocket.Received(1).SetChannelMessageReactionAsync(s_room, s_message, Reaction.Heart, Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
         (ChannelReactionSessionService facebook, IChannelMessageSocketClient facebookSocket) = await ReactionServiceAsync(ChannelKind.FacebookPage).ConfigureAwait(true);
         IReadOnlyList<ReactionSummaryItem> refused = (await facebook.ToggleAsync(s_room, s_message, "\u2764\uFE0F", CancellationToken.None).ConfigureAwait(true)).Reactions;
         Assert.Empty(refused);
-        _ = await facebookSocket.DidNotReceiveWithAnyArgs().ReactMessageAsync(default, default, default, default).ConfigureAwait(true);
+        _ = await facebookSocket.DidNotReceiveWithAnyArgs().SetChannelMessageReactionAsync(default, default, default, default).ConfigureAwait(true);
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public sealed class GroupConversationOutboundTests
 
         using HttpClient httpZalo = new(new FakeSidecarHandler());
         (AttachmentSessionService zalo, ISocketSession zaloSocket) = AttachmentService(ChannelKind.ZaloPersonal, httpZalo);
-        _ = zaloSocket.Storage.RequestObjectUploadAsync(
+        _ = zaloSocket.Storage.RequestObjectUploadTicketAsync(
                 Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                 Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.example.test", "ticket"));
@@ -142,7 +142,7 @@ public sealed class GroupConversationOutboundTests
         ChatMessageItem refused = await facebook.SendAttachmentMessageAsync(s_room, Guid.CreateVersion7(), file, string.Empty, null, [], false).ConfigureAwait(true);
 
         Assert.Equal(MessageDeliveryState.Failed, refused.DeliveryState);
-        _ = await facebookSocket.Storage.DidNotReceiveWithAnyArgs().RequestObjectUploadAsync(default, default, default!, default!, default, default, default, default).ConfigureAwait(true);
+        _ = await facebookSocket.Storage.DidNotReceiveWithAnyArgs().RequestObjectUploadTicketAsync(default, default, default!, default!, default, default, default, default).ConfigureAwait(true);
         _ = await facebookSocket.ChannelMessages.DidNotReceiveWithAnyArgs().SendChannelMessageAsync(default, default, default!, default, default!, default).ConfigureAwait(true);
     }
 

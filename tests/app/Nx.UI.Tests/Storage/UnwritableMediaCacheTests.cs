@@ -136,12 +136,12 @@ public sealed class UnwritableMediaCacheTests
         ISocketSession socket = Substitute.For<ISocketSession>();
         Guid objectId = Guid.CreateVersion7();
         Guid room = Guid.CreateVersion7();
-        _ = socket.Storage.RequestObjectUploadAsync(
+        _ = socket.Storage.RequestObjectUploadTicketAsync(
                 Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                 Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.invalid", "ticket"));
         _ = socket.Storage.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-        _ = socket.Storage.RequestObjectDownloadAsync(objectId, Arg.Any<CancellationToken>())
+        _ = socket.Storage.RequestObjectDownloadTicketAsync(objectId, Arg.Any<CancellationToken>())
             .Returns(new ObjectDownloadTicketOutcome(OpStatus.Ok, "https://sidecar.invalid", "ticket"));
         _ = socket.Messages.SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid[]?>(),

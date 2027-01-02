@@ -6,7 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Chat.Messages;
-using Nx.Contracts.Chat.Contacts.S2C;
+using Nx.Contracts.Chat.Friends.S2C;
 using Nx.Contracts.Chat.Labels.S2C;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Messages.S2C;
@@ -144,7 +144,7 @@ public sealed class ChatRealtimeNotifierTests
     }
 
     [Fact]
-    public async Task PublishContactsChanged_TargetsMemberGroupOfThatOrganization()
+    public async Task PublishFriendsChanged_TargetsMemberGroupOfThatOrganization()
     {
         OrganizationId organization = RealtimeIds.NewOrganization();
         OrganizationId otherOrganization = RealtimeIds.NewOrganization();
@@ -155,10 +155,10 @@ public sealed class ChatRealtimeNotifierTests
         await _kit.Groups.AddToGroupAsync(RealtimeIds.Member(otherOrganization, member), foreign.Connection, CancellationToken.None);
         await using ChatRealtimeNotifier notifier = this.Create();
 
-        await notifier.PublishContactsChangedAsync(organization, member, CancellationToken.None);
+        await notifier.PublishFriendsChangedAsync(organization, member, CancellationToken.None);
 
         Assert.Equal(RealtimeIds.Member(organization, member), Assert.Single(_kit.Broadcaster.Multicasts).Group);
-        Assert.Equal([ContactsChangedEvent.StaticOpCode], own.OpCodes);
+        Assert.Equal([FriendsChangedEvent.StaticOpCode], own.OpCodes);
         Assert.Empty(foreign.Received);
     }
 

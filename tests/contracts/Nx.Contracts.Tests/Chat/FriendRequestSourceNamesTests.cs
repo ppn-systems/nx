@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using Nx.Contracts.Chat.Contacts;
+using Nx.Contracts.Chat.Friends;
 using Xunit;
 
 namespace Nx.Contracts.Tests.Chat;

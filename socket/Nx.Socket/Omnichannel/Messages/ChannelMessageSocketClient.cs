@@ -111,8 +111,8 @@ internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient
         => new(reply.Status, reply.MessageId, reply.Seq, reply.CreatedAtUnixMs, reply.ReplyWindowClosed);
 
     /// <inheritdoc />
-    public Task<OpStatus> ReactMessageAsync(Guid conversationId, Guid messageId, Reaction reaction, CancellationToken ct = default)
-        => _channel.SendMutationAsync<ReactMessage>(req => PopulateReactMessage(req, conversationId, messageId, reaction), ct);
+    public Task<OpStatus> SetChannelMessageReactionAsync(Guid conversationId, Guid messageId, Reaction reaction, CancellationToken ct = default)
+        => _channel.SendMutationAsync<SetChannelMessageReaction>(req => PopulateSetChannelMessageReaction(req, conversationId, messageId, reaction), ct);
 
     /// <inheritdoc />
     public Task<OpStatus> RecallChannelMessageAsync(Guid conversationId, Guid messageId, CancellationToken ct = default)
@@ -129,7 +129,7 @@ internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient
         req.Mentions = mentions.Count == 0 ? [] : [.. mentions];
     }
 
-    internal static void PopulateReactMessage(ReactMessage req, Guid conversationId, Guid messageId, Reaction reaction)
+    internal static void PopulateSetChannelMessageReaction(SetChannelMessageReaction req, Guid conversationId, Guid messageId, Reaction reaction)
     {
         req.ConversationId = conversationId;
         req.MessageId = messageId;
