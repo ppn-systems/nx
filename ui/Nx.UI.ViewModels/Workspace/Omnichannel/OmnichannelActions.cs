@@ -18,7 +18,7 @@ namespace Nx.UI.ViewModels.Workspace.Omnichannel;
 /// The member's omnichannel rights and the error line of the omnichannel actions, by action and conversation, with the
 /// places that show it.
 /// </summary>
-internal sealed partial class OmnichannelActions : ObservableObject, IOmnichannelActions
+internal sealed partial class OmnichannelActions : ObservableObject, IOmnichannelActions, IDisposable
 {
     private readonly IWorkspaceSession _session;
     private readonly LocalizationService _loc;
@@ -88,6 +88,13 @@ internal sealed partial class OmnichannelActions : ObservableObject, IOmnichanne
 
     /// <summary>True when <see cref="CompactAssignmentErrorText"/> is non-empty.</summary>
     public bool HasCompactAssignmentError => this.CompactAssignmentErrorText.Length > 0;
+
+    /// <summary>Stops listening to the open conversation and the navigation.</summary>
+    public void Dispose()
+    {
+        _room.PropertyChanged -= this.OnRoomPropertyChanged;
+        _navigation.PropertyChanged -= this.OnNavigationPropertyChanged;
+    }
 
     /// <summary>Takes these rights and tells everyone who shows or offers something by a right.</summary>
     public void ApplyPermissions(OmnichannelPermissionSet permissions)

@@ -78,7 +78,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IDisposabl
         this.CustomerChannels = new CustomerChannelsViewModel(loc, time, room, () => cache.Rooms, () => this.CanMergeCustomer, roomId => this.ChannelOpened?.Invoke(roomId) ?? Task.CompletedTask);
         room.PropertyChanged += this.OnRoomPropertyChanged;
         navigation.PropertyChanged += this.OnNavigationPropertyChanged;
-        omnichannel.PropertyChanged += (_, e) => this.OnPropertyChanged(e.PropertyName);
+        omnichannel.PropertyChanged += this.OnOmnichannelPropertyChanged;
     }
 
     /// <summary>Raised when a customer edit changed what the conversation list shows.</summary>
@@ -133,9 +133,14 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IDisposabl
     /// <summary>Releases the dialogs that listen for events.</summary>
     public void Dispose()
     {
+        _omnichannel.PropertyChanged -= this.OnOmnichannelPropertyChanged;
         _friendRequestDialog?.Dispose();
         _export?.Dispose();
     }
+
+    // The error members the views bind here change when the actions' do.
+    private void OnOmnichannelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        => this.OnPropertyChanged(e.PropertyName);
 
     private void OnNavigationPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

@@ -270,11 +270,11 @@ internal sealed class WorkspaceLoader
         IReadOnlyList<QuickReplyTemplate> replies = repliesResult?.Templates ?? [];
         if (repliesResult is not null && repliesResult.Status is not (OpStatus.Ok or OpStatus.Forbidden))
         {
-            this._omnichannel.ShowError(OmnichannelAction.Load, Guid.Empty, _loc.OmnichannelLoadFailed);
+            _omnichannel.ShowError(OmnichannelAction.Load, Guid.Empty, _loc.OmnichannelLoadFailed);
         }
         else
         {
-            this._omnichannel.ClearError(OmnichannelAction.Load, Guid.Empty);
+            _omnichannel.ClearError(OmnichannelAction.Load, Guid.Empty);
         }
 
         _customerInfo.ApplyChannelAccountNotices(await noticesRead.ConfigureAwait(true));

@@ -661,6 +661,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Room.ReplyWindow.Dispose();
         _muteCoordinator.Dispose();
         this.CustomerInfo.Dispose();
+        _omnichannel.Dispose();
         _dueTasks?.Dispose();
         this.CustomerCare.Dispose();
         this.DisposeCustomerBook();
