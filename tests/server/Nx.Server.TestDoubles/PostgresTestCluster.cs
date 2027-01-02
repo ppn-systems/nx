@@ -29,6 +29,12 @@ internal static partial class PostgresTestCluster
     /// <summary>Optional file the diagnostics line is appended to; the console drops what is written at process exit.</summary>
     private const string ReportFileVariable = "NX_TEST_REPORT_FILE";
 
+    /// <summary>Login of the clones that is a member of <c>nx_app</c> only, as the server processes run.</summary>
+    internal const string RuntimeUser = "nx_runtime";
+
+    /// <summary>Password of <see cref="RuntimeUser"/> on the test server.</summary>
+    internal const string RuntimePassword = "nx_runtime_test";
+
     private const string Image = "postgres:18-alpine";
     private const string MaintenanceDatabase = "nx_it";
 
@@ -228,11 +234,11 @@ internal static partial class PostgresTestCluster
 
         // Roles are cluster-global: create the login role once, after the baseline created nx_app.
         await ExecuteMaintenanceAsync(
-            """
+            $"""
             DO $$
             BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{RuntimeUser}') THEN
+                    CREATE USER {RuntimeUser} WITH PASSWORD '{RuntimePassword}' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
                 END IF;
             END
             $$;
