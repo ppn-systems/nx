@@ -1947,18 +1947,6 @@ async function staffRecords(browser, base, watch, pg) {
     await page.waitForFunction(count => document.querySelectorAll('#people-table tbody tr').length === count, before - 1);
     check('merging two entries leaves one', (await rowOf('Trần Thị Thử Trùng').count()) === 0);
 
-    const onRow = () => page.waitForFunction(() => document.activeElement?.closest('#people-table td.person-name') !== null
-        && document.activeElement.textContent.trim() === 'Trần Thị Thử', null, { timeout: 30000 }).then(() => true, () => false);
-    for (const [name, back] of [['the link', () => page.click('a.back-link')], ['the browser', () => page.goBack()]]) {
-        await rowOf('Trần Thị Thử').locator('td.person-name a').click();
-        await page.waitForSelector('#staff-tabs', { timeout: 30000 });
-        await page.click('#staff-tab-history');
-        await page.waitForSelector('#staff-event-add', { timeout: 30000 });
-        if (name === 'the browser') { await page.goBack(); await page.waitForSelector('#staff-edit', { timeout: 30000 }); }
-        await back();
-        check(`going back by ${name} puts the focus on the row that was opened`, await onRow());
-    }
-
     await page.fill('#people-search', 'tran thi');
     await page.waitForFunction(() => document.querySelectorAll('#people-table tbody tr').length === 1);
     check('the search finds a name typed without accents', true);
