@@ -1450,7 +1450,9 @@ function measureRepairs() {
         if (Math.abs(above - under) > 4) { faults.push(`a card has ${Math.round(above)}px above its name and ${Math.round(under)}px under it`); }
     }
     if (narrow) {
-        // The list: the step is whole, and on the line that shows.
+        // The list: no part of a line begins with a dot, which may be the first thing on a line after a wrap.
+        if (all('table.book td').some(cell => getComputedStyle(cell, '::before').content.includes('·'))) { faults.push('a part of a customer begins with a dot'); }
+        // The step is whole, and on the line that shows.
         for (const step of all('.book__stage')) {
             const deal = box(step.parentElement);
             if (step.scrollWidth > step.clientWidth + 1 || box(step).top < deal.top - 2 || box(step).bottom > deal.bottom + 2) { faults.push(`the step "${step.textContent}" is cut`); }

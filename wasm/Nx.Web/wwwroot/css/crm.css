@@ -137,7 +137,8 @@ table.book td.cell-empty > span:empty::after { content: "—"; color: var(--text
     table.grid.book td.cell-empty, table.grid.book td.book__bought, table.book td.cell-name .cell-sub { display: none; }
     table.grid.book td.book__name, table.grid.book td.book__phone { flex: 1 1 100%; }
     table.grid.book td.cell-name > a { padding-block: 0; }
-    table.grid.book td.book__person { max-width: 36%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    table.grid.book td.book__person { display: flex; column-gap: var(--space-1); max-width: 36%; white-space: nowrap; }
+    table.grid.book td.book__person > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     /* The step is whole, on two lines if it is long. The pipeline shows only where both fit one line. */
     table.grid.book td.book__step { max-width: 100%; }
     /* Lines stack upwards, so the step is the upper one. The pipeline gives its line no height: alone on it, it hangs
@@ -145,9 +146,9 @@ table.book td.cell-empty > span:empty::after { content: "—"; color: var(--text
     .book__deal { flex-wrap: wrap-reverse; overflow: hidden; }
     .book__pipeline { align-self: flex-end; margin-bottom: -1lh; }
     .book__stage { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
-    table.book td.book__step:not(.cell-empty) ~ td.book__person::before,
-    table.book td.book__step:not(.cell-empty) ~ td.book__last::before,
-    table.book td.book__person:not(.cell-empty) ~ td.book__last::before { content: "· "; color: var(--text-secondary); }
+    /* A dot ends the part before it, so that no line begins with one. */
+    table.book td.book__step:has(~ td.book__person:not(.cell-empty), ~ td.book__last:not(.cell-empty)) .book__stage::after { content: "\00a0·"; color: var(--text-secondary); }
+    table.book td.book__person:has(~ td.book__last:not(.cell-empty))::after { content: "·"; color: var(--text-secondary); }
     table.grid.book td.book__tags { order: 1; flex: 1 1 100%; }
     .task-row .btn { min-height: 44px; }
     .crm-card__name { display: flex; align-items: center; }
