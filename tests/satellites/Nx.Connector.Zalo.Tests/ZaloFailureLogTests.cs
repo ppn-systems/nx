@@ -29,6 +29,7 @@ using Nx.Satellites.TestDoubles;
 using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
+using Nx.Connector.Zalo.Api;
 
 #pragma warning disable CA2000 // Test doubles hand ownership of handlers to the code under test.
 

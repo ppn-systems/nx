@@ -53,16 +53,16 @@ public sealed class NotificationPayloadTests
     [Fact]
     public void Outbound_DocumentedCases()
     {
-        Assert.True(NotificationPayload.TryReadOutbound($"{s_organization}:{s_job}:{s_account}", out Guid organization, out Guid account));
+        Assert.True(NotificationPayload.TryReadAccount($"{s_organization}:{s_job}:{s_account}", out Guid organization, out Guid account));
         Assert.Equal(s_organization, organization);
         Assert.Equal(s_account, account);
-        Assert.False(NotificationPayload.TryReadOutbound($"{s_organization}:{s_job}", out Guid organization1, out Guid a1));
+        Assert.False(NotificationPayload.TryReadAccount($"{s_organization}:{s_job}", out Guid organization1, out Guid a1));
         Assert.Equal(Guid.Empty, organization1);
         Assert.Equal(Guid.Empty, a1);
-        Assert.False(NotificationPayload.TryReadOutbound($"{s_organization}:{s_job}:", out _, out _));
-        Assert.False(NotificationPayload.TryReadOutbound($"{s_organization}:{s_job}:not-a-guid", out _, out _));
-        Assert.True(NotificationPayload.TryReadOutbound($"{s_organization}::{s_account}", out _, out _));
-        Assert.True(NotificationPayload.TryReadOutbound($"{s_organization}:{s_job}:{s_account}:extra", out _, out _));
+        Assert.False(NotificationPayload.TryReadAccount($"{s_organization}:{s_job}:", out _, out _));
+        Assert.False(NotificationPayload.TryReadAccount($"{s_organization}:{s_job}:not-a-guid", out _, out _));
+        Assert.True(NotificationPayload.TryReadAccount($"{s_organization}::{s_account}", out _, out _));
+        Assert.True(NotificationPayload.TryReadAccount($"{s_organization}:{s_job}:{s_account}:extra", out _, out _));
     }
 
     [Theory]
@@ -75,7 +75,7 @@ public sealed class NotificationPayloadTests
         Assert.Equal(referenceOrganization, organization);
 
         bool expectedOut = ReferenceOutbound(payload, out Guid referenceOutOrganization, out Guid referenceAccount);
-        Assert.Equal(expectedOut, NotificationPayload.TryReadOutbound(payload, out Guid outOrganization, out Guid account));
+        Assert.Equal(expectedOut, NotificationPayload.TryReadAccount(payload, out Guid outOrganization, out Guid account));
         Assert.Equal(referenceOutOrganization, outOrganization);
         Assert.Equal(referenceAccount, account);
     }
@@ -108,15 +108,15 @@ public sealed class NotificationPayloadTests
     public void Null_Throws()
     {
         _ = Assert.Throws<ArgumentNullException>(() => NotificationPayload.TryReadOrganization(null!, out _));
-        _ = Assert.Throws<ArgumentNullException>(() => NotificationPayload.TryReadOutbound(null!, out _, out _));
+        _ = Assert.Throws<ArgumentNullException>(() => NotificationPayload.TryReadAccount(null!, out _, out _));
     }
 
     private static void Run(string valid, string invalid)
     {
         _ = NotificationPayload.TryReadOrganization(valid, out _);
         _ = NotificationPayload.TryReadOrganization(invalid, out _);
-        _ = NotificationPayload.TryReadOutbound(valid, out _, out _);
-        _ = NotificationPayload.TryReadOutbound(invalid, out _, out _);
+        _ = NotificationPayload.TryReadAccount(valid, out _, out _);
+        _ = NotificationPayload.TryReadAccount(invalid, out _, out _);
     }
 
     private static bool ReferenceOrganization(string payload, out Guid organization)

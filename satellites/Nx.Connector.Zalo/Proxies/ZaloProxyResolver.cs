@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Satellites.Http;
 
-namespace Nx.Connector.Zalo.Runtime;
+namespace Nx.Connector.Zalo.Proxies;
 
 /// <summary>Resolves a proxy host and refuses internal addresses. Tests replace the lookup and the rule.</summary>
 internal sealed class ZaloProxyResolver

@@ -8,6 +8,9 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Nx.Domain.Identifiers;
+using Nx.Satellites.Runtime.Internal;
 
 namespace Nx.Satellites.Runtime;
 
@@ -16,17 +19,16 @@ namespace Nx.Satellites.Runtime;
 /// once; exactly one pump runs per account, which keeps per-account order. Signals are routing hints only: a burst coalesces
 /// into at most one follow-up pass.
 /// </summary>
-/// <typeparam name="TScope">Per-account routing scope handed to every pass (for example the organization id).</typeparam>
-public sealed class AccountPassPump<TScope>
+public sealed class AccountPassPump
 {
-    private readonly Func<TScope, Guid, CancellationToken, Task> _pass;
+    private readonly Func<OrganizationId, Guid, CancellationToken, Task> _pass;
     private readonly Action<Guid, Exception> _onFault;
     private readonly ConcurrentDictionary<Guid, Pump> _pumps = new();
 
     /// <summary>Creates a pump.</summary>
     /// <param name="pass">One pass for an account.</param>
     /// <param name="onFault">Called with the account id and the exception when a pass throws (other than on shutdown).</param>
-    public AccountPassPump(Func<TScope, Guid, CancellationToken, Task> pass, Action<Guid, Exception> onFault)
+    public AccountPassPump(Func<OrganizationId, Guid, CancellationToken, Task> pass, Action<Guid, Exception> onFault)
     {
         ArgumentNullException.ThrowIfNull(pass);
         ArgumentNullException.ThrowIfNull(onFault);
@@ -34,12 +36,21 @@ public sealed class AccountPassPump<TScope>
         _onFault = onFault;
     }
 
+    /// <summary>A pump of the outbound passes of a connector: a failed pass is logged and later signals still run.</summary>
+    /// <param name="pass">One delivery pass for an account.</param>
+    /// <param name="logger">The connector's logger.</param>
+    public static AccountPassPump Outbound(Func<OrganizationId, Guid, CancellationToken, Task> pass, ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+        return new AccountPassPump(pass, (accountId, ex) => logger.OutboundPumpFailed(accountId, ex.GetType().Name));
+    }
+
     /// <summary>Asks the account's pump to run a pass. Never awaits and never throws.</summary>
-    public void Signal(TScope scope, Guid accountId, CancellationToken shutdown)
+    public void Signal(OrganizationId organizationId, Guid accountId, CancellationToken shutdown)
     {
         while (true)
         {
-            Pump pump = _pumps.GetOrAdd(accountId, static (_, s) => new Pump(s), scope);
+            Pump pump = _pumps.GetOrAdd(accountId, static (_, s) => new Pump(s), organizationId);
             lock (pump.Gate)
             {
                 if (pump.Retired)
@@ -96,7 +107,7 @@ public sealed class AccountPassPump<TScope>
 
             try
             {
-                await _pass(pump.Scope, accountId, shutdown).ConfigureAwait(false);
+                await _pass(pump.OrganizationId, accountId, shutdown).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
             {
@@ -111,9 +122,9 @@ public sealed class AccountPassPump<TScope>
 
     private sealed class Pump
     {
-        public Pump(TScope scope) => this.Scope = scope;
+        public Pump(OrganizationId organizationId) => this.OrganizationId = organizationId;
 
-        public TScope Scope { get; }
+        public OrganizationId OrganizationId { get; }
 
         public object Gate { get; } = new();
 

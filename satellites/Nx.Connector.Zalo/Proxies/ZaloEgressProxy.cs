@@ -10,7 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.Proxies;
 
-namespace Nx.Connector.Zalo.Runtime;
+namespace Nx.Connector.Zalo.Proxies;
 
 /// <summary>An assigned proxy cannot be used. The message names no address and no credential.</summary>
 internal sealed class ZaloProxyUnavailableException : Exception

@@ -10,11 +10,11 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Connector.Zalo.Inbound;
-using Nx.Connector.Zalo.Runtime;
 using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 using Nx.Satellites.TestDoubles;
+using Nx.Connector.Zalo.Api;
 
 namespace Nx.Connector.Zalo.Tests.Inbound;
 

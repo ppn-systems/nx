@@ -22,6 +22,7 @@ using Nx.Satellites.Runtime.Ports;
 using Nx.Satellites.TestDoubles;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
+using Nx.Connector.Zalo.Api;
 
 namespace Nx.Connector.Zalo.Tests.Outbound;
 

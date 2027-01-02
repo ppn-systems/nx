@@ -6,10 +6,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using Nx.Connector.Zalo.Runtime;
 using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
+using Nx.Connector.Zalo.Backfill;
 
 namespace Nx.Connector.Zalo.Tests.Runtime;
 

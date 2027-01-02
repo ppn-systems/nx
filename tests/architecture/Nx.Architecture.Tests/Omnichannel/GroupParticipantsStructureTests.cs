@@ -16,9 +16,8 @@ public sealed class GroupParticipantsStructureTests
     {
         string[] allowedProfile =
         [
-            "satellites/Nx.Connector.Zalo/Runtime/ZaloClientFactory.cs",
+            "satellites/Nx.Connector.Zalo/Api/ZaloSessionApi.cs",
             "satellites/Nx.Connector.Zalo/Media/ZaloAvatarRefresher.cs",
-            "satellites/Nx.Connector.Zalo/Commands/ZaloFriendCommandHandler.cs",
         ];
         string[] forbidden =
         [
