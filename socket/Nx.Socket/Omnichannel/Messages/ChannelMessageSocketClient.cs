@@ -14,6 +14,7 @@ using Nx.Contracts.Omnichannel.Messages.C2S;
 using Nx.Contracts.Omnichannel.Messages.S2C;
 using Nx.Contracts.Omnichannel.Polls.C2S;
 using Nx.Contracts.Omnichannel.Polls.S2C;
+using Nx.Socket.Connection;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Omnichannel.Abstractions;
 using Nx.Socket.Omnichannel.Contacts;
@@ -73,7 +74,8 @@ internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient
                 reply.HasMore,
                 reply.Cursor,
                 CopyChannelMessages(reply.Messages)),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<SendChannelMessageOutcome> SendChannelMessageAsync(

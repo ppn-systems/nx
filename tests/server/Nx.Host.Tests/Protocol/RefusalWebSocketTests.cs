@@ -185,14 +185,12 @@ public sealed partial class RefusalWebSocketTests : IAsyncLifetime
         SocketSession session = await this.SignInAsync().ConfigureAwait(true);
         try
         {
-            using PacketScope<ForbiddenTypedRequest> request = PacketFactory<ForbiddenTypedRequest>.Acquire();
-
-            _ = await Assert.ThrowsAsync<RequestRejectedException>(async () =>
-            {
-                using Reply reply = await ((ISocketRequestChannel)session)
-                    .RequestIdempotentAsync<Reply>(request.Value, RequestTimeoutMs, CancellationToken.None)
-                    .ConfigureAwait(false);
-            }).ConfigureAwait(true);
+            _ = await Assert.ThrowsAsync<RequestRejectedException>(() => ((ISocketRequestChannel)session)
+                .RequestPooledAsync<ForbiddenTypedRequest, Reply, ushort>(
+                    static _ => { },
+                    static reply => reply.Header.OpCode,
+                    CancellationToken.None,
+                    RequestRetryMode.Idempotent)).ConfigureAwait(true);
 
             _ = Assert.Single(_logger.Entries, e => e.Contains("Permission denied", StringComparison.Ordinal));
         }
