@@ -19,7 +19,7 @@ using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.Sessions;
 
-namespace Nx.Handlers.Internal;
+namespace Nx.Handlers.Mapping;
 
 internal static class IdentityWireMapper
 {

@@ -10,7 +10,7 @@ using Nx.Contracts.Identity.StaffRecords.C2S;
 using Nx.Contracts.Identity.StaffRecords.S2C;
 using Nx.Domain.Common;
 using Nx.Domain.Identity.StaffRecords;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Xunit;
 
 namespace Nx.Host.Tests.Identity;

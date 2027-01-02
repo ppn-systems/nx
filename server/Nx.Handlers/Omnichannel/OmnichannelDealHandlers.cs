@@ -15,6 +15,7 @@ using Nx.Contracts.Omnichannel.Deals.S2C;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Deals;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
@@ -59,7 +60,7 @@ public sealed class OmnichannelDealHandlers
             static (ListDealStagesReply reply, DealStageListResult state) =>
             {
                 reply.Status = state.Status;
-                reply.Stages = OmnichannelWireMapper.ToWire(state.Stages);
+                reply.Stages = DealWireMapper.ToWire(state.Stages);
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
@@ -148,7 +149,7 @@ public sealed class OmnichannelDealHandlers
             static (GetContactDealsReply reply, DealListResult state) =>
             {
                 reply.Status = state.Status;
-                reply.Deals = OmnichannelWireMapper.ToWire(state.Deals);
+                reply.Deals = DealWireMapper.ToWire(state.Deals);
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
@@ -270,7 +271,7 @@ public sealed class OmnichannelDealHandlers
             static (ListDealPipelinesReply reply, DealPipelineListResult state) =>
             {
                 reply.Status = state.Status;
-                reply.Pipelines = OmnichannelWireMapper.ToWire(state.Pipelines);
+                reply.Pipelines = DealWireMapper.ToWire(state.Pipelines);
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
@@ -378,7 +379,7 @@ public sealed class OmnichannelDealHandlers
             static (DealWriteReply reply, DealMutationResult result) =>
             {
                 reply.Status = result.Status;
-                reply.Deals = result.Deal is { } deal ? [OmnichannelWireMapper.ToWire(deal)] : [];
+                reply.Deals = result.Deal is { } deal ? [DealWireMapper.ToWire(deal)] : [];
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
 }

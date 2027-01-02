@@ -7,7 +7,7 @@ using Nx.Contracts.Omnichannel.Customers;
 using Nx.Domain.Omnichannel.Customers;
 using Nx.Domain.Omnichannel.Deals;
 using Nx.Domain.Omnichannel.FollowUps;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Xunit;
 
 namespace Nx.Host.Tests.Omnichannel.Customers;
@@ -41,7 +41,7 @@ public sealed class OmnichannelCustomerHandlerTests
             },
         };
 
-        CustomerWire[] wire = OmnichannelWireMapper.ToWire([full, new CustomerRecord { ContactId = Guid.CreateVersion7(), DisplayName = "Trống" }]);
+        CustomerWire[] wire = CustomerWireMapper.ToWire([full, new CustomerRecord { ContactId = Guid.CreateVersion7(), DisplayName = "Trống" }]);
 
         Assert.Equal(
             (full.ContactId, "Khách", full.ConversationId, ChannelKind.FacebookPage, 5L, full.Deal.Id, full.FollowUp.Id),
@@ -50,7 +50,7 @@ public sealed class OmnichannelCustomerHandlerTests
         Assert.Equal((0L, Guid.Empty, Guid.Empty), (wire[1].LastMessageAtUnixMs, wire[1].Deal.DealId, wire[1].FollowUp.FollowUpId));
 
         Guid stage = Guid.CreateVersion7();
-        CustomerStageTotalWire total = Assert.Single(OmnichannelWireMapper.ToWire([new CustomerStageTotal(stage, 3, 400)]));
+        CustomerStageTotalWire total = Assert.Single(CustomerWireMapper.ToWire([new CustomerStageTotal(stage, 3, 400)]));
         Assert.Equal((stage, 3, 400L), (total.StageId, total.OpenDeals, total.Amount));
     }
 }

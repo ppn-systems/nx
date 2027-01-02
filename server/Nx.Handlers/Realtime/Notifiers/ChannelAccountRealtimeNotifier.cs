@@ -17,7 +17,7 @@ using Nx.Contracts.Omnichannel.Polls;
 using Nx.Contracts.Omnichannel.Polls.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 
 namespace Nx.Handlers.Realtime.Notifiers;
 
@@ -61,14 +61,14 @@ internal sealed class ChannelAccountRealtimeNotifier : IChannelAccountRealtimeNo
         {
             using (PacketScope<ChannelAccountStatusChangedEvent> redacted = PacketFactory<ChannelAccountStatusChangedEvent>.Acquire())
             {
-                redacted.Value.Account = OmnichannelWireMapper.ToWire(account with { StateReason = string.Empty, LastConnectedAt = null, EgressProxyId = null, DownSince = null, UnservedSince = null });
+                redacted.Value.Account = ChannelAccountWireMapper.ToWire(account with { StateReason = string.Empty, LastConnectedAt = null, EgressProxyId = null, DownSince = null, UnservedSince = null });
                 await _broadcaster
                     .MulticastAsync(_groups, RealtimeGroupNames.Omnichannel(organizationId), redacted.Value, true, ct)
                     .ConfigureAwait(false);
             }
 
             using PacketScope<ChannelAccountStatusChangedEvent> full = PacketFactory<ChannelAccountStatusChangedEvent>.Acquire();
-            full.Value.Account = OmnichannelWireMapper.ToWire(account);
+            full.Value.Account = ChannelAccountWireMapper.ToWire(account);
             await _broadcaster
                 .MulticastAsync(_groups, RealtimeGroupNames.OmnichannelAccountManager(organizationId), full.Value, true, ct)
                 .ConfigureAwait(false);
