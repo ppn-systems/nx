@@ -18,6 +18,7 @@ using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Common.Wire.C2S;
 using Nx.Contracts.Identity.DataSubjects.C2S;
 using Nx.Contracts.Identity.Members.C2S;
+using Nx.Contracts.Identity.People.C2S;
 using Nx.Contracts.Identity.Push.C2S;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Roles.C2S;

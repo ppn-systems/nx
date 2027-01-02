@@ -3,14 +3,19 @@
 
 using System;
 using System.Linq;
+using Nx.Abstractions.Identity.People;
 using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.People;
+using Nx.Contracts.Identity.People.C2S;
+using Nx.Contracts.Identity.People.S2C;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Contracts.Identity.StaffRecords.C2S;
 using Nx.Contracts.Identity.StaffRecords.S2C;
+using Nx.Domain.Identity.People;
 using Nx.Domain.Identity.StaffRecords;
 
-namespace Nx.Handlers.Internal;
+namespace Nx.Handlers.Mapping;
 
 /// <summary>Fills the staff record replies. Every field is set on every path; replies come from a pool.</summary>
 internal static class StaffRecordWireMapper

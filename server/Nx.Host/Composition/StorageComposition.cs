@@ -6,7 +6,6 @@ using Microsoft.Extensions.Logging;
 using Nx.Application.Storage;
 using Nx.Host.Configuration;
 using Nx.Host.Internal;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Storage;
 
 namespace Nx.Host.Composition;
@@ -28,7 +27,7 @@ internal static class StorageComposition
     internal static StorageServices Create(HostOptions options, PostgresStores stores, System.Net.Http.HttpClient sidecarHttp, ILogger logger)
     {
         string storageSecret = options.StorageTicketSecret
-            ?? (string.Equals(options.EnvironmentName, "Development", StringComparison.OrdinalIgnoreCase)
+            ?? (options.IsDevelopment
                 ? HmacKeccakStorageTicketSigner.DeriveDevelopmentDefaultSecret()
                 : string.Empty);
         HmacKeccakStorageTicketSigner? storageSigner = string.IsNullOrWhiteSpace(storageSecret)
@@ -38,7 +37,7 @@ internal static class StorageComposition
             ? null
             : !string.IsNullOrWhiteSpace(options.SidecarInternalUrl)
                 ? new SidecarStoredObjectClient(sidecarHttp, options.SidecarInternalUrl, storageSigner, TimeProvider.System)
-                : PostgresRuntimeRoleGuard.IsDevelopment(options.EnvironmentName) ? null : new UnavailableStoredObjectClient();
+                : options.IsDevelopment ? null : new UnavailableStoredObjectClient();
         if (storageObjectClient is UnavailableStoredObjectClient || storageSigner is null)
         {
             logger.StorageVerificationUnconfigured();

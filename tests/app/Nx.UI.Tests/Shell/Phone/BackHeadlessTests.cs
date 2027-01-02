@@ -94,7 +94,7 @@ public sealed class BackHeadlessTests
             scene.SwitchTo(WorkspaceSection.Omnichannel);
             scene.Vm.FilterSheet.Open(FilterSheetKind.Inbox);
             scene.Pump();
-            scene.Vm.ConversationList.Inbox.ChargeChoices[1].SelectCommand.Execute(null);
+            scene.Vm.ConversationList.Inbox.Assignee.Choices[1].SelectCommand.Execute(null);
             scene.Pump();
             Assert.True(scene.Vm.FilterSheet.IsOpen);
             Assert.True(scene.Vm.ConversationList.Inbox.HasChoices);
@@ -114,7 +114,7 @@ public sealed class BackHeadlessTests
             InboxFilterViewModel inbox = scene.Vm.ConversationList.Inbox;
             scene.Vm.ConversationList.FilterTabs.First(t => t.Kind == ConversationFilterKind.Unread).SelectCommand.Execute(null);
             inbox.PhoneChoices[1].SelectCommand.Execute(null);
-            inbox.ChargeChoices[1].SelectCommand.Execute(null);
+            inbox.Assignee.Choices[1].SelectCommand.Execute(null);
             scene.Pump();
 
             Assert.True(scene.Back());

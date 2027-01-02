@@ -53,7 +53,7 @@ internal static class PostgresHost
                 await PostgresRuntimeRoleGuard.InspectAsync(dataSource, cts.Token).ConfigureAwait(false);
             if (roleStatus.IsPrivileged)
             {
-                if (!PostgresRuntimeRoleGuard.IsDevelopment(options.EnvironmentName))
+                if (!options.IsDevelopment)
                 {
                     logger.PrivilegedRoleRefused(roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity);
                     Environment.ExitCode = 78;
@@ -176,6 +176,8 @@ internal static class PostgresHost
                     staffProtector,
                     new MemberProvisioning(stores.Members, stores.Identity.Roles, stores.Identity.Organizations, TimeProvider.System),
                     loggerFactory),
+                peopleService: IdentityComposition.CreatePeopleService(dataSource, staffProtector, loggerFactory),
+                staffReminderService: IdentityComposition.CreateStaffReminderService(dataSource),
                 staffFileService: IdentityComposition.CreateStaffFileService(
                     dataSource,
                     storage.StaffFiles,

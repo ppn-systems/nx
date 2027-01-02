@@ -12,6 +12,7 @@ using Nx.Contracts.Storage.C2S;
 using Nx.Contracts.Storage.S2C;
 using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 

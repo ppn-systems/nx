@@ -13,6 +13,7 @@ using Nx.Contracts.Omnichannel.FollowUps.C2S;
 using Nx.Contracts.Omnichannel.FollowUps.S2C;
 using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
@@ -56,8 +57,8 @@ public sealed class OmnichannelFollowUpHandlers
             static (GetFollowUpsReply reply, FollowUpListResult state) =>
             {
                 reply.Status = state.Status;
-                reply.Open = OmnichannelWireMapper.ToWire(state.Open);
-                reply.Finished = OmnichannelWireMapper.ToWire(state.Finished);
+                reply.Open = InboxCatalogWireMapper.ToWire(state.Open);
+                reply.Finished = InboxCatalogWireMapper.ToWire(state.Finished);
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
@@ -84,7 +85,7 @@ public sealed class OmnichannelFollowUpHandlers
             static (SetFollowUpReply reply, FollowUpResult state) =>
             {
                 reply.Status = state.Status;
-                reply.FollowUp = OmnichannelWireMapper.ToWire(state.Status == OpStatus.Ok ? state.Open : null);
+                reply.FollowUp = InboxCatalogWireMapper.ToWire(state.Status == OpStatus.Ok ? state.Open : null);
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
@@ -117,7 +118,7 @@ public sealed class OmnichannelFollowUpHandlers
             static (FinishFollowUpReply reply, FollowUpResult state) =>
             {
                 reply.Status = state.Status;
-                reply.Open = OmnichannelWireMapper.ToWire(state.Open);
+                reply.Open = InboxCatalogWireMapper.ToWire(state.Open);
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
@@ -163,7 +164,7 @@ public sealed class OmnichannelFollowUpHandlers
             static (SetFollowUpReply reply, FollowUpResult state) =>
             {
                 reply.Status = state.Status;
-                reply.FollowUp = OmnichannelWireMapper.ToWire(state.Status == OpStatus.Ok ? state.Open : null);
+                reply.FollowUp = InboxCatalogWireMapper.ToWire(state.Status == OpStatus.Ok ? state.Open : null);
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }

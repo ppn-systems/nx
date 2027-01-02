@@ -9,7 +9,7 @@ using Nx.Contracts.Storage;
 using Nx.Contracts.Storage.C2S;
 using Nx.Contracts.Storage.S2C;
 
-namespace Nx.Handlers.Internal;
+namespace Nx.Handlers.Mapping;
 
 /// <summary>Copies the packets of the file library in and out.</summary>
 internal static class LibraryWireMapper

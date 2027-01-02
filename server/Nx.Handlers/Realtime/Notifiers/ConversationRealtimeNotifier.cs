@@ -16,7 +16,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Messaging;
 using Nx.Domain.Omnichannel.Routing;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 
 namespace Nx.Handlers.Realtime.Notifiers;
 
@@ -72,7 +72,7 @@ internal sealed class ConversationRealtimeNotifier : IConversationRealtimeNotifi
             using PacketScope<ChannelPollChangedEvent> lease = PacketFactory<ChannelPollChangedEvent>.Acquire();
             lease.Value.ConversationId = message.ConversationId;
             lease.Value.MessageId = message.Id;
-            lease.Value.Poll = OmnichannelWireMapper.ToPollWire(message.Poll);
+            lease.Value.Poll = ConversationWireMapper.ToPollWire(message.Poll);
             await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -98,7 +98,7 @@ internal sealed class ConversationRealtimeNotifier : IConversationRealtimeNotifi
             using PacketScope<ChannelFriendInviteChangedEvent> lease = PacketFactory<ChannelFriendInviteChangedEvent>.Acquire();
             lease.Value.ConversationId = message.ConversationId;
             lease.Value.MessageId = message.Id;
-            lease.Value.Invite = OmnichannelWireMapper.ToInviteWire(message.FriendInvite);
+            lease.Value.Invite = ConversationWireMapper.ToInviteWire(message.FriendInvite);
             await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -200,7 +200,7 @@ internal sealed class ConversationRealtimeNotifier : IConversationRealtimeNotifi
         try
         {
             using PacketScope<ChannelMessageEvent> lease = PacketFactory<ChannelMessageEvent>.Acquire();
-            lease.Value.Message = OmnichannelWireMapper.ToWire(message);
+            lease.Value.Message = ConversationWireMapper.ToWire(message);
             await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -218,7 +218,7 @@ internal sealed class ConversationRealtimeNotifier : IConversationRealtimeNotifi
         try
         {
             using PacketScope<ConversationChangedEvent> lease = PacketFactory<ConversationChangedEvent>.Acquire();
-            lease.Value.Conversation = OmnichannelWireMapper.ToGroupEventWire(conversation);
+            lease.Value.Conversation = ConversationWireMapper.ToGroupEventWire(conversation);
             await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -268,7 +268,7 @@ internal sealed class ConversationRealtimeNotifier : IConversationRealtimeNotifi
         {
             Audience audience = await _fanOut.ResolveAudienceAsync(organizationId, conversation.Conversation.Id, ct).ConfigureAwait(false);
             using PacketScope<ConversationChangedEvent> lease = PacketFactory<ConversationChangedEvent>.Acquire();
-            Nx.Contracts.Omnichannel.Conversations.ConversationWire wire = OmnichannelWireMapper.ToGroupEventWire(conversation);
+            Nx.Contracts.Omnichannel.Conversations.ConversationWire wire = ConversationWireMapper.ToGroupEventWire(conversation);
             Guid[] ids = new Guid[tagIds.Count];
             for (int i = 0; i < ids.Length; i++)
             {

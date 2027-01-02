@@ -12,6 +12,7 @@ using Nx.Contracts.Omnichannel.Polls.C2S;
 using Nx.Contracts.Omnichannel.Polls.S2C;
 using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
@@ -56,7 +57,7 @@ public sealed class OmnichannelPollHandlers
             {
                 reply.Status = state.Status;
                 reply.CommandId = state.CommandId;
-                reply.Poll = OmnichannelWireMapper.ToPollWire(state.Poll);
+                reply.Poll = ConversationWireMapper.ToPollWire(state.Poll);
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
@@ -81,7 +82,7 @@ public sealed class OmnichannelPollHandlers
             static (VoteChannelPollReply reply, VoteChannelPollResult state) =>
             {
                 reply.Status = state.Status;
-                reply.Poll = OmnichannelWireMapper.ToPollWire(state.Poll);
+                reply.Poll = ConversationWireMapper.ToPollWire(state.Poll);
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
