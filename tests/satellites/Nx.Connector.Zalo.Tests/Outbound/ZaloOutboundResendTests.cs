@@ -21,6 +21,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Messaging;
 using Xunit;
 using Zalo.Net.Contracts;
+using Nx.Connector.Zalo.Api;
 
 namespace Nx.Connector.Zalo.Tests.Outbound;
 

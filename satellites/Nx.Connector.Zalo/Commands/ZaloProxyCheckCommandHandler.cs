@@ -5,8 +5,8 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Omnichannel.Commands;
-using Nx.Connector.Zalo.Runtime;
 using Nx.Domain.Omnichannel.Accounts;
+using Nx.Connector.Zalo.Proxies;
 
 namespace Nx.Connector.Zalo.Commands;
 
@@ -25,9 +25,9 @@ internal sealed class ZaloProxyCheckCommandHandler
 
     public async Task RunAsync(ConnectorCommandRecord command, CancellationToken ct)
     {
+        // A request that cannot be read names no proxy, so there is nothing to check and nothing is contacted.
         bool checkedProxy = _proxies is not null
-            && (ZaloCommandPayload.TryRead(command.PayloadJson, ConnectorCommandJsonContext.Default.EgressProxyCommandRequest)
-                ?? throw new ZaloProxyUnavailableException()).ProxyId is { } proxyId
+            && ZaloCommandPayload.TryRead(command.PayloadJson, ConnectorCommandJsonContext.Default.EgressProxyCommandRequest)?.ProxyId is { } proxyId
             && await _proxies.CheckAsync(command.OrganizationId, proxyId, ct).ConfigureAwait(false);
         await _results.FinishAsync(
             command,

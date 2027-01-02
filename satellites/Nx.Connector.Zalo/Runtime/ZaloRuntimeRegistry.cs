@@ -23,7 +23,7 @@ internal interface IZaloSessionProvider
     ZaloSession? GetSession(Guid channelAccountId);
 }
 
-/// <summary>Starts, stops, and restarts account runtimes for the command processor.</summary>
+/// <summary>Starts, stops, and restarts account runtimes for the command handlers.</summary>
 internal interface IZaloRuntimeController
 {
     /// <summary>Starts (or restarts) the runtime; returns false when another replica owns the Zalo uid lease.</summary>

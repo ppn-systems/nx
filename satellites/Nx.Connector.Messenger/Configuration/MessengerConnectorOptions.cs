@@ -2,39 +2,29 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 using Nx.Satellites.Runtime;
+using Nx.Satellites.Runtime.Configuration;
 
 namespace Nx.Connector.Messenger.Configuration;
 
 /// <summary>Runtime settings of the Messenger connector, read from environment variables.</summary>
-internal sealed partial class MessengerConnectorOptions
+internal sealed partial record MessengerConnectorOptions : ConnectorSettings
 {
-    public const string PostgresVariable = "NX_POSTGRES_CONNECTION_STRING";
     public const string PageTokenKeyVariable = "NX_PAGE_TOKEN_KEY";
 
     // Meta retires each version about two years after its release; read the changelogs before moving it.
     private const string DefaultGraphVersion = "v27.0";
 
-    private const int MaxCallTimeoutSeconds = 40;
-
-    // The sweep stamps served_at and the server calls an active account not served once the stamp is 5 minutes old, so the
-    // interval plus the duration of the sweep itself has to stay well under that.
-    private const int MaxSweepSeconds = 120;
-
-    private MessengerConnectorOptions(string connectionString) => this.ConnectionString = connectionString;
-
-    public string ConnectionString { get; }
-
-    public string Environment { get; private init; } = "production";
+    [SetsRequiredMembers]
+    private MessengerConnectorOptions(ConnectorSettings settings)
+        : base(settings)
+    {
+    }
 
     /// <summary>Base64 master key of the Page token store; <see langword="null"/> means stored Page tokens cannot be read. Never printed.</summary>
     public string? PageTokenKey { get; private init; }
-
-    public TimeSpan SweepInterval { get; private init; } = TimeSpan.FromSeconds(30);
-
-    /// <summary>Deadline of one Graph call; a timed-out call is an unknown outcome and is never retried.</summary>
-    public TimeSpan CallTimeout { get; private init; } = TimeSpan.FromSeconds(30);
 
     public string GraphVersion { get; private init; } = DefaultGraphVersion;
 
@@ -46,7 +36,7 @@ internal sealed partial class MessengerConnectorOptions
         ArgumentNullException.ThrowIfNull(lookup);
 
         EnvironmentReader reader = new(lookup, static message => new ConnectorConfigurationException(message));
-        string connectionString = reader.Require(PostgresVariable);
+        ConnectorSettings settings = ConnectorSettings.Load(reader, "NX_MESSENGER_SWEEP_SECONDS", "NX_MESSENGER_CALL_TIMEOUT_SECONDS");
 
         string? pageTokenKey = null;
         if (lookup(PageTokenKeyVariable) is { Length: > 0 } keyText)
@@ -60,14 +50,6 @@ internal sealed partial class MessengerConnectorOptions
             pageTokenKey = keyText;
         }
 
-        string environment = lookup("NX_ENVIRONMENT") is { Length: > 0 } env ? env : "production";
-
-        int callTimeoutSeconds = reader.ReadInt("NX_MESSENGER_CALL_TIMEOUT_SECONDS", 30, 1);
-        if (callTimeoutSeconds > MaxCallTimeoutSeconds)
-        {
-            throw new ConnectorConfigurationException("Environment variable NX_MESSENGER_CALL_TIMEOUT_SECONDS must be an integer between 1 and 40.");
-        }
-
         string version = lookup("NX_MESSENGER_GRAPH_VERSION") is { Length: > 0 } v ? v : DefaultGraphVersion;
         if (!GraphVersionPattern().IsMatch(version))
         {
@@ -77,7 +59,7 @@ internal sealed partial class MessengerConnectorOptions
         string baseUrl = lookup("NX_MESSENGER_GRAPH_BASE_URL") is { Length: > 0 } b ? b : "https://graph.facebook.com/";
         if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out Uri? uri)
             || !(uri.Scheme == Uri.UriSchemeHttps
-                || (uri.Scheme == Uri.UriSchemeHttp && string.Equals(environment, "Development", StringComparison.OrdinalIgnoreCase))))
+                || (uri.Scheme == Uri.UriSchemeHttp && string.Equals(settings.Environment, "Development", StringComparison.OrdinalIgnoreCase))))
         {
             throw new ConnectorConfigurationException("Environment variable NX_MESSENGER_GRAPH_BASE_URL must be an absolute https URL (http only when NX_ENVIRONMENT is Development).");
         }
@@ -87,18 +69,13 @@ internal sealed partial class MessengerConnectorOptions
             baseUrl += "/";
         }
 
-        return new MessengerConnectorOptions(connectionString)
+        return new MessengerConnectorOptions(settings)
         {
-            Environment = environment,
-            SweepInterval = TimeSpan.FromSeconds(reader.ReadLong("NX_MESSENGER_SWEEP_SECONDS", 30, 1, MaxSweepSeconds)),
-            CallTimeout = TimeSpan.FromSeconds(callTimeoutSeconds),
             GraphVersion = version,
             PageTokenKey = pageTokenKey,
             GraphBaseUrl = baseUrl,
         };
     }
-
-    public override string ToString() => nameof(MessengerConnectorOptions);
 
     [GeneratedRegex("^v[0-9]{1,2}\\.[0-9]{1,2}$", RegexOptions.CultureInvariant)]
     private static partial Regex GraphVersionPattern();

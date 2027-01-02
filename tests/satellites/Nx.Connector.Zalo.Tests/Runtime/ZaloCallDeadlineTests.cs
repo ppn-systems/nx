@@ -29,6 +29,9 @@ using Nx.Satellites.Media;
 using Nx.Satellites.TestDoubles;
 using Xunit;
 using Zalo.Net.Contracts;
+using Nx.Connector.Zalo.Api;
+using Nx.Connector.Zalo.Backfill;
+using Nx.Satellites.Runtime.Commands;
 
 namespace Nx.Connector.Zalo.Tests.Runtime;
 
@@ -83,7 +86,7 @@ public sealed class ZaloCallDeadlineTests : IDisposable
         const string Request = "{\"threadId\":\"peer-1\",\"kind\":0,\"msgId\":\"m-1\",\"cliMsgId\":\"c-1\"}";
         ConnectorCommandRecord first = this.Command(kind, Request);
         ConnectorCommandRecord second = this.Command(kind, Request);
-        ZaloCommandProcessor processor = this.Processor(first, second);
+        ConnectorCommandPump processor = this.Processor(first, second);
 
         await processor.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true);
         await this.TimeOutAsync(processor.WhenIdleAsync()).ConfigureAwait(true);
@@ -112,7 +115,7 @@ public sealed class ZaloCallDeadlineTests : IDisposable
         _ = _api.LoginWithSessionAsync(default!, default, default).ReturnsForAnyArgs(_ => this.Never<ZaloSession>());
         ConnectorCommandRecord login = this.Command(ConnectorCommandKind.BeginLogin, "{}");
         ConnectorCommandRecord next = this.Command(ConnectorCommandKind.CancelLogin, "{}");
-        ZaloCommandProcessor processor = this.Processor(login, next);
+        ConnectorCommandPump processor = this.Processor(login, next);
 
         await processor.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true);
         await _called.Task.WaitAsync(s_wait).ConfigureAwait(true);
@@ -137,7 +140,7 @@ public sealed class ZaloCallDeadlineTests : IDisposable
         _ = _client.StartQrLoginAsync(Arg.Any<CancellationToken>()).Returns(qr);
         _ = _client.PollQrStatusAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ => this.Never<ZaloLoginState>());
         ConnectorCommandRecord login = this.Command(ConnectorCommandKind.BeginLogin, "{}");
-        ZaloCommandProcessor processor = this.Processor(login, this.Command(ConnectorCommandKind.CancelLogin, "{}"));
+        ConnectorCommandPump processor = this.Processor(login, this.Command(ConnectorCommandKind.CancelLogin, "{}"));
 
         await processor.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true);
         await _called.Task.WaitAsync(s_wait).ConfigureAwait(true);
@@ -157,7 +160,7 @@ public sealed class ZaloCallDeadlineTests : IDisposable
         const string Request = "{\"threadId\":\"g-1\",\"kind\":1,\"beforeMsgId\":\"m-9\",\"beforeTsMs\":1800000000000}";
         ConnectorCommandRecord first = this.Command(ConnectorCommandKind.LoadOlderHistory, Request);
         ConnectorCommandRecord second = this.Command(ConnectorCommandKind.LoadOlderHistory, Request);
-        ZaloCommandProcessor processor = this.Processor(first, second);
+        ConnectorCommandPump processor = this.Processor(first, second);
 
         await processor.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true);
         await this.TimeOutAsync(processor.WhenIdleAsync()).ConfigureAwait(true);
@@ -397,13 +400,13 @@ public sealed class ZaloCallDeadlineTests : IDisposable
             backfill);
 
     // Claims hand out one command each, in order.
-    private ZaloCommandProcessor Processor(ConnectorCommandRecord first, ConnectorCommandRecord second)
+    private ConnectorCommandPump Processor(ConnectorCommandRecord first, ConnectorCommandRecord second)
     {
         _ = _commands.ClaimConnectorCommandsAsync(default, default, default, default, default)
             .ReturnsForAnyArgs(new ConnectorCommandClaim([first], 0), new ConnectorCommandClaim([second], 0));
         ZaloHistoryCommandHandler history = new(
             _commands, _api, _sessions, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloAccountThrottle(), true, TimeSpan.FromSeconds(30), _time, NullLogger.Instance);
-        return new ZaloCommandProcessor(
+        return TestCommands.Pump(
             _accounts, _commands, Substitute.For<IChannelMessageStateStore>(), _clients, _api, _protector, Substitute.For<IZaloRuntimeController>(), _time, NullLogger.Instance, history, _sessions);
     }
 

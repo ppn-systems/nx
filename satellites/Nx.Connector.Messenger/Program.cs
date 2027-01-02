@@ -67,7 +67,7 @@ public static class Program
             PostgresChannelRegistryStore channelRegistry = new(dataSource);
             PostgresChannelAccountStore accounts = new(dataSource);
             PostgresOutboundJobStore outboundJobs = new(dataSource);
-            PostgresNotificationListener listener = new(options.ConnectionString, errorObserver: MessengerConnectorSupervisor.CreateListenerErrorObserver(logger));
+            PostgresNotificationListener listener = new(options.ConnectionString, errorObserver: ConnectorRunLoop.ListenerErrorObserver(logger));
 
             // One long-lived client; the per-call deadline is the sender's, so the HttpClient itself never times out.
             using HttpClient http = new() { BaseAddress = new Uri(options.GraphBaseUrl), Timeout = Timeout.InfiniteTimeSpan };

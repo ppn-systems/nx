@@ -32,6 +32,9 @@ using Nx.Satellites.TestDoubles;
 using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
+using Nx.Connector.Zalo.Api;
+using Nx.Connector.Zalo.Proxies;
+using Nx.Satellites.Runtime.Commands;
 
 namespace Nx.Connector.Zalo.Tests.Runtime;
 
@@ -607,6 +610,21 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
         Assert.Contains("proxy_not_found", _results[^1].Json, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("null")]
+    public async Task CheckProxyCommand_ThatCannotBeRead_SaysProxyNotFound_AndReadsNoProxy(string payload)
+    {
+        _commands.When(c => c.UpdateConnectorCommandAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<ConnectorCommandState>(), Arg.Any<string>(), Arg.Any<CancellationToken>()))
+            .Do(c => _results.Add(new ConnectorCommandResultPayloadView(c.ArgAt<ConnectorCommandState>(2), c.ArgAt<string>(3))));
+        ZaloProxyCheckCommandHandler handler = new(_proxyFactory, new ZaloCommandResultWriter(_commands, _logger));
+
+        await handler.RunAsync(this.CheckCommand(Guid.CreateVersion7()) with { PayloadJson = payload }, default).ConfigureAwait(true);
+
+        Assert.Contains("proxy_not_found", _results[^1].Json, StringComparison.Ordinal);
+        Assert.Empty(_proxies.ReceivedCalls());
+    }
+
     private ConnectorCommandRecord CheckCommand(Guid proxyId)
         => this.LoginCommand(null, proxyId) with { Kind = ConnectorCommandKind.CheckProxy };
 
@@ -792,7 +810,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
         _ = _channelRegistry.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, Arg.Any<CancellationToken>())
             .Returns(new List<(OrganizationId, Guid)> { (_organization, _account) });
         ZaloHistoryCommandHandler history = new(_commands, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), _logger, TestData.Recalls()), new ZaloAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, _logger);
-        ZaloCommandProcessor processor = new(_accounts, _commands, Substitute.For<IChannelMessageStateStore>(), _factory, _api, _sessions, registry, _time, _logger, history);
+        ConnectorCommandPump processor = TestCommands.Pump(_accounts, _commands, Substitute.For<IChannelMessageStateStore>(), _factory, _api, _sessions, registry, _time, _logger, history);
         if (outbound is null)
         {
             _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([]);

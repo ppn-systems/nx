@@ -14,7 +14,6 @@ using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Outbound;
-using Nx.Connector.Zalo.Runtime;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Messaging;
@@ -23,6 +22,7 @@ using Nx.Satellites.Media;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
 using Nx.Satellites.Runtime;
+using Nx.Connector.Zalo.Api;
 
 namespace Nx.Connector.Zalo.Media;
 
