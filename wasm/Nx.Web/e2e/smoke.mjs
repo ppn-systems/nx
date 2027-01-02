@@ -3383,7 +3383,8 @@ async function announcementsFlow(page, base) {
 
     await page.click('nav a[href="settings"]:visible');
     await page.click('nav a[href="announcements"]:visible');
-    await page.waitForSelector('#announcements-active', { timeout: 30000 });
+    // With nothing running the section is empty, so it has no size.
+    await page.waitForSelector('#announcements-active', { state: 'attached', timeout: 30000 });
 
     await page.click('#announcements-new');
     await page.fill('#announcement-name', 'Nghỉ Tết Nguyên đán');
