@@ -5,6 +5,7 @@ using Microsoft.Extensions.Localization;
 using Nx.Contracts.Storage;
 using Nx.Socket.Storage;
 using Nx.Web.ViewModels.Screens.FileLibrary;
+using Nx.Web.ViewModels.Text;
 
 namespace Nx.Web.Components.FileLibrary;
 
@@ -29,6 +30,10 @@ internal static class LibraryText
             LibraryFileKind.Audio => "audio",
             LibraryFileKind.Any or LibraryFileKind.Document or _ => "document",
         };
+
+    /// <summary>What stands for a file without a name: "Tài liệu · 630 KB".</summary>
+    public static string KindAndSize(IStringLocalizer<Strings> words, LibraryFileSnapshot file)
+        => Kind(words, file.Kind) + " · " + ByteText.Format(file.SizeBytes);
 
     /// <summary>Who sent it, or null for a file that names nobody.</summary>
     public static string? Who(IStringLocalizer<Strings> words, LibraryFileSnapshot file)

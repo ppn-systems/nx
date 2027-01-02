@@ -6,6 +6,7 @@
 @inject LibraryTileLoader Loader
 @inject StorageOptions Storage
 @inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Storage
 @using Nx.Socket.Storage
 @using Nx.Web.ViewModels.Abstractions
 @using Nx.Web.ViewModels.Configuration
@@ -13,6 +14,18 @@
 
 <div class="page-header">
     <h1>@L["Nav_Files"]</h1>
+    @if (_screen is { CanRead: true, IsRefused: false } head)
+    {
+        @* The figures count everything, so the number beside the title stands only while nothing narrows the list. *@
+        @if (head.Figures is { } counted && !(head.Filter with { Sort = LibrarySort.Newest }).IsAny)
+        {
+            <span id="files-count" class="page-header__count" role="status">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Files_Total"].Value, counted.Totals.Sum(t => t.Count), ByteText.Format(counted.Totals.Sum(t => t.SizeBytes)))</span>
+        }
+        <div class="page-header__actions">
+            <button id="files-figures-open" aria-haspopup="dialog" type="button" class="btn btn--secondary" @onclick="() => _figures = true">@L["Files_Figures"]</button>
+        </div>
+        <p id="files-recorded" class="page-header__note">@L["Files_Recorded"]</p>
+    }
 </div>
 
 <div id="files-page" class="stack">
@@ -24,9 +37,24 @@
     }
     else if (_screen is { CanRead: true } screen)
     {
-        <p id="files-recorded" class="field__help">@L["Files_Recorded"]</p>
-        <LibraryFigures Screen="screen" OnNarrow="Go" />
-        <LibraryFilters Filter="screen.Filter" SenderName="@SenderChip(screen)" RoomName="@RoomChip(screen)" ConversationName="@ConversationChip(screen)" ContactName="@ContactChip(screen)" OnChange="Go" />
+        <LibraryFilters Filter="screen.Filter" SenderName="@SenderChip(screen)" RoomName="@RoomChip(screen)" ConversationName="@ConversationChip(screen)" ContactName="@ContactChip(screen)" OnChange="Go">
+            <Choose>
+                @if (screen.CanDelete && screen.Files.Any(LibraryRules.CanDeleteHere))
+                {
+                    <label class="check">
+                        <input id="files-choose-all" type="checkbox" checked="@AllChosen(screen)" @onclick="() => ChooseAll(screen)" />
+                        <span>@L["Files_ChooseAll"]</span>
+                    </label>
+                }
+            </Choose>
+        </LibraryFilters>
+        @if (screen.FiguresErrorKey is { } figuresError && !_figures)
+        {
+            <div id="files-figures-error" class="notice notice--warning" role="alert">
+                <span>@L["Files_Figures_Failed"] @L[figuresError]</span>
+                <button type="button" class="btn btn--secondary btn--sm act-figures-retry" @onclick="() => screen.LoadFiguresAsync()">@L["State_Retry"]</button>
+            </div>
+        }
 
         @if (!screen.IsSetUp)
         {
@@ -46,12 +74,6 @@
 
         @if (screen.Files.Count > 0)
         {
-            @if (screen.CanDelete && screen.Files.Any(LibraryRules.CanDeleteHere))
-            {
-                <div class="files-choose">
-                    <button id="files-choose-all" type="button" class="btn btn--secondary btn--sm" @onclick="screen.ChooseAll">@L["Files_ChooseAll"]</button>
-                </div>
-            }
             <ul id="files-grid" class="file-grid">
                 @foreach (LibraryFileSnapshot file in screen.Files)
                 {
@@ -88,12 +110,19 @@
         }
         @if (screen.HasMore)
         {
-            <Pager ButtonId="files-more" MoreText="@L["Files_More"]" IsLoading="screen.IsLoadingMore" OnMore="() => screen.LoadMoreAsync(true)" data-library-more />
+            <Pager ButtonId="files-more" MoreText="@L["Files_More"]" IsLoading="screen.IsLoadingMore" OnMore="() => screen.LoadMoreAsync(true)" data-library-more>
+                <span class="pager__range" role="status">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Files_Shown"].Value, screen.Files.Count)</span>
+            </Pager>
         }
 
         @if (screen.CanDelete)
         {
             <LibraryChoiceBar Screen="screen" />
+        }
+
+        @if (_figures)
+        {
+            <LibraryFigures Screen="screen" OnNarrow="Narrow" OnClose="() => _figures = false" />
         }
 
         <LibraryDetail Screen="screen" />
@@ -106,6 +135,9 @@
 
 @code {
     private FileLibraryScreen? _screen;
+
+    // Whether the panel of figures is open.
+    private bool _figures;
 
     // The right was lost: nothing watches the cards until it is back.
     private bool _lost;
@@ -209,6 +241,7 @@
             if (!can)
             {
                 _lost = true;
+                _figures = false;
                 _screen?.Forget();
                 Loader.Leave();
             }
@@ -239,6 +272,28 @@
 
     // The address is the state: a change of filter navigates, and the location change loads it.
     private void Go(LibraryFilter filter) => Nav.NavigateTo(filter.ToAddress());
+
+    private void Narrow(LibraryFilter filter)
+    {
+        _figures = false;
+        Go(filter);
+    }
+
+    // Every file that can be deleted here is chosen, or as many as one choice holds.
+    private static bool AllChosen(FileLibraryScreen screen)
+        => screen.Choice.IsFull || screen.Files.Where(LibraryRules.CanDeleteHere).All(f => screen.Choice.Has(f.ObjectId));
+
+    private static void ChooseAll(FileLibraryScreen screen)
+    {
+        if (AllChosen(screen))
+        {
+            screen.ClearChoice();
+        }
+        else
+        {
+            screen.ChooseAll();
+        }
+    }
 
     private string? SenderChip(FileLibraryScreen screen)
         => screen.Figures?.Senders.FirstOrDefault(s => s.Id == screen.Filter.SenderId) is { } sender ? LibraryText.Sender(L, sender) : null;

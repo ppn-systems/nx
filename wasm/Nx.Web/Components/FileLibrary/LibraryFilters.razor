@@ -42,6 +42,7 @@
         </div>
     </Panel>
     <End>
+        @Choose
         <select id="files-sort" aria-label="@L["Files_Filter_Sort"]" value="@Filter.Sort" @onchange="e => Set(Filter with { Sort = Parse(e, LibrarySort.Newest) })">
             <option value="@LibrarySort.Newest">@L["Files_Sort_Newest"]</option>
             <option value="@LibrarySort.Biggest">@L["Files_Sort_Biggest"]</option>
@@ -62,6 +63,9 @@
     [Parameter] public string? ContactName { get; set; }
 
     [Parameter] public EventCallback<LibraryFilter> OnChange { get; set; }
+
+    /// <summary>What stands before the order: the box that chooses every file shown.</summary>
+    [Parameter] public RenderFragment? Choose { get; set; }
 
     // One chip for each filter in use; the order of the list is not a filter.
     private IReadOnlyList<ListToolbar.Chip> Chips

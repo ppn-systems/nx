@@ -838,7 +838,7 @@
   <data name="Dsr_Status_Completed" xml:space="preserve"><value>Completed</value></data>
   <data name="Dsr_Status_Failed" xml:space="preserve"><value>Failed</value></data>
   <data name="Dsr_Status_Expired" xml:space="preserve"><value>Expired</value></data>
-  <data name="Dsr_Status_Blocked" xml:space="preserve"><value>Blocked (legal hold or last owner)</value></data>
+  <data name="Dsr_Status_Blocked" xml:space="preserve"><value>Blocked</value></data>
   <data name="Dsr_Overdue" xml:space="preserve"><value>Overdue</value></data>
   <data name="Dsr_OlderUnchecked" xml:space="preserve"><value>Older requests are not loaded yet; there may be overdue ones among them.</value></data>
   <data name="Dsr_Download" xml:space="preserve"><value>Download</value></data>
@@ -1069,9 +1069,7 @@
   <data name="Rooms_NoOwner" xml:space="preserve"><value>None</value></data>
   <data name="Rooms_LastActivity" xml:space="preserve"><value>Last activity</value></data>
   <data name="Rooms_Created" xml:space="preserve"><value>Created</value></data>
-  <data name="Rooms_Open" xml:space="preserve"><value>Open</value></data>
   <data name="Rooms_Empty" xml:space="preserve"><value>No room matches</value></data>
-  <data name="Rooms_More" xml:space="preserve"><value>Load more</value></data>
   <data name="Rooms_Badge_Closed" xml:space="preserve"><value>Closed</value></data>
   <data name="Rooms_Badge_Managed" xml:space="preserve"><value>Automatic</value></data>
   <data name="Rooms_Badge_Hold" xml:space="preserve"><value>Legal hold</value></data>
@@ -1105,6 +1103,10 @@
   <data name="Rooms_Confirm_Reopen" xml:space="preserve"><value>Reopen "{0}" so that people can send messages?</value></data>
   <data name="Rooms_Error_Forbidden" xml:space="preserve"><value>Not allowed: an automatic or closed room cannot be changed this way, and you cannot add yourself. You may also have lost the right to manage rooms.</value></data>
   <data name="Rooms_Error_Gone" xml:space="preserve"><value>The room or the person is no longer there. Reload the list.</value></data>
+  <data name="Rooms_Sort" xml:space="preserve"><value>Sort by</value></data>
+  <data name="Rooms_Sort_Name" xml:space="preserve"><value>Room name</value></data>
+  <data name="Rooms_Sort_Members" xml:space="preserve"><value>Most members first</value></data>
+  <data name="Rooms_Sort_LastActivity" xml:space="preserve"><value>Latest activity first</value></data>
   <data name="Toast_RoomAppointOwner" xml:space="preserve"><value>Owner appointed</value></data>
   <data name="Toast_RoomRemoveOwner" xml:space="preserve"><value>Owner role removed</value></data>
   <data name="Toast_RoomAddMember" xml:space="preserve"><value>Member added</value></data>
@@ -1144,6 +1146,10 @@
   <data name="Sessions_Revoke_Body" xml:space="preserve"><value>Sign out {0}? Using it again on that device needs a new sign-in.</value></data>
   <data name="Sessions_Revoke_Current" xml:space="preserve"><value>This is the device you are using. Sign out now?</value></data>
   <data name="Sessions_Total" xml:space="preserve"><value>Devices: {0}</value></data>
+  <data name="Sessions_RevokeOthers" xml:space="preserve"><value>Sign out of every other device ({0})</value></data>
+  <data name="Sessions_RevokeOthers_Body" xml:space="preserve"><value>Using them again needs a new sign-in. This device stays signed in.</value></data>
+  <data name="Sessions_RevokeOthers_Progress" xml:space="preserve"><value>{0} of {1} devices done…</value></data>
+  <data name="Sessions_RevokeOthers_Failed" xml:space="preserve"><value>Not signed out:</value></data>
   <data name="Toast_SessionRevoked" xml:space="preserve"><value>Device signed out.</value></data>
   <data name="Toast_SessionsEnded" xml:space="preserve"><value>Signed out of every device.</value></data>
   <data name="Toast_MemberRolesSaved" xml:space="preserve"><value>Roles saved.</value></data>
@@ -1274,7 +1280,7 @@
   <data name="Channels_Login_Abroad_Proxies" xml:space="preserve"><value>Open the Proxy page</value></data>
   <data name="Channels_Login_Abroad_Refused" xml:space="preserve"><value>The server is abroad ({1}). Try again through a proxy located in Vietnam.</value></data>
   <data name="Settings_Name_Label" xml:space="preserve"><value>Organization name</value></data>
-  <data name="Settings_Name_Hint" xml:space="preserve"><value>Every member sees this name in the app and at the top of this portal. Up to 120 characters.</value></data>
+  <data name="Settings_Name_Hint" xml:space="preserve"><value>At most 120 characters.</value></data>
   <data name="Settings_Name_Required" xml:space="preserve"><value>Enter the organization name.</value></data>
   <data name="Settings_Name_TooLong" xml:space="preserve"><value>The name is too long. Use at most 120 characters.</value></data>
   <data name="Settings_Name_Invalid" xml:space="preserve"><value>The name has characters that cannot be used. Type it again with ordinary letters, digits and punctuation.</value></data>
@@ -1312,6 +1318,8 @@
   <data name="SignInRules_Warn_Devices" xml:space="preserve"><value>Nobody is signed out now. At each person’s next sign-in, the devices unused for longest beyond {0} are signed out.</value></data>
   <data name="SignInRules_Error_Range" xml:space="preserve"><value>A value is outside its range, or the latest end is shorter than the idle time.</value></data>
   <data name="SignInRules_Error_Stale" xml:space="preserve"><value>Someone else has just changed the rules. These are the current ones; edit them again and save.</value></data>
+  <data name="SignInRules_Error_Between" xml:space="preserve"><value>Enter a number from {0} to {1}.</value></data>
+  <data name="SignInRules_Error_MaxBelowIdle" xml:space="preserve"><value>Must not be shorter than the time of no use ({0} days).</value></data>
   <data name="Error_PasswordTooShort" xml:space="preserve"><value>The password needs at least {0} characters.</value></data>
   <data name="Audit_Name_74" xml:space="preserve"><value>Sign-in rules changed</value></data>
   <data name="Audit_Sentence_74" xml:space="preserve"><value>changed the organization’s sign-in rules</value></data>
@@ -1996,6 +2004,14 @@
   <data name="Settings_Unsaved_Label" xml:space="preserve"><value>Unsaved changes</value></data>
   <data name="Settings_Discard" xml:space="preserve"><value>Discard changes</value></data>
   <data name="Settings_Leave" xml:space="preserve"><value>There are unsaved changes. Leave the page and drop them?</value></data>
+  <data name="Settings_Identity_About" xml:space="preserve"><value>The name and the logo are shown in every member’s app and at the top of this portal.</value></data>
+  <data name="Settings_SignIn_About" xml:space="preserve"><value>One set of rules for every account.</value></data>
+  <data name="Settings_SignIn_Summary" xml:space="preserve"><value>Passwords of {0} characters or more, sign in again after {1} days of no use</value></data>
+  <data name="Settings_Chat_About" xml:space="preserve"><value>Applies to the whole organization.</value></data>
+  <data name="Settings_Chat_Shown" xml:space="preserve"><value>Typing and read receipts are shown</value></data>
+  <data name="Settings_Chat_Hidden" xml:space="preserve"><value>Typing and read receipts are hidden</value></data>
+  <data name="Settings_Fault" xml:space="preserve"><value>1 field needs a change</value></data>
+  <data name="Settings_Faults" xml:space="preserve"><value>{0} fields need a change</value></data>
   <data name="QuickReplies_Insert_Label" xml:space="preserve"><value>Insert into the reply</value></data>
   <data name="QuickReplies_Insert_ContactName" xml:space="preserve"><value>Customer name</value></data>
   <data name="QuickReplies_Insert_ContactFirstName" xml:space="preserve"><value>Customer first name</value></data>
@@ -2008,7 +2024,7 @@
   <data name="Storage_Total" xml:space="preserve"><value>Takes up {0}.</value></data>
   <data name="Storage_Details" xml:space="preserve"><value>Details</value></data>
   <data name="Storage_Choose" xml:space="preserve"><value>Show by</value></data>
-  <data name="Storage_Limit_Set" xml:space="preserve"><value>Set a limit</value></data>
+  <data name="Storage_Limit_Set" xml:space="preserve"><value>Change the limit</value></data>
   <data name="Announcements_Field_Duration" xml:space="preserve"><value>How long it is shown</value></data>
   <data name="Announcements_End_Day" xml:space="preserve"><value>1 day</value></data>
   <data name="Announcements_End_ThreeDays" xml:space="preserve"><value>3 days</value></data>
@@ -2283,6 +2299,13 @@
   <data name="StaffFile_Error_DeleteHold" xml:space="preserve"><value>Cannot delete: the organization is under a legal hold.</value></data>
   <data name="Staff_DeleteRow_FilesStay" xml:space="preserve"><value>Its files stay; they only no longer belong to this row.</value></data>
   <data name="Dsr_Erase_Effect_StaffFiles" xml:space="preserve"><value>CVs kept with employment details, if there are any, are deleted when a leaving date was entered; the other files stay.</value></data>
+  <data name="Dsr_Reason_Blocked" xml:space="preserve"><value>A legal hold applies, or this is the last owner.</value></data>
+  <data name="Dsr_Filter_All" xml:space="preserve"><value>Every status</value></data>
+  <data name="Dsr_Filter_Waiting" xml:space="preserve"><value>Waiting or running</value></data>
+  <data name="Dsr_Filter_Done" xml:space="preserve"><value>Completed</value></data>
+  <data name="Dsr_Filter_Problem" xml:space="preserve"><value>Failed or blocked</value></data>
+  <data name="Dsr_Filter_Expired" xml:space="preserve"><value>Expired</value></data>
+  <data name="Dsr_GroupSender_ChooseAccount" xml:space="preserve"><value>Choose an account</value></data>
   <data name="Audit_Name_96" xml:space="preserve"><value>Group poll vote</value></data>
   <data name="Audit_Sentence_96" xml:space="preserve"><value>asked to vote in a group poll</value></data>
   <data name="Audit_Name_97" xml:space="preserve"><value>Group poll ended</value></data>
@@ -2417,7 +2440,6 @@
   <data name="Files_Total" xml:space="preserve"><value>{0} files · {1}</value></data>
   <data name="Files_AsOf" xml:space="preserve"><value>Figures read at {0}</value></data>
   <data name="Files_Figures_Failed" xml:space="preserve"><value>The figures could not be read.</value></data>
-  <data name="Files_Top" xml:space="preserve"><value>Largest senders and places</value></data>
   <data name="Files_Top_Senders" xml:space="preserve"><value>Senders</value></data>
   <data name="Files_Top_Places" xml:space="preserve"><value>Places</value></data>
   <data name="Files_Kind_Any" xml:space="preserve"><value>All kinds of file</value></data>
@@ -2477,8 +2499,7 @@
   <data name="Files_Fact_Type" xml:space="preserve"><value>Format</value></data>
   <data name="Files_HasText" xml:space="preserve"><value>The message also has text. The library never shows it.</value></data>
   <data name="Files_Why_Closed" xml:space="preserve"><value>Files of private channels and of 1-1 messages are not opened here, by anybody.</value></data>
-  <data name="Files_Why_Staff" xml:space="preserve"><value>This file is opened in the staff record.</value></data>
-  <data name="Files_Why_Export" xml:space="preserve"><value>An export of data is downloaded where it was requested, not here.</value></data>
+  <data name="Files_Why_Elsewhere" xml:space="preserve"><value>This file is not opened in the file library.</value></data>
   <data name="Files_Why_NoPreview" xml:space="preserve"><value>This kind of file has no preview here, only the download.</value></data>
   <data name="Files_Why_TooLarge" xml:space="preserve"><value>The picture is too large to show here; download it.</value></data>
   <data name="Files_Why_NoAddress" xml:space="preserve"><value>This picture cannot be shown here.</value></data>
@@ -2490,7 +2511,7 @@
   <data name="Files_Error_Gone" xml:space="preserve"><value>This file is no longer there.</value></data>
   <data name="Files_Error_NoDownload" xml:space="preserve"><value>This channel does not allow downloading.</value></data>
   <data name="Files_Tick" xml:space="preserve"><value>Choose file: {0}, {1}, {2}</value></data>
-  <data name="Files_ChooseAll" xml:space="preserve"><value>Choose all files shown</value></data>
+  <data name="Files_ChooseAll" xml:space="preserve"><value>Select all</value></data>
   <data name="Files_Bar" xml:space="preserve"><value>Chosen files</value></data>
   <data name="Files_Chosen" xml:space="preserve"><value>Chosen: {0} · {1}</value></data>
   <data name="Files_ChosenMost" xml:space="preserve"><value>At most {0} files can be chosen at once.</value></data>
@@ -2525,10 +2546,14 @@
   <data name="Files_End_Failed" xml:space="preserve"><value>The server could not take the request.</value></data>
   <data name="Files_NoDelete_Customer" xml:space="preserve"><value>No message holds this file (a customer’s picture or the file of a quick reply), so it is not deleted here.</value></data>
   <data name="Files_NoDelete_Profile" xml:space="preserve"><value>Profile pictures and logos are changed where they were set, not deleted here.</value></data>
-  <data name="Files_NoDelete_Staff" xml:space="preserve"><value>This file is deleted in the staff record.</value></data>
-  <data name="Files_NoDelete_Export" xml:space="preserve"><value>An export of data is not deleted here.</value></data>
+  <data name="Files_NoDelete_Elsewhere" xml:space="preserve"><value>This file is not deleted here.</value></data>
   <data name="Files_NoDelete_Unused" xml:space="preserve"><value>A file nothing uses cannot be deleted here yet.</value></data>
+  <data name="Files_Figures" xml:space="preserve"><value>Figures</value></data>
+  <data name="Files_Top_Help" xml:space="preserve"><value>Press a name to see only the files of that person or place.</value></data>
+  <data name="Files_Shown" xml:space="preserve"><value>Showing {0} files</value></data>
+  <data name="Files_MoreActions" xml:space="preserve"><value>More actions for this file</value></data>
   <data name="Storage_Library" xml:space="preserve"><value>View and clean up files</value></data>
+  <data name="Storage_Share" xml:space="preserve"><value>Share</value></data>
   <data name="Announcements_EndTitle" xml:space="preserve"><value>End the announcement</value></data>
   <data name="Announcements_WithdrawTitle" xml:space="preserve"><value>Withdraw the announcement</value></data>
   <data name="Units_DeleteTitle" xml:space="preserve"><value>Delete the group “{0}”?</value></data>
@@ -2607,4 +2632,6 @@
   <data name="Noun_Units" xml:space="preserve"><value>groups</value></data>
   <data name="Noun_QuickReply" xml:space="preserve"><value>quick reply</value></data>
   <data name="Noun_QuickReplies" xml:space="preserve"><value>quick replies</value></data>
+  <data name="Noun_Room" xml:space="preserve"><value>room</value></data>
+  <data name="Noun_Rooms" xml:space="preserve"><value>rooms</value></data>
 </root>

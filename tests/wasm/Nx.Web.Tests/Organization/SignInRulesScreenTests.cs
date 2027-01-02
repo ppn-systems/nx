@@ -85,6 +85,22 @@ public sealed class SignInRulesScreenTests
         Assert.False(screen.IsChanged);
     }
 
+    // The form puts each fault under its own field.
+    [Theory]
+    [InlineData(7, 30, 90, true, false, null)]
+    [InlineData(8, 45, 90, false, true, null)]
+    [InlineData(8, 30, 29, false, false, "SignInRules_Error_MaxBelowIdle")]
+    [InlineData(8, 30, 400, false, false, "SignInRules_Error_Between")]
+    public async Task EachFault_IsNamedByItsField(int password, int idle, int max, bool passwordFaulty, bool idleFaulty, string? maxKey)
+    {
+        SignInRulesScreen screen = await this.LoadedAsync().ConfigureAwait(true);
+        screen.MinPasswordLength = password;
+        screen.SessionIdleDays = idle;
+        screen.SessionMaxDays = max;
+
+        Assert.Equal((passwordFaulty, idleFaulty, maxKey), (screen.IsPasswordFaulty, screen.IsIdleFaulty, screen.MaxFaultKey));
+    }
+
     private async Task<SignInRulesScreen> LoadedAsync()
     {
         SignInRulesScreen screen = new(() => _client, static _ => true);

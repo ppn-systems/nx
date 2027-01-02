@@ -1,26 +1,40 @@
 /* The file library: the figures, the filters, the cards and the open file. */
 
-.files-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-4); }
+/* A panel at the right edge, full height, to look at one thing without losing the list. The shared dialogs have none. */
+.backdrop.panel-side-ground { align-items: stretch; justify-content: flex-end; padding: 0; }
+.dialog.panel-side { width: min(480px, 100%); max-height: none; border-width: 0 0 0 1px; border-radius: 0; animation-name: panel-side; }
+.panel-side__header { display: flex; align-items: flex-start; gap: var(--space-2); padding-block: var(--space-4) var(--space-3); border-bottom: 1px solid var(--border-subtle); }
+.panel-side__header h2 { flex: 1; min-width: 0; }
+.panel-side__step { padding: var(--space-3) var(--space-5) 0; }
+.panel-side .dialog__body { flex: 1; }
+.panel-side .dialog__footer { justify-content: flex-start; padding-block: var(--space-3); border-top: 1px solid var(--border-subtle); }
+.panel-side .dialog__footer .menu__trigger { flex: none; }
+@keyframes panel-side { from { transform: translateX(32px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* What a page says about itself, on a line under its title. */
+.page-header__note { flex: 1 0 100%; margin: 0; color: var(--text-secondary); font-size: var(--text-label); }
+
 .files-top__list { margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.files-top__list button { text-align: left; }
 .files-top__list li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--border-subtle); overflow-wrap: anywhere; }
 .files-top__size { color: var(--text-secondary); font-size: var(--text-sm); white-space: nowrap; }
 
-.files-totals { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.files-totals { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 
-.file-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); gap: var(--space-3); margin-block: 0; padding: 0; list-style: none; }
+.file-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-3); margin-block: 0; padding: 0; list-style: none; }
 .file-grid li { position: relative; display: flex; min-width: 0; }
 .file-card { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--surface-1); box-shadow: var(--shadow-card); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
 .file-card:hover { background: var(--state-hover); }
-.file-card__view { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); width: 100%; aspect-ratio: 1; margin-bottom: var(--space-1); overflow: hidden; border-radius: var(--radius); background: var(--surface-2); color: var(--text-secondary); }
+.file-card__view { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); width: 100%; aspect-ratio: 3 / 2; margin-bottom: var(--space-2); overflow: hidden; border-radius: var(--radius); background: var(--surface-2); color: var(--text-secondary); }
 .file-card__view canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .file-card__view canvas[hidden] { display: none; }
 .file-card__press { font-size: var(--text-sm); }
-.file-card__size { font-weight: 600; }
-.file-card__kind, .file-card__when { color: var(--text-secondary); font-size: var(--text-sm); }
-.file-card__who, .file-card__where { max-width: 100%; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.file-card__name, .file-card__who, .file-card__where { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-card__name { font-weight: 600; }
+.file-card__kind, .file-card__when, .file-card__where { color: var(--text-secondary); font-size: var(--text-sm); }
+.file-card__who { font-size: var(--text-sm); }
 
 /* Choosing: a box at the corner of a card, beside its button, and big enough to press with a thumb. */
-.files-choose { display: flex; justify-content: flex-end; }
 .file-grid li.is-chosen .file-card { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .file-tick { position: absolute; top: 0; left: 0; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .file-tick span { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 2px solid var(--control-border); border-radius: var(--radius-sm); background: var(--surface-1); }
@@ -39,6 +53,13 @@
 .files-detail__view canvas { max-width: 100%; max-height: 55vh; height: auto; object-fit: contain; }
 .files-detail__view canvas[hidden] { display: none; }
 .files-detail__mark { display: flex; justify-content: center; padding: var(--space-4); border-radius: var(--radius); background: var(--surface-2); color: var(--text-secondary); }
+
+@media (max-width: 899.98px) {
+    .dialog.panel-side { width: 100%; height: 100%; border-width: 0; border-radius: 0; }
+    /* The box for every file and the order share what is left of the line, the box above where both do not fit. Only the
+       shared sheet has rules for the bar itself, so its end is what gives way. */
+    .toolbar__end:has(> .check) { flex: 1 1 0; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+}
 
 @media (max-width: 599.98px) {
     .file-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }

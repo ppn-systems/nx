@@ -21,101 +21,98 @@
 
 <NavigationLock ConfirmExternalNavigation="LeavingLosesInput" OnBeforeInternalNavigation="ConfirmLeaveAsync" />
 
-<form id="settings-form" class="stack form-column" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate autocomplete="off">
+<form id="settings-form" class="stack settings-page" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate autocomplete="off">
+    <div class="card settings-card">
     @if (_screen.CanManage)
     {
-        <Fold Kind="settings.identity" Title="@L["Settings_Section_Identity"]" TitleId="settings-identity-title" Class="stack stack--sm"
+        <Fold Kind="settings.identity" Plain="true" Title="@L["Settings_Section_Identity"]" TitleId="settings-identity-title" Summary="@Session.OrganizationName"
               Needs="NameDirty || _screen.NameErrorKey is not null || _logo.ErrorKey is not null || _logo.IsBusy">
-            <div class="field">
-                <label class="field__label" for="settings-name">@L["Settings_Name_Label"]</label>
-                <input id="settings-name" type="text" autocomplete="organization" maxlength="@OrganizationSettingsScreen.MaxNameLength" aria-describedby="settings-name-help" value="@(_name ?? Session.OrganizationName)" @oninput="OnNameInput" />
-                <p id="settings-name-help" class="field__help">@L["Settings_Name_Hint"]</p>
-            </div>
-            <div class="stack stack--sm" id="settings-logo" role="group" aria-labelledby="settings-logo-title">
-                <h3 id="settings-logo-title">@L["Settings_Logo_Title"]</h3>
-                @if (_logo.IsNotSetUp)
-                {
-                    <p class="field__help">@L["Settings_Logo_InApp"]</p>
-                }
-                else if (_logo.IsSetUp)
-                {
-                    @if (_logo.Picture is not null)
+            <p class="setting__words">@L["Settings_Identity_About"]</p>
+            <div class="setting__fields stack">
+                <div class="field">
+                    <label class="field__label" for="settings-name">@L["Settings_Name_Label"]</label>
+                    <FieldError For="settings-name" Error="@NameError">
+                        <input id="settings-name" type="text" autocomplete="organization" maxlength="@OrganizationSettingsScreen.MaxNameLength" aria-describedby="settings-name-help" value="@(_name ?? Session.OrganizationName)" @oninput="OnNameInput" @attributes="context" />
+                    </FieldError>
+                    <p id="settings-name-help" class="field__help">@L["Settings_Name_Hint"]</p>
+                </div>
+                <div class="stack stack--sm" id="settings-logo" role="group" aria-labelledby="settings-logo-title">
+                    <h3 id="settings-logo-title">@L["Settings_Logo_Title"]</h3>
+                    @if (_logo.IsNotSetUp)
                     {
-                        <img id="settings-logo-picture" class="settings-logo" src="@_logo.Picture" alt="@L["Settings_Logo_Alt"]" />
+                        <p class="field__help">@L["Settings_Logo_InApp"]</p>
                     }
-                    else if (Session.OrganizationLogoId == Guid.Empty)
+                    else if (_logo.IsSetUp)
                     {
-                        <p class="field__help">@L["Settings_Logo_None"]</p>
-                    }
-                    <div class="field">
-                        <div class="cluster">
-                            <label class="btn btn--secondary file-pick">
-                                @L["Settings_Logo_Choose"]
-                                <input @key="_fileVersion" id="settings-logo-file" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-describedby="settings-logo-help" disabled="@_logo.IsBusy" @onchange="ChangeLogoAsync" />
-                            </label>
+                        @if (_logo.Picture is not null)
+                        {
+                            <img id="settings-logo-picture" class="settings-logo" src="@_logo.Picture" alt="@L["Settings_Logo_Alt"]" />
+                        }
+                        else if (Session.OrganizationLogoId == Guid.Empty)
+                        {
+                            <p class="field__help">@L["Settings_Logo_None"]</p>
+                        }
+                        <div class="field">
+                            <div class="cluster">
+                                <label class="btn btn--secondary file-pick">
+                                    @L["Settings_Logo_Choose"]
+                                    <input @key="_fileVersion" id="settings-logo-file" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-describedby="settings-logo-help" disabled="@_logo.IsBusy" @onchange="ChangeLogoAsync" />
+                                </label>
+                            </div>
+                            <p id="settings-logo-help" class="field__help">@L["Settings_Logo_Hint"]</p>
                         </div>
-                        <p id="settings-logo-help" class="field__help">@L["Settings_Logo_Hint"]</p>
-                    </div>
-                    @if (_logo.IsBusy && !_logo.IsConfirmingRemoval)
-                    {
-                        <p id="settings-logo-busy" role="status">@L["Settings_Logo_Sending"]</p>
+                        @if (_logo.IsBusy && !_logo.IsConfirmingRemoval)
+                        {
+                            <p id="settings-logo-busy" role="status">@L["Settings_Logo_Sending"]</p>
+                        }
+                        @if (Session.OrganizationLogoId != Guid.Empty)
+                        {
+                            <div><button id="settings-logo-remove" class="btn btn--secondary" type="button" disabled="@_logo.IsBusy" @onclick="_logo.AskRemoval">@L["Settings_Logo_Remove"]</button></div>
+                        }
+                        @if (_logo.ErrorKey is not null && !_logo.IsConfirmingRemoval)
+                        {
+                            <p id="settings-logo-error" class="error" role="alert">@(_logoNotSaved ? SaveFailed(_logo.ErrorKey) : L[_logo.ErrorKey].Value)</p>
+                        }
                     }
-                    @if (Session.OrganizationLogoId != Guid.Empty)
-                    {
-                        <div><button id="settings-logo-remove" class="btn btn--secondary" type="button" disabled="@_logo.IsBusy" @onclick="_logo.AskRemoval">@L["Settings_Logo_Remove"]</button></div>
-                    }
-                    @if (_logo.ErrorKey is not null && !_logo.IsConfirmingRemoval)
-                    {
-                        <p id="settings-logo-error" class="error" role="alert">@(_logoNotSaved ? SaveFailed(_logo.ErrorKey) : L[_logo.ErrorKey].Value)</p>
-                    }
-                }
+                </div>
             </div>
         </Fold>
     }
 
-    <Fold Kind="settings.chat" Title="@L["Settings_Section_Chat"]" TitleId="settings-chat-title" Class="stack stack--sm"
-          Needs="_screen.SaveErrorKey is not null || _screen.LoadErrorKey is not null">
-        @if (_screen.IsLoaded)
-        {
-            <label class="check check--switch"><input @key="_renderVersion" type="checkbox" id="settings-chat-receipts" checked="@_screen.ChatReceiptsEnabled" disabled="@(_screen.IsBusy || !_screen.CanManage)" @onchange="OnChatReceiptsChanged" /><span>@L["Settings_ChatReceipts_Label"]</span></label>
-            <p class="field__help">@L["Settings_ChatReceipts_Hint"]</p>
-            @if (_screen.SaveErrorKey is not null)
-            {
-                <p class="error" role="alert">@SaveFailed(_screen.SaveErrorKey)</p>
-            }
-        }
-        else
-        {
-            <ListState IsLoading="_screen.LoadErrorKey is null" SkeletonRows="1" ErrorKey="@_screen.LoadErrorKey" OnRetry="() => _screen.LoadAsync()" />
-        }
-    </Fold>
-
-    <Fold Kind="settings.signin" Title="@L["Settings_Section_SignIn"]" TitleId="sr-title"
+    <Fold Kind="settings.signin" Plain="true" Title="@L["Settings_Section_SignIn"]" TitleId="sr-title" Summary="@SignInSummary()"
           Needs="RulesDirty || _rules.SaveErrorKey is not null || _rules.LoadErrorKey is not null">
+        <p class="setting__words">@L["Settings_SignIn_About"]</p>
+        <div class="setting__fields stack">
         @if (_rules.IsLoaded)
         {
             <div class="field">
                 <label class="field__label" for="sr-password">@L["SignInRules_Password"]</label>
-                <span class="field__unit-row">
-                    <input id="sr-password" type="number" inputmode="numeric" min="@SignInRulesScreen.LowestPasswordLength" max="@SignInRulesScreen.HighestPasswordLength" disabled="@(!_rules.CanManage)" @bind="_rules.MinPasswordLength" aria-describedby="sr-password-help" />
-                    <span>@L["Unit_Characters"]</span>
-                </span>
+                <FieldError For="sr-password" Error="@PasswordError">
+                    <span class="field__unit-row">
+                        <input id="sr-password" type="number" inputmode="numeric" min="@SignInRulesScreen.LowestPasswordLength" max="@SignInRulesScreen.HighestPasswordLength" disabled="@(!_rules.CanManage)" @bind="_rules.MinPasswordLength" @bind:after='() => _calledOut.Remove("sr-password")' aria-describedby="sr-password-help" @attributes="context" />
+                        <span>@L["Unit_Characters"]</span>
+                    </span>
+                </FieldError>
                 <p class="field__help" id="sr-password-help">@L["SignInRules_Password_Help"]</p>
             </div>
             <div class="field">
                 <label class="field__label" for="sr-idle">@L["SignInRules_Idle"]</label>
-                <span class="field__unit-row">
-                    <input id="sr-idle" type="number" inputmode="numeric" min="1" max="@SignInRulesScreen.HighestIdleDays" disabled="@(!_rules.CanManage)" @bind="_rules.SessionIdleDays" aria-describedby="sr-idle-help" />
-                    <span>@L["Unit_Days"]</span>
-                </span>
+                <FieldError For="sr-idle" Error="@IdleError">
+                    <span class="field__unit-row">
+                        <input id="sr-idle" type="number" inputmode="numeric" min="1" max="@SignInRulesScreen.HighestIdleDays" disabled="@(!_rules.CanManage)" @bind="_rules.SessionIdleDays" @bind:after="ForgetSessionFaults" aria-describedby="sr-idle-help" @attributes="context" />
+                        <span>@L["Unit_Days"]</span>
+                    </span>
+                </FieldError>
                 <p class="field__help" id="sr-idle-help">@L["SignInRules_Idle_Help"]</p>
             </div>
             <div class="field">
                 <label class="field__label" for="sr-max">@L["SignInRules_Max"]</label>
-                <span class="field__unit-row">
-                    <input id="sr-max" type="number" inputmode="numeric" min="1" max="@SignInRulesScreen.HighestMaxDays" disabled="@(!_rules.CanManage)" @bind="_rules.SessionMaxDays" aria-describedby="sr-max-help" />
-                    <span>@L["Unit_Days"]</span>
-                </span>
+                <FieldError For="sr-max" Error="@MaxError">
+                    <span class="field__unit-row">
+                        <input id="sr-max" type="number" inputmode="numeric" min="1" max="@SignInRulesScreen.HighestMaxDays" disabled="@(!_rules.CanManage)" @bind="_rules.SessionMaxDays" @bind:after='() => _calledOut.Remove("sr-max")' aria-describedby="sr-max-help" @attributes="context" />
+                        <span>@L["Unit_Days"]</span>
+                    </span>
+                </FieldError>
                 <p class="field__help" id="sr-max-help">@L["SignInRules_Max_Help"]</p>
             </div>
             <div class="field">
@@ -134,7 +131,29 @@
         {
             <ListState IsLoading="_rules.LoadErrorKey is null" SkeletonRows="3" ErrorKey="@_rules.LoadErrorKey" OnRetry="() => _rules.LoadAsync()" />
         }
+        </div>
     </Fold>
+
+    <Fold Kind="settings.chat" Plain="true" Title="@L["Settings_Section_Chat"]" TitleId="settings-chat-title" Summary="@ChatSummary()"
+          Needs="_screen.SaveErrorKey is not null || _screen.LoadErrorKey is not null">
+        <p class="setting__words">@L["Settings_Chat_About"]</p>
+        <div class="setting__fields stack stack--sm">
+            @if (_screen.IsLoaded)
+            {
+                <label class="check check--switch"><input @key="_renderVersion" type="checkbox" id="settings-chat-receipts" checked="@_screen.ChatReceiptsEnabled" disabled="@(_screen.IsBusy || !_screen.CanManage)" @onchange="OnChatReceiptsChanged" /><span>@L["Settings_ChatReceipts_Label"]</span></label>
+                <p class="field__help">@L["Settings_ChatReceipts_Hint"]</p>
+                @if (_screen.SaveErrorKey is not null)
+                {
+                    <p class="error" role="alert">@SaveFailed(_screen.SaveErrorKey)</p>
+                }
+            }
+            else
+            {
+                <ListState IsLoading="_screen.LoadErrorKey is null" SkeletonRows="1" ErrorKey="@_screen.LoadErrorKey" OnRetry="() => _screen.LoadAsync()" />
+            }
+        </div>
+    </Fold>
+    </div>
 
     @if (ShowsSaveBar)
     {
@@ -143,6 +162,10 @@
                 @if (NameDirty || RulesDirty)
                 {
                     <p id="settings-unsaved">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Settings_Unsaved"].Value, UnsavedParts())</p>
+                }
+                @if (Faults.Count > 0)
+                {
+                    <button id="settings-faults" type="button" class="btn btn--link btn--edge" @onclick="ShowFaultAsync">@(Faults.Count == 1 ? L["Settings_Fault"].Value : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Settings_Faults"].Value, Faults.Count))</button>
                 }
                 @if (_screen.NameErrorKey is not null)
                 {
@@ -193,6 +216,74 @@
     private bool NameDirty => _screen.CanManage && _name is not null && !string.Equals(_name.Trim(), Session.OrganizationName, StringComparison.Ordinal);
 
     private bool RulesDirty => _rules.CanManage && _rules.IsChanged;
+
+    // The fields a save found wrong and that were not touched since: only they say so.
+    private readonly HashSet<string> _calledOut = [];
+
+    private string? NameError => _calledOut.Contains("settings-name") && NameDirty && OrganizationSettingsScreen.NameFault(_name!) is { } key ? L[key].Value : null;
+
+    private string? PasswordError => _calledOut.Contains("sr-password") && _rules.IsPasswordFaulty
+        ? Between(SignInRulesScreen.LowestPasswordLength, SignInRulesScreen.HighestPasswordLength)
+        : null;
+
+    private string? IdleError => _calledOut.Contains("sr-idle") && _rules.IsIdleFaulty ? Between(1, SignInRulesScreen.HighestIdleDays) : null;
+
+    private string? MaxError => !_calledOut.Contains("sr-max") ? null : _rules.MaxFaultKey switch
+    {
+        null => null,
+        "SignInRules_Error_MaxBelowIdle" => string.Format(System.Globalization.CultureInfo.CurrentCulture, L["SignInRules_Error_MaxBelowIdle"].Value, _rules.SessionIdleDays),
+        _ => Between(1, SignInRulesScreen.HighestMaxDays),
+    };
+
+    private IReadOnlyList<string> Faults => [.. new[] { ("settings-name", NameError), ("sr-password", PasswordError), ("sr-idle", IdleError), ("sr-max", MaxError) }
+        .Where(static f => f.Item2 is not null).Select(static f => f.Item1)];
+
+    private string Between(int low, int high) => string.Format(System.Globalization.CultureInfo.CurrentCulture, L["SignInRules_Error_Between"].Value, low, high);
+
+    // Notes every field that cannot be sent. True when there is none.
+    private bool CheckFields()
+    {
+        _calledOut.Clear();
+        if (NameDirty && OrganizationSettingsScreen.NameFault(_name!) is not null)
+        {
+            _calledOut.Add("settings-name");
+        }
+
+        if (RulesDirty)
+        {
+            if (_rules.IsPasswordFaulty)
+            {
+                _calledOut.Add("sr-password");
+            }
+
+            if (_rules.IsIdleFaulty)
+            {
+                _calledOut.Add("sr-idle");
+            }
+
+            if (_rules.MaxFaultKey is not null)
+            {
+                _calledOut.Add("sr-max");
+            }
+        }
+
+        return _calledOut.Count == 0;
+    }
+
+    private async Task ShowFaultAsync() => await Js.InvokeVoidAsync("nxField.focusInvalid");
+
+    // The latest end is measured against the idle time too.
+    private void ForgetSessionFaults()
+    {
+        _calledOut.Remove("sr-idle");
+        _calledOut.Remove("sr-max");
+    }
+
+    private string SignInSummary() => _rules.IsLoaded
+        ? string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Settings_SignIn_Summary"].Value, _rules.MinPasswordLength, _rules.SessionIdleDays)
+        : string.Empty;
+
+    private string ChatSummary() => _screen.IsLoaded ? L[_screen.ChatReceiptsEnabled ? "Settings_Chat_Shown" : "Settings_Chat_Hidden"].Value : string.Empty;
 
     private bool Saving => _sending || _screen.IsRenaming || _rules.IsBusy;
 
@@ -279,6 +370,7 @@
     private void OnNameInput(ChangeEventArgs e)
     {
         _name = e.Value as string ?? string.Empty;
+        _calledOut.Remove("settings-name");
         _screen.ClearNameError();
     }
 
@@ -290,6 +382,12 @@
         }
 
         _screen.ClearNameError();
+        // Nothing is sent while a field is wrong; the first one takes the focus.
+        if (!CheckFields())
+        {
+            return;
+        }
+
         // The question about stricter rules comes first: cancelling it sends nothing.
         if (RulesDirty && _rules.Prepare() && _rules.IsConfirming)
         {
@@ -358,6 +456,7 @@
     private void Discard()
     {
         _name = null;
+        _calledOut.Clear();
         _screen.ClearNameError();
         _rules.Revert();
     }

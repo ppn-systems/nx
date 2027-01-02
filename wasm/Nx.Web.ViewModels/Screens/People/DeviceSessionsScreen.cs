@@ -46,6 +46,46 @@ public sealed class DeviceSessionsScreen
     /// <summary>Gets the device sessions.</summary>
     public IReadOnlyList<DeviceSessionSnapshot> Rows { get; private set; } = [];
 
+    /// <summary>Gets the sessions in the order the own devices page lists them: this device first.</summary>
+    public IReadOnlyList<DeviceSessionSnapshot> ThisDeviceFirst => [.. this.Rows.OrderByDescending(static r => r.IsCurrent)];
+
+    /// <summary>Gets how many sessions other than the one in use are listed.</summary>
+    public int Others => this.Rows.Count(static r => !r.IsCurrent);
+
+    /// <summary>Gets a value indicating whether the question before ending every other session is open.</summary>
+    public bool IsAskingOthers { get; private set; }
+
+    /// <summary>Asks before every session but the one in use is ended.</summary>
+    public void RequestRevokeOthers()
+    {
+        if (!this.IsBusy && this.Others > 0)
+        {
+            this.IsAskingOthers = true;
+        }
+    }
+
+    /// <summary>Closes that question.</summary>
+    public void CancelRevokeOthers() => this.IsAskingOthers = false;
+
+    /// <summary>
+    /// Ends every listed session but the one in use, <see cref="RevokeSpacing"/> apart, like <see cref="RevokeAllAsync"/>.
+    /// True when none was left running.
+    /// </summary>
+    public async Task<bool> RevokeOthersAsync(TimeProvider time, Action progressed, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(progressed);
+        if (this.IsBusy || this.Others == 0)
+        {
+            this.IsAskingOthers = false;
+            return false;
+        }
+
+        await this.RevokeEachAsync([.. this.Rows.Where(static r => !r.IsCurrent)], time, progressed, ct).ConfigureAwait(false);
+        this.IsAskingOthers = false;
+        return !this.HasFailures;
+    }
+
     /// <summary>Gets a value indicating whether the list is loading.</summary>
     public bool IsLoading { get; private set; }
 
@@ -184,16 +224,15 @@ public sealed class DeviceSessionsScreen
     /// <param name="time">Time source of the pause between two requests.</param>
     /// <param name="progressed">Called before the first request and after each one.</param>
     /// <param name="ct">The caller's token.</param>
-    public async Task RevokeAllAsync(TimeProvider time, Action progressed, CancellationToken ct = default)
+    public Task RevokeAllAsync(TimeProvider time, Action progressed, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(progressed);
-        if (this.IsBusy || this.Rows.Count == 0)
-        {
-            return;
-        }
+        return this.IsBusy || this.Rows.Count == 0 ? Task.CompletedTask : this.RevokeEachAsync([.. this.Rows], time, progressed, ct);
+    }
 
-        DeviceSessionSnapshot[] targets = [.. this.Rows];
+    private async Task RevokeEachAsync(DeviceSessionSnapshot[] targets, TimeProvider time, Action progressed, CancellationToken ct)
+    {
         _failures.Clear();
         this.ErrorKey = null;
         this.RevokeDone = 0;

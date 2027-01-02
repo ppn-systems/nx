@@ -171,8 +171,8 @@ internal static class DeadMemberAllowList
         ["OmnichannelAssignmentViewModel.NamesResolved"] = "Tests wait for or watch the names of the assignees to arrive through it.",
         ["RoomStateCache.Time"] = "The workspace sets the clock; the getter pairs with KeptMessages.Time.",
         ["ServerOptions.ConfiguredHostKey"] = "The configured server; the options tests read it.",
-        ["AdministeredRoomMembersOutcome.Total"] = "Read by the numbered list of rooms in the portal (prompt 833, page R8).",
-        ["AdministeredRoomsOutcome.Total"] = "Read by the numbered list of rooms in the portal (prompt 833, page R8).",
+        ["AdministeredRoomMembersOutcome.HasMore"] = "Of the cursor read of members of a room; the portal numbers that list and asks 'Total' instead.",
+        ["AdministeredRoomsOutcome.HasMore"] = "Of the cursor read of rooms; the portal numbers that list and asks 'Total' instead.",
     };
 
     public static readonly Dictionary<string, string> EnumMembers = new(StringComparer.Ordinal)

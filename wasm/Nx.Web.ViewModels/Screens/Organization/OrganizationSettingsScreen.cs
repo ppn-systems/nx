@@ -175,6 +175,13 @@ public sealed class OrganizationSettingsScreen
         return saved;
     }
 
+    /// <summary>The localization key saying why <paramref name="typed"/> cannot be the name, or null.</summary>
+    public static string? NameFault(string typed)
+    {
+        ArgumentNullException.ThrowIfNull(typed);
+        return CheckName(typed.Trim());
+    }
+
     private static string? CheckName(string name)
     {
         if (name.Length == 0)

@@ -95,6 +95,10 @@ nowhere, but the browser may print its own line about a failed request.
 `portraits.js`, reads one picture at a time into pixels; the small copies (240 px, at most 200) live in memory only. Each user of
 `transfer.js` has a group of its own, so stopping one leaves the others running.
 With `compliance.file.delete` too, `LibraryChoice` holds what is ticked and `LibraryDeletionRun` sends it (`LibraryDeleteDialog`).
+A card starts with the file's name. A file that may not be opened has none anywhere, whatever the reply carries: its kind and size
+stand in its place (`LibraryRules.ShownName`). The detail of a file and the figures ("Số liệu") open in a panel at the side
+(`.panel-side` in `files.css`), which the data requests page uses for the detail of a request too. Closing the figures or a detail
+changes nothing about the list, and pressing a sender or a place there narrows it and closes the panel.
 
 **Files of a staff record** (`Components/StaffRecords/RecordFiles/StaffFilesTab.razor`). Nothing is fetched without a press: showing the tab asks the server for the
 list only, and there are no thumbnails. A picture is put into a dialog by `transfer.js`; its bytes never pass through .NET. A PDF or Word
@@ -147,7 +151,7 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/Guards/CspGuardTe
 | `BulkProgress`, `.progress-figure`, `.progress` | A run of many requests in a dialog: the big figure "done / all" over a native `<progress>` | `<BulkProgress Runner="…" />` |
 | `.board` > `.board__col` > `.crm-card` (`CustomerCard`, `CustomerClosedCard`), `.board-steps` | The customers in care of one pipeline, one column per step, and last the two `.board__col--closed` columns of the deals won or lost in the last 30 days (`.board__period`); `js/board.js` lets Firefox start the drag. Below 700 px one column shows and `.board-steps` chooses it. A card also moves through its "…" menu, and a drop on a closing column opens a dialog before anything is sent | `<div class="board"><section class="board__col" data-stage="…">…</section></div>` |
 | `table.grid.book` (`CustomerBookView`), `CustomerTagBadge` (`.tag-chip`), `.birthday` | All customers ("Tất cả khách"): seven columns and sortable heads; below 900 px each row is name, phone and one line of step, person and date. A tag is its colour with its name. `.birthday` holds day, month and an optional year | `<CustomerTagBadge Tag="tag" />` |
-| `.record`, `details.more`, `.color-grid`, `CareChart` (`.chart__col`) | Two columns of a customer's page where they fit; a block that is closed until asked for, also what is seldom needed ("Tùy chỉnh thêm", "Đặt giới hạn", "Chi tiết"); colours offered as a grid with names; bars whose day and value are said as text by tap or keyboard | `<details class="more"><summary>…</summary>…</details>` |
+| `.record`, `details.more`, `.color-grid`, `CareChart` (`.chart__col`) | Two columns of a customer's page where they fit; a block that is closed until asked for, also what is seldom needed ("Tùy chỉnh thêm", "Đổi giới hạn", "Chi tiết"); colours offered as a grid with names; bars whose day and value are said as text by tap or keyboard | `<details class="more"><summary>…</summary>…</details>` |
 | `.task-list` > `.task-row` | Tasks and history: what it is on the left, its buttons on the right | `<li class="task-row"><div class="task-row__text">…</div></li>` |
 | `Pager` (Razor), `.pager` | The one foot of a list, in three forms ("Lists"). Nothing else writes `class="pager"` | `<Pager MoreText="@L["Common_LoadMore"]" IsLoading="_screen.IsLoading" OnMore="LoadMoreAsync" />` |
 | `SortHead` (Razor), `.grid__sort` | The whole head cell of a column that orders the list: `scope`, `aria-sort` and the button. Nothing else writes `aria-sort` | `<SortHead Id="book-sort-Name" Sorted="true" OnSort="…">Tên</SortHead>` |

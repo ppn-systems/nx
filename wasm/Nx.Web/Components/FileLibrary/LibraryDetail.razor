@@ -11,10 +11,16 @@
 @if (Screen.Selected is { } file)
 {
     LibraryAccess access = LibraryRules.Access(file);
-    string? name = access == LibraryAccess.Open && file.FileName.Length > 0 ? file.FileName : null;
-    <div class="backdrop">
-        <div class="dialog dialog--lg" role="dialog" aria-modal="true" aria-labelledby="files-detail-title" @onkeydown="KeyAsync">
-            <div class="dialog__header"><h2 id="files-detail-title" class="files-detail__name">@(name ?? LibraryText.Kind(L, file.Kind))</h2></div>
+    <div class="backdrop panel-side-ground">
+        <div class="dialog panel-side" role="dialog" aria-modal="true" aria-labelledby="files-detail-title" @onkeydown="KeyAsync">
+            <div class="dialog__header panel-side__header">
+                <h2 id="files-detail-title" class="files-detail__name">@(LibraryRules.ShownName(file) ?? LibraryText.KindAndSize(L, file))</h2>
+                <button id="files-close" type="button" class="btn btn--secondary btn--sm btn--icon" data-dialog-cancel aria-label="@L["Common_Close"]" @onclick="Screen.CloseDetail">×</button>
+            </div>
+            <div class="cluster panel-side__step">
+                <button id="files-previous" type="button" class="btn btn--secondary btn--sm" disabled="@(!Screen.HasPrevious)" @onclick="() => Screen.StepAsync(-1)">@L["Files_Previous"]</button>
+                <button id="files-next" type="button" class="btn btn--secondary btn--sm" disabled="@(!Screen.HasNext)" @onclick="() => Screen.StepAsync(1)">@L["Files_Next"]</button>
+            </div>
             <div class="dialog__body stack stack--sm">
                 @if (access == LibraryAccess.Open && LibraryRules.HasShownPicture(file) && Screen.IsSetUp)
                 {
@@ -41,7 +47,7 @@
                 <dl class="facts">
                     <div><dt>@L["Files_Fact_Kind"]</dt><dd>@LibraryText.Kind(L, file.Kind)</dd></div>
                     <div><dt>@L["Files_Fact_Size"]</dt><dd>@ByteText.Format(file.SizeBytes)</dd></div>
-                    @if (file.Width > 0 && file.Height > 0)
+                    @if (access == LibraryAccess.Open && file.Width > 0 && file.Height > 0)
                     {
                         <div><dt>@L["Files_Fact_Pixels"]</dt><dd>@file.Width.ToString(CultureInfo.InvariantCulture) × @file.Height.ToString(CultureInfo.InvariantCulture)</dd></div>
                     }
@@ -49,8 +55,14 @@
                     {
                         <div><dt>@L["Files_Fact_Sender"]</dt><dd id="files-sender">@(file.SenderIsGroupMember && Screen.SenderName.Length > 0 ? Screen.SenderName : who)</dd></div>
                     }
-                    <div><dt>@L["Files_Fact_Where"]</dt><dd>@LibraryText.Where(L, file)@(file.PlaceIsDeleted ? " (" + L["Files_Deleted"] + ")" : file.PlaceIsArchived ? " (" + L["Files_Archived"] + ")" : string.Empty)</dd></div>
-                    <div><dt>@L["Files_Fact_When"]</dt><dd>@TimeText.Format(file.CreatedAtUnixMs, TimeZoneInfo.Local)</dd></div>
+                    @if (access == LibraryAccess.Open)
+                    {
+                        <div><dt>@L["Files_Fact_Where"]</dt><dd>@LibraryText.Where(L, file)@(file.PlaceIsDeleted ? " (" + L["Files_Deleted"] + ")" : file.PlaceIsArchived ? " (" + L["Files_Archived"] + ")" : string.Empty)</dd></div>
+                    }
+                    @if (access != LibraryAccess.Elsewhere)
+                    {
+                        <div><dt>@L["Files_Fact_When"]</dt><dd>@TimeText.Format(file.CreatedAtUnixMs, TimeZoneInfo.Local)</dd></div>
+                    }
                     @if (access == LibraryAccess.Open && file.ContentType.Length > 0)
                     {
                         <div><dt>@L["Files_Fact_Type"]</dt><dd>@file.ContentType</dd></div>
@@ -74,20 +86,19 @@
                 }
             </div>
             <div class="dialog__footer">
-                <button id="files-previous" type="button" class="btn btn--secondary" disabled="@(!Screen.HasPrevious)" @onclick="() => Screen.StepAsync(-1)">@L["Files_Previous"]</button>
-                <button id="files-next" type="button" class="btn btn--secondary" disabled="@(!Screen.HasNext)" @onclick="() => Screen.StepAsync(1)">@L["Files_Next"]</button>
-                @if (access == LibraryAccess.Open && Screen.IsSetUp)
-                {
-                    <button id="files-download" type="button" class="@("btn btn--secondary" + (Screen.IsDownloading ? " is-loading" : string.Empty))" disabled="@Screen.IsDownloading" aria-busy="@(Screen.IsDownloading ? "true" : "false")" @onclick="() => Screen.DownloadAsync(LibraryText.Kind(L, file.Kind))">@L["Files_Download"]</button>
-                }
-                @if (Screen.CanDelete && LibraryRules.CanDeleteHere(file))
-                {
-                    <button id="files-delete" type="button" class="btn btn--danger" @onclick="Screen.AskDeleteOpen">@L["Files_DeleteOne"]</button>
-                }
-                <button id="files-close" type="button" class="btn btn--primary" data-dialog-cancel @onclick="Screen.CloseDetail">@L["Common_Close"]</button>
                 @if (Screen.DownloadErrorKey is { } downloadError)
                 {
                     <p id="files-download-error" class="error" role="alert">@L[downloadError]</p>
+                }
+                @if (access == LibraryAccess.Open && Screen.IsSetUp)
+                {
+                    <button id="files-download" type="button" class="@("btn btn--primary" + (Screen.IsDownloading ? " is-loading" : string.Empty))" disabled="@Screen.IsDownloading" aria-busy="@(Screen.IsDownloading ? "true" : "false")" @onclick="() => Screen.DownloadAsync(LibraryText.Kind(L, file.Kind))">@L["Files_Download"]</button>
+                }
+                @if (Screen.CanDelete && LibraryRules.CanDeleteHere(file))
+                {
+                    <ActionMenu Id="files-more-menu" Label="@L["Files_MoreActions"]">
+                        <button id="files-delete" type="button" class="menu__item menu__item--danger" @onclick="Screen.AskDeleteOpen">@L["Files_DeleteOne"]</button>
+                    </ActionMenu>
                 }
             </div>
         </div>
@@ -102,7 +113,7 @@
         => access switch
         {
             LibraryAccess.Closed => "Files_Why_Closed",
-            LibraryAccess.Elsewhere => file.Place == LibraryPlace.StaffRecord ? "Files_Why_Staff" : "Files_Why_Export",
+            LibraryAccess.Elsewhere => "Files_Why_Elsewhere",
             _ => file.Kind != LibraryFileKind.Picture ? "Files_Why_NoPreview"
                 : file.SizeBytes > LibraryRules.ShownPictureBytes ? "Files_Why_TooLarge"
                 : "Files_Why_NoAddress",
@@ -114,8 +125,7 @@
         {
             LibraryPlace.Customer => "Files_NoDelete_Customer",
             LibraryPlace.Profile => "Files_NoDelete_Profile",
-            LibraryPlace.StaffRecord => "Files_NoDelete_Staff",
-            LibraryPlace.DataExport => "Files_NoDelete_Export",
+            LibraryPlace.StaffRecord or LibraryPlace.DataExport => "Files_NoDelete_Elsewhere",
             LibraryPlace.Any or LibraryPlace.Channel or LibraryPlace.Direct or LibraryPlace.Unused or _ => "Files_NoDelete_Unused",
         };
 

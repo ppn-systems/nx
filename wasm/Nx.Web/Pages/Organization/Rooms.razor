@@ -3,6 +3,8 @@
 @inject ToastService Toasts
 @inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
+@inject NavigationManager Nav
+@using Microsoft.AspNetCore.Components.Routing
 @using System.Globalization
 @using Nx.Contracts.Chat.Administration
 @using Nx.Contracts.Chat.Rooms
@@ -11,8 +13,31 @@
 {
     <button id="rooms-back" class="back-link" type="button" @onclick="_screen.CloseRoom">@L["Rooms_Back"]</button>
 }
-<div class="page-header">
-    <h1>@L["Nav_Rooms"]</h1>
+<div class="@(_screen.Selected is null ? "page-header" : "page-header room-header")">
+    @* The page of the menu keeps the menu's word; a room that is open is a page of its own, titled with its name. *@
+    @if (_screen.Selected is null)
+    {
+        <h1>@L["Nav_Rooms"]</h1>
+    }
+    else
+    {
+        <h1>@_screen.Selected.Name</h1>
+    }
+    @if (_screen.Selected is { IsManaged: false } open)
+    {
+        <div class="page-header__actions">
+            <ActionMenu Id="room-menu" Label="@string.Format(CultureInfo.CurrentCulture, L["Action_More"].Value, open.Name)">
+                @if (open.IsClosed)
+                {
+                    <button id="room-reopen" type="button" class="menu__item" @onclick="() => AskRoom(RoomActionKind.Reopen, open)">@L["Rooms_Do_Reopen"]</button>
+                }
+                else
+                {
+                    <button id="room-close" type="button" class="menu__item menu__item--danger" @onclick="() => AskRoom(RoomActionKind.Close, open)">@L["Rooms_Do_Close"]</button>
+                }
+            </ActionMenu>
+        </div>
+    }
 </div>
 
 @if (_screen.Selected is not { } room)
@@ -20,7 +45,7 @@
     <p class="muted">@L["Rooms_Intro"]</p>
 
     <ListToolbar ButtonId="rooms-filter" PanelId="rooms-filters" ChipsId="rooms-chips" ChipsClearId="rooms-clear"
-                 ActiveCount="FiltersInUse.Count" Chips="Chips" OnClear="ClearFiltersAsync" OnSubmit="ReloadListAsync">
+                 ActiveCount="FiltersInUse.Count" Chips="Chips" OnClear="ClearFiltersAsync" OnSubmit="SearchAsync">
         <Search>
             <div class="field field--search">
                 <label class="field__label visually-hidden" for="rooms-query">@L["Rooms_Search"]</label>
@@ -38,6 +63,17 @@
             </select>
         </Quick>
         <Panel>
+            @* A card has no column heads, so a narrow screen orders the list here. *@
+            <div class="filter-panel__phone">
+                <div class="field">
+                    <label class="field__label" for="rooms-sort">@L["Rooms_Sort"]</label>
+                    <select id="rooms-sort" value="@_screen.SortOrder" @onchange="ChooseOrderAsync">
+                        <option value="@AdministeredRoomSort.Name">@L["Rooms_Sort_Name"]</option>
+                        <option value="@AdministeredRoomSort.Members">@L["Rooms_Sort_Members"]</option>
+                        <option value="@AdministeredRoomSort.LastActivity">@L["Rooms_Sort_LastActivity"]</option>
+                    </select>
+                </div>
+            </div>
             <label class="check"><input id="rooms-no-owner" type="checkbox" checked="@Has(AdministeredRoomFilter.WithoutOwner)" @onchange="e => SetFilterAsync(AdministeredRoomFilter.WithoutOwner, e)" /><span>@L["Rooms_WithoutOwner"]</span></label>
             <label class="check"><input id="rooms-inactive" type="checkbox" checked="@Has(AdministeredRoomFilter.Inactive)" @onchange="e => SetFilterAsync(AdministeredRoomFilter.Inactive, e)" /><span>@L["Rooms_Inactive"]</span></label>
             <label class="check"><input id="rooms-closed" type="checkbox" checked="@Has(AdministeredRoomFilter.Closed)" @onchange="e => SetFilterAsync(AdministeredRoomFilter.Closed, e)" /><span>@L["Rooms_Closed"]</span></label>
@@ -47,40 +83,43 @@
     <div class="table-wrap">
         <table class="grid" id="rooms-table">
             <thead>
-                <tr><th>@L["Rooms_Name"]</th><th>@L["Rooms_Kind"]</th><th class="cell-num">@L["Rooms_Members"]</th><th>@L["Rooms_Owners"]</th><th>@L["Rooms_LastActivity"]</th><th>@L["Rooms_Created"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
+                <tr>
+                    <SortHead Id="rooms-sort-name" Sorted="IsSortedBy(AdministeredRoomSort.Name)" Descending="_screen.Pages.Descending" OnSort="() => SortAsync(AdministeredRoomSort.Name)">@L["Rooms_Name"]</SortHead>
+                    <th>@L["Rooms_Kind"]</th>
+                    <SortHead Id="rooms-sort-members" Cell="cell-num" Sorted="IsSortedBy(AdministeredRoomSort.Members)" Descending="_screen.Pages.Descending" OnSort="() => SortAsync(AdministeredRoomSort.Members)">@L["Rooms_Members"]</SortHead>
+                    <th>@L["Rooms_Owners"]</th>
+                    <SortHead Id="rooms-sort-activity" Sorted="IsSortedBy(AdministeredRoomSort.LastActivity)" Descending="_screen.Pages.Descending" OnSort="() => SortAsync(AdministeredRoomSort.LastActivity)">@L["Rooms_LastActivity"]</SortHead>
+                    <th>@L["Rooms_Created"]</th>
+                </tr>
             </thead>
             <tbody>
                 @foreach (AdministeredRoomSnapshot item in _screen.Rooms)
                 {
                     <tr @key="item.RoomId">
-                        <td class="cell-name">@item.Name @Badges(item)</td>
+                        <td class="cell-name"><button type="button" class="btn btn--link btn--edge act-open" @onclick="() => OpenAsync(item)">@item.Name</button> @Badges(item)</td>
                         <td data-label="@L["Rooms_Kind"]">@KindText(item)</td>
                         <td class="cell-num" data-label="@L["Rooms_Members"]">@item.MemberCount</td>
                         <td data-label="@L["Rooms_Owners"]">@Owners(item)</td>
                         <td class="cell-date" data-label="@L["Rooms_LastActivity"]">@Day(item.LastActivityDayUnixMs)</td>
                         <td class="cell-date" data-label="@L["Rooms_Created"]">@Day(item.CreatedAtUnixMs)</td>
-                        <td class="actions">
-                            <button type="button" class="btn btn--secondary btn--sm act-open" @onclick="() => OpenAsync(item)">@L["Rooms_Open"]</button>
-                        </td>
                     </tr>
                 }
             </tbody>
         </table>
-        <ListState IsLoading="_screen.IsLoading" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadListAsync"
+        <ListState IsLoading="_screen.IsLoading && _screen.Rooms.Count == 0" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadListAsync"
                    IsEmpty="_screen.IsLoaded && _screen.Rooms.Count == 0" EmptyText="@L["Rooms_Empty"]"
-                   Hint="@(FiltersInUse.Count > 0 ? L["Filter_Empty_Hint"].Value : null)"
-                   IsFiltered="FiltersInUse.Count > 0" OnClear="ClearFiltersAsync" />
+                   Hint="@(IsNarrowed ? L["Filter_Empty_Hint"].Value : null)"
+                   IsFiltered="IsNarrowed" OnClear="ClearEverythingAsync" />
+        <Pager Form="Pager.Kind.Numbers" ListId="rooms-table" IsLoading="_screen.IsLoading" Page="_screen.Pages.Page" Size="_screen.Pages.Size"
+               Total="_screen.Total.Total" TotalIsMore="_screen.Total.IsMore" One="@L["Noun_Room"]" Many="@L["Noun_Rooms"]"
+               Href="@(_screen.HasFreeText ? null : page => _screen.Address(page))" PageChanged="TurnAsync" SizeChanged="ResizeAsync" />
     </div>
-    @if (_screen.HasMore)
-    {
-        <Pager ButtonId="rooms-more" MoreText="@L["Rooms_More"]" IsLoading="_screen.IsLoadingMore" OnMore="LoadMoreAsync" />
-    }
 }
 else
 {
     <div class="stack">
     <section class="card stack" id="room-panel">
-        <h2>@room.Name @Badges(room)</h2>
+        <p class="cluster">@Badges(room)</p>
         <dl class="facts">
             <div><dt>@L["Rooms_Kind"]</dt><dd>@KindText(room)</dd></div>
             <div><dt>@L["Rooms_Members"]</dt><dd class="facts__figure">@room.MemberCount</dd></div>
@@ -100,19 +139,6 @@ else
         {
             <p class="notice notice--warning" role="status">@L["Rooms_HoldNotice"]</p>
         }
-        @if (!room.IsManaged)
-        {
-            <div class="cluster">
-                @if (room.IsClosed)
-                {
-                    <button id="room-reopen" type="button" class="btn btn--secondary" @onclick="() => AskRoom(RoomActionKind.Reopen, room)">@L["Rooms_Do_Reopen"]</button>
-                }
-                else
-                {
-                    <button id="room-close" type="button" class="btn btn--danger" @onclick="() => AskRoom(RoomActionKind.Close, room)">@L["Rooms_Do_Close"]</button>
-                }
-            </div>
-        }
     </section>
 
     @if (_screen.CanAdd)
@@ -131,12 +157,16 @@ else
     }
 
     <h2 class="section-title">@L["Rooms_Members"]</h2>
-    <div class="form-column">
-        <div class="field">
-            <label class="field__label" for="room-members-query">@L["Rooms_MemberSearch"]</label>
-            <input id="room-members-query" type="search" autocomplete="off" maxlength="@RoomsScreen.MaxQueryLength" value="@_screen.MemberQuery" @oninput="SearchMembersAsync" />
-        </div>
-    </div>
+    <ListToolbar>
+        <Search>
+            <div class="field field--search">
+                <label class="field__label visually-hidden" for="room-members-query">@L["Rooms_MemberSearch"]</label>
+                <div class="search">
+                    <input id="room-members-query" type="search" autocomplete="off" placeholder="@L["Rooms_MemberSearch"]" maxlength="@RoomsScreen.MaxQueryLength" value="@_screen.MemberQuery" @oninput="SearchMembersAsync" />
+                </div>
+            </div>
+        </Search>
+    </ListToolbar>
     <div class="table-wrap">
         <table class="grid" id="room-members">
             <thead>
@@ -174,11 +204,10 @@ else
         <ListState IsLoading="_screen.IsLoadingMembers && _screen.Members.Count == 0" SkeletonRows="3" ErrorKey="@_screen.MembersErrorKey" OnRetry="LoadMembersAsync"
                    IsEmpty="!_screen.IsLoadingMembers && _screen.Members.Count == 0"
                    EmptyText="@L[_screen.IsMemberSearchAnswer ? "Rooms_NoMemberMatch" : "Rooms_NoMembers"]" />
+        <Pager Form="Pager.Kind.Numbers" ListId="room-members" FixedSize="true" IsLoading="_screen.IsLoadingMembers" Page="_screen.MemberPages.Page" Size="_screen.MemberPages.Size"
+               Total="_screen.MembersTotal.Total" TotalIsMore="_screen.MembersTotal.IsMore" One="@L["Noun_Person"]" Many="@L["Noun_People"]"
+               PageChanged="TurnMembersAsync" />
     </div>
-    @if (_screen.HasMoreMembers)
-    {
-        <Pager ButtonId="room-members-more" MoreText="@L["Rooms_More"]" IsLoading="_screen.IsLoadingMembers" OnMore="LoadMoreMembersAsync" />
-    }
     </div>
 }
 
@@ -221,13 +250,38 @@ else
         }
     }
 
-    private IReadOnlyList<ListToolbar.Chip> Chips => [.. FiltersInUse.Select(f => new ListToolbar.Chip(f.Label, () => _ = f.Remove()))];
+    private IReadOnlyList<ListToolbar.Chip> Chips => [.. FiltersInUse.Select(f => new ListToolbar.Chip(f.Label, () => _ = RemoveAsync(f.Remove)))];
+
+    private bool IsNarrowed => FiltersInUse.Count > 0 || _screen.HasFreeText;
+
+    private string Current => Nav.ToBaseRelativePath(Nav.Uri);
+
+    private async Task RemoveAsync(Func<Task> remove)
+    {
+        await remove();
+        Say();
+        await InvokeAsync(StateHasChanged);
+    }
 
     private async Task ClearFiltersAsync()
     {
-        foreach ((_, Func<Task> remove) in FiltersInUse)
+        await _screen.ClearAsync(search: false);
+        Say();
+    }
+
+    private async Task ClearEverythingAsync()
+    {
+        await _screen.ClearAsync(search: true);
+        Say();
+    }
+
+    // The address says the filters, the order and the page, so that "back" and a reload show the same list.
+    private void Say()
+    {
+        string wanted = _screen.Address();
+        if (_screen.Selected is null && wanted != Current)
         {
-            await remove();
+            Nav.NavigateTo(wanted);
         }
     }
 
@@ -246,7 +300,40 @@ else
     protected override async Task OnInitializedAsync()
     {
         _screen = new RoomsScreen(() => Session.RoomAdministration, () => Session.Members, () => Session.MemberId, Time);
+        _ = _screen.Read(Current);
+        Nav.LocationChanged += OnLocationChanged;
         await _screen.LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        // A page past the end was left for another: the address follows.
+        if (_screen.IsLoaded && !_screen.IsLoading && _screen.Selected is null && IsList(Current) && _screen.Address() != Current)
+        {
+            Nav.NavigateTo(_screen.Address(), replace: true);
+        }
+    }
+
+    private static bool IsList(string address) => address.Split('?', '#')[0].TrimEnd('/') == "rooms";
+
+    // "Back", or a link of the foot.
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        string address = Nav.ToBaseRelativePath(e.Location);
+        if (IsList(address))
+        {
+            _ = InvokeAsync(async () =>
+            {
+                _screen.CloseRoom();
+                if (_screen.Read(address))
+                {
+                    await _screen.LoadAsync();
+                }
+
+                StateHasChanged();
+            });
+        }
     }
 
     protected override string BusyKey => "rooms";
@@ -257,17 +344,57 @@ else
 
     private Task ReloadListAsync() => _screen.LoadAsync();
 
-    private Task LoadMoreAsync() => _screen.LoadMoreAsync();
+    private async Task SearchAsync()
+    {
+        await _screen.SearchAsync();
+        Say();
+    }
+
+    private async Task TurnAsync(int page)
+    {
+        Task turn = _screen.TurnAsync(page);
+        Say();
+        await turn;
+    }
+
+    private async Task ResizeAsync(int size)
+    {
+        await _screen.ResizeAsync(size);
+        Say();
+    }
+
+    private bool IsSortedBy(AdministeredRoomSort order) => _screen.SortOrder == order;
+
+    private async Task SortAsync(AdministeredRoomSort order)
+    {
+        await _screen.SortAsync(order);
+        Say();
+    }
+
+    // Names from A; the others with most or latest first.
+    private Task ChooseOrderAsync(ChangeEventArgs e)
+    {
+        AdministeredRoomSort order = Enum.Parse<AdministeredRoomSort>((string)e.Value!);
+        return order == _screen.SortOrder ? Task.CompletedTask : SortAsync(order);
+    }
 
     private Task LoadMembersAsync() => _screen.LoadMembersAsync();
 
-    private Task LoadMoreMembersAsync() => _screen.LoadMoreMembersAsync();
+    private Task TurnMembersAsync(int page) => _screen.TurnMembersAsync(page);
 
     private Task SearchMembersAsync(ChangeEventArgs e) => _screen.SetMemberQueryAsync(e.Value?.ToString());
 
-    private Task SetKindAsync(ChangeEventArgs e) => _screen.SetKindAsync(Enum.Parse<AdministeredRoomKindFilter>((string)e.Value!));
+    private async Task SetKindAsync(ChangeEventArgs e)
+    {
+        await _screen.SetKindAsync(Enum.Parse<AdministeredRoomKindFilter>((string)e.Value!));
+        Say();
+    }
 
-    private Task SetFilterAsync(AdministeredRoomFilter filter, ChangeEventArgs e) => _screen.SetFilterAsync(filter, e.Value is true);
+    private async Task SetFilterAsync(AdministeredRoomFilter filter, ChangeEventArgs e)
+    {
+        await _screen.SetFilterAsync(filter, e.Value is true);
+        Say();
+    }
 
     private Task OpenAsync(AdministeredRoomSnapshot room) => _screen.OpenAsync(room);
 
@@ -328,6 +455,7 @@ else
     {
         if (disposing)
         {
+            Nav.LocationChanged -= OnLocationChanged;
             _screen.Dispose();
         }
 

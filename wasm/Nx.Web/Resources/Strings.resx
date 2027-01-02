@@ -838,7 +838,7 @@
   <data name="Dsr_Status_Completed" xml:space="preserve"><value>Hoàn tất</value></data>
   <data name="Dsr_Status_Failed" xml:space="preserve"><value>Thất bại</value></data>
   <data name="Dsr_Status_Expired" xml:space="preserve"><value>Đã hết hạn</value></data>
-  <data name="Dsr_Status_Blocked" xml:space="preserve"><value>Bị chặn (tạm giữ pháp lý hoặc chủ sở hữu cuối cùng)</value></data>
+  <data name="Dsr_Status_Blocked" xml:space="preserve"><value>Bị chặn</value></data>
   <data name="Dsr_Overdue" xml:space="preserve"><value>Quá hạn</value></data>
   <data name="Dsr_OlderUnchecked" xml:space="preserve"><value>Còn yêu cầu cũ hơn chưa tải; có thể có yêu cầu quá hạn trong đó.</value></data>
   <data name="Dsr_Download" xml:space="preserve"><value>Tải xuống</value></data>
@@ -1069,9 +1069,7 @@
   <data name="Rooms_NoOwner" xml:space="preserve"><value>Chưa có</value></data>
   <data name="Rooms_LastActivity" xml:space="preserve"><value>Hoạt động gần nhất</value></data>
   <data name="Rooms_Created" xml:space="preserve"><value>Ngày tạo</value></data>
-  <data name="Rooms_Open" xml:space="preserve"><value>Xem</value></data>
   <data name="Rooms_Empty" xml:space="preserve"><value>Không có nhóm nào khớp</value></data>
-  <data name="Rooms_More" xml:space="preserve"><value>Tải thêm</value></data>
   <data name="Rooms_Badge_Closed" xml:space="preserve"><value>Đã đóng</value></data>
   <data name="Rooms_Badge_Managed" xml:space="preserve"><value>Tự động</value></data>
   <data name="Rooms_Badge_Hold" xml:space="preserve"><value>Đang lưu giữ</value></data>
@@ -1105,6 +1103,10 @@
   <data name="Rooms_Confirm_Reopen" xml:space="preserve"><value>Mở lại nhóm "{0}" để mọi người gửi tin?</value></data>
   <data name="Rooms_Error_Forbidden" xml:space="preserve"><value>Không được phép: nhóm tự động hoặc đã đóng không đổi được, và bạn không thể tự thêm mình. Cũng có thể bạn không còn quyền quản lý nhóm.</value></data>
   <data name="Rooms_Error_Gone" xml:space="preserve"><value>Không còn thấy nhóm hoặc người này. Hãy tải lại danh sách.</value></data>
+  <data name="Rooms_Sort" xml:space="preserve"><value>Sắp xếp</value></data>
+  <data name="Rooms_Sort_Name" xml:space="preserve"><value>Tên nhóm</value></data>
+  <data name="Rooms_Sort_Members" xml:space="preserve"><value>Nhiều thành viên trước</value></data>
+  <data name="Rooms_Sort_LastActivity" xml:space="preserve"><value>Hoạt động mới nhất trước</value></data>
   <data name="Toast_RoomAppointOwner" xml:space="preserve"><value>Đã chỉ định trưởng nhóm</value></data>
   <data name="Toast_RoomRemoveOwner" xml:space="preserve"><value>Đã thôi vai trò trưởng nhóm</value></data>
   <data name="Toast_RoomAddMember" xml:space="preserve"><value>Đã thêm thành viên</value></data>
@@ -1144,6 +1146,10 @@
   <data name="Sessions_Revoke_Body" xml:space="preserve"><value>Đăng xuất {0}? Muốn dùng lại trên thiết bị đó phải đăng nhập lại.</value></data>
   <data name="Sessions_Revoke_Current" xml:space="preserve"><value>Đây là thiết bị bạn đang dùng. Đăng xuất ngay bây giờ?</value></data>
   <data name="Sessions_Total" xml:space="preserve"><value>{0} thiết bị</value></data>
+  <data name="Sessions_RevokeOthers" xml:space="preserve"><value>Đăng xuất mọi thiết bị khác ({0})</value></data>
+  <data name="Sessions_RevokeOthers_Body" xml:space="preserve"><value>Muốn dùng lại trên những thiết bị đó phải đăng nhập lại. Thiết bị này vẫn đăng nhập.</value></data>
+  <data name="Sessions_RevokeOthers_Progress" xml:space="preserve"><value>Đã xử lý {0} trong {1} thiết bị…</value></data>
+  <data name="Sessions_RevokeOthers_Failed" xml:space="preserve"><value>Chưa đăng xuất được:</value></data>
   <data name="Toast_SessionRevoked" xml:space="preserve"><value>Đã đăng xuất thiết bị.</value></data>
   <data name="Toast_SessionsEnded" xml:space="preserve"><value>Đã đăng xuất mọi thiết bị.</value></data>
   <data name="Toast_MemberRolesSaved" xml:space="preserve"><value>Đã lưu vai trò.</value></data>
@@ -1274,7 +1280,7 @@
   <data name="Channels_Login_Abroad_Proxies" xml:space="preserve"><value>Mở trang Proxy</value></data>
   <data name="Channels_Login_Abroad_Refused" xml:space="preserve"><value>Máy chủ đang ở nước ngoài ({1}). Hãy thử lại qua một proxy đặt tại Việt Nam.</value></data>
   <data name="Settings_Name_Label" xml:space="preserve"><value>Tên tổ chức</value></data>
-  <data name="Settings_Name_Hint" xml:space="preserve"><value>Tên này hiện cho mọi thành viên trong ứng dụng và ở đầu trang quản trị. Tối đa 120 ký tự.</value></data>
+  <data name="Settings_Name_Hint" xml:space="preserve"><value>Tối đa 120 ký tự.</value></data>
   <data name="Settings_Name_Required" xml:space="preserve"><value>Hãy nhập tên tổ chức.</value></data>
   <data name="Settings_Name_TooLong" xml:space="preserve"><value>Tên dài quá. Tối đa 120 ký tự.</value></data>
   <data name="Settings_Name_Invalid" xml:space="preserve"><value>Tên có ký tự không dùng được. Hãy nhập lại bằng chữ, số và dấu câu thông thường.</value></data>
@@ -1312,6 +1318,8 @@
   <data name="SignInRules_Warn_Devices" xml:space="preserve"><value>Chưa ai bị đăng xuất ngay. Ở lần đăng nhập tiếp theo của mỗi người, các thiết bị ít dùng nhất vượt quá {0} sẽ bị đăng xuất.</value></data>
   <data name="SignInRules_Error_Range" xml:space="preserve"><value>Giá trị nằm ngoài khoảng cho phép, hoặc thời hạn tối đa ngắn hơn thời gian không dùng.</value></data>
   <data name="SignInRules_Error_Stale" xml:space="preserve"><value>Người khác vừa đổi quy tắc. Đây là quy tắc hiện tại; hãy sửa lại rồi lưu.</value></data>
+  <data name="SignInRules_Error_Between" xml:space="preserve"><value>Nhập số từ {0} đến {1}.</value></data>
+  <data name="SignInRules_Error_MaxBelowIdle" xml:space="preserve"><value>Không được ngắn hơn thời gian không dùng ({0} ngày).</value></data>
   <data name="Error_PasswordTooShort" xml:space="preserve"><value>Mật khẩu cần có ít nhất {0} ký tự.</value></data>
   <data name="Audit_Name_74" xml:space="preserve"><value>Đổi quy tắc đăng nhập</value></data>
   <data name="Audit_Sentence_74" xml:space="preserve"><value>đã đổi quy tắc đăng nhập của tổ chức</value></data>
@@ -1996,6 +2004,14 @@
   <data name="Settings_Unsaved_Label" xml:space="preserve"><value>Thay đổi chưa lưu</value></data>
   <data name="Settings_Discard" xml:space="preserve"><value>Bỏ thay đổi</value></data>
   <data name="Settings_Leave" xml:space="preserve"><value>Có thay đổi chưa lưu. Rời trang và bỏ thay đổi?</value></data>
+  <data name="Settings_Identity_About" xml:space="preserve"><value>Tên và logo hiện ở ứng dụng của mọi thành viên và ở đầu trang quản trị.</value></data>
+  <data name="Settings_SignIn_About" xml:space="preserve"><value>Quy tắc chung cho mọi tài khoản.</value></data>
+  <data name="Settings_SignIn_Summary" xml:space="preserve"><value>Mật khẩu từ {0} ký tự, đăng nhập lại sau {1} ngày không dùng</value></data>
+  <data name="Settings_Chat_About" xml:space="preserve"><value>Áp dụng cho cả tổ chức.</value></data>
+  <data name="Settings_Chat_Shown" xml:space="preserve"><value>Đang hiện ai đang nhập và ai đã xem</value></data>
+  <data name="Settings_Chat_Hidden" xml:space="preserve"><value>Đang ẩn ai đang nhập và ai đã xem</value></data>
+  <data name="Settings_Fault" xml:space="preserve"><value>Có 1 ô cần sửa</value></data>
+  <data name="Settings_Faults" xml:space="preserve"><value>Có {0} ô cần sửa</value></data>
   <data name="QuickReplies_Insert_Label" xml:space="preserve"><value>Chèn vào câu trả lời</value></data>
   <data name="QuickReplies_Insert_ContactName" xml:space="preserve"><value>Tên khách</value></data>
   <data name="QuickReplies_Insert_ContactFirstName" xml:space="preserve"><value>Tên gọi của khách</value></data>
@@ -2008,7 +2024,7 @@
   <data name="Storage_Total" xml:space="preserve"><value>Đang chiếm {0}.</value></data>
   <data name="Storage_Details" xml:space="preserve"><value>Chi tiết</value></data>
   <data name="Storage_Choose" xml:space="preserve"><value>Xem theo</value></data>
-  <data name="Storage_Limit_Set" xml:space="preserve"><value>Đặt giới hạn</value></data>
+  <data name="Storage_Limit_Set" xml:space="preserve"><value>Đổi giới hạn</value></data>
   <data name="Announcements_Field_Duration" xml:space="preserve"><value>Hiện trong bao lâu</value></data>
   <data name="Announcements_End_Day" xml:space="preserve"><value>1 ngày</value></data>
   <data name="Announcements_End_ThreeDays" xml:space="preserve"><value>3 ngày</value></data>
@@ -2283,6 +2299,13 @@
   <data name="StaffFile_Error_DeleteHold" xml:space="preserve"><value>Không xóa được: tổ chức đang có lệnh tạm giữ pháp lý.</value></data>
   <data name="Staff_DeleteRow_FilesStay" xml:space="preserve"><value>Các tệp đi kèm vẫn còn, chỉ không còn thuộc dòng này.</value></data>
   <data name="Dsr_Erase_Effect_StaffFiles" xml:space="preserve"><value>CV trong thông tin lao động, nếu có, được xóa khi đã ghi ngày nghỉ; các tệp khác được giữ lại.</value></data>
+  <data name="Dsr_Reason_Blocked" xml:space="preserve"><value>Đang tạm giữ pháp lý, hoặc là chủ sở hữu cuối cùng.</value></data>
+  <data name="Dsr_Filter_All" xml:space="preserve"><value>Mọi trạng thái</value></data>
+  <data name="Dsr_Filter_Waiting" xml:space="preserve"><value>Đang chờ hoặc đang xử lý</value></data>
+  <data name="Dsr_Filter_Done" xml:space="preserve"><value>Hoàn tất</value></data>
+  <data name="Dsr_Filter_Problem" xml:space="preserve"><value>Thất bại hoặc bị chặn</value></data>
+  <data name="Dsr_Filter_Expired" xml:space="preserve"><value>Đã hết hạn</value></data>
+  <data name="Dsr_GroupSender_ChooseAccount" xml:space="preserve"><value>Chọn tài khoản</value></data>
   <data name="Audit_Name_96" xml:space="preserve"><value>Bình chọn trong nhóm</value></data>
   <data name="Audit_Sentence_96" xml:space="preserve"><value>đã yêu cầu bình chọn trong một nhóm</value></data>
   <data name="Audit_Name_97" xml:space="preserve"><value>Kết thúc bình chọn trong nhóm</value></data>
@@ -2417,7 +2440,6 @@
   <data name="Files_Total" xml:space="preserve"><value>{0} tệp · {1}</value></data>
   <data name="Files_AsOf" xml:space="preserve"><value>Số liệu lúc {0}</value></data>
   <data name="Files_Figures_Failed" xml:space="preserve"><value>Chưa đọc được số liệu.</value></data>
-  <data name="Files_Top" xml:space="preserve"><value>Người gửi và nơi chiếm nhiều nhất</value></data>
   <data name="Files_Top_Senders" xml:space="preserve"><value>Người gửi</value></data>
   <data name="Files_Top_Places" xml:space="preserve"><value>Nơi lưu</value></data>
   <data name="Files_Kind_Any" xml:space="preserve"><value>Mọi loại tệp</value></data>
@@ -2477,8 +2499,7 @@
   <data name="Files_Fact_Type" xml:space="preserve"><value>Định dạng</value></data>
   <data name="Files_HasText" xml:space="preserve"><value>Tin nhắn có kèm chữ. Thư viện không hiện chữ.</value></data>
   <data name="Files_Why_Closed" xml:space="preserve"><value>Tệp của kênh riêng và tin nhắn 1-1 không được mở ở đây, với bất kỳ ai.</value></data>
-  <data name="Files_Why_Staff" xml:space="preserve"><value>Tệp này được mở trong hồ sơ nhân viên.</value></data>
-  <data name="Files_Why_Export" xml:space="preserve"><value>Bản xuất dữ liệu được tải ở nơi đã yêu cầu xuất, không phải ở đây.</value></data>
+  <data name="Files_Why_Elsewhere" xml:space="preserve"><value>Tệp này không mở ở thư viện tệp.</value></data>
   <data name="Files_Why_NoPreview" xml:space="preserve"><value>Loại tệp này không xem trước được ở đây, chỉ tải xuống.</value></data>
   <data name="Files_Why_TooLarge" xml:space="preserve"><value>Ảnh quá lớn để xem ở đây, chỉ tải xuống.</value></data>
   <data name="Files_Why_NoAddress" xml:space="preserve"><value>Chưa xem được ảnh này ở đây.</value></data>
@@ -2490,7 +2511,7 @@
   <data name="Files_Error_Gone" xml:space="preserve"><value>Tệp này không còn nữa.</value></data>
   <data name="Files_Error_NoDownload" xml:space="preserve"><value>Kênh này không cho tải tệp xuống.</value></data>
   <data name="Files_Tick" xml:space="preserve"><value>Chọn tệp: {0}, {1}, {2}</value></data>
-  <data name="Files_ChooseAll" xml:space="preserve"><value>Chọn tất cả tệp đang hiện</value></data>
+  <data name="Files_ChooseAll" xml:space="preserve"><value>Chọn tất cả</value></data>
   <data name="Files_Bar" xml:space="preserve"><value>Tệp đã chọn</value></data>
   <data name="Files_Chosen" xml:space="preserve"><value>Đã chọn {0} tệp · {1}</value></data>
   <data name="Files_ChosenMost" xml:space="preserve"><value>Mỗi lần chỉ chọn được {0} tệp.</value></data>
@@ -2525,10 +2546,14 @@
   <data name="Files_End_Failed" xml:space="preserve"><value>Máy chủ không xử lý được yêu cầu.</value></data>
   <data name="Files_NoDelete_Customer" xml:space="preserve"><value>Không tin nhắn nào đang giữ tệp này (ảnh đại diện của khách hoặc tệp của câu trả lời nhanh) nên không xóa ở đây.</value></data>
   <data name="Files_NoDelete_Profile" xml:space="preserve"><value>Ảnh đại diện và logo được đổi ở nơi đã đặt chúng, không xóa ở đây.</value></data>
-  <data name="Files_NoDelete_Staff" xml:space="preserve"><value>Tệp này được xóa trong hồ sơ nhân viên.</value></data>
-  <data name="Files_NoDelete_Export" xml:space="preserve"><value>Bản xuất dữ liệu không xóa ở đây.</value></data>
+  <data name="Files_NoDelete_Elsewhere" xml:space="preserve"><value>Tệp này không xóa ở đây.</value></data>
   <data name="Files_NoDelete_Unused" xml:space="preserve"><value>Tệp không dùng ở đâu chưa xóa được ở đây.</value></data>
+  <data name="Files_Figures" xml:space="preserve"><value>Số liệu</value></data>
+  <data name="Files_Top_Help" xml:space="preserve"><value>Nhấn một tên để chỉ xem tệp của người đó hoặc nơi đó.</value></data>
+  <data name="Files_Shown" xml:space="preserve"><value>Đang hiện {0} tệp</value></data>
+  <data name="Files_MoreActions" xml:space="preserve"><value>Thao tác khác với tệp này</value></data>
   <data name="Storage_Library" xml:space="preserve"><value>Xem và dọn tệp</value></data>
+  <data name="Storage_Share" xml:space="preserve"><value>Tỷ lệ</value></data>
   <data name="Announcements_EndTitle" xml:space="preserve"><value>Kết thúc thông báo</value></data>
   <data name="Announcements_WithdrawTitle" xml:space="preserve"><value>Rút thông báo</value></data>
   <data name="Units_DeleteTitle" xml:space="preserve"><value>Xóa nhóm “{0}”?</value></data>
@@ -2607,4 +2632,6 @@
   <data name="Noun_Units" xml:space="preserve"><value>nhóm</value></data>
   <data name="Noun_QuickReply" xml:space="preserve"><value>câu trả lời</value></data>
   <data name="Noun_QuickReplies" xml:space="preserve"><value>câu trả lời</value></data>
+  <data name="Noun_Room" xml:space="preserve"><value>nhóm</value></data>
+  <data name="Noun_Rooms" xml:space="preserve"><value>nhóm</value></data>
 </root>

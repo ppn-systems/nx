@@ -42,6 +42,13 @@ public static class LibraryRules
     }
 
     /// <summary>
+    /// The name the page may show for <paramref name="file"/>, or null. A file that is not opened here is told apart by
+    /// its kind, size, sender and time alone (D12), whatever name a reply carries.
+    /// </summary>
+    public static string? ShownName(LibraryFileSnapshot file)
+        => Access(file) == LibraryAccess.Open && file.FileName.Length > 0 ? file.FileName : null;
+
+    /// <summary>
     /// Whether the page offers to delete <paramref name="file"/>: the files of messages, in chat rooms and in customer
     /// conversations. A contact's picture and a quick reply's file count as files of customers too, but no message holds
     /// them. The server still decides for each file, by rank, hold and quick replies.

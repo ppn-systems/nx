@@ -1377,12 +1377,11 @@ const LAYOUT_PAGES = {
     'person-contracts': { tall: 'the head of a person holds the facts asked most and the tabs above the first contract' },
     overview: { tall: 'stays: two columns of cards for acting, not a list; the five lines that need the reader stand first' },
     availability: { tall: 'the figures that filter and the bar stand before the first row' },
-    announcements: { tall: 'the intro and the running and planned announcements' },
-    storage: { tall: 'the use and the limit are figures before the first row' },
+    storage: { tall: 'the use is figures and the limit a field before the first row' },
+    files: { tall: 'the sentence that every look is recorded stays under the title, above the bar' },
+    rooms: { tall: 'the intro and the bar' },
     statistics: { tall: 'the help, the bar and the figures' },
     'deal-stages': { tall: 'the intro and the head of the pipeline' },
-    files: { tall: 'the figures of the library and the bar stand before the files' },
-    rooms: { tall: 'the intro and the bar' },
     board: { tall: 'the bar, the steps and the head of a column' },
 };
 
@@ -1739,6 +1738,18 @@ async function settingsOneSave(page) {
     await page.fill('#settings-name', 'Trường THCS Lê Lợi');
     await page.selectOption('#sr-devices', '5');
     await awaitOwnToast(page, () => page.click('#settings-save'));
+    await page.waitForSelector('#settings-save-bar', { state: 'detached', timeout: 15000 });
+
+    await page.fill('#sr-idle', '45');
+    // A number field is read when it is left.
+    await page.press('#sr-idle', 'Tab');
+    await page.click('#settings-save');
+    await page.waitForSelector('#settings-faults', { timeout: 15000 });
+    check('the save bar names the fault', (await page.innerText('#settings-faults')).trim() === 'Có 1 ô cần sửa');
+    await page.focus('#settings-name');
+    await page.click('#settings-faults');
+    check('and its link puts the focus on it', await page.evaluate(() => document.activeElement?.id === 'sr-idle'));
+    await page.click('#settings-discard');
     await page.waitForSelector('#settings-save-bar', { state: 'detached', timeout: 15000 });
 }
 
@@ -2913,12 +2924,15 @@ async function requestsFlow(page, pg) {
     await page.waitForSelector('#dsr-table tr.dsr-row');
     const first = page.locator('#dsr-table tr.dsr-row').first();
     check('an overdue request says so with its date', (await first.locator('.dsr-overdue').count()) === 1);
-    check('what only the open row tells is not in the list', (await page.locator('tr.dsr-detail').count()) === 0);
+    check('what only the panel tells is not in the list', (await page.locator('#dsr-detail').count()) === 0);
     await first.locator('.act-open').click();
-    check('the row opens with when it was asked, its size and until when it can be downloaded',
-        (await page.locator('tr.dsr-detail dt').count()) === 3 && (await first.locator('.act-open').getAttribute('aria-expanded')) === 'true');
-    await first.locator('.act-open').click();
-    check('and closes again', (await page.locator('tr.dsr-detail').count()) === 0);
+    await page.waitForSelector('#dsr-detail');
+    check('the panel says whose data, its state, when it was asked and due, its size and until when it can be downloaded',
+        (await page.locator('#dsr-detail dt').count()) === 6);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#dsr-detail', { state: 'detached' });
+    check('and Escape closes it, with the focus back on its row',
+        await page.evaluate(() => document.activeElement?.classList.contains('act-open') === true));
     // The overview counts open requests: take it away again.
     psql(pg, 'nx_admin_smoke', 'DELETE FROM data_subject_request WHERE status = 1');
 }
@@ -3064,6 +3078,26 @@ function insertDevices(pg, email, names) {
 function liveDevices(pg, email) {
     return Number(psqlScalar(pg, 'nx_admin_smoke',
         `SELECT count(*) FROM device_session s JOIN member m ON m.organization_id = s.organization_id AND m.id = s.member_id WHERE m.email_normalized = '${email}' AND s.revoked_at IS NULL`));
+}
+
+// The own devices page: this device cannot be ended there, and one question ends every other.
+async function ownDevicesFlow(browser, base, watch, pg) {
+    const { context, page } = await newLayoutPage(browser, base, watch, 1366, 768);
+    insertDevices(pg, OWNER_EMAIL, ['Smoke Tablet', 'Smoke Desk']);
+    await page.click('#account-menu');
+    await page.click('#account-popover a[href="sessions"]');
+    await page.waitForSelector('#sessions-revoke-others', { timeout: 60000 });
+    const others = liveDevices(pg, OWNER_EMAIL) - 1;
+    check('the button counts every other device', (await page.innerText('#sessions-revoke-others')).includes(`(${others})`));
+    const first = page.locator('#sessions-table tbody tr').first();
+    check('this device is first and has no button', (await first.locator('.badge').count()) === 1 && (await first.locator('.act-revoke').count()) === 0);
+    await page.click('#sessions-revoke-others');
+    await expectFocus(page, 'end the others: the confirmation starts on Cancel', '[data-dialog-cancel]');
+    await page.click('#revoke-others-confirm');
+    await page.waitForSelector('#sessions-revoke-others', { state: 'detached', timeout: 60000 });
+    check('only this device stays signed in', liveDevices(pg, OWNER_EMAIL) === 1
+        && (await page.locator('#sessions-table tbody tr').count()) === 1);
+    await context.close();
 }
 
 async function openMemberPage(page, name) {
@@ -3389,7 +3423,8 @@ async function announcementsFlow(page, base) {
 
     await page.click('nav a[href="settings"]:visible');
     await page.click('nav a[href="announcements"]:visible');
-    await page.waitForSelector('#announcements-active', { timeout: 30000 });
+    // With nothing running the section is empty, so it has no size.
+    await page.waitForSelector('#announcements-active', { state: 'attached', timeout: 30000 });
 
     await page.click('#announcements-new');
     await page.fill('#announcement-name', 'Nghỉ Tết Nguyên đán');
@@ -3434,8 +3469,9 @@ async function announcementsFlow(page, base) {
     await page.locator('#announcements-active .act-end').click();
     await shoot('announcements-end');
     await page.click('#announcement-confirm');
+    await page.locator('#announcements-past [aria-expanded="false"]').click();
     await page.locator('#announcements-past h3:has-text("Nghỉ Tết Nguyên đán")').waitFor({ timeout: 30000 });
-    check('an ended announcement moves to the ended list', true);
+    check('an ended announcement moves to the ended list, which starts folded', true);
     await page.locator('#announcements-planned .act-withdraw').click();
     await page.click('#announcement-confirm');
     await page.locator('#announcements-past .badge--danger').waitFor({ timeout: 30000 });
@@ -4491,6 +4527,8 @@ async function roomsFlow(page, pg) {
     await page.fill('#rooms-query', 'lop 10a');
     await page.click('#rooms-find');
     await row('Tổ Toán').waitFor({ state: 'detached', timeout: 15000 });
+    // The rows go while the answer is on its way: wait for the one it should hold.
+    await row('Lớp 10A').waitFor({ timeout: 15000 });
     check('search ignores accents', (await row('Lớp 10A').count()) === 1);
     await page.fill('#rooms-query', '');
     await page.click('#rooms-find');
@@ -4498,11 +4536,18 @@ async function roomsFlow(page, pg) {
     await page.click('#rooms-filter');
     await page.check('#rooms-no-owner');
     await row('Lớp 10A').waitFor({ state: 'detached', timeout: 15000 });
+    await row('Tổ Toán').waitFor({ timeout: 15000 });
     check('the filter keeps only channels without an owner', (await row('Tổ Toán').count()) === 1);
     await page.uncheck('#rooms-no-owner');
     await row('Lớp 10A').waitFor({ timeout: 15000 });
     await closePanel(page);
     await shoot('rooms-list');
+
+    await page.click('#rooms-sort-members');
+    await page.waitForURL(url => url.search === '?sort=members&dir=desc', { timeout: 15000 });
+    check('the channels are ordered by a column head, and the address says so', true);
+    await page.click('#rooms-sort-name');
+    await page.waitForURL(url => url.search === '', { timeout: 15000 });
 
     await row('Lớp 11B').locator('.act-open').click();
     await page.waitForSelector('#room-members tbody tr', { timeout: 15000 });
@@ -4547,14 +4592,16 @@ async function roomsFlow(page, pg) {
     await memberRow('Cô Mai').waitFor({ timeout: 15000 });
     check('clearing the search shows everybody', (await shown()).length === 2);
 
+    await page.click('[popovertarget="room-menu"]');
     await page.click('#room-close');
     await confirm();
-    await page.waitForSelector('#room-reopen', { timeout: 15000 });
+    await page.waitForSelector('#room-reopen', { state: 'attached', timeout: 15000 });
     check('a closed channel takes no new member', (await page.locator('#room-add').count()) === 0);
     await shoot('rooms-panel-closed');
+    await page.click('[popovertarget="room-menu"]');
     await page.click('#room-reopen');
     await confirm();
-    await page.waitForSelector('#room-close', { timeout: 15000 });
+    await page.waitForSelector('#room-close', { state: 'attached', timeout: 15000 });
     await page.waitForSelector('#room-add', { timeout: 15000 });
     check('a closed channel can be reopened', true);
     await shoot('rooms-panel');
@@ -5369,18 +5416,20 @@ function seedCustomerFiles(pg, store, picture, paper) {
 async function customerFilesFlow(page, base, store, pg, shots) {
     const { contact, conversation, name } = CUSTOMER_FILES;
     await page.goto(`${base}/files`);
-    await page.waitForSelector('#files-top', { timeout: 60000 });
+    await page.waitForSelector('#files-figures-open', { timeout: 60000 });
 
     // With the figures of senders and places open, a phone does not scroll sideways.
     const wide = page.viewportSize();
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator('#files-top button[aria-expanded]').first().click();
+    await page.click('#files-figures-open');
     await page.waitForSelector(`.act-sender[data-id="${contact}"]`, { state: 'visible' });
     check('the files page with its figures open fits a phone', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#files-figures', { state: 'detached' });
     await page.setViewportSize(wide);
 
     const press = async row => {
-        if (!(await page.locator(row).isVisible())) { await page.locator('#files-top button[aria-expanded]').first().click(); }
+        if ((await page.locator('#files-figures').count()) === 0) { await page.click('#files-figures-open'); }
         await page.click(row);
     };
     const cards = page.locator('#files-grid [data-card]');
@@ -5502,6 +5551,14 @@ async function fileLibraryFlow(browser, base, store, watch, pg, consoleLines) {
     check('the files of the private channel and of the 1-1 message are closed cards', (await closed.count()) === 2, String(await closed.count()));
     check('and name neither the file nor the private room', !(await page.content()).includes('bi-mat')
         && !(await closed.allInnerTexts()).join().includes('Nhóm kín thử'));
+    // Reaching the card brings other cards into view, whose small pictures load by themselves: let them finish first.
+    await closed.first().scrollIntoViewIfNeeded();
+    await closed.last().scrollIntoViewIfNeeded();
+    await closed.first().scrollIntoViewIfNeeded();
+    for (let seen = -1; seen !== asked();) {
+        seen = asked();
+        await sleep(2500);
+    }
     const beforeClosed = asked();
     await closed.first().click();
     await page.waitForSelector('#files-why', { timeout: 15000 });
@@ -5518,7 +5575,7 @@ async function fileLibraryFlow(browser, base, store, watch, pg, consoleLines) {
     await page.waitForURL(/files\?kind=picture$/, { timeout: 15000 });
     await page.waitForSelector('#files-grid .file-mark--lock', { state: 'detached', timeout: 15000 });
     // The run's other steps keep pictures of their own: this is the newest of the ones seeded here.
-    const card = page.locator('#files-grid [data-card]:has-text("Ảnh hoạt động thử")').first();
+    const card = page.locator('#files-grid [data-card]:has-text("canh-thu-")').first();
     await card.click();
     await page.waitForFunction(() => { const c = document.getElementById('files-picture'); return c && !c.hidden && c.width > 0; },
         null, { timeout: 30000 });
@@ -5548,7 +5605,7 @@ async function fileLibraryFlow(browser, base, store, watch, pg, consoleLines) {
 
 // ------------------------------------------------ Deleting from the file library (802).
 
-const LIBRARY_CARD = '#files-grid li:has([data-card]:has-text("Ảnh hoạt động thử"))';
+const LIBRARY_CARD = '#files-grid li:has([data-card]:has-text("canh-thu-"))';
 
 async function deleteTwoLibraryFiles(page, shots, pg) {
     const cards = page.locator('#files-grid [data-card]');
@@ -5621,7 +5678,7 @@ async function refuseALibraryFileForItsRank(browser, base, store, watch, pg) {
     await page.goto(`${base}/files`);
     await page.waitForSelector('#files-grid [data-card]', { timeout: 60000 });
     // The newest file is the owner's.
-    const tick = page.locator(`${LIBRARY_CARD} [data-tick]`).first();
+    const tick = page.locator('#files-grid li:has([data-card]:has-text("cua-chu-thu")) [data-tick]');
     const id = await tick.getAttribute('data-tick');
     await tick.click();
     await page.click('#files-bar-delete');
@@ -6782,6 +6839,7 @@ async function main() {
         await memberPictures(browser, detailsSite.base, store, watch, pg, consoleLines);
         await fileLibraryFlow(browser, detailsSite.base, store, watch, pg, consoleLines);
         await foldFlow(browser, site.base, watch);
+        await ownDevicesFlow(browser, site.base, watch, pg);
         await layoutFlow(browser, site.base, watch, pg);
 
         const bad = consoleLines.filter(line => /OWNER_PASSWORD|Smoke-Owner/.test(line));
