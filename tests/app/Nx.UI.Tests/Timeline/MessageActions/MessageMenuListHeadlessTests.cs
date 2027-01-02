@@ -390,7 +390,7 @@ public sealed class MessageMenuListHeadlessTests
             (true, false, withoutTheFile ?? asOverseer),
         })
         {
-            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+            IWorkspaceSession session = TestSessions.Substitute();
             _ = session.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(held);
 
             await ConversationViewHost.RunAsync(
@@ -420,7 +420,7 @@ public sealed class MessageMenuListHeadlessTests
         {
             Attachment = ChatAttachmentPreview.Create(Guid.CreateVersion7(), "ke-hoach.pdf", "application/pdf", 2048),
         };
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = session.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(held);
 
         await ConversationViewHost.RunAsync(
@@ -496,7 +496,7 @@ public sealed class MessageMenuListHeadlessTests
         {
             Attachment = ChatAttachmentPreview.Create(Guid.CreateVersion7(), "anh.png", "image/png", 2048),
         };
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         ConversationRoomItem? room = null;
 
         await ConversationViewHost.RunAsync(
