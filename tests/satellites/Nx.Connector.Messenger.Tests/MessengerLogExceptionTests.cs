@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -40,10 +41,13 @@ public sealed class MessengerLogExceptionTests
         FakeTimeProvider time = new();
         RecordingLogger logger = new();
         MessengerOutboundDelivery sender = new(Substitute.For<IOutboundJobStore>(), accounts, Substitute.For<IMessengerGraphClient>(), TestData.Options(), time, NullLogger.Instance, TestData.MediaGate);
+        IPostgresNotificationListener listener = Substitute.For<IPostgresNotificationListener>();
+        _ = listener.RunAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<Func<string, string, CancellationToken, Task>>(), Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>()));
         MessengerConnectorSupervisor supervisor = new(
             registry,
             accounts,
-            Substitute.For<IPostgresNotificationListener>(),
+            listener,
             sender,
             Substitute.For<IMessengerMediaSignal>(),
             TimeSpan.FromSeconds(30),
