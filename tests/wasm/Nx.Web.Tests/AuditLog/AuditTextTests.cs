@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Xml.Linq;
 using Nx.Contracts.Identity.Audit;
 using Nx.Socket.Identity.Compliance;
@@ -93,7 +94,7 @@ public sealed class AuditTextTests
             Enum.GetValues<AuditAction>().Where(static a => a >= AuditAction.TagCreated || a == AuditAction.ChatMessageRemovedByModerator),
             static action => Assert.NotEqual(AuditCategory.None, AuditText.CategoryOf(action)));
 
-        AuditDetailItem state = Assert.Single(AuditDetail.Parse("{\"state\":3}"));
+        AuditDetailItem state = Assert.Single(AuditDetailReader.Parse("{\"state\":3}"));
         Assert.True(state.IsKnown);
         Assert.Equal("Availability_State_Locked", AuditText.ValueKey(AuditAction.AgentAvailabilityChanged, state.Key, state.Values[0]));
     }
@@ -101,7 +102,7 @@ public sealed class AuditTextTests
     [Fact]
     public void AnAcceptedWarning_StandsWithTheChannelAccounts_AndShowsItsVersionAndPlatform()
     {
-        AuditDetailItem[] items = AuditDetail.Parse(
+        AuditDetailItem[] items = AuditDetailReader.Parse(
             "{\"channelKind\":1,\"warningVersion\":4,\"channelAccountId\":\"0b8f3f0e-1111-2222-3333-444455556666\"}");
 
         Assert.Equal(["channelKind", "warningVersion"], items.Select(static item => item.Key));
@@ -117,12 +118,40 @@ public sealed class AuditTextTests
     [Fact]
     public void TheFiltersOfASavedCustomerList_AreWrittenInWords()
     {
-        AuditDetailItem filters = Assert.Single(AuditDetail.Parse(
+        AuditDetailItem filters = Assert.Single(AuditDetailReader.Parse(
             "{\"filters\":[\"text\",\"stage\",\"tags\",\"assignee\",\"unassigned\",\"phone\",\"channelAccounts\",\"bought\",\"added\"]}"));
 
         Assert.True(filters.IsKnown);
         Dictionary<string, string> texts = Texts("Resources/Strings.resx");
         Assert.All(filters.Values, value => Assert.Contains(AuditText.ValueKey(AuditAction.CustomerListExported, filters.Key, value)!, texts.Keys));
+    }
+
+    // A key the server may write is shown with a label, or it is hidden on purpose: a new constant needs one of the two.
+    [Fact]
+    public void EveryDetailKey_HasALabel_OrIsHiddenOnPurpose()
+    {
+        string[] keys =
+        [
+            .. typeof(AuditDetailKeys).GetFields(BindingFlags.Public | BindingFlags.Static).Where(static f => f.IsLiteral)
+                .Select(static f => (string)f.GetRawConstantValue()!),
+        ];
+        Assert.NotEmpty(keys);
+        Dictionary<string, string>[] languages = [Texts("Resources/Strings.resx"), Texts("Resources/Strings.en.resx")];
+        List<string> hidden = [];
+        foreach (string key in keys)
+        {
+            AuditDetailItem[] items = AuditDetailReader.Parse($"{{\"{key}\":1}}");
+            if (items.Length == 0)
+            {
+                hidden.Add(key);
+                continue;
+            }
+
+            Assert.True(Assert.Single(items).IsKnown, key);
+            Assert.All(languages, texts => Assert.False(string.IsNullOrWhiteSpace(texts.GetValueOrDefault("Audit_Detail_" + key)), key));
+        }
+
+        Assert.Equal([AuditDetailKeys.ChannelAccountId], hidden);
     }
 
     private static Dictionary<string, string> Texts(string file)

@@ -18,7 +18,7 @@ public sealed class AuditRow
         ArgumentNullException.ThrowIfNull(entry);
         this.Entry = entry;
         this.ActionNumber = (byte)entry.Action;
-        this.Detail = AuditDetail.Parse(entry.Detail);
+        this.Detail = AuditDetailReader.Parse(entry.Detail);
         this.Category = AuditText.CategoryOf(entry.Action);
         this.SentenceKey = this.RefusalSentenceKey()
             ?? (entry.TargetMemberId == Guid.Empty && this.TargetText.Length == 0
@@ -43,15 +43,15 @@ public sealed class AuditRow
     public string TargetText
         => this.Entry.TargetDisplayName.Length > 0
             ? this.Entry.TargetDisplayName
-            : Array.Find(this.Detail, static d => d.Key == "slug") is { Values: [var slug, ..] } ? slug : string.Empty;
+            : Array.Find(this.Detail, static d => d.Key == AuditDetailKeys.Slug) is { Values: [var slug, ..] } ? slug : string.Empty;
 
     // The row of links given also stands for links refused: to closed files, or by the hour's limit.
     private string? RefusalSentenceKey()
-        => this.Entry.Action == AuditAction.FileDeleted && Array.Exists(this.Detail, static d => d.Key == "fileLimit")
+        => this.Entry.Action == AuditAction.FileDeleted && Array.Exists(this.Detail, static d => d.Key == AuditDetailKeys.FileLimit)
             ? "Audit_Sentence_107_Limit"
             : this.Entry.Action != AuditAction.FileLinksGiven ? null
-            : Array.Exists(this.Detail, static d => d.Key == "fileLimit") ? "Audit_Sentence_104_Limit"
-            : Array.Exists(this.Detail, static d => d.Key == "refusedCount") ? "Audit_Sentence_104_Refused"
+            : Array.Exists(this.Detail, static d => d.Key == AuditDetailKeys.FileLimit) ? "Audit_Sentence_104_Limit"
+            : Array.Exists(this.Detail, static d => d.Key == AuditDetailKeys.RefusedCount) ? "Audit_Sentence_104_Refused"
             : null;
 
     /// <summary>Gets the mark of the entry.</summary>

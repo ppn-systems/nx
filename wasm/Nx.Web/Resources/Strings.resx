@@ -463,6 +463,16 @@
   <data name="Audit_Detail_inherits" xml:space="preserve"><value>Kế thừa</value></data>
   <data name="Audit_Detail_roles" xml:space="preserve"><value>Vai trò</value></data>
   <data name="Audit_Detail_fields" xml:space="preserve"><value>Trường đã sửa</value></data>
+  <data name="Audit_Detail_via" xml:space="preserve"><value>Cách thêm</value></data>
+  <data name="Audit_Detail_proxyId" xml:space="preserve"><value>Mã proxy</value></data>
+  <data name="Audit_Detail_before" xml:space="preserve"><value>Trước khi đổi</value></data>
+  <data name="Audit_Detail_after" xml:space="preserve"><value>Sau khi đổi</value></data>
+  <data name="Audit_Detail_afterRoomId" xml:space="preserve"><value>Xem tiếp sau phòng có mã</value></data>
+  <data name="Audit_Detail_beforeSeq" xml:space="preserve"><value>Xem các tin trước tin số</value></data>
+  <data name="Audit_Detail_limit" xml:space="preserve"><value>Số tin tối đa mỗi lần xem</value></data>
+  <data name="Audit_Detail_survivorId" xml:space="preserve"><value>Mã khách hàng được giữ lại</value></data>
+  <data name="Audit_Detail_mergedIds" xml:space="preserve"><value>Mã các khách hàng đã gộp vào</value></data>
+  <data name="Audit_Detail_conversationCount" xml:space="preserve"><value>Số hội thoại được chuyển</value></data>
   <data name="Audit_Person_Actor" xml:space="preserve"><value>Tìm theo người thực hiện</value></data>
   <data name="Audit_Person_Target" xml:space="preserve"><value>Tìm theo người bị tác động</value></data>
   <data name="Audit_Side" xml:space="preserve"><value>Người cần tìm là</value></data>
