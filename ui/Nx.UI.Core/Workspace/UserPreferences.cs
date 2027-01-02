@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using System.Collections.Generic;
 using Nx.UI.Core.Platform;
 
@@ -133,49 +132,13 @@ public sealed record UserPreferences
     public string LastShownScopeKey { get; init; } = string.Empty;
 
     /// <summary>
-    /// Per scope key, whether the customers section was last shown as a board rather than a list. An entry goes when
-    /// that account is signed out.
+    /// Per scope key, how that account chose to see its customers section. An entry goes when that account is signed out.
     /// </summary>
-    public IReadOnlyDictionary<string, bool> CustomerBoardChoices
+    public IReadOnlyDictionary<string, CustomerViewChoice> CustomerViewChoices
     {
         get;
 
         // The source-generated reader hands an absent property null, not the initializer.
-        init => field = value ?? new Dictionary<string, bool>();
-    } = new Dictionary<string, bool>();
-
-    /// <summary>
-    /// The scope keys whose customers section was last shown as the list of all customers. An entry goes when that
-    /// account is signed out.
-    /// </summary>
-    public IReadOnlyDictionary<string, bool> CustomerBookChoices
-    {
-        get;
-
-        // The source-generated reader hands an absent property null, not the initializer.
-        init => field = value ?? new Dictionary<string, bool>();
-    } = new Dictionary<string, bool>();
-
-    /// <summary>
-    /// Per scope key, the pipeline the customers section shows. Ids only; an entry goes when that account is signed out.
-    /// </summary>
-    public IReadOnlyDictionary<string, Guid> CustomerPipelineChoices
-    {
-        get;
-
-        // The source-generated reader hands an absent property null, not the initializer.
-        init => field = value ?? new Dictionary<string, Guid>();
-    } = new Dictionary<string, Guid>();
-
-    /// <summary>
-    /// The scope keys whose list of customers shows the one pipeline rather than all of them. An entry goes when that
-    /// account is signed out.
-    /// </summary>
-    public IReadOnlyDictionary<string, bool> CustomerListOnePipelineChoices
-    {
-        get;
-
-        // The source-generated reader hands an absent property null, not the initializer.
-        init => field = value ?? new Dictionary<string, bool>();
-    } = new Dictionary<string, bool>();
+        init => field = value ?? new Dictionary<string, CustomerViewChoice>();
+    } = new Dictionary<string, CustomerViewChoice>();
 }

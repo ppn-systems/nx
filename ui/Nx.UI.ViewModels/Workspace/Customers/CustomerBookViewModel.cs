@@ -249,7 +249,6 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     /// <summary>The lock empties the book; unlocking reads it again.</summary>
     internal void SetLocked(bool locked)
     {
-        _list.SetLocked(locked);
         if (_locked == locked)
         {
             return;

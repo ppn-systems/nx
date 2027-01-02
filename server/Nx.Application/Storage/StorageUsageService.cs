@@ -10,7 +10,6 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Storage;
 using Nx.Application.Access;
-using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Roles;
@@ -118,7 +117,7 @@ public sealed class StorageUsageService : IStorageUsageService
                 context.OrganizationId,
                 context.MemberId,
                 limitBytes == 0 ? null : limitBytes,
-                old => AuditDetail.StorageLimit(old ?? 0, limitBytes),
+                old => FileAuditDetail.StorageLimit(old ?? 0, limitBytes),
                 _time.GetUtcNow(),
                 ct)
             .ConfigureAwait(false);

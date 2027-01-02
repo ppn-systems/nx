@@ -176,8 +176,8 @@ public sealed class DataSubjectService : IDataSubjectService
             now,
             targetMemberId: isContact ? null : new MemberId(targetMemberId),
             detailJson: auditAction == AuditAction.DataSubjectErasureRequested || targetsContact
-                ? AuditDetail.DataSubjectErasureRequest((int)kind, requestId)
-                : AuditDetail.DataSubjectKind((int)kind),
+                ? DataSubjectAuditDetail.DataSubjectErasureRequest((int)kind, requestId)
+                : DataSubjectAuditDetail.DataSubjectKind((int)kind),
             targetKind: targetsContact ? AuditTargetKind.OmniContact : AuditTargetKind.DataSubjectRequest,
             targetId: targetsContact ? targetContactId : requestId);
 
@@ -271,8 +271,8 @@ public sealed class DataSubjectService : IDataSubjectService
             auditAction,
             now,
             detailJson: auditAction == AuditAction.DataSubjectErasureRequested
-                ? AuditDetail.DataSubjectErasureRequest((int)kind, requestId)
-                : AuditDetail.DataSubjectKind((int)kind),
+                ? DataSubjectAuditDetail.DataSubjectErasureRequest((int)kind, requestId)
+                : DataSubjectAuditDetail.DataSubjectKind((int)kind),
             targetKind: AuditTargetKind.DataSubjectRequest,
             targetId: requestId);
 
@@ -389,7 +389,7 @@ public sealed class DataSubjectService : IDataSubjectService
                 AuditAction.DataSubjectExportDownloaded,
                 now,
                 targetMemberId: request.SubjectMemberId,
-                detailJson: AuditDetail.DataSubjectKind((int)request.Kind),
+                detailJson: DataSubjectAuditDetail.DataSubjectKind((int)request.Kind),
                 targetKind: AuditTargetKind.DataSubjectRequest,
                 targetId: request.Id);
             await _auditWriter.AppendAsync(context.OrganizationId, audit, ct).ConfigureAwait(false);

@@ -116,11 +116,11 @@ public sealed class CustomerSectionShellTests
 
             vm.Customers.ShowListCommand.Execute(null);
 
-            Assert.False(shell.Settings.ToPreferences().CustomerBoardChoices[scope]);
+            Assert.False(shell.Settings.ToPreferences().CustomerViewChoices[scope].Board);
 
             await shell.SignOutActiveScopeCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.DoesNotContain(scope, shell.Settings.ToPreferences().CustomerBoardChoices.Keys);
+            Assert.DoesNotContain(scope, shell.Settings.ToPreferences().CustomerViewChoices.Keys);
         });
 
     [Fact]
@@ -134,12 +134,11 @@ public sealed class CustomerSectionShellTests
 
             vm.Customers.ChoosePipelineCommand.Execute(vm.Customers.Chooser.Choices.Last(static c => c.PipelineId != Guid.Empty));
 
-            Assert.True(shell.Settings.ToPreferences().CustomerPipelineChoices.ContainsKey(scope));
+            Assert.NotEqual(Guid.Empty, shell.Settings.ToPreferences().CustomerViewChoices[scope].PipelineId);
 
             await shell.SignOutActiveScopeCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.DoesNotContain(scope, shell.Settings.ToPreferences().CustomerPipelineChoices.Keys);
-            Assert.DoesNotContain(scope, shell.Settings.ToPreferences().CustomerListOnePipelineChoices.Keys);
+            Assert.DoesNotContain(scope, shell.Settings.ToPreferences().CustomerViewChoices.Keys);
         });
 
     [Fact]
@@ -152,17 +151,17 @@ public sealed class CustomerSectionShellTests
 
             vm.Customers.ShowBookCommand.Execute(null);
 
-            Assert.True(shell.Settings.ToPreferences().CustomerBookChoices[scope]);
-            Assert.DoesNotContain(scope, shell.Settings.ToPreferences().CustomerBoardChoices.Keys);
+            Assert.True(shell.Settings.ToPreferences().CustomerViewChoices[scope].Book);
+            Assert.Null(shell.Settings.ToPreferences().CustomerViewChoices[scope].Board);
 
             vm.Customers.ShowBoardCommand.Execute(null);
 
-            Assert.DoesNotContain(scope, shell.Settings.ToPreferences().CustomerBookChoices.Keys);
+            Assert.False(shell.Settings.ToPreferences().CustomerViewChoices[scope].Book);
             vm.Customers.ShowBookCommand.Execute(null);
 
             await shell.SignOutActiveScopeCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.DoesNotContain(scope, shell.Settings.ToPreferences().CustomerBookChoices.Keys);
+            Assert.DoesNotContain(scope, shell.Settings.ToPreferences().CustomerViewChoices.Keys);
             Assert.Empty(vm.CustomerBook.Rows);
         });
 

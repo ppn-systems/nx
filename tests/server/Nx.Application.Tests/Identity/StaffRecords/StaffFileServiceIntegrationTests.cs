@@ -14,7 +14,6 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Abstractions.Storage;
-using Nx.Application.Identity;
 using Nx.Application.Identity.Members;
 using Nx.Application.Identity.StaffRecords;
 using Nx.Application.Storage;
@@ -733,7 +732,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
                     new MemberId(organization.Actor),
                     AuditAction.StaffFileDeleted,
                     _time.GetUtcNow(),
-                    detailJson: AuditDetail.StaffFile(fileId, StaffFileKind.Cv),
+                    detailJson: StaffRecordAuditDetail.StaffFile(fileId, StaffFileKind.Cv),
                     targetKind: AuditTargetKind.StaffRecord,
                     targetId: recordId))
             .ConfigureAwait(false);

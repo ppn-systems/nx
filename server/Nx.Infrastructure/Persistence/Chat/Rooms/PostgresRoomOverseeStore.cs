@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -81,9 +80,6 @@ public sealed class PostgresRoomOverseeStore : IRoomOverseeStore
                 rooms.RemoveAt(rooms.Count - 1);
             }
 
-            string detail = string.Create(
-                CultureInfo.InvariantCulture,
-                $"{{\"count\":{rooms.Count},\"afterRoomId\":{(afterRoomId.IsEmpty ? "null" : $"\"{afterRoomId.Value:D}\"")}}}");
             await AuditLogWriter.InsertAuditLogAsync(
                 session,
                 organizationId,
@@ -92,7 +88,7 @@ public sealed class PostgresRoomOverseeStore : IRoomOverseeStore
                     overseerId,
                     AuditAction.ChatOverseeRoomsListed,
                     now,
-                    detailJson: detail,
+                    detailJson: StoreAuditDetail.OverseeRoomsListed(rooms.Count, afterRoomId),
                     targetKind: AuditTargetKind.None),
                 ct).ConfigureAwait(false);
 
@@ -151,9 +147,6 @@ public sealed class PostgresRoomOverseeStore : IRoomOverseeStore
 
             long fromSeq = hydrated.Count > 0 ? hydrated[0].RoomSeq : 0;
             long toSeq = hydrated.Count > 0 ? hydrated[^1].RoomSeq : 0;
-            string detail = string.Create(
-                CultureInfo.InvariantCulture,
-                $"{{\"beforeSeq\":{beforeRoomSeq},\"limit\":{limit},\"fromSeq\":{fromSeq},\"toSeq\":{toSeq},\"count\":{hydrated.Count}}}");
             await AuditLogWriter.InsertAuditLogAsync(
                 session,
                 organizationId,
@@ -162,7 +155,7 @@ public sealed class PostgresRoomOverseeStore : IRoomOverseeStore
                     overseerId,
                     AuditAction.ChatOverseeRoomRead,
                     now,
-                    detailJson: detail,
+                    detailJson: StoreAuditDetail.OverseeRoomRead(beforeRoomSeq, limit, fromSeq, toSeq, hydrated.Count),
                     targetKind: AuditTargetKind.Room,
                     targetId: roomId.Value),
                 ct).ConfigureAwait(false);
