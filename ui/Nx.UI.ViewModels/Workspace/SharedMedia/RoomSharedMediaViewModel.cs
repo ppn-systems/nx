@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text;
 using Nx.UI.Core.Text.MessageText;
 using Nx.UI.ViewModels.Collections;
@@ -52,7 +53,9 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         Action<int>? onBulkDownloadFailed = null,
         Func<Guid, Guid, string, Task<AttachmentDownloadOutcome>>? bulkDownload = null,
         Action<int>? onBulkDownloadSaved = null,
-        Func<bool>? showsLinks = null)
+        Func<bool>? showsLinks = null,
+        Func<ConversationRoomItem?>? activeRoom = null,
+        Func<Guid, Guid, bool>? isFileHeld = null)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
@@ -73,6 +76,8 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
             OpenExternalLink = openExternalLink,
             IsSharingBlocked = _isSharingBlocked,
             Items = itemActions,
+            ActiveRoom = activeRoom,
+            IsFileHeld = isFileHeld,
             SelectionToggled = this.OnEntrySelectionToggled,
         };
         _onBulkDownloadFailed = onBulkDownloadFailed;
@@ -240,6 +245,7 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         => new()
         {
             MessageId = message.MessageId,
+            MessageHasFile = message.Attachment is not null,
             SenderName = message.SenderName,
             TimestampText = timestampText,
             SenderId = message.SenderId,
@@ -400,17 +406,13 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
             return;
         }
 
-        List<SharedMediaEntryViewModel> snapshot = this.SelectedEntries();
+        // Asked once, here: the rows answer by the room that is shown, and the member may open another one meanwhile.
+        List<SharedMediaEntryViewModel> snapshot = this.SelectedEntries().FindAll(static e => e.CanDownloadAttachment);
         Guid roomId = _lastRoomId;
         HashSet<(Guid, Guid, string)> failed = [];
         int saved = 0;
         foreach (SharedMediaEntryViewModel entry in snapshot)
         {
-            if (entry.IsLink)
-            {
-                continue;
-            }
-
             // The room the batch started in decides for every item, whatever room is shown by now.
             AttachmentDownloadOutcome outcome = _bulkDownload is null
                 ? await entry.TryDownloadAsync().ConfigureAwait(true) ? AttachmentDownloadOutcome.NotSaved : AttachmentDownloadOutcome.Failed
