@@ -52,8 +52,38 @@ public enum AvailabilityRisk
     Unknown,
 }
 
+/// <summary>The one state a row shows: the one that decides whether a new customer can be given.</summary>
+public enum DutyState
+{
+    /// <summary>Online, allowed and not away.</summary>
+    Ready,
+
+    /// <summary>Allowed and not away, but not online.</summary>
+    NotOnline,
+
+    /// <summary>At the limit of unanswered conversations.</summary>
+    Full,
+
+    /// <summary>On no agent list, so nothing is shared to them.</summary>
+    OnNoList,
+
+    /// <summary>Marked away.</summary>
+    Away,
+
+    /// <summary>Locked by a manager.</summary>
+    Locked,
+
+    /// <summary>The account is not active.</summary>
+    Inactive,
+}
+
+/// <summary>How a change for several ended.</summary>
+/// <param name="Done">How many were changed.</param>
+/// <param name="Failed">How many were not.</param>
+public sealed record AvailabilityBulkResult(int Done, int Failed);
+
 /// <summary>A change waiting for confirmation; <paramref name="ListName"/> names the channel account that would be left empty.</summary>
-public sealed record AvailabilityChange(Guid MemberId, AgentAvailability State, AvailabilityRisk Risk, string? ListName = null);
+public sealed record AvailabilityChange(IReadOnlyList<Guid> Members, AgentAvailability State, AvailabilityRisk Risk, string? ListName = null);
 
 /// <summary>
 /// State of <c>/availability</c>: who can receive customers now. The availability list is one request; the agent lists
@@ -80,6 +110,7 @@ public sealed class AvailabilityScreen : IDisposable
     private readonly HashSet<Guid> _askedNames = [];
     private readonly Dictionary<Guid, string> _lookedUp = [];
     private readonly List<AvailabilityList> _lists = [];
+    private readonly HashSet<Guid> _selected = [];
 
     private IRoutingSocketClient? _attached;
     private IDisposable? _availabilitySubscription;
@@ -170,7 +201,7 @@ public sealed class AvailabilityScreen : IDisposable
     public IReadOnlyList<AvailabilityList> Lists => _lists;
 
     /// <summary>Gets or sets the state filter; null shows every state.</summary>
-    public AgentAvailability? StateFilter { get; set; }
+    public DutyState? StateFilter { get; set; }
 
     /// <summary>Gets or sets the channel account filter; null shows everybody.</summary>
     public Guid? ListFilter { get; set; }
@@ -186,6 +217,51 @@ public sealed class AvailabilityScreen : IDisposable
 
     /// <summary>Gets how many of <see cref="ReadyCount"/> are online.</summary>
     public int ReadyOnlineCount => this.Counted().Count(static r => r.Blocker == AgentBlocker.None && r.IsOnline);
+
+    /// <summary>Gets the members ticked for a change for several that a change can still reach.</summary>
+    public IReadOnlyList<Guid> Selected => [.. this.Rows.Where(r => _selected.Contains(r.MemberId) && this.ChoicesFor(r).Count > 0).Select(static r => r.MemberId)];
+
+    /// <summary>Gets how the last change for several ended, or null.</summary>
+    public AvailabilityBulkResult? BulkResult { get; private set; }
+
+    /// <summary>Returns whether <paramref name="memberId"/> is ticked.</summary>
+    public bool IsSelected(Guid memberId) => _selected.Contains(memberId);
+
+    /// <summary>Returns the one state of a row.</summary>
+    public static DutyState StateOf(AvailabilityRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        // What a person set wins over what was counted; somebody on no list is said so before being full or away from the screen.
+        return row.Blocker switch
+        {
+            AgentBlocker.Inactive => DutyState.Inactive,
+            AgentBlocker.Locked => DutyState.Locked,
+            AgentBlocker.Away => DutyState.Away,
+            AgentBlocker.Full => row.OnNoList ? DutyState.OnNoList : DutyState.Full,
+            AgentBlocker.Offline => row.OnNoList ? DutyState.OnNoList : DutyState.NotOnline,
+            AgentBlocker.None => row.OnNoList ? DutyState.OnNoList : row.IsOnline ? DutyState.Ready : DutyState.NotOnline,
+            _ => throw new InvalidOperationException("Unknown blocker " + row.Blocker),
+        };
+    }
+
+    /// <summary>Returns how many rows have <paramref name="state"/>.</summary>
+    public int CountOf(DutyState state) => this.Rows.Count(r => StateOf(r) == state);
+
+    /// <summary>Ticks or unticks a member for a change for several.</summary>
+    public void Select(Guid memberId, bool selected)
+    {
+        _ = selected ? _selected.Add(memberId) : _selected.Remove(memberId);
+        this.BulkResult = null;
+        this.RaiseChanged();
+    }
+
+    /// <summary>Unticks everybody.</summary>
+    public void ClearSelection()
+    {
+        _selected.Clear();
+        this.BulkResult = null;
+        this.RaiseChanged();
+    }
 
     /// <summary>Gets a value indicating whether the reading is current and nobody can receive customers.</summary>
     public bool NobodyReady => this.IsLoaded && !this.IsLoading && !this.IsStale && this.ReadyCount == 0;
@@ -209,7 +285,7 @@ public sealed class AvailabilityScreen : IDisposable
                 ? [.. list.Agents.Select(static a => a.MemberId)]
                 : null;
             return [.. this.Rows.Where(r =>
-                (this.StateFilter is null || r.State == this.StateFilter)
+                (this.StateFilter is null || StateOf(r) == this.StateFilter)
                 && (onList is null || onList.Contains(r.MemberId))
                 && VietnameseText.ContainsPrefolded(VietnameseText.Fold(r.Name), query))];
         }
@@ -357,7 +433,8 @@ public sealed class AvailabilityScreen : IDisposable
             return false;
         }
 
-        if (this.RiskOf(memberId, state) is { } risk)
+        this.BulkResult = null;
+        if (this.RiskOf([memberId], state) is { } risk)
         {
             this.Pending = risk;
             this.RaiseChanged();
@@ -365,6 +442,30 @@ public sealed class AvailabilityScreen : IDisposable
         }
 
         return await this.SendAsync(memberId, state, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Changes every ticked member who can be given <paramref name="state"/>, one request each, after one confirmation
+    /// for the whole set. True when at least one was changed and none failed.
+    /// </summary>
+    public async Task<bool> RequestBulkAsync(AgentAvailability state, CancellationToken ct = default)
+    {
+        HashSet<Guid> ticked = [.. this.Selected];
+        List<Guid> targets = [.. this.Rows.Where(r => ticked.Contains(r.MemberId) && this.ChoicesFor(r).Contains(state)).Select(static r => r.MemberId)];
+        if (targets.Count == 0 || this.IsBusy)
+        {
+            return false;
+        }
+
+        this.BulkResult = null;
+        if (this.RiskOf(targets, state) is { } risk)
+        {
+            this.Pending = risk;
+            this.RaiseChanged();
+            return false;
+        }
+
+        return await this.SendAllAsync(targets, state, ct).ConfigureAwait(false);
     }
 
     /// <summary>Sends the confirmed change.</summary>
@@ -375,7 +476,9 @@ public sealed class AvailabilityScreen : IDisposable
             return false;
         }
 
-        bool ok = await this.SendAsync(change.MemberId, change.State, ct).ConfigureAwait(false);
+        bool ok = change.Members.Count == 1
+            ? await this.SendAsync(change.Members[0], change.State, ct).ConfigureAwait(false)
+            : await this.SendAllAsync(change.Members, change.State, ct).ConfigureAwait(false);
         this.Pending = null;
         this.RaiseChanged();
         return ok;
@@ -433,7 +536,31 @@ public sealed class AvailabilityScreen : IDisposable
             _listsRead && settings.Count > 0 && !openList && on.Count == 0);
     }
 
-    private AvailabilityChange? RiskOf(Guid memberId, AgentAvailability state)
+    private async Task<bool> SendAllAsync(IReadOnlyList<Guid> members, AgentAvailability state, CancellationToken ct)
+    {
+        int done = 0;
+        string? failure = null;
+        foreach (Guid memberId in members)
+        {
+            if (await this.SendAsync(memberId, state, ct).ConfigureAwait(false))
+            {
+                done++;
+                _ = _selected.Remove(memberId);
+            }
+            else
+            {
+                failure = this.ChangeErrorKey ?? failure;
+            }
+        }
+
+        // The members that failed stay ticked, and the reason of the last one stays on screen.
+        this.ChangeErrorKey = failure;
+        this.BulkResult = new AvailabilityBulkResult(done, members.Count - done);
+        this.RaiseChanged();
+        return done > 0 && done == members.Count;
+    }
+
+    private AvailabilityChange? RiskOf(IReadOnlyList<Guid> members, AgentAvailability state)
     {
         if (state == AgentAvailability.Available)
         {
@@ -443,13 +570,13 @@ public sealed class AvailabilityScreen : IDisposable
         // A change is judged by what is known now: while the lists are read again, that is not yet enough.
         if (this.CanManage && (!_listsRead || _listsDue))
         {
-            return new AvailabilityChange(memberId, state, AvailabilityRisk.Unknown);
+            return new AvailabilityChange(members, state, AvailabilityRisk.Unknown);
         }
 
         List<AvailabilityRow> ready = [.. this.Counted().Where(static r => r.Blocker == AgentBlocker.None)];
-        if (ready.Count == 1 && ready[0].MemberId == memberId)
+        if (ready.Count > 0 && ready.All(r => members.Contains(r.MemberId)))
         {
-            return new AvailabilityChange(memberId, state, AvailabilityRisk.Nobody);
+            return new AvailabilityChange(members, state, AvailabilityRisk.Nobody);
         }
 
         foreach (AvailabilityList list in _lists)
@@ -457,9 +584,9 @@ public sealed class AvailabilityScreen : IDisposable
             if (_settings.TryGetValue(list.ChannelAccountId, out RoutingSettingsSnapshot? settings))
             {
                 List<AvailabilityRow> here = [.. ready.Count == 0 ? [] : this.Rows.Where(r => this.Receives(r, settings))];
-                if (here.Count == 1 && here[0].MemberId == memberId)
+                if (here.Count > 0 && here.All(r => members.Contains(r.MemberId)))
                 {
-                    return new AvailabilityChange(memberId, state, AvailabilityRisk.ListEmpty, list.Name);
+                    return new AvailabilityChange(members, state, AvailabilityRisk.ListEmpty, list.Name);
                 }
             }
         }

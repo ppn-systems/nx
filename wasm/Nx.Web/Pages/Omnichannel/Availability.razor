@@ -4,6 +4,7 @@
 @inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
 @using Nx.Contracts.Omnichannel.Routing
+@using Nx.Web.ViewModels.Screens
 
 <div class="page-header">
     <h1>@L["Nav_Availability"]</h1>
@@ -33,14 +34,27 @@ else
         </div>
     }
 
-    <section class="card stack stack--sm" aria-live="polite">
-        <p class="figure" id="availability-ready">@(_screen.IsStale || _screen.IsLoading ? "—" : _screen.ReadyCount.ToString(System.Globalization.CultureInfo.CurrentCulture))</p>
-        <p>@L["Availability_ReadyLabel"]</p>
-        @if (!_screen.IsStale && !_screen.IsLoading)
+    @* Figures that filter. A figure the screen does not know, while it loads or when what it says may be old, is a dash. *@
+    <div class="duty-figures" role="group" aria-label="@L["Availability_Figures"]">
+        <button type="button" class="duty-figure" aria-pressed="@Pressed(DutyState.Ready)" @onclick="() => Filter(DutyState.Ready)">
+            <span>@L["Availability_Duty_Ready"]</span>
+            <span class="duty-figure__value" id="availability-ready">@(Known ? Number(_screen.ReadyOnlineCount) : "—")</span>
+        </button>
+        @if (Known)
         {
-            <p class="muted">@Format("Availability_ReadyOnline", _screen.ReadyOnlineCount, ReadTime)</p>
+            @foreach (DutyState state in Enum.GetValues<DutyState>().Where(s => s != DutyState.Ready && (_screen.CountOf(s) > 0 || _screen.StateFilter == s)))
+            {
+                <button type="button" class="@("duty-figure duty-figure--" + state)" aria-pressed="@Pressed(state)" @onclick="() => Filter(state)">
+                    <span>@L["Availability_Duty_" + state]</span>
+                    <span class="duty-figure__value">@Number(_screen.CountOf(state))</span>
+                </button>
+            }
         }
-    </section>
+    </div>
+    @if (Known)
+    {
+        <p class="muted duty-read" aria-live="polite">@Format("Availability_ReadyOnline", ReadTime)</p>
+    }
 
     @if (_screen.NobodyReady)
     {
@@ -90,18 +104,11 @@ else
             <div class="field field--search">
                 <label class="field__label visually-hidden" for="availability-search">@L["Availability_Search"]</label>
                 <div class="search">
-                    <input id="availability-search" type="search" placeholder="@L["Availability_Search"]" disabled="@_screen.NamesUnavailable" value="@_screen.Query" @oninput="e => _screen.Query = e.Value?.ToString() ?? string.Empty" />
+                    <input id="availability-search" type="search" placeholder="@L["Availability_Search"]" disabled="@_screen.NamesUnavailable" value="@_screen.Query" @oninput="Search" />
                 </div>
             </div>
         </Search>
         <Quick Context="place">
-            <select id="@("availability-state" + place)" class="@(_screen.StateFilter is not null ? "is-set" : null)" aria-label="@L["Availability_Col_State"]" @onchange="OnStateFilter">
-                <option value="" selected="@(_screen.StateFilter is null)">@L["Availability_Filter_AllStates"]</option>
-                @foreach (AgentAvailability state in Enum.GetValues<AgentAvailability>())
-                {
-                    <option value="@((byte)state)" selected="@(_screen.StateFilter == state)">@L["Availability_State_" + state]</option>
-                }
-            </select>
             @if (_screen.Lists.Count > 0)
             {
                 <select id="@("availability-list" + place)" class="@(_screen.ListFilter is not null ? "is-set" : null)" aria-label="@L["Availability_Filter_List"]" @onchange="OnListFilter">
@@ -115,18 +122,50 @@ else
         </Quick>
     </ListToolbar>
 
-    @{ IReadOnlyList<AvailabilityRow> rows = _screen.VisibleRows; }
+    @if (_screen.BulkResult is { } result)
+    {
+        <p id="availability-bulk-result" class="@(result.Failed > 0 ? "notice notice--warning" : "notice notice--info")" role="status">@Format("Availability_Bulk_Result", result.Done, result.Failed)</p>
+    }
+
+    @{
+        IReadOnlyList<AvailabilityRow> rows = _screen.VisibleRows;
+        int pages = PageState.Pages(rows.Count, RowsPerPage);
+        int page = Math.Min(_page, pages);
+        List<AvailabilityRow> shown = [.. rows.Skip((page - 1) * RowsPerPage).Take(RowsPerPage)];
+        List<AvailabilityRow> choosable = [.. shown.Where(r => _screen.ChoicesFor(r).Count > 0)];
+        bool bulk = _screen.CanManage;
+    }
     <div class="table-wrap">
-        <table class="grid" id="availability-agents">
+        <table class="grid grid--brief" id="availability-agents">
             <thead>
-                <tr><th>@L["Availability_Col_Name"]</th><th>@L["Availability_Col_State"]</th><th>@L["Availability_Col_Online"]</th><th class="cell-num">@L["Availability_Col_Unreplied"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
+                <tr>
+                    @if (bulk)
+                    {
+                        <th class="cell-fix">
+                            <input type="checkbox" id="availability-select-page" aria-label="@L["Availability_SelectPage"]" disabled="@(choosable.Count == 0)"
+                                   checked="@(choosable.Count > 0 && choosable.All(r => _screen.IsSelected(r.MemberId)))" @onchange="e => SelectPage(choosable, e)" />
+                        </th>
+                    }
+                    <th>@L["Availability_Col_Name"]</th><th>@L["Availability_Col_State"]</th><th class="cell-num">@L["Availability_Col_Unreplied"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th>
+                </tr>
             </thead>
             <tbody>
-                @foreach (AvailabilityRow row in rows)
+                @foreach (AvailabilityRow row in shown)
                 {
                     string name = NameOf(row);
                     IReadOnlyList<AgentAvailability> choices = _screen.ChoicesFor(row);
+                    AgentAvailability main = row.State == AgentAvailability.Available ? AgentAvailability.Away : AgentAvailability.Available;
                     <tr @key="row.MemberId">
+                        @if (bulk)
+                        {
+                            <td class="cell-fix cell-check">
+                                @if (choices.Count > 0)
+                                {
+                                    <input type="checkbox" class="act-select" aria-label="@Format("Availability_Select", name)" checked="@_screen.IsSelected(row.MemberId)"
+                                           @onchange="e => _screen.Select(row.MemberId, e.Value is true)" />
+                                }
+                            </td>
+                        }
                         <td class="cell-name">
                             @if (row.Name is null && _screen.IsLoading)
                             {
@@ -136,29 +175,31 @@ else
                             {
                                 @name
                             }
-                            @if (row.OnNoList)
-                            {
-                                <span class="badge badge--neutral">@L["Availability_OnNoList"]</span>
-                            }
                         </td>
                         <td data-label="@L["Availability_Col_State"]">
-                            <span class="@("badge agent-state badge--" + Tone(row.State))">@L["Availability_State_" + row.State]</span>
-                            @if (row.Blocker is AgentBlocker.Offline or AgentBlocker.Full or AgentBlocker.Inactive)
+                            @if (StateShown(row) is { } state)
                             {
-                                <span class="badge badge--warning">@L["Availability_Blocker_" + row.Blocker]</span>
+                                <span class="@("badge agent-state badge--" + Tone(state))">@L["Availability_Duty_" + state]</span>
+                            }
+                            else
+                            {
+                                <span class="badge agent-state badge--neutral">@L["Availability_Unknown"]</span>
                             }
                             @if (row.State == AgentAvailability.Locked)
                             {
                                 <p class="field__help">@L[_screen.CannotLiftOwnLock(row) ? "Availability_LockedSelf" : "Availability_LockedHint"]</p>
                             }
                         </td>
-                        <td data-label="@L["Availability_Col_Online"]">@L[_screen.IsStale ? "Availability_Unknown" : row.IsOnline ? "Availability_Online" : "Availability_NotOnline"]</td>
                         <td class="cell-num" data-label="@L["Availability_Col_Unreplied"]">@row.Unreplied</td>
                         <td class="actions">
-                            @if (choices.Count > 0)
+                            @if (choices.Contains(main))
+                            {
+                                <button type="button" class="@("btn btn--secondary btn--sm act-set-" + main)" disabled="@_screen.IsBusy" aria-label="@Format("Availability_SetFor_" + main, name)" @onclick="() => SetAsync(row.MemberId, main)">@L["Availability_Set_" + main]</button>
+                            }
+                            @if (choices.Any(c => c != main))
                             {
                                 <ActionMenu Id="@("availability-menu-" + row.MemberId.ToString("N"))" Label="@Format("Action_More", name)">
-                                    @foreach (AgentAvailability choice in choices)
+                                    @foreach (AgentAvailability choice in choices.Where(c => c != main))
                                     {
                                         <button type="button" class="@("menu__item act-set-" + choice)" disabled="@_screen.IsBusy" @onclick="() => SetAsync(row.MemberId, choice)">@L["Availability_Set_" + choice]</button>
                                     }
@@ -173,7 +214,20 @@ else
         {
             <ListState IsEmpty="true" EmptyText="@L[_screen.EmptyKey]" IsFiltered="@(_screen.Query.Length > 0 || FiltersInUse.Count > 0)" OnClear="ClearAll" />
         }
+        <Pager Form="Pager.Kind.Numbers" ListId="availability-agents" Page="page" Size="RowsPerPage" FixedSize="true" Total="rows.Count"
+               One="@L["Noun_Person"]" Many="@L["Noun_People"]" PageChanged="p => _page = p" />
     </div>
+    @if (_screen.Selected.Count > 0)
+    {
+        <div id="availability-bulk" class="notice notice--info bulk-bar" role="region" aria-label="@L["Availability_Bulk"]">
+            <span class="bulk-bar__count" role="status">@Format("Availability_Bulk_Count", _screen.Selected.Count)</span>
+            <button id="availability-bulk-clear" type="button" class="btn btn--link btn--sm" @onclick="_screen.ClearSelection">@L["Availability_Bulk_Clear"]</button>
+            @foreach (AgentAvailability choice in Enum.GetValues<AgentAvailability>())
+            {
+                <button id="@("availability-bulk-" + choice)" type="button" class="btn btn--secondary btn--sm" disabled="@_screen.IsBusy" @onclick="() => SetSelectedAsync(choice)">@L["Availability_Set_" + choice]</button>
+            }
+        </div>
+    }
     </div>
 }
 
@@ -184,7 +238,46 @@ else
 }
 
 @code {
+    private const int RowsPerPage = 100;
+
     private AvailabilityScreen _screen = default!;
+    private int _page = 1;
+
+    // Online, allowed and away are known only when the reading is current and complete.
+    private bool Known => !_screen.IsStale && !_screen.IsLoading;
+
+    // A row never says more than is known: whether somebody is online is not, while the reading may be old.
+    private DutyState? StateShown(AvailabilityRow row)
+    {
+        DutyState state = AvailabilityScreen.StateOf(row);
+        return _screen.IsStale && state is DutyState.Ready or DutyState.NotOnline or DutyState.Full ? null : state;
+    }
+
+    private string Pressed(DutyState state) => _screen.StateFilter == state ? "true" : "false";
+
+    private void Filter(DutyState state)
+    {
+        _screen.StateFilter = _screen.StateFilter == state ? null : state;
+        _page = 1;
+    }
+
+    private static string Number(int value) => value.ToString("N0", System.Globalization.CultureInfo.CurrentCulture);
+
+    private void SelectPage(List<AvailabilityRow> rows, ChangeEventArgs e)
+    {
+        foreach (AvailabilityRow row in rows)
+        {
+            _screen.Select(row.MemberId, e.Value is true);
+        }
+    }
+
+    private async Task SetSelectedAsync(AgentAvailability state)
+    {
+        if (await _screen.RequestBulkAsync(state))
+        {
+            Toasts.Show("Toast_AvailabilitySaved");
+        }
+    }
     // Each filter in use, with its words and how it is taken off.
     private List<(string Label, Action Remove)> FiltersInUse
     {
@@ -193,7 +286,7 @@ else
             List<(string, Action)> inUse = [];
             if (_screen.StateFilter is { } state)
             {
-                inUse.Add((L["Availability_State_" + state].Value, () => _screen.StateFilter = null));
+                inUse.Add((L["Availability_Duty_" + state].Value, () => _screen.StateFilter = null));
             }
 
             if (_screen.ListFilter is { } listId)
@@ -204,6 +297,12 @@ else
 
             return inUse;
         }
+    }
+
+    private void Search(ChangeEventArgs e)
+    {
+        _screen.Query = e.Value?.ToString() ?? string.Empty;
+        _page = 1;
     }
 
     private IReadOnlyList<ListToolbar.Chip> Chips => [.. FiltersInUse.Select(static f => new ListToolbar.Chip(f.Label, f.Remove))];
@@ -257,19 +356,20 @@ else
             _ => L["Availability_ConfirmUnknown"].Value,
         };
 
-    private static string Tone(AgentAvailability state)
+    private static string Tone(DutyState state)
         => state switch
         {
-            AgentAvailability.Available => "success",
-            AgentAvailability.Away => "warning",
-            _ => "danger",
+            DutyState.Ready => "success",
+            DutyState.Away or DutyState.Full => "warning",
+            DutyState.Locked => "danger",
+            _ => "neutral",
         };
 
-    private void OnStateFilter(ChangeEventArgs e)
-        => _screen.StateFilter = byte.TryParse(e.Value?.ToString(), out byte value) ? (AgentAvailability)value : null;
-
     private void OnListFilter(ChangeEventArgs e)
-        => _screen.ListFilter = Guid.TryParse(e.Value?.ToString(), out Guid value) ? value : null;
+    {
+        _screen.ListFilter = Guid.TryParse(e.Value?.ToString(), out Guid value) ? value : null;
+        _page = 1;
+    }
 
     private async Task SetAsync(Guid memberId, AgentAvailability state)
     {

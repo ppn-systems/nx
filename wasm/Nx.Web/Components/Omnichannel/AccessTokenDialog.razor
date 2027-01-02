@@ -21,41 +21,36 @@
                         <p class="steps__title">@L[texts.StepGet]</p>
                         <p>@L[texts.Help]</p>
                     </li>
-                    <li>
-                    <p class="steps__title">@L[texts.StepPage]</p>
+                    @* A new code for a known account says nothing about which one it is: that step is only for connecting. *@
                     @if (adding)
                     {
-                        <div class="@("field" + (Flow.FieldInError == AccessTokenConnectField.ExternalId ? " field--invalid" : string.Empty))">
-                            <label class="field__label" for="access-token-external-id">@L[texts.ExternalId]</label>
-                            <input id="access-token-external-id" type="text" inputmode="@(Flow.IdFormat == ExternalAccountIdFormat.Digits ? "numeric" : "text")" autocomplete="off" maxlength="@AccessTokenConnectFlow.MaxExternalIdLength" value="@_externalId" @onchange="OnExternalId" />
-                            <p class="field__help">@L[texts.ExternalIdHelp]</p>
-                            @if (Flow.FieldInError == AccessTokenConnectField.ExternalId && Flow.FieldErrorKey is not null)
-                            {
-                                <p class="error" role="alert">@L[Flow.FieldErrorKey]</p>
-                            }
-                        </div>
+                        <li>
+                            <p class="steps__title">@L[texts.StepPage]</p>
+                            <div class="@Marked(AccessTokenConnectField.ExternalId)">
+                                <label class="field__label" for="access-token-external-id">@L[texts.ExternalId]</label>
+                                <FieldError For="access-token-external-id" Error="@ErrorOf(AccessTokenConnectField.ExternalId)" Context="wrong">
+                                    <input id="access-token-external-id" type="text" @attributes="wrong" inputmode="@(Flow.IdFormat == ExternalAccountIdFormat.Digits ? "numeric" : "text")" autocomplete="off" maxlength="@AccessTokenConnectFlow.MaxExternalIdLength" value="@_externalId" @onchange="OnExternalId" />
+                                </FieldError>
+                                <p class="field__help">@L[texts.ExternalIdHelp]</p>
+                            </div>
+                            <div class="@Marked(AccessTokenConnectField.DisplayName)">
+                                <label class="field__label" for="access-token-name">@L[texts.Name]</label>
+                                <FieldError For="access-token-name" Error="@ErrorOf(AccessTokenConnectField.DisplayName)" Context="wrong">
+                                    <input id="access-token-name" type="text" @attributes="wrong" autocomplete="off" maxlength="@AccessTokenConnectFlow.MaxNameLength" value="@_name" @onchange="OnName" />
+                                </FieldError>
+                                <p class="field__help">@L[texts.NameHelp]</p>
+                            </div>
+                        </li>
                     }
-                    <div class="@("field" + (Flow.FieldInError == AccessTokenConnectField.DisplayName ? " field--invalid" : string.Empty))">
-                        <label class="field__label" for="access-token-name">@L[texts.Name]</label>
-                        <input id="access-token-name" type="text" autocomplete="off" maxlength="@AccessTokenConnectFlow.MaxNameLength" value="@_name" @onchange="OnName" />
-                        <p class="field__help">@L[texts.NameHelp]</p>
-                        @if (Flow.FieldInError == AccessTokenConnectField.DisplayName && Flow.FieldErrorKey is not null)
-                        {
-                            <p class="error" role="alert">@L[Flow.FieldErrorKey]</p>
-                        }
-                    </div>
-                    </li>
                     <li>
-                    <p class="steps__title">@L[texts.StepCode]</p>
-                    <div class="@("field" + (Flow.FieldInError == AccessTokenConnectField.Token ? " field--invalid" : string.Empty))">
-                        <label class="field__label" for="access-token-value">@L[texts.Token]</label>
-                        <input id="access-token-value" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="@AccessTokenConnectFlow.MaxTokenLength" value="@_token" @onchange="OnToken" @oninput="OnToken" />
-                        <p class="field__help">@L[texts.TokenHelp]</p>
-                        @if (Flow.FieldInError == AccessTokenConnectField.Token && Flow.FieldErrorKey is not null)
-                        {
-                            <p class="error" role="alert">@L[Flow.FieldErrorKey]</p>
-                        }
-                    </div>
+                        <p class="steps__title">@L[texts.StepCode]</p>
+                        <div class="@Marked(AccessTokenConnectField.Token)">
+                            <label class="field__label" for="access-token-value">@L[texts.Token]</label>
+                            <FieldError For="access-token-value" Error="@ErrorOf(AccessTokenConnectField.Token)" Context="wrong">
+                                <input id="access-token-value" type="password" @attributes="wrong" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="@AccessTokenConnectFlow.MaxTokenLength" value="@_token" @onchange="OnToken" @oninput="OnToken" />
+                            </FieldError>
+                            <p class="field__help">@L[texts.TokenHelp]</p>
+                        </div>
                     </li>
                     </ol>
                     @if (Flow.ErrorKey is not null)
@@ -84,6 +79,11 @@
     private bool _wasOpen;
 
     protected override void OnInitialized() => Flow.Changed += OnChanged;
+
+    private string Marked(AccessTokenConnectField field) => ErrorOf(field) is null ? "field" : "field field--invalid";
+
+    private string? ErrorOf(AccessTokenConnectField field)
+        => Flow.FieldInError == field && Flow.FieldErrorKey is { } key ? L[key].Value : null;
 
     private void OnExternalId(ChangeEventArgs e) => _externalId = e.Value?.ToString() ?? string.Empty;
 

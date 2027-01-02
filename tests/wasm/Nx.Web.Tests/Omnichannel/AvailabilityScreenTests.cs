@@ -213,7 +213,7 @@ public sealed class AvailabilityScreenTests
         f.Screen.Query = "dang";
         Assert.Equal([s_an], f.Screen.VisibleRows.Select(static r => r.MemberId));
         f.Screen.Query = string.Empty;
-        f.Screen.StateFilter = AgentAvailability.Locked;
+        f.Screen.StateFilter = DutyState.Locked;
         Assert.Equal([s_binh], f.Screen.VisibleRows.Select(static r => r.MemberId));
         f.Screen.StateFilter = null;
         f.Screen.ListFilter = s_list;
