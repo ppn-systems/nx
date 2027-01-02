@@ -4,7 +4,7 @@
 using System;
 using System.IO;
 using System.Text.RegularExpressions;
-using Nx.UI.Core.Branding;
+using Nx.Releases.Branding;
 
 namespace Nx.UI.Core.Storage;
 

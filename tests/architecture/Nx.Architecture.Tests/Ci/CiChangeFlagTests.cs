@@ -59,8 +59,8 @@ public sealed partial class CiChangeFlagTests
     [InlineData("scripts/build-windows-msi.ps1", "true")]
     [InlineData("app/Nx.Shell/Updates/DesktopAppUpdateService.cs", "true")]
     [InlineData("brands/Brand.props", "true")]
-    [InlineData("ui/Nx.UI.Core/Updates/VerifiedArtifactDownloader.cs", "true")]
-    [InlineData("ui/Nx.UI.Core/Branding/ClientBrand.cs", "true")]
+    [InlineData("ui/Nx.Releases/VerifiedArtifactDownloader.cs", "true")]
+    [InlineData("ui/Nx.Releases/Branding/ClientBrand.cs", "true")]
     [InlineData("Directory.Build.props", "true")]
     [InlineData("Directory.Packages.props", "true")]
     [InlineData("app/Nx.Desktop/Program.cs", "true")]
@@ -78,6 +78,7 @@ public sealed partial class CiChangeFlagTests
     [InlineData("scripts/release.sh", "false")]
     [InlineData("app/Nx.Android/A.cs", "false")]
     [InlineData("ui/Nx.UI.Core/Theme.cs", "false")]
+    [InlineData("ui/Nx.UI.Core/Updates/ManifestUpdateService.cs", "false")]
     [InlineData("app/Nx.Shell/ShellApplication.cs", "false")]
     [InlineData("server/Nx.Host/A.cs", "false")]
     public async Task TheInstallerCheckRunsForTheInstallerItsScriptsItsBrandsAndTheUpdateCode(string path, string installer)

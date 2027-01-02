@@ -6,7 +6,7 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
-using Nx.UI.Core.Branding;
+using Nx.Releases.Branding;
 
 namespace Nx.Shell.Theme;
 

@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Core.Branding;
+namespace Nx.Releases.Branding;
 
 /// <summary>Compile-time whitelabel brand metadata for the native and desktop client.</summary>
 public static class ClientBrand
