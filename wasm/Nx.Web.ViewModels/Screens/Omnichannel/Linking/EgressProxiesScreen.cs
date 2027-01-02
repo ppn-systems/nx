@@ -91,7 +91,18 @@ public sealed class EgressProxiesScreen : IDisposable
     public ProxyDraft? Draft { get; private set; }
 
     /// <summary>Gets the localization key of the last form error, or null.</summary>
-    public string? EditorErrorKey { get; private set; }
+    public string? EditorErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.FieldInError = FormField.None;
+        }
+    }
+
+    /// <summary>Gets the field <see cref="EditorErrorKey"/> is about.</summary>
+    public FormField FieldInError { get; private set; }
 
     /// <summary>Gets the proxy awaiting the delete question, as the list has it now, or null.</summary>
     public EgressProxySnapshot? PendingDelete { get; private set; }
@@ -220,10 +231,16 @@ public sealed class EgressProxiesScreen : IDisposable
         }
 
         draft.CommitHost();
-        string? problem = draft.Problem() ?? (this.NameTaken(draft) ? "Proxy_Error_NameTaken" : null);
+        (string? problem, FormField faulty) = draft.Problem();
+        if (problem is null && this.NameTaken(draft))
+        {
+            (problem, faulty) = ("Proxy_Error_NameTaken", FormField.Name);
+        }
+
         if (problem is not null)
         {
             this.EditorErrorKey = problem;
+            this.FieldInError = faulty;
             return false;
         }
 

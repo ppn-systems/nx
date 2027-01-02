@@ -114,7 +114,18 @@ public sealed partial class DealStagesScreen : IDisposable
     public DealStageDraft? Draft { get; private set; }
 
     /// <summary>Gets the localization key of the last editor error, or null.</summary>
-    public string? EditorErrorKey { get; private set; }
+    public string? EditorErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.FieldInError = FormField.None;
+        }
+    }
+
+    /// <summary>Gets the field <see cref="EditorErrorKey"/> is about.</summary>
+    public FormField FieldInError { get; private set; }
 
     /// <summary>Gets a value indicating whether somebody else changed the step being edited since the editor opened.</summary>
     public bool ChangedElsewhere
@@ -270,6 +281,7 @@ public sealed partial class DealStagesScreen : IDisposable
         if (name.Length is < 1 or > MaxNameLength)
         {
             this.EditorErrorKey = "DealStages_Error_Name";
+            this.FieldInError = FormField.Name;
             return false;
         }
 
@@ -283,6 +295,7 @@ public sealed partial class DealStagesScreen : IDisposable
         if (this.Find(draft.StageId) is not { IsArchived: true } && this.NameInUse(name, draft.PipelineId, draft.StageId))
         {
             this.EditorErrorKey = "DealStages_Error_Duplicate";
+            this.FieldInError = FormField.Name;
             return false;
         }
 
@@ -292,6 +305,7 @@ public sealed partial class DealStagesScreen : IDisposable
             ct,
             static status => Explain(status, "DealStages_Error_Duplicate", "DealStages_Error_Invalid")).ConfigureAwait(false))
         {
+            this.FieldInError = _command.LastStatus == OpStatus.Conflict ? FormField.Name : FormField.None;
             return false;
         }
 

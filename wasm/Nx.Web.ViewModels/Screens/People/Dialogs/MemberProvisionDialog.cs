@@ -36,7 +36,18 @@ public sealed class MemberProvisionDialog
     public MemberProvisionDraft Draft { get; private set; } = new();
 
     /// <summary>Gets the localization key of the last provisioning error, or null.</summary>
-    public string? ErrorKey { get; private set; }
+    public string? ErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.FieldInError = FormField.None;
+        }
+    }
+
+    /// <summary>Gets the field <see cref="ErrorKey"/> is about.</summary>
+    public FormField FieldInError { get; private set; }
 
     /// <summary>Gets the length the last refused password needed, or <c>0</c>.</summary>
     public int MinPasswordLength { get; private set; }
@@ -90,6 +101,7 @@ public sealed class MemberProvisionDialog
                 ct: ct)
             .ConfigureAwait(false);
         this.ErrorKey = this.MinPasswordLength > 0 ? ScreenErrors.PasswordTooShort : outcome.ErrorKey;
+        this.FieldInError = this.MinPasswordLength > 0 ? FormField.Password : FormField.None;
         if (!outcome.Succeeded)
         {
             return false;

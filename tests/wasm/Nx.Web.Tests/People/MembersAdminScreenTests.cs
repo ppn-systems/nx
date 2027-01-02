@@ -9,6 +9,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Identity.Members;
+using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Screens.People;
 using Nx.Web.ViewModels.Session;
 using NSubstitute;
@@ -79,6 +80,7 @@ public sealed class MembersAdminScreenTests
         Assert.False(ok);
         Assert.NotNull(screen.Edit.Target);
         Assert.Equal("MemberAdmin_Error_EmailInUse", screen.Edit.ErrorKey);
+        Assert.Equal(FormField.Email, screen.Edit.FieldInError);
         _ = await client.Members.Received(1).UpdateMemberByAdminAsync(Other, string.Empty, "owner@acme.vn", Arg.Any<CancellationToken>());
     }
 
@@ -183,6 +185,7 @@ public sealed class MembersAdminScreenTests
 
         Assert.False(ok);
         Assert.Equal(("Error_PasswordTooShort", 16), (screen.Reset.ErrorKey, screen.Reset.MinPasswordLength));
+        Assert.Equal(FormField.Password, screen.Reset.FieldInError);
     }
 
     [Fact]

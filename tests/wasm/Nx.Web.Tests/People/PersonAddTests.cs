@@ -12,6 +12,7 @@ using Nx.Socket.Identity.Abstractions;
 using Nx.Socket.Identity.Members;
 using Nx.Socket.Identity.StaffRecords;
 using Nx.Web.Tests.StaffRecords;
+using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Screens.People;
 using Nx.Web.ViewModels.Session;
 using Xunit;
@@ -85,6 +86,7 @@ public sealed class PersonAddTests
         this.Provisions(answer);
         PersonAddForm form = this.Open("Lan", "lan@acme.test", "secret password");
         Assert.Null(await form.SubmitAsync().ConfigureAwait(true));
+        Assert.Equal(answer == OpStatus.Conflict ? FormField.Email : FormField.None, form.FieldInError);
         this._members.ClearReceivedCalls();
         this._staff.Client.ClearReceivedCalls();
 

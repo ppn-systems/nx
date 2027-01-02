@@ -404,6 +404,7 @@ public sealed class StaffDetailsScreenTests
         await screen.SaveRowAsync().ConfigureAwait(true);
 
         Assert.Equal("Staff_Error_YearThere", screen.ActionErrorKey);
+        Assert.Equal("sr-year", screen.ErrorFieldId);
         _ = this._staff.Client.ReceivedWithAnyArgs(1).SaveYearAsync(default, default, default!, default);
     }
 

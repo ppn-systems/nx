@@ -111,7 +111,18 @@ public sealed class CustomerRecordScreen : IDisposable
     public string? ErrorKey { get; private set; }
 
     /// <summary>Gets the localization key of why the last write was refused, or null.</summary>
-    public string? ActionErrorKey { get; private set; }
+    public string? ActionErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.FieldInError = FormField.None;
+        }
+    }
+
+    /// <summary>Gets the field <see cref="ActionErrorKey"/> is about.</summary>
+    public FormField FieldInError { get; private set; }
 
     /// <summary>Gets the name of the customer.</summary>
     public string Name { get; private set; } = string.Empty;
@@ -173,7 +184,18 @@ public sealed class CustomerRecordScreen : IDisposable
     public DealCloseDraft? Closing { get; private set; }
 
     /// <summary>Gets the localization key of why a dialog of this record was refused, or null.</summary>
-    public string? DialogErrorKey { get; private set; }
+    public string? DialogErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.DialogFieldInError = FormField.None;
+        }
+    }
+
+    /// <summary>Gets the field <see cref="DialogErrorKey"/> is about.</summary>
+    public FormField DialogFieldInError { get; private set; }
 
     /// <summary>Gets a value indicating whether the deal can move to another pipeline.</summary>
     public bool CanMoveAway => this.CanHandle && this.Deal is { } deal && this.Pipelines.Targets(deal.StageId).Count > 0;
@@ -320,7 +342,7 @@ public sealed class CustomerRecordScreen : IDisposable
         bool moved = await this.WriteDealAsync(
             client => client.MoveDealStageAsync(deal.DealId, deal.Version, chosen.Stage.StageId, ct),
             ct,
-            CrmText.TargetRefusalKey,
+            intoPipeline: true,
             k => this.DialogErrorKey = k).ConfigureAwait(false);
         if (moved)
         {
@@ -372,12 +394,14 @@ public sealed class CustomerRecordScreen : IDisposable
         if (need.Length > CrmText.MaxNeedLength)
         {
             this.ActionErrorKey = "Crm_Error_Need";
+            this.FieldInError = FormField.Need;
             return false;
         }
 
         if (!CrmText.TryReadAmount(this.AmountInput, out long? amount))
         {
             this.ActionErrorKey = "Crm_Error_Amount";
+            this.FieldInError = FormField.Amount;
             return false;
         }
 
@@ -420,6 +444,7 @@ public sealed class CustomerRecordScreen : IDisposable
             if (!CrmText.TryReadAmount(draft.AmountInput, out long? amount) || amount is not { } won)
             {
                 this.DialogErrorKey = "Crm_Error_Amount";
+                this.DialogFieldInError = FormField.Amount;
                 return false;
             }
 
@@ -431,6 +456,7 @@ public sealed class CustomerRecordScreen : IDisposable
             if (reason == DealLostReason.None)
             {
                 this.DialogErrorKey = "Crm_Error_Reason";
+                this.DialogFieldInError = FormField.Reason;
                 return false;
             }
 
@@ -509,12 +535,14 @@ public sealed class CustomerRecordScreen : IDisposable
         if (note.Length > CrmText.MaxNoteLength)
         {
             this.ActionErrorKey = "Crm_Error_Note";
+            this.FieldInError = FormField.Note;
             return false;
         }
 
         if (!CrmText.TryReadDue(draft.Due, _time, out long due))
         {
             this.ActionErrorKey = "Crm_Error_Due";
+            this.FieldInError = FormField.Due;
             return false;
         }
 
@@ -770,7 +798,7 @@ public sealed class CustomerRecordScreen : IDisposable
         bool opened = await this.WriteDealAsync(
             client => client.OpenDealAsync(contact, conversation, pipelineId, ct),
             ct,
-            CrmText.TargetRefusalKey,
+            intoPipeline: true,
             asked ? k => this.DialogErrorKey = k : null).ConfigureAwait(false);
         if (opened)
         {
@@ -783,13 +811,11 @@ public sealed class CustomerRecordScreen : IDisposable
     private async Task<bool> WriteDealAsync(
         Func<IDealSocketClient, Task<DealWriteOutcome>> send,
         CancellationToken ct,
-        Func<OpStatus, string>? refusal = null,
+        bool intoPipeline = false,
         Action<string?>? error = null)
     {
-        string? last = null;
         void report(string? k)
         {
-            last = k;
             if (error is null)
             {
                 this.ActionErrorKey = k;
@@ -817,13 +843,14 @@ public sealed class CustomerRecordScreen : IDisposable
             },
             report,
             ct,
-            refusal ?? CrmText.RefusalKey,
+            intoPipeline ? CrmText.TargetRefusalKey : CrmText.RefusalKey,
             this.RaiseChanged).ConfigureAwait(false);
         if (generation != _generation)
         {
             return false;
         }
 
+        OpStatus? refused = written ? null : _command.LastStatus;
         if (answered is not null)
         {
             this.Apply(answered);
@@ -835,13 +862,13 @@ public sealed class CustomerRecordScreen : IDisposable
         }
 
         // A target that was archived or taken away: the pipelines are read again.
-        if (!written && last == CrmText.TargetError)
+        if (intoPipeline && CrmText.IsTargetGone(refused))
         {
             await this.ReloadAsync(ct).ConfigureAwait(false);
         }
 
         // A refused write was made from something that is no longer so.
-        if (!written && last == "Crm_Error_Stale")
+        if (CrmText.IsStale(refused))
         {
             await this.ReloadAsync(ct).ConfigureAwait(false);
             if (this.Deal is null)
@@ -862,7 +889,7 @@ public sealed class CustomerRecordScreen : IDisposable
                 }
                 else
                 {
-                    this.ActionErrorKey = last;
+                    this.ActionErrorKey = CrmText.RefusalKey(OpStatus.Stale);
                     this.CancelDialog();
                 }
             }
@@ -875,7 +902,7 @@ public sealed class CustomerRecordScreen : IDisposable
                 }
                 else
                 {
-                    this.ActionErrorKey = last;
+                    this.ActionErrorKey = CrmText.RefusalKey(OpStatus.Stale);
                     this.CancelDialog();
                 }
             }
@@ -977,7 +1004,7 @@ public sealed class CustomerRecordScreen : IDisposable
         this.Gathered();
     }
 
-    // One timer for a burst of changes; a read under way reads once more by itself.
+    // A read under way reads once more by itself.
     private void Gathered()
     {
         if (!_gathering && !_disposed && !this.IsLoading)

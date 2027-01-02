@@ -37,7 +37,18 @@ public sealed class MemberEditDialog
     public MemberEditDraft Draft { get; private set; } = new();
 
     /// <summary>Gets the localization key of the last edit error, or null.</summary>
-    public string? ErrorKey { get; private set; }
+    public string? ErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.FieldInError = FormField.None;
+        }
+    }
+
+    /// <summary>Gets the field <see cref="ErrorKey"/> is about.</summary>
+    public FormField FieldInError { get; private set; }
 
     /// <summary>Opens the edit dialog prefilled from <paramref name="member"/>.</summary>
     public void Open(MemberRow member)
@@ -95,6 +106,7 @@ public sealed class MemberEditDialog
             .SendAsync(_members, c => c.UpdateMemberByAdminAsync(target.MemberId, changedName, changedEmail, ct), "MemberAdmin_Error_EmailInUse", ct)
             .ConfigureAwait(false);
         this.ErrorKey = outcome.ErrorKey;
+        this.FieldInError = outcome.Sent && _gate.LastStatus == OpStatus.Conflict ? FormField.Email : FormField.None;
         if (!outcome.Succeeded)
         {
             return false;

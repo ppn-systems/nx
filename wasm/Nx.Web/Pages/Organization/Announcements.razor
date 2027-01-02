@@ -150,7 +150,7 @@
                 @* What is wrong with one field is said under it; the rest stands here. *@
                 @if (_screen.EditorErrorKey is not null && FaultyField is null)
                 {
-                    <p id="announcement-error" class="error" role="alert">@(_screen.Preview is null && !_screen.IsBusy && _screen.EditorErrorKey is "Announcements_Error_Changed" ? L[_screen.EditorErrorKey].Value : string.Format(CultureInfo.CurrentCulture, L["Common_SaveFailed"].Value, L[_screen.EditorErrorKey].Value))</p>
+                    <p id="announcement-error" class="error" role="alert">@(_screen.Preview is null && !_screen.IsBusy && _screen.IsChangedElsewhere ? L[_screen.EditorErrorKey].Value : string.Format(CultureInfo.CurrentCulture, L["Common_SaveFailed"].Value, L[_screen.EditorErrorKey].Value))</p>
                 }
             </div>
             <div class="dialog__footer">
@@ -208,12 +208,12 @@
     private bool IsNothing => _screen.Active.Count == 0 && _screen.Planned.Count == 0 && _screen.Past.Count == 0 && !_screen.HasMore;
 
     // The field the refusal is about, where that field is on the screen.
-    private string? FaultyField => _screen.Preview is not null || _screen.Draft is not { } draft ? null : _screen.EditorErrorKey switch
+    private string? FaultyField => _screen.Preview is not null || _screen.Draft is not { } draft ? null : _screen.FieldInError switch
     {
-        "Announcements_Error_Title" => "announcement-name",
-        "Announcements_Error_Body" => "announcement-body",
-        "Announcements_Error_Start" when !draft.StartsNow => "announcement-start",
-        "Announcements_Error_End" or "Announcements_Error_EndBeforeStart" or "Announcements_Error_TooLong" when draft.End == AnnouncementEnd.OwnDate => "announcement-end",
+        FormField.Title => "announcement-name",
+        FormField.Body => "announcement-body",
+        FormField.Start when !draft.StartsNow => "announcement-start",
+        FormField.End when draft.End == AnnouncementEnd.OwnDate => "announcement-end",
         _ => null,
     };
 

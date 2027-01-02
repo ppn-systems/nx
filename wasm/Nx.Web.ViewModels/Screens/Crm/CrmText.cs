@@ -91,16 +91,22 @@ public static class CrmText
             _ => "Crm_Kind_Other",
         };
 
+    /// <summary>Whether a refused write was made from something that is no longer so.</summary>
+    public static bool IsStale(OpStatus? status) => status is OpStatus.Stale or OpStatus.Conflict;
+
     /// <summary>Resource key of why a write of a deal or a task was refused.</summary>
     public static string RefusalKey(OpStatus status)
-        => status is OpStatus.Stale or OpStatus.Conflict ? "Crm_Error_Stale" : ScreenErrors.ForStatus(status);
+        => IsStale(status) ? "Crm_Error_Stale" : ScreenErrors.ForStatus(status);
 
     /// <summary>Resource key shown when the pipeline or step a deal was to go into is gone or not the member's to use.</summary>
     public const string TargetError = "Crm_Error_Target";
 
+    /// <summary>Whether the refusal of a move into a pipeline says that the pipeline or step can no longer be used.</summary>
+    public static bool IsTargetGone(OpStatus? status) => status is OpStatus.Invalid or OpStatus.Forbidden or OpStatus.NotFound;
+
     /// <summary>Resource key of why a deal could not be started in, or moved into, another pipeline.</summary>
     public static string TargetRefusalKey(OpStatus status)
-        => status is OpStatus.Invalid or OpStatus.Forbidden or OpStatus.NotFound ? TargetError : RefusalKey(status);
+        => IsTargetGone(status) ? TargetError : RefusalKey(status);
 
     /// <summary>The last millisecond of the local day of <paramref name="time"/>, which the server filters "today" by.</summary>
     public static long EndOfDayUnixMs(TimeProvider time)

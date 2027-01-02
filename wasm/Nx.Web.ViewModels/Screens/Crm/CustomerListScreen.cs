@@ -126,6 +126,9 @@ public sealed class CustomerListScreen : IDisposable
     /// <summary>Gets a value indicating whether a change is in flight.</summary>
     public bool IsBusy => _command.IsBusy;
 
+    // A move refused for its target: the pipelines on the screen are no longer the ones to choose from.
+    private bool NeedsReload => CrmText.IsTargetGone(_command.LastStatus);
+
     /// <summary>Gets the card waiting for its order value or reason, or null.</summary>
     public DealCloseDraft? Closing { get; private set; }
 
@@ -133,7 +136,18 @@ public sealed class CustomerListScreen : IDisposable
     public DealMoveDraft? Moving { get; private set; }
 
     /// <summary>Gets the localization key of why the open dialog was refused, or null.</summary>
-    public string? DialogErrorKey { get; private set; }
+    public string? DialogErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.DialogFieldInError = FormField.None;
+        }
+    }
+
+    /// <summary>Gets the field <see cref="DialogErrorKey"/> is about.</summary>
+    public FormField DialogFieldInError { get; private set; }
 
     /// <summary>Gets a value indicating whether a dialog of this screen is open.</summary>
     public bool HasDialog => this.Closing is not null || this.Moving is not null;
@@ -541,6 +555,7 @@ public sealed class CustomerListScreen : IDisposable
             if (!CrmText.TryReadAmount(draft.AmountInput, out long? amount) || amount is not { } won)
             {
                 this.DialogErrorKey = "Crm_Error_Amount";
+                this.DialogFieldInError = FormField.Amount;
                 return false;
             }
 
@@ -551,6 +566,7 @@ public sealed class CustomerListScreen : IDisposable
             if (draft.Reason == DealLostReason.None)
             {
                 this.DialogErrorKey = "Crm_Error_Reason";
+                this.DialogFieldInError = FormField.Reason;
                 return false;
             }
 
@@ -585,7 +601,7 @@ public sealed class CustomerListScreen : IDisposable
             ct).ConfigureAwait(false);
 
         // A target that was archived or taken away: the pipelines are read again.
-        if (!moved && this.DialogErrorKey == CrmText.TargetError)
+        if (!moved && this.NeedsReload)
         {
             await this.ReloadAsync(ct).ConfigureAwait(false);
         }
@@ -734,7 +750,7 @@ public sealed class CustomerListScreen : IDisposable
                 }
             }
         }
-        else if (status is OpStatus.Stale or OpStatus.Conflict)
+        else if (CrmText.IsStale(status))
         {
             if (answered is { Outcome: DealOutcome.Open })
             {
