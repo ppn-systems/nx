@@ -31,8 +31,8 @@ public sealed partial class PeoplePageWordsTests
         "Components/StaffRecords/RecordFiles/StaffFilePreview.razor", "Components/StaffRecords/RecordFiles/StaffFileDialog.razor", "Components/StaffRecords/RecordFiles/StaffFileText.cs",
     ];
 
-    // The role notice names the permission.
-    private static readonly string[] s_named = ["Staff_RoleNeedsOwner"];
+    // The role notice names the permission; the entry of the list's menu names the time its owner words this way.
+    private static readonly string[] s_named = ["Staff_RoleNeedsOwner", "Members_Retention"];
 
     [Theory]
     [InlineData("Strings.resx")]

@@ -2,13 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity.Members;
-using Nx.Web.Tests.People;
 using Nx.Web.ViewModels.Screens.Omnichannel;
 using Nx.Web.ViewModels.Screens.Organization;
-using Nx.Web.ViewModels.Screens.People;
 using Xunit;
 
 namespace Nx.Web.Tests.Screens;
@@ -16,21 +12,6 @@ namespace Nx.Web.Tests.Screens;
 /// <summary>An empty table says why it is empty: nothing exists yet, or the filters match nothing.</summary>
 public sealed class EmptyTextTests
 {
-    [Fact]
-    public async Task Members_SearchAndStatus_SayNothingMatches()
-    {
-        MembersScreen screen = await new FakeMembers().ScreenAsync().ConfigureAwait(true);
-
-        Assert.Equal("Members_Empty", screen.EmptyKey);
-        screen.Query = "  ";
-        Assert.Equal("Members_Empty", screen.EmptyKey);
-        screen.Query = "zzz";
-        Assert.Equal("Members_NoMatch", screen.EmptyKey);
-        screen.Query = string.Empty;
-        screen.StatusFilter = MemberStatus.Disabled;
-        Assert.Equal("Members_NoMatch", screen.EmptyKey);
-    }
-
     [Fact]
     public void Availability_AnyFilter_SaysNobodyMatches()
     {

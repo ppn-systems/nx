@@ -18,6 +18,7 @@ using Nx.Web.Tests.Crm;
 using Nx.Web.Tests.StaffRecords;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
+using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Screens.People;
 using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
@@ -90,9 +91,10 @@ public sealed class PortraitPageTests : CrmHarness
         _ = await this.Portraits.ShowAllAsync(page, "members-table").ConfigureAwait(true);
         this.Time.Advance(PortraitLoader.Dwell);
 
-        Assert.Equal([s_lan], Assert.Single(this.IdRequests()));
-        _ = Assert.Single(this.Portraits.Loads);
-        Assert.Empty(this.Session.StaffRecords.ReceivedCalls());
+        // The picture comes with the row, so no ids are asked for; of the staff client only the list is asked.
+        Assert.Empty(this.IdRequests());
+        Assert.Equal(s_picture, Assert.Single(this.Portraits.Loads).Picture);
+        Assert.All(this.Session.StaffRecords.ReceivedCalls(), static c => Assert.Equal("ListPeopleAsync", c.GetMethodInfo().Name));
     }
 
     [Fact]
@@ -111,12 +113,23 @@ public sealed class PortraitPageTests : CrmHarness
     }
 
     [Fact]
-    public async Task RowsAddedByLoadMore_GetTheirPictures()
+    public async Task RowsOfTheNextPage_GetTheirPictures()
     {
-        DomRenderer page = await this.OpenAsync<Members>([Read], "members", arrange: this.TwoPages).ConfigureAwait(true);
+        // Lan is on the first page and Minh on the second.
+        DomRenderer page = await this.OpenAsync<Members>([Read], "members", arrange: () =>
+        {
+            this._staff.Accounts.Add(new AdminMemberSnapshot(s_minh, "Minh", "minh@acme.test", MemberStatus.Active, false, [], 0, 1, 0));
+            this._staff.Pictures[s_minh] = s_second;
+            for (int i = 0; i < PageState.DefaultSize - 1; i++)
+            {
+                _ = this._staff.Add("Lz" + i.ToString("00", System.Globalization.CultureInfo.InvariantCulture));
+            }
+
+            this._staff.ServeNumbered();
+        }).ConfigureAwait(true);
         await this.ShowAndExpectAsync(page, "people-table", s_picture).ConfigureAwait(true);
 
-        await page.ClickAsync(await page.ByIdAsync("people-more").ConfigureAwait(true)).ConfigureAwait(true);
+        await page.ClickAsync((await page.FindAsync(static n => n.Tag is "button" or "a" && n.Text.Trim() == "2").ConfigureAwait(true))!).ConfigureAwait(true);
 
         await this.ShowAndExpectAsync(page, "people-table", s_picture, s_second).ConfigureAwait(true);
     }

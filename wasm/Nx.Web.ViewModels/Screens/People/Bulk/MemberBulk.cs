@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,6 +13,7 @@ using Nx.Contracts.Identity.Members.C2S;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Roles.C2S;
 using Nx.Socket.Identity.Abstractions;
+using Nx.Socket.Identity.StaffRecords;
 using Nx.Web.ViewModels.Screens.Access;
 using Nx.Web.ViewModels.Session;
 
@@ -36,11 +38,15 @@ public enum BulkAction
 /// <summary>The selection of the members page and the action on all of it: confirm, run, result.</summary>
 public sealed class MemberBulk
 {
+    /// <summary>Locking more accounts than this asks for their number.</summary>
+    public const int TypedCountAbove = 50;
+
     private readonly MembersScreen _screen;
     private readonly Func<IMemberSocketClient?> _members;
     private readonly Func<IRoleSocketClient?> _roles;
     private readonly Func<string, bool> _can;
-    private readonly HashSet<Guid> _selected = [];
+    // The ticked rows are kept here: another page, size or order does not drop them.
+    private readonly Dictionary<Guid, MemberRow> _selected = [];
     private readonly Dictionary<Guid, (RoleGrantWire[] Grants, RoleGrantWire[] BasedOn)> _newRoles = [];
     private CancellationTokenSource? _abort;
 
@@ -80,17 +86,20 @@ public sealed class MemberBulk
         }
     }
 
-    /// <summary>Gets the selected rows, in the order of the list.</summary>
-    public IReadOnlyList<MemberRow> Selected => [.. _screen.Members.Where(m => _selected.Contains(m.MemberId))];
+    /// <summary>Gets the selected accounts, those of other pages included.</summary>
+    public IReadOnlyList<MemberRow> Selected => [.. _selected.Values.Select(m => _screen.Find(m.MemberId) ?? m)];
 
-    /// <summary>Gets the number of selected rows the current filter does not show.</summary>
-    public int HiddenCount => _selected.Count - _screen.Visible.Count(m => _selected.Contains(m.MemberId));
+    /// <summary>Gets the number of selected accounts the page shown does not have.</summary>
+    public int HiddenCount => _selected.Count - _screen.Visible.Count(m => _selected.ContainsKey(m.MemberId));
 
-    /// <summary>Gets the number of rows of the current filter that can be selected.</summary>
+    /// <summary>Gets the number of rows of the page that can be selected.</summary>
     public int SelectableCount => this.Selectable().Count();
 
-    /// <summary>Gets a value indicating whether every selectable row of the filter is selected.</summary>
-    public bool AllVisibleSelected => this.Selectable().Any() && this.Selectable().All(m => _selected.Contains(m.MemberId));
+    /// <summary>Gets a value indicating whether every selectable row of the page is selected.</summary>
+    public bool AllVisibleSelected => this.Selectable().Any() && this.Selectable().All(m => _selected.ContainsKey(m.MemberId));
+
+    /// <summary>Gets a value indicating whether some, but not every, selectable row of the page is selected.</summary>
+    public bool SomeVisibleSelected => !this.AllVisibleSelected && this.Selectable().Any(m => _selected.ContainsKey(m.MemberId));
 
     /// <summary>Gets why the rows of the filter that cannot be selected cannot, with how many each.</summary>
     public IReadOnlyList<(string ReasonKey, int Count)> Blocked
@@ -117,6 +126,15 @@ public sealed class MemberBulk
     /// <summary>Gets a value indicating whether the open action still needs a role the caller can give.</summary>
     public bool NeedsRole => this.Action is BulkAction.AddRole or BulkAction.RemoveRole && !this.IsGivable(this.RoleSlug);
 
+    /// <summary>Gets a value indicating whether the number of accounts has to be typed before the run.</summary>
+    public bool NeedsTypedCount => this.Action == BulkAction.Lock && this.Targets.Count > TypedCountAbove;
+
+    /// <summary>Gets or sets what is typed as the number of accounts.</summary>
+    public string TypedCount { get; set; } = string.Empty;
+
+    /// <summary>Gets the localization key of why the typed number does not pass, or null.</summary>
+    public string? CountErrorKey { get; private set; }
+
     /// <summary>Gets the localization key of why the run could not start, or null.</summary>
     public string? ErrorKey { get; private set; }
 
@@ -138,15 +156,17 @@ public sealed class MemberBulk
     }
 
     /// <summary>Returns whether <paramref name="memberId"/> is selected.</summary>
-    public bool IsSelected(Guid memberId) => _selected.Contains(memberId);
+    public bool IsSelected(Guid memberId) => _selected.ContainsKey(memberId);
 
     /// <summary>Selects or unselects one row.</summary>
     public void Set(MemberRow member, bool selected)
     {
         ArgumentNullException.ThrowIfNull(member);
+        this.EverybodyResult = null;
+        this.EverybodyFailed = false;
         if (selected && this.BlockReason(member) is null)
         {
-            _ = _selected.Add(member.MemberId);
+            _selected[member.MemberId] = member;
         }
         else
         {
@@ -154,7 +174,49 @@ public sealed class MemberBulk
         }
     }
 
-    /// <summary>Selects, or unselects, every row the filter shows.</summary>
+    /// <summary>Gets what choosing everybody who matches ended with, or null when that was not done.</summary>
+    public (int Chosen, IReadOnlyList<(string ReasonKey, int Count)> LeftOut)? EverybodyResult { get; private set; }
+
+    /// <summary>Gets a value indicating whether choosing everybody who matches could not be done.</summary>
+    public bool EverybodyFailed { get; private set; }
+
+    /// <summary>
+    /// Chooses everybody in <paramref name="people"/> who can be chosen, and counts the rest by why not. Null, a list that
+    /// could not be read, chooses nobody.
+    /// </summary>
+    public void SelectEverybody(IReadOnlyList<PersonRow>? people)
+    {
+        this.Clear();
+        if (people is null)
+        {
+            this.EverybodyFailed = true;
+            return;
+        }
+
+        List<string> reasons = [];
+        foreach (PersonRow person in people)
+        {
+            if (person.Account is not { } account)
+            {
+                reasons.Add("People_NoSignIn");
+                continue;
+            }
+
+            MemberRow member = MembersScreen.RowOf(account);
+            if (this.BlockReason(member) is { } reason)
+            {
+                reasons.Add(reason);
+            }
+            else
+            {
+                _selected[member.MemberId] = member;
+            }
+        }
+
+        this.EverybodyResult = (_selected.Count, [.. reasons.GroupBy(static r => r).Select(static g => (g.Key, g.Count()))]);
+    }
+
+    /// <summary>Selects, or unselects, every row of the page.</summary>
     public void SetAllVisible(bool selected)
     {
         foreach (MemberRow member in this.Selectable().ToArray())
@@ -164,7 +226,12 @@ public sealed class MemberBulk
     }
 
     /// <summary>Unselects everything.</summary>
-    public void Clear() => _selected.Clear();
+    public void Clear()
+    {
+        _selected.Clear();
+        this.EverybodyResult = null;
+        this.EverybodyFailed = false;
+    }
 
     /// <summary>Opens the confirmation of <paramref name="action"/>.</summary>
     public void Open(BulkAction action)
@@ -178,6 +245,8 @@ public sealed class MemberBulk
         this.Items = [];
         // Never chosen ahead: the first role one may give can be the owner's.
         this.RoleSlug = string.Empty;
+        this.TypedCount = string.Empty;
+        this.CountErrorKey = null;
         this.Action = action;
     }
 
@@ -203,8 +272,17 @@ public sealed class MemberBulk
             return;
         }
 
+        if (this.NeedsTypedCount && this.TypedCount.Trim() != this.Targets.Count.ToString(CultureInfo.InvariantCulture))
+        {
+            this.CountErrorKey = "Bulk_Error_Count";
+            return;
+        }
+
+        this.CountErrorKey = null;
+
         // What the dialog showed: nothing outside this set is ever changed.
         HashSet<Guid> confirmed = [.. this.Targets.Select(static t => t.MemberId)];
+        string? error;
         using CancellationTokenSource abort = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _abort = abort;
         this.ErrorKey = null;
@@ -212,15 +290,16 @@ public sealed class MemberBulk
         try
         {
             await _screen.LoadAsync(abort.Token).ConfigureAwait(false);
+            error = _screen.ListErrorKey ?? await this.ReadSelectedAsync(abort.Token).ConfigureAwait(false);
         }
         finally
         {
             this.IsPreparing = false;
         }
 
-        if (_screen.ListErrorKey is not null || !_screen.IsAdminList)
+        if (error is not null || !_screen.IsAdminList)
         {
-            this.ErrorKey = _screen.ListErrorKey ?? "Error_Forbidden";
+            this.ErrorKey = error ?? "Error_Forbidden";
             _abort = null;
             return;
         }
@@ -236,6 +315,7 @@ public sealed class MemberBulk
         {
             // Ask again, with the new number.
             this.ErrorKey = "Bulk_Changed";
+            this.TypedCount = string.Empty;
             _abort = null;
             return;
         }
@@ -275,8 +355,38 @@ public sealed class MemberBulk
         _abort = null;
         if (!abort.IsCancellationRequested)
         {
-            _selected.Clear();
+            this.Clear();
             await _screen.LoadAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    // Read again by their ids: a role or a lock may have changed since a row was ticked, on a page not shown any more.
+    private async Task<string?> ReadSelectedAsync(CancellationToken ct)
+    {
+        (string? error, IReadOnlyList<MemberRow> rows) = await _screen.ReadAsync([.. _selected.Keys], ct).ConfigureAwait(false);
+        if (error is not null)
+        {
+            return error;
+        }
+
+        Dictionary<Guid, MemberRow> present = rows.ToDictionary(static r => r.MemberId);
+        foreach (Guid id in _selected.Keys.ToArray())
+        {
+            this.Keep(id, present.GetValueOrDefault(id));
+        }
+
+        return null;
+    }
+
+    private void Keep(Guid memberId, MemberRow? present)
+    {
+        if (present is null)
+        {
+            _ = _selected.Remove(memberId);
+        }
+        else
+        {
+            _selected[memberId] = present;
         }
     }
 
@@ -286,16 +396,13 @@ public sealed class MemberBulk
     // from: the server refuses it when another administrator has changed the roles since.
     private async Task<(OpStatus Status, string? SkipKey)> PrepareRolesAsync(BulkItem item, bool stale, CancellationToken ct)
     {
-        if (stale)
+        // Every chosen row, not this one alone: the ones after it were built from the same old reading.
+        if (stale && (await this.ReadSelectedAsync(ct).ConfigureAwait(false) is not null || !_screen.IsAdminList))
         {
-            await _screen.LoadAsync(ct).ConfigureAwait(false);
-            if (_screen.ListErrorKey is not null || !_screen.IsAdminList)
-            {
-                return (OpStatus.Unavailable, null);
-            }
+            return (OpStatus.Unavailable, null);
         }
 
-        if (_screen.Find(item.MemberId) is not { } member)
+        if (!_selected.TryGetValue(item.MemberId, out MemberRow? member))
         {
             return (OpStatus.Ok, "Bulk_Skip_Gone");
         }

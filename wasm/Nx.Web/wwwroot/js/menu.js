@@ -214,3 +214,6 @@
         }
     };
 })();
+
+// A box that stands for several is half set where only some are chosen; markup cannot say that.
+window.nxMixed = function (box, mixed) { if (box) { box.indeterminate = mixed; } };
