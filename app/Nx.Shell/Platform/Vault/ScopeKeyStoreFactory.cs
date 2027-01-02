@@ -9,12 +9,12 @@ using Nx.UI.Storage.LocalStore.ScopeKeys;
 namespace Nx.Shell.Platform.Vault;
 
 /// <summary>
-/// Creates the desktop <see cref="Nx.UI.Core.Storage.Abstractions.IScopeKeyStore"/>. The per-scope database key stays in <c>db.key</c>, protected through
+/// Creates the <see cref="Nx.UI.Core.Storage.Abstractions.IScopeKeyStore"/>. The per-scope database key stays in <c>db.key</c>, protected through
 /// <see cref="SecretProtectorFactory"/> (DPAPI, Keychain, Secret Service or owner-only wrap-key file, or the head's Keystore protector).
 /// A key stored by an earlier build (32 raw bytes or a raw DPAPI blob) is read as before and re-wrapped in place on its first use;
 /// the key value never changes, so the existing database and media cache stay readable.
 /// </summary>
-public static class DesktopScopeKeyStoreFactory
+public static class ScopeKeyStoreFactory
 {
     /// <summary>Creates the store for the current platform.</summary>
     /// <returns>The store.</returns>

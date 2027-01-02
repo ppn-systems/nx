@@ -7,6 +7,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Shell;
 using Nx.Shell.Platform.Vault;
 using Nx.Shell.Services.Connection;
 using Nx.Socket.Connection.Abstractions;
@@ -148,7 +149,7 @@ public sealed class DamagedKnownHostsTests : IDisposable
     private JsonFileKnownHostStore HostsBehindAGateway(ISessionTokenVault vault)
     {
         JsonFileKnownHostStore hosts = new(this.ListPath);
-        _ = new ServerConnectionGateway(hosts, static (_, _) => Substitute.For<ISocketSession>(), new FakeTimeProvider(), sessionVault: vault);
+        _ = ShellApplication.CreateGateway(hosts, vault, scopeKeys: null, time: new FakeTimeProvider(), socketFactory: static (_, _) => Substitute.For<ISocketSession>());
         return hosts;
     }
 }

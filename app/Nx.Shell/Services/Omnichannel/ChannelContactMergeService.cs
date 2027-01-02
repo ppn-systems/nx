@@ -6,11 +6,11 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.Contacts.C2S;
 using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
-using Nx.UI.ViewModels.Workspace.Composer;
 
 namespace Nx.Shell.Services.Omnichannel;
 
@@ -25,7 +25,7 @@ internal sealed class ChannelContactMergeService(IChannelContactSocketClient soc
             return OpStatus.Forbidden;
         }
 
-        if (sourceContactIds is null || sourceContactIds.Count is 0 or > ComposerLimits.MaxMergeSources)
+        if (sourceContactIds is null || sourceContactIds.Count is 0 or > MergeContacts.MaxSourceContactIds)
         {
             return OpStatus.Invalid;
         }

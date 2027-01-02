@@ -61,6 +61,15 @@ public sealed class ClientGuardCoverageTests
         ["ListInboxConversations.MaxTagIds"] = nameof(ComposerLimits.MaxInboxTags),
     };
 
+    /// <summary>
+    /// Mapped bounds that a session service guards with the contract constant itself: the services do not use the view models.
+    /// </summary>
+    private static readonly HashSet<string> s_guardedByTheBound = new(StringComparer.Ordinal)
+    {
+        $"{nameof(BulkTagConversations)}.{nameof(BulkTagConversations.MaxConversationIds)}",
+        $"{nameof(SetConversationTags)}.{nameof(SetConversationTags.MaxTagIds)}",
+    };
+
     /// <summary>Contract bounds with no client guard, each with the reason.</summary>
     private static readonly Dictionary<string, string> s_exempt = new(StringComparer.Ordinal)
     {
@@ -168,11 +177,12 @@ public sealed class ClientGuardCoverageTests
                 && Path.GetFileName(f) != "ComposerLimits.cs")
             .Select(File.ReadAllText)];
 
-        foreach (string limit in s_clientLimits.Values.Distinct())
+        foreach ((string bound, string limit) in s_clientLimits)
         {
+            string guard = s_guardedByTheBound.Contains(bound) ? bound : $"ComposerLimits.{limit}";
             Assert.True(
-                sources.Any(src => src.Contains($"ComposerLimits.{limit}", StringComparison.Ordinal)),
-                $"ComposerLimits.{limit} is mapped but no production code in app/ or ui/ references it; the guard is missing.");
+                sources.Any(src => src.Contains(guard, StringComparison.Ordinal)),
+                $"{bound} is mapped but no production code in app/ or ui/ references {guard}; the guard is missing.");
         }
     }
 

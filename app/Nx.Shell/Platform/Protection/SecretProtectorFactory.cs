@@ -26,12 +26,16 @@ internal enum SecretPlatform
 
     /// <summary>Desktop Linux (Secret Service, else an owner-only wrap-key file).</summary>
     Linux,
+
+    /// <summary>Android (the head's Keystore protector, and nothing in its place).</summary>
+    Android,
 }
 
 /// <summary>
 /// Chooses the secret protector once per process start. A protector supplied by the platform head
 /// (<see cref="SecretProtectorHost.Protector"/>) wins; otherwise Windows uses DPAPI, macOS and iOS the Keychain, and Linux the Secret Service
-/// when it is reachable and the owner-only wrap-key file when it is not. The choice is data only: nothing here logs.
+/// when it is reachable and the owner-only wrap-key file when it is not. Android has only the head's protector: without it the
+/// choice fails, so that no key is ever kept in a file on a phone. The choice is data only: nothing here logs.
 /// </summary>
 internal static class SecretProtectorFactory
 {
@@ -43,6 +47,7 @@ internal static class SecretProtectorFactory
 
     /// <summary>Selects the protector for the running process.</summary>
     /// <returns>The selection.</returns>
+    /// <exception cref="InvalidOperationException">On Android, when the head set no protector.</exception>
     internal static SecretProtectorSelection Create()
         => Create(CurrentPlatform(), ProbeLibsecret, DefaultProtectedDataExists, SecretProtectorHost.Protector);
 
@@ -84,6 +89,9 @@ internal static class SecretProtectorFactory
                 }
 
                 return FileFallback(protectedDataExists, LibsecretUnavailableReason);
+
+            case SecretPlatform.Android:
+                throw new InvalidOperationException("The Android head must set SecretProtectorHost.Protector before the shell starts.");
 
             case SecretPlatform.Other:
             default:
@@ -128,7 +136,12 @@ internal static class SecretProtectorFactory
             return SecretPlatform.MacOS;
         }
 
-        return OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid() ? SecretPlatform.Linux : SecretPlatform.Other;
+        if (OperatingSystem.IsAndroid())
+        {
+            return SecretPlatform.Android;
+        }
+
+        return OperatingSystem.IsLinux() ? SecretPlatform.Linux : SecretPlatform.Other;
     }
 
     private static bool DefaultProtectedDataExists(byte keySource)

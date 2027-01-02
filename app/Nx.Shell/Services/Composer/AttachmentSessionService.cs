@@ -19,7 +19,6 @@ using Nx.UI.Core.Channels;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Storage.Abstractions;
-using Nx.UI.Core.Text;
 
 namespace Nx.Shell.Services.Composer;
 
@@ -30,7 +29,7 @@ internal sealed class AttachmentSessionService
     private readonly IChannelMessageSocketClient _channelMessages;
     private readonly WorkspaceObjectTransferService _objectTransfer;
     private readonly ChannelRoomStore _channelRooms;
-    private readonly ILocalWorkspaceStore _store;
+    private readonly SentMessageRecorder _recorder;
     private readonly IWorkspaceSessionState _state;
     private readonly TimeProvider _time;
 
@@ -54,7 +53,7 @@ internal sealed class AttachmentSessionService
         _channelMessages = channelMessages;
         _objectTransfer = objectTransfer;
         _channelRooms = channelRooms;
-        _store = store;
+        _recorder = new SentMessageRecorder(channelRooms, store, state);
         _state = state;
         _time = time;
     }
@@ -104,13 +103,18 @@ internal sealed class AttachmentSessionService
             return refusal with { IsRefusalTransient = SendRefusal.IsTransient(rejection), MentionedMemberIds = mentionIds, MentionAll = mentionAll };
         }
 
-        ChatMessageItem built = this.Build(roomId, clientMessageId, effectiveBody, quoteReply, objectId, file, ack.IsOk, ack.MessageId, ack.RoomSeq, ack.CreatedAtUnixMs, isChannel: false);
-        return built with
+        ChatMessageItem built = this.Build(roomId, clientMessageId, effectiveBody, quoteReply, objectId, file, ack.IsOk, ack.MessageId, ack.RoomSeq, ack.CreatedAtUnixMs, isChannel: false) with
         {
             IsRefusalTransient = !ack.IsOk && SendRefusal.IsTransient(ack.Status),
             MentionedMemberIds = mentionIds,
             MentionAll = mentionAll,
         };
+        if (ack.IsOk)
+        {
+            await _recorder.CacheAsync(built, ct).ConfigureAwait(false);
+        }
+
+        return built;
     }
 
     public async Task<ChatMessageItem> ForwardAsync(
@@ -151,22 +155,24 @@ internal sealed class AttachmentSessionService
             attachment.ImageBytes,
             attachment.ImageWidth,
             attachment.ImageHeight);
-        return new ChatMessageItem
+        ChatMessageItem row = SentMessageFactory.Create(
+            _state,
+            _time,
+            isChannel: false,
+            roomId,
+            clientMessageId,
+            body,
+            ok: answer is { IsOk: true },
+            answer?.MessageId ?? Guid.Empty,
+            answer?.RoomSeq ?? 0,
+            answer?.CreatedAtUnixMs ?? 0);
+        row = row with { Attachment = clone, IsRefusalTransient = transient };
+        if (answer is { IsOk: true })
         {
-            MessageId = answer is { } stored && stored.MessageId != Guid.Empty ? stored.MessageId : clientMessageId,
-            RoomId = roomId,
-            RoomSeq = answer?.RoomSeq ?? 0,
-            ClientMessageId = clientMessageId,
-            SenderId = _state.Account.MemberId,
-            SenderName = _state.Account.DisplayName,
-            SenderColorIndex = AvatarPalette.FromId(_state.Account.MemberId),
-            IsMine = true,
-            Body = body,
-            Attachment = clone,
-            DeliveryState = answer is { IsOk: true } ? MessageDeliveryState.Sent : MessageDeliveryState.Failed,
-            IsRefusalTransient = transient,
-            CreatedAtUtc = answer is { CreatedAtUnixMs: > 0 } dated ? DateTimeOffset.FromUnixTimeMilliseconds(dated.CreatedAtUnixMs) : _time.GetUtcNow(),
-        };
+            await _recorder.CacheAsync(row, ct).ConfigureAwait(false);
+        }
+
+        return row;
     }
 
     private async Task<ChatMessageItem> SendToCustomerAsync(
@@ -211,40 +217,8 @@ internal sealed class AttachmentSessionService
             return refusal with { IsRefusalTransient = SendRefusal.IsTransient(rejection) };
         }
         ChatMessageItem sent = this.Build(room.RoomId, clientMessageId, caption, quoteReply, objectId, file, outcome.IsOk, outcome.MessageId, outcome.Seq, outcome.CreatedAtUnixMs, isChannel: true);
-        // The server has queued the reply, and only its change says the platform took it.
-        sent = sent with
-        {
-            IsAwaitingPlatform = outcome.IsOk,
-            IsRefusedAsLate = outcome.ReplyWindowClosed,
-            IsRefusalTransient = !outcome.IsOk && !outcome.ReplyWindowClosed && SendRefusal.IsTransient(outcome.Status),
-        };
-        if (outcome.Status == OpStatus.Unavailable)
-        {
-            await _channelRooms.UpdateAsync(room.RoomId, r => r with { IsExternalSendUnavailable = true }, ct).ConfigureAwait(false);
-            if (_channelRooms.TryGet(room.RoomId, out ConversationRoomItem? updated))
-            {
-                _channelRooms.RaiseRoomChanged(updated);
-            }
-        }
-
-        if (outcome.ReplyWindowClosed)
-        {
-            await _channelRooms.MarkReplyRefusedAsLateAsync(room.RoomId, deadline, ct).ConfigureAwait(false);
-        }
-
-        if (outcome.IsOk)
-        {
-            try
-            {
-                await _store.UpsertMessagesAsync(room.RoomId, [new StoredMessage(sent, 0)], ct).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // The cache is best-effort; a failed write never fails the send.
-            }
-        }
-
-        return sent;
+        // A file goes without its quote, so no refusal is about one.
+        return await _recorder.ApplyChannelAnswerAsync(sent, outcome, deadline, quoteSent: false, ct).ConfigureAwait(false);
     }
 
     // Conflict is the upload request's storage-full answer. It passes once the limit is raised or files are deleted, so the
@@ -282,17 +256,8 @@ internal sealed class AttachmentSessionService
         long seq,
         long createdAtUnixMs,
         bool isChannel)
-        => new()
+        => SentMessageFactory.Create(_state, _time, isChannel, roomId, clientMessageId, body, ok, messageId, seq, createdAtUnixMs) with
         {
-            MessageId = messageId == Guid.Empty ? clientMessageId : messageId,
-            RoomId = roomId,
-            RoomSeq = seq,
-            ClientMessageId = clientMessageId,
-            SenderId = _state.Account.MemberId,
-            SenderName = _state.Account.DisplayName,
-            SenderColorIndex = isChannel ? 0 : AvatarPalette.FromId(_state.Account.MemberId),
-            IsMine = true,
-            Body = body,
             QuoteReply = quoteReply,
             Attachment = file is null
                 ? null
@@ -304,7 +269,5 @@ internal sealed class AttachmentSessionService
                     file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) ? file.Data : null,
                     file.ImageWidth,
                     file.ImageHeight),
-            DeliveryState = ok ? MessageDeliveryState.Sent : MessageDeliveryState.Failed,
-            CreatedAtUtc = createdAtUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(createdAtUnixMs) : _time.GetUtcNow(),
         };
 }
