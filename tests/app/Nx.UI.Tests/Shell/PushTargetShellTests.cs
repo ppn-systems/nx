@@ -378,6 +378,7 @@ public sealed class PushTargetShellTests
             WorkspaceViewModel target = shell.ActiveWorkspace!;
             await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
             _second.Session.ClearReceivedCalls();
+            _second.Session.Announcements.ClearReceivedCalls();
 
             await shell.OpenPushTargetAsync(new AnnouncementPushTarget(_second.OrganizationId)).ConfigureAwait(true);
 

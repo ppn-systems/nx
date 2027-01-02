@@ -12,6 +12,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
@@ -159,6 +160,7 @@ public sealed class PhoneDuplicateLineTests
         {
             vm.Navigation.IsDetailsPaneOpen = false;
             session.ClearReceivedCalls();
+            session.CustomerContacts.ClearReceivedCalls();
             await vm.SelectRoomAsync(ChannelVmFixture.Room).ConfigureAwait(true);
             session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Card("0900000777"));
             Assert.Equal(0, Questions(session));
@@ -175,6 +177,7 @@ public sealed class PhoneDuplicateLineTests
             vm.Navigation.IsCompactLayout = true;
             Assert.True(vm.CustomerInfo.PhoneDuplicates.IsCompact);
             session.ClearReceivedCalls();
+            session.CustomerContacts.ClearReceivedCalls();
             vm.Navigation.IsMobileDetailsOpen = true;
             Assert.Equal(1, Questions(session));
         }
@@ -220,6 +223,7 @@ public sealed class PhoneDuplicateLineTests
         await using (vm.ConfigureAwait(true))
         {
             session.ClearReceivedCalls();
+            session.CustomerContacts.ClearReceivedCalls();
             session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Card("0900000777"));
             Assert.Equal(1, Questions(session));
 
@@ -228,6 +232,7 @@ public sealed class PhoneDuplicateLineTests
             Assert.Equal(1, Questions(session));
 
             session.ClearReceivedCalls();
+            session.CustomerContacts.ClearReceivedCalls();
             vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
             vm.CustomerInfo.EditCustomerPhoneInput = "0900000888";
             await vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -235,6 +240,7 @@ public sealed class PhoneDuplicateLineTests
 
             // A save that leaves the number alone asks nothing.
             session.ClearReceivedCalls();
+            session.CustomerContacts.ClearReceivedCalls();
             vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
             vm.CustomerInfo.EditCustomerNameInput = "Lan Anh";
             await vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -257,6 +263,7 @@ public sealed class PhoneDuplicateLineTests
             Task saving = vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null);
             session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Card("0900000888"));
             session.ClearReceivedCalls();
+            session.CustomerContacts.ClearReceivedCalls();
 
             save.SetResult(OpStatus.Ok);
             await saving.ConfigureAwait(true);
@@ -428,6 +435,7 @@ public sealed class PhoneDuplicateLineTests
             merge.RefreshLocalizedText();
             Assert.Equal([false, true, false], merge.MergeCandidates.Select(static c => c.IsSelected));
             session.ClearReceivedCalls();
+            session.CustomerContacts.ClearReceivedCalls();
             Assert.True(vm.CustomerInfo.PhoneDuplicates.HasLine);
             _ = session.CustomerContacts.ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<IReadOnlyList<PhoneDuplicateItem>>([]));
@@ -511,6 +519,7 @@ public sealed class PhoneDuplicateLineTests
         await using (vm.ConfigureAwait(true))
         {
             session.ClearReceivedCalls();
+            session.CustomerContacts.ClearReceivedCalls();
             session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Other(s_hoa));
             Assert.Equal(0, Questions(session));
 
@@ -552,7 +561,7 @@ public sealed class PhoneDuplicateLineTests
     }
 
     private static int Questions(IWorkspaceSession session)
-        => session.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == nameof(IWorkspaceSession.CustomerContacts.ListPhoneDuplicatesAsync));
+        => session.CustomerContacts.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == nameof(ICustomerContactWorkspaceSession.ListPhoneDuplicatesAsync));
 
     // The open conversation as the session pushes it.
     private static ConversationRoomItem Card(string phone) => new()

@@ -112,6 +112,7 @@ public sealed class BrowseGroupsHeadlessTests
         await workspace.BrowseGroupsDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
         workspace.BrowseGroupsDialog.SearchQuery = "club";
         session.ClearReceivedCalls();
+        session.RoomDirectory.ClearReceivedCalls();
 
         await workspace.DisposeAsync().ConfigureAwait(true);
         time.Advance(MemberSearch.Debounce);

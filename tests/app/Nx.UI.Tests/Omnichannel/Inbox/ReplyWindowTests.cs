@@ -141,6 +141,7 @@ public sealed class ReplyWindowTests
             Task send = vm.MessageComposer.SendMessageCommand.ExecuteAsync(null);
             await vm.SelectRoomAsync(other.RoomId).ConfigureAwait(true);
             session.ClearReceivedCalls();
+            session.Attachments.ClearReceivedCalls();
 
             reply.SetResult(Refused(room.RoomId, clientMessageId, "chào anh"));
             await send.ConfigureAwait(true);

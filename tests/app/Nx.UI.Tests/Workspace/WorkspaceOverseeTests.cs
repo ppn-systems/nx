@@ -13,6 +13,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
@@ -263,7 +264,7 @@ public sealed class WorkspaceOverseeTests
             list.Session.Contacts.ContactsChanged += Raise.Event<Action>();
 
             // Once for each room that went with none left; saying it again changes nothing.
-            Assert.Equal(!keepsOneOpen, list.Session.ReceivedCalls().Any(static c => c.GetMethodInfo().Name == "CloseOverseeRooms"));
+            Assert.Equal(!keepsOneOpen, list.Session.Oversee.ReceivedCalls().Any(static c => c.GetMethodInfo().Name == nameof(IOverseeWorkspaceSession.Close)));
             Assert.Equal(keepsOneOpen, ws.Oversee.IsOpen);
             Assert.False(ws.Oversee.HasMore);
             if (keepsOneOpen)

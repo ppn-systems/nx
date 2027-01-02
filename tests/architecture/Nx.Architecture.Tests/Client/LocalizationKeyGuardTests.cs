@@ -83,7 +83,7 @@ public sealed partial class LocalizationKeyGuardTests
     }
 
     [Fact]
-    public void Scan_FindsEveryLiteralOfTheFirstArgument_AndNothingElse()
+    public void Scan_FindsEveryLiteralKey_AndNothingElse()
     {
         const string source = """
             a = _loc.Get("One");

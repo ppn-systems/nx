@@ -195,6 +195,7 @@ public sealed class CustomerSectionHeadlessTests
             Tap(window, Find<Button>(record, compact ? "CustomerRecordBackButton" : "CustomerRecordCloseButton"));
             Assert.False(vm.Customers.Record.IsOpen);
             this._session!.ClearReceivedCalls();
+            this._session!.CustomerContacts.ClearReceivedCalls();
             Tap(window, Items(view)[0]);
             Assert.True(vm.Customers.Record.IsOpen);
             _ = this._session!.CustomerContacts.Received().ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>());
@@ -204,6 +205,7 @@ public sealed class CustomerSectionHeadlessTests
             vm.Navigation.IsDetailsPaneOpen = false;
             Dispatcher.UIThread.RunJobs();
             this._session!.ClearReceivedCalls();
+            this._session!.CustomerContacts.ClearReceivedCalls();
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Crm).ConfigureAwait(true);
             Dispatcher.UIThread.RunJobs();
             _ = this._session!.CustomerContacts.Received().ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>());

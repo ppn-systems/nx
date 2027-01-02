@@ -12,6 +12,7 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
@@ -79,8 +80,8 @@ public sealed class BrowseGroupsDialogViewModelTests
     private static PublicChannelPage Page(params PublicChannelItem[] rows) => new(OpStatus.Ok, rows, false);
 
     private static IEnumerable<string> Asked(IWorkspaceSession session)
-        => session.ReceivedCalls()
-            .Where(static c => c.GetMethodInfo().Name == nameof(IWorkspaceSession.RoomDirectory.ListPublicChannelsAsync))
+        => session.RoomDirectory.ReceivedCalls()
+            .Where(static c => c.GetMethodInfo().Name == nameof(IRoomDirectoryWorkspaceSession.ListPublicChannelsAsync))
             .Select(static c => (string)c.GetArguments()[0]!);
 
     [Fact]

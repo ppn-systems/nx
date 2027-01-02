@@ -94,11 +94,11 @@ public sealed class DangerConfirmationTests
             _ = this.Session.RoomManagement.DidNotReceiveWithAnyArgs().DeleteRoomAsync(default);
         }
 
-        public int Sent(Ask ask) => this.Session.ReceivedCalls().Concat(this.Session.RoomManagement.ReceivedCalls()).Count(call => call.GetMethodInfo().Name == ask switch
+        public int Sent(Ask ask) => this.Session.RoomPreferences.ReceivedCalls().Concat(this.Session.RoomManagement.ReceivedCalls()).Count(call => call.GetMethodInfo().Name == ask switch
         {
-            Ask.Clear => nameof(IWorkspaceSession.RoomPreferences.ClearRoomHistoryAsync),
+            Ask.Clear => nameof(IRoomPreferenceWorkspaceSession.ClearRoomHistoryAsync),
             Ask.Dissolve => nameof(IRoomManagementWorkspaceSession.DeleteRoomAsync),
-            Ask.Leave or Ask.LeaveFromContacts or _ => nameof(IWorkspaceSession.RoomPreferences.LeaveRoomAsync),
+            Ask.Leave or Ask.LeaveFromContacts or _ => nameof(IRoomPreferenceWorkspaceSession.LeaveRoomAsync),
         });
 
         public Task ConfirmAsync()
@@ -334,9 +334,9 @@ public sealed class DangerConfirmationTests
         await scene.Vm.SelectRoomAsync(opened).ConfigureAwait(true);
         await scene.ConfirmAsync().ConfigureAwait(true);
 
-        object?[] arguments = scene.Session.ReceivedCalls().Concat(scene.Session.RoomManagement.ReceivedCalls())
-            .Single(call => call.GetMethodInfo().Name is nameof(IWorkspaceSession.RoomPreferences.ClearRoomHistoryAsync)
-                or nameof(IWorkspaceSession.RoomPreferences.LeaveRoomAsync) or nameof(IRoomManagementWorkspaceSession.DeleteRoomAsync))
+        object?[] arguments = scene.Session.RoomPreferences.ReceivedCalls().Concat(scene.Session.RoomManagement.ReceivedCalls())
+            .Single(call => call.GetMethodInfo().Name is nameof(IRoomPreferenceWorkspaceSession.ClearRoomHistoryAsync)
+                or nameof(IRoomPreferenceWorkspaceSession.LeaveRoomAsync) or nameof(IRoomManagementWorkspaceSession.DeleteRoomAsync))
             .GetArguments();
         Assert.Equal(s_room, arguments[0]);
         Assert.Equal(opened, scene.Vm.Room.ActiveRoomId);

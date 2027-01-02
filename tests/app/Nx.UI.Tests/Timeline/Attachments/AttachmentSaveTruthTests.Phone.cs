@@ -53,6 +53,7 @@ public sealed partial class AttachmentSaveTruthTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Session.ClearReceivedCalls();
+            h.Session.Objects.ClearReceivedCalls();
 
             await h.RunAsync(FileAction.Open).ConfigureAwait(true);
 

@@ -428,12 +428,12 @@ public sealed class MessageMenuListHeadlessTests
             async host =>
             {
                 MessageEntryViewModel row = host.Workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single();
-                session.ClearReceivedCalls();
+                session.Objects.ClearReceivedCalls();
 
                 await row.PrimaryAttachmentCardActionCommand.ExecuteAsync(null).ConfigureAwait(true);
                 await (row.OpenAttachmentCommand is IAsyncRelayCommand { ExecutionTask: { } opening } ? opening : Task.CompletedTask).ConfigureAwait(true);
 
-                Assert.Equal(asks, session.ReceivedCalls().Any(static c => c.GetMethodInfo().Name.Contains("ObjectBytes", StringComparison.Ordinal)));
+                Assert.Equal(asks, session.Objects.ReceivedCalls().Any(static c => c.GetMethodInfo().Name.Contains("ObjectBytes", StringComparison.Ordinal)));
             }).ConfigureAwait(true);
     }
 

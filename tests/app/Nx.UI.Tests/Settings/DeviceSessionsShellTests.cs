@@ -10,6 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Fixtures.Scenes;
 using Nx.UI.Tests.Fixtures.Threading;
@@ -140,7 +141,7 @@ public sealed class DeviceSessionsShellTests
             .Returns(Task.FromResult<(OpStatus, IReadOnlyList<DeviceSessionItem>)>((OpStatus.Ok, items.Length == 0 ? [Item("Điện thoại")] : items)));
 
     private static void AssertAsked(DesktopAccount account, int times)
-        => Assert.Equal(times, account.Session.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == "ListOwnDeviceSessionsAsync"));
+        => Assert.Equal(times, account.Session.DeviceSessions.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == nameof(IDeviceSessionWorkspaceSession.ListOwnDeviceSessionsAsync)));
 
     private AppShellViewModel CreateShell()
         => FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), _time, startInWorkspace: false);

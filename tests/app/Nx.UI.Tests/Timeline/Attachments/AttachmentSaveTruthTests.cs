@@ -264,6 +264,7 @@ public sealed partial class AttachmentSaveTruthTests
         {
             h.OpenViewerWithoutBytes();
             h.Session.ClearReceivedCalls();
+            h.Session.Objects.ClearReceivedCalls();
             h.BlockSharingDuringDownload(Harness.RoomA);
 
             await h.RunAsync(action).ConfigureAwait(true);
