@@ -109,7 +109,7 @@ public sealed class RefusalTextTests
     public async Task AuditLog_Refused_ShowsTheStatusText(ProtocolReason reason, string expected)
     {
         ISocketSession client = Substitute.For<ISocketSession>();
-        _ = client.Compliance.ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(reason));
+        _ = client.Compliance.ReadAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(reason));
         AuditLogScreen screen = new(() => client.Compliance, () => client.Members, static _ => true, new FakeTimeProvider(new DateTimeOffset(2026, 3, 10, 8, 0, 0, TimeSpan.Zero)), TimeZoneInfo.Utc);
 
         await screen.ShowAsync("audit");

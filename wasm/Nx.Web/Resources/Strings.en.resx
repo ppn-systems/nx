@@ -6,15 +6,15 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="App_Title" xml:space="preserve"><value>Nx Admin</value></data>
   <data name="Nav_Overview" xml:space="preserve"><value>Overview</value></data>
-  <data name="Overview_Attention" xml:space="preserve"><value>Something needs your attention</value></data>
+  <data name="Overview_Attention" xml:space="preserve"><value>For you to look at</value></data>
   <data name="Overview_Checking" xml:space="preserve"><value>Checking…</value></data>
   <data name="Overview_Incomplete" xml:space="preserve"><value>Not everything could be checked</value></data>
-  <data name="Overview_Item_Relogin" xml:space="preserve"><value>Channel accounts that need a new sign-in: {0}</value></data>
-  <data name="Overview_Item_Overdue" xml:space="preserve"><value>Data requests past their deadline: {0}</value></data>
-  <data name="Overview_Item_Failed" xml:space="preserve"><value>Data requests that failed: {0}</value></data>
-  <data name="Overview_Item_Blocked" xml:space="preserve"><value>Data requests that are blocked: {0}</value></data>
-  <data name="Overview_Item_Lockouts" xml:space="preserve"><value>Sign-in lockouts in the last 24 hours: {0}</value></data>
-  <data name="Overview_Item_ChannelDown" xml:space="preserve"><value>Channel accounts that are down or have no connection service: {0}</value></data>
+  <data name="Overview_Item_Relogin" xml:space="preserve"><value>Channel accounts that need a new sign-in</value></data>
+  <data name="Overview_Item_Overdue" xml:space="preserve"><value>Data requests past their deadline</value></data>
+  <data name="Overview_Item_Failed" xml:space="preserve"><value>Data requests that failed</value></data>
+  <data name="Overview_Item_Blocked" xml:space="preserve"><value>Data requests that are blocked</value></data>
+  <data name="Overview_Item_Lockouts" xml:space="preserve"><value>Sign-in lockouts in the last 24 hours</value></data>
+  <data name="Overview_Item_ChannelDown" xml:space="preserve"><value>Channel accounts that are down or have no connection service</value></data>
   <data name="Overview_NotYetIn" xml:space="preserve"><value>Never signed in or password not changed</value></data>
   <data name="Overview_Activity" xml:space="preserve"><value>Latest administrative actions</value></data>
   <data name="Overview_NoActivity" xml:space="preserve"><value>No recent administrative action was found.</value></data>
@@ -57,6 +57,11 @@
   <data name="Login_Error_NoAdminAccess" xml:space="preserve"><value>This account has no administration rights</value></data>
   <data name="Login_Error_Unreachable" xml:space="preserve"><value>Could not reach the server.</value></data>
   <data name="Login_Error_UpdateRequired" xml:space="preserve"><value>This app version is outdated; updating.</value></data>
+  <data name="Login_Error_SignIn" xml:space="preserve"><value>The organization code, email or password is not right.</value></data>
+  <data name="Login_OrganizationHelp" xml:space="preserve"><value>Your administrator gives you this code.</value></data>
+  <data name="Login_Show" xml:space="preserve"><value>Show</value></data>
+  <data name="Login_Hide" xml:space="preserve"><value>Hide</value></data>
+  <data name="Login_ShowPassword" xml:space="preserve"><value>Show password</value></data>
   <data name="ChangePassword_Title" xml:space="preserve"><value>Change password</value></data>
   <data name="ChangePassword_Hint" xml:space="preserve"><value>You must set a new password before continuing.</value></data>
   <data name="ChangePassword_Current" xml:space="preserve"><value>Current password</value></data>
@@ -486,7 +491,6 @@
   <data name="Audit_FilterByTarget" xml:space="preserve"><value>Show only what affected this person</value></data>
   <data name="Audit_Empty_Filtered" xml:space="preserve"><value>No activity matches these filters.</value></data>
   <data name="Audit_Empty_Month" xml:space="preserve"><value>Show the last 30 days</value></data>
-  <data name="Audit_Partial" xml:space="preserve"><value>The list is not complete. The rows shown are in order.</value></data>
   <data name="Audit_Today" xml:space="preserve"><value>Today</value></data>
   <data name="Audit_Yesterday" xml:space="preserve"><value>Yesterday</value></data>
   <data name="Audit_Mark_Security" xml:space="preserve"><value>Security</value></data>
@@ -904,7 +908,6 @@
   <data name="Trust_Forget" xml:space="preserve"><value>Forget this server</value></data>
   <data name="Trust_ForgetWarning" xml:space="preserve"><value>Continue only if your administrator confirmed that the server key was changed on purpose.</value></data>
   <data name="Trust_ForgetConfirm" xml:space="preserve"><value>Forget and confirm again</value></data>
-  <data name="Trust_ForgetCancel" xml:space="preserve"><value>Keep as is</value></data>
   <data name="Layout_ServerKeyNotSaved" xml:space="preserve"><value>This browser could not save the confirmed server key. You will have to confirm it again on your next visit.</value></data>
   <data name="Server_Current_Format" xml:space="preserve"><value>Current server: {0}</value></data>
   <data name="Server_Change" xml:space="preserve"><value>Change server</value></data>
@@ -1432,7 +1435,7 @@
   <data name="Storage_Purpose_DataExport" xml:space="preserve"><value>Personal data exports</value></data>
   <data name="Storage_Purpose_OrganizationLogo" xml:space="preserve"><value>Organization logo</value></data>
   <data name="Storage_Purpose_Other" xml:space="preserve"><value>Other</value></data>
-  <data name="Overview_Item_Storage" xml:space="preserve"><value>{0}% of the storage limit is used</value></data>
+  <data name="Overview_Item_Storage" xml:space="preserve"><value>Storage used of the limit</value></data>
   <data name="Audit_Name_68" xml:space="preserve"><value>Storage limit changed</value></data>
   <data name="Audit_Sentence_68" xml:space="preserve"><value>changed the organization's storage limit</value></data>
   <data name="Audit_Detail_storageLimitBytes" xml:space="preserve"><value>Storage limit (0 is no limit)</value></data>
@@ -1939,13 +1942,12 @@
   <data name="Overview_Care_ReadAt" xml:space="preserve"><value>read at {0}</value></data>
   <data name="Overview_Care_Reload" xml:space="preserve"><value>Reload</value></data>
   <data name="Overview_Team" xml:space="preserve"><value>Channels and employees</value></data>
-  <data name="Overview_Team_Both" xml:space="preserve"><value>Active channels: {0}. Active employees: {1}.</value></data>
-  <data name="Overview_Team_Channels" xml:space="preserve"><value>Active channels: {0}</value></data>
-  <data name="Overview_Team_Members" xml:space="preserve"><value>Active employees: {0}</value></data>
-  <data name="Overview_Team_Connecting" xml:space="preserve"><value>Channels connecting: {0}</value></data>
-  <data name="Overview_Team_Degraded" xml:space="preserve"><value>Channels with an unstable connection: {0}</value></data>
-  <data name="Overview_Team_Disabled" xml:space="preserve"><value>Channels turned off: {0}</value></data>
-  <data name="Overview_Team_NotYetIn" xml:space="preserve"><value>Never signed in or password not changed: {0}</value></data>
+  <data name="Overview_Team_Channels" xml:space="preserve"><value>Active channels</value></data>
+  <data name="Overview_Team_Members" xml:space="preserve"><value>Active employees</value></data>
+  <data name="Overview_Team_Connecting" xml:space="preserve"><value>Channels connecting</value></data>
+  <data name="Overview_Team_Degraded" xml:space="preserve"><value>Channels with an unstable connection</value></data>
+  <data name="Overview_Team_Disabled" xml:space="preserve"><value>Channels turned off</value></data>
+  <data name="Overview_Team_NotYetIn" xml:space="preserve"><value>{0}</value></data>
   <data name="Overview_Start" xml:space="preserve"><value>Get started</value></data>
   <data name="Overview_Start_Channel" xml:space="preserve"><value>Connect the first channel account</value></data>
   <data name="Overview_Start_Member" xml:space="preserve"><value>Add employees</value></data>
@@ -2144,10 +2146,18 @@
   <data name="Nav_StaffReminders" xml:space="preserve"><value>Reminders</value></data>
   <data name="Nav_StaffReminders_Badge" xml:space="preserve"><value>Overdue items</value></data>
   <data name="Layout_ReminderNotice" xml:space="preserve"><value>Overdue staff matters: {0}</value></data>
-  <data name="Overview_Item_Contracts" xml:space="preserve"><value>Contracts ending soon or ended: {0}</value></data>
-  <data name="Overview_Item_Papers" xml:space="preserve"><value>Papers expiring soon or expired: {0}</value></data>
-  <data name="Overview_Item_Retention" xml:space="preserve"><value>Staff details kept past their period: {0}</value></data>
+  <data name="Overview_Item_Contracts" xml:space="preserve"><value>Contracts ending soon or ended</value></data>
+  <data name="Overview_Item_Papers" xml:space="preserve"><value>Papers expiring soon or expired</value></data>
+  <data name="Overview_Item_Retention" xml:space="preserve"><value>Staff details kept past their period</value></data>
   <data name="Overview_Item_NoTerm" xml:space="preserve"><value>No period for keeping staff details is set</value></data>
+  <data name="Overview_More" xml:space="preserve"><value>Show {0} more</value></data>
+  <data name="Overview_Less" xml:space="preserve"><value>Show less</value></data>
+  <data name="Overview_NoChannel" xml:space="preserve"><value>No channel is connected yet, so customers cannot write to you.</value></data>
+  <data name="Overview_Start_Done" xml:space="preserve"><value>done</value></data>
+  <data name="Overview_Failed_Activity" xml:space="preserve"><value>The recent actions did not load.</value></data>
+  <data name="Overview_Failed_Care" xml:space="preserve"><value>The customer figures did not load.</value></data>
+  <data name="Overview_Failed_Channels" xml:space="preserve"><value>The channel list did not load.</value></data>
+  <data name="Overview_Failed_Members" xml:space="preserve"><value>The number of employees did not load.</value></data>
   <data name="Reminders_OnlyHere" xml:space="preserve"><value>Nx reminds you only in this admin portal, not in the app.</value></data>
   <data name="Reminders_NoTerm" xml:space="preserve"><value>No period for keeping staff details is set, so Nx cannot remind you about it.</value></data>
   <data name="Reminders_NoTerm_Link" xml:space="preserve"><value>Set the period</value></data>
@@ -2349,6 +2359,16 @@
   <data name="Audit_LibraryKind_2" xml:space="preserve"><value>Video</value></data>
   <data name="Audit_LibraryKind_3" xml:space="preserve"><value>Audio</value></data>
   <data name="Audit_LibraryKind_4" xml:space="preserve"><value>Documents</value></data>
+  <data name="Audit_Details" xml:space="preserve"><value>Details</value></data>
+  <data name="Audit_When" xml:space="preserve"><value>When</value></data>
+  <data name="Audit_Group" xml:space="preserve"><value>Group</value></data>
+  <data name="Audit_Newer" xml:space="preserve"><value>Newer</value></data>
+  <data name="Audit_Older" xml:space="preserve"><value>Older</value></data>
+  <data name="Audit_Latest" xml:space="preserve"><value>Back to newest</value></data>
+  <data name="Audit_Noun_One" xml:space="preserve"><value>entry</value></data>
+  <data name="Audit_Noun_Many" xml:space="preserve"><value>entries</value></data>
+  <data name="Audit_FilterBy" xml:space="preserve"><value>Filter by {0}</value></data>
+  <data name="Audit_OpenRecord" xml:space="preserve"><value>Open the record of {0}</value></data>
   <data name="Nav_Files" xml:space="preserve"><value>File library</value></data>
   <data name="Files_Recorded" xml:space="preserve"><value>Every look at the list, every opened file and every small picture is recorded in the activity log.</value></data>
   <data name="Files_Totals" xml:space="preserve"><value>Stored in total</value></data>

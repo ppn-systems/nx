@@ -13,7 +13,8 @@
             {
                 <div class="field">
                     <label class="field__label" for="login-organization">@L["Login_Organization"]</label>
-                    <input id="login-organization" name="organization" type="text" maxlength="@Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.MaxOrganizationSlug" autocomplete="organization" @bind="_screen.OrganizationSlug" @bind:event="oninput" />
+                    <input id="login-organization" name="organization" type="text" maxlength="@Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.MaxOrganizationSlug" autocomplete="organization" aria-describedby="login-organization-help" @bind="_screen.OrganizationSlug" @bind:event="oninput" />
+                    <p id="login-organization-help" class="field__help">@L["Login_OrganizationHelp"]</p>
                 </div>
             }
             <div class="field">
@@ -22,7 +23,10 @@
             </div>
             <div class="field">
                 <label class="field__label" for="login-password">@L["Login_Password"]</label>
-                <input id="login-password" name="password" type="password" maxlength="@Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.MaxPassword" autocomplete="current-password" @bind="_screen.Password" @bind:event="oninput" />
+                <div class="field__with">
+                    <input @ref="_password" id="login-password" name="password" type="@(_revealed ? "text" : "password")" maxlength="@Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.MaxPassword" autocomplete="current-password" autocapitalize="none" spellcheck="false" @bind="_screen.Password" @bind:event="oninput" />
+                    <button id="login-reveal" type="button" class="btn btn--link btn--sm" aria-controls="login-password" aria-pressed="@(_revealed ? "true" : "false")" aria-label="@L["Login_ShowPassword"]" @onclick="() => _revealed = !_revealed">@L[_revealed ? "Login_Hide" : "Login_Show"]</button>
+                </div>
             </div>
             <label class="check">
                 <input id="login-remember" type="checkbox" @bind="_screen.Remember" />
@@ -43,6 +47,10 @@
 @code {
     private LoginScreen? _screen;
     private string? _error;
+    private bool _revealed;
+    // The submit button is disabled while the request runs and drops the focus: a refusal gives it back to the password.
+    private bool _refused;
+    private ElementReference _password;
 
     protected override void OnInitialized()
     {
@@ -62,9 +70,20 @@
             return;
         }
 
+        _revealed = false;
         await _screen.SubmitAsync();
         _error = _screen.ErrorKey;
+        _refused = _error is not null;
         StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_refused)
+        {
+            _refused = false;
+            await _password.FocusAsync();
+        }
     }
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);

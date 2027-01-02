@@ -4,7 +4,7 @@
 @if (ErrorKey is not null)
 {
     <div class="notice notice--warning" role="alert">
-        <span>@L[ErrorKey]</span>
+        <span><strong>@L[FailedKey]</strong> @L[ErrorKey]</span>
         <button type="button" class="btn btn--secondary btn--sm act-retry" disabled="@IsLoading" @onclick="OnRetry">@L["State_Retry"]</button>
     </div>
 }
@@ -24,6 +24,10 @@ else if (!HasData)
 
     [Parameter]
     public string? ErrorKey { get; set; }
+
+    /// <summary>Says which block failed, before why.</summary>
+    [Parameter, EditorRequired]
+    public string FailedKey { get; set; } = string.Empty;
 
     [Parameter, EditorRequired]
     public EventCallback OnRetry { get; set; }
