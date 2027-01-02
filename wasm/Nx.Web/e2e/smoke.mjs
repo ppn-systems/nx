@@ -1381,6 +1381,7 @@ const LAYOUT_PAGES = {
     availability: { tall: 'the caveat and the number of agents ready' },
     announcements: { tall: 'the intro and the running and planned announcements' },
     storage: { tall: 'the use and the limit are figures before the first row' },
+    statistics: { tall: 'at 1366 px the bar and the head of the first section stand above its figures' },
     'unit-members': { tall: 'the way back, the bar and the list of members before the first row' },
     files: { tall: 'the figures of the library and the bar stand before the files' },
     rooms: { tall: 'the intro and the bar' },
