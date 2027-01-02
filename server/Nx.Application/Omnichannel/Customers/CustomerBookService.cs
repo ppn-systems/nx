@@ -13,14 +13,14 @@ using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Application.Access;
-using Nx.Application.Omnichannel.Inbox;
+using Nx.Application.Omnichannel.Contacts;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Domain.Common;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
+using Nx.Domain.Omnichannel.Contacts;
 using Nx.Domain.Omnichannel.Customers;
-using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Routing;
 
 namespace Nx.Application.Omnichannel.Customers;

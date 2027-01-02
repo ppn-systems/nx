@@ -18,8 +18,8 @@ using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Roles;
+using Nx.Domain.Omnichannel.Contacts;
 using Nx.Domain.Omnichannel.Customers;
-using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Storage;
 
 namespace Nx.Application.Storage;

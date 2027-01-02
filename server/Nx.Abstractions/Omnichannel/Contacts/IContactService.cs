@@ -7,9 +7,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
-using Nx.Domain.Omnichannel.Inbox;
+using Nx.Domain.Omnichannel.Contacts;
 
-namespace Nx.Abstractions.Omnichannel.Inbox;
+namespace Nx.Abstractions.Omnichannel.Contacts;
 
 /// <summary>Result of reading a contact profile.</summary>
 /// <param name="Status">Outcome.</param>

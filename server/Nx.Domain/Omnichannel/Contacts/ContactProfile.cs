@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Nx.Domain.Omnichannel.Inbox;
+namespace Nx.Domain.Omnichannel.Contacts;
 
 /// <summary>
 /// A contact as shown to agents. The phone is personal data: it is returned to readers but must never be logged,

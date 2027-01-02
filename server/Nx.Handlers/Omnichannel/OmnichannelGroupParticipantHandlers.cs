@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
-using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
@@ -25,14 +24,14 @@ namespace Nx.Handlers.Omnichannel;
 [PacketHandler("Nx.OmnichannelGroupParticipants")]
 public sealed class OmnichannelGroupParticipantHandlers
 {
-    private readonly IOmnichannelService _service;
+    private readonly IConversationSyncService _sync;
     private readonly ConnectionRegistry _registry;
 
-    internal OmnichannelGroupParticipantHandlers(IOmnichannelService service, ConnectionRegistry registry)
+    internal OmnichannelGroupParticipantHandlers(IConversationSyncService sync, ConnectionRegistry registry)
     {
-        ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(sync);
         ArgumentNullException.ThrowIfNull(registry);
-        _service = service;
+        _sync = sync;
         _registry = registry;
     }
 
@@ -50,8 +49,8 @@ public sealed class OmnichannelGroupParticipantHandlers
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
             _registry,
-            (_service, conversationId),
-            static (rc, state, ct) => state._service.GetGroupParticipantsAsync(rc, state.conversationId, ct),
+            (_sync, conversationId),
+            static (rc, state, ct) => state._sync.GetGroupParticipantsAsync(rc, state.conversationId, ct),
             static (GetGroupParticipantsReply reply, GroupParticipantsResult state) =>
             {
                 reply.Status = state.Status;

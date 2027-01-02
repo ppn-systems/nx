@@ -10,7 +10,7 @@ using Npgsql;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel.Inbox;
+using Nx.Domain.Omnichannel.Contacts;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel.Inbox;

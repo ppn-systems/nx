@@ -115,7 +115,7 @@ internal static class AnnouncementSql
         SELECT m.id
         FROM member m
         WHERE m.organization_id = $1 AND m.status = {MemberStatusActive} AND m.erased_at IS NULL
-          AND EXISTS ({PushDeviceSqlFragments.ActiveDeviceOfMember} m.id);
+          AND {PushDeviceSqlColumns.ActiveDeviceOfMember} m.id);
         """;
 
     // $2 announcement, $3 now, $4 row ids, $5 members, $6 reason.

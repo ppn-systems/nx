@@ -9,7 +9,6 @@ using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Omnichannel.Messaging;
-using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Messaging;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -27,13 +26,14 @@ using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Messaging;
+using Nx.Host.Composition;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
 namespace Nx.Application.Tests.Omnichannel.Messaging;
 
-/// <summary>Quote, recall, reaction, typing and seen rules of <see cref="OmnichannelService"/>.</summary>
+/// <summary>Quote, recall, reaction, typing and seen rules of <see cref="OmnichannelServices"/>.</summary>
 public sealed class ChannelMessageActionServiceTests
 {
     private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000e001"));
@@ -50,17 +50,17 @@ public sealed class ChannelMessageActionServiceTests
     private readonly InMemoryIdentityStore _identity = new();
     private readonly InMemoryOmnichannelStore _store = new();
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
-    private OmnichannelService? _service;
+    private OmnichannelServices? _service;
 
     [Fact]
     public async Task EveryAction_WithoutHandlePermission_IsForbidden()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord sent = this.SeedSent(s_agent);
         RequestContext none = Ctx(s_agent);
 
-        Assert.Equal(OpStatus.Forbidden, await service.ReactMessageAsync(none, s_conversationId, sent.Id, Reaction.Heart).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Forbidden, await service.RecallMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationRead), s_conversationId, sent.Id).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await service.MessageActions.ReactMessageAsync(none, s_conversationId, sent.Id, Reaction.Heart).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await service.MessageActions.RecallMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationRead), s_conversationId, sent.Id).ConfigureAwait(true));
         Assert.Empty(_store.OutboundJobs);
         Assert.Empty(_store.Commands);
     }
@@ -68,18 +68,18 @@ public sealed class ChannelMessageActionServiceTests
     [Fact]
     public async Task React_QueuesJob_ForInboundAndOutbound_ButNeverForNotesNorWithoutProviderIds()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord inbound = this.SeedMessage(MessageDirection.Inbound, null, DeliveryState.None);
         ChannelMessageRecord sent = this.SeedSent(s_agent);
         ChannelMessageRecord note = this.SeedMessage(MessageDirection.InternalNote, s_agent, DeliveryState.None, providerIds: false);
         ChannelMessageRecord noCli = _store.SeedMessage(this.Message(MessageDirection.Inbound, null, DeliveryState.None) with { ProviderCliMessageId = null });
 
-        Assert.Equal(OpStatus.Ok, await service.ReactMessageAsync(Handle(s_agent), s_conversationId, inbound.Id, Reaction.Heart).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Ok, await service.ReactMessageAsync(Handle(s_agent), s_conversationId, sent.Id, Reaction.Like).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await service.ReactMessageAsync(Handle(s_agent), s_conversationId, note.Id, Reaction.Heart).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await service.ReactMessageAsync(Handle(s_agent), s_conversationId, noCli.Id, Reaction.Heart).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await service.ReactMessageAsync(Handle(s_agent), s_conversationId, inbound.Id, Reaction.None).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await service.ReactMessageAsync(Handle(s_agent), s_conversationId, inbound.Id, (Reaction)99).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.MessageActions.ReactMessageAsync(Handle(s_agent), s_conversationId, inbound.Id, Reaction.Heart).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.MessageActions.ReactMessageAsync(Handle(s_agent), s_conversationId, sent.Id, Reaction.Like).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.MessageActions.ReactMessageAsync(Handle(s_agent), s_conversationId, note.Id, Reaction.Heart).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.MessageActions.ReactMessageAsync(Handle(s_agent), s_conversationId, noCli.Id, Reaction.Heart).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.MessageActions.ReactMessageAsync(Handle(s_agent), s_conversationId, inbound.Id, Reaction.None).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.MessageActions.ReactMessageAsync(Handle(s_agent), s_conversationId, inbound.Id, (Reaction)99).ConfigureAwait(true));
 
         Assert.Equal(2, _store.OutboundJobs.Count);
         Assert.All(_store.OutboundJobs, j => Assert.Equal(OutboundJobKind.React, j.Kind));
@@ -89,10 +89,10 @@ public sealed class ChannelMessageActionServiceTests
     [Fact]
     public async Task ReactMessage_TheLastDefinedKind_QueuesOneReactionJobWithThatKind()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord inbound = this.SeedMessage(MessageDirection.Inbound, null, DeliveryState.None);
 
-        Assert.Equal(OpStatus.Ok, await service.ReactMessageAsync(Handle(s_agent), s_conversationId, inbound.Id, Reaction.Angry).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.MessageActions.ReactMessageAsync(Handle(s_agent), s_conversationId, inbound.Id, Reaction.Angry).ConfigureAwait(true));
 
         Assert.All(_store.OutboundJobs, j => Assert.Equal((OutboundJobKind.React, Reaction.Angry), (j.Kind, j.Reaction)));
         _ = Assert.Single(_store.OutboundJobs);
@@ -101,17 +101,17 @@ public sealed class ChannelMessageActionServiceTests
     [Fact]
     public async Task React_ByCallerWhoIsNeitherAssigneeNorAssigner_IsForbidden()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord inbound = this.SeedMessage(MessageDirection.Inbound, null, DeliveryState.None);
 
-        Assert.Equal(OpStatus.Forbidden, await service.ReactMessageAsync(Handle(s_otherAgent), s_conversationId, inbound.Id, Reaction.Heart).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await service.MessageActions.ReactMessageAsync(Handle(s_otherAgent), s_conversationId, inbound.Id, Reaction.Heart).ConfigureAwait(true));
         Assert.Empty(_store.OutboundJobs);
     }
 
     [Fact]
     public async Task QuotedReply_RefusesNotesOtherConversationsRecalledAndUnaddressableMessages()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord note = this.SeedMessage(MessageDirection.InternalNote, s_agent, DeliveryState.None, providerIds: false);
         ChannelMessageRecord foreign = _store.SeedMessage(this.Message(MessageDirection.Inbound, null, DeliveryState.None) with { ConversationId = s_otherConversationId });
         ChannelMessageRecord recalled = _store.SeedMessage(this.Message(MessageDirection.Inbound, null, DeliveryState.None) with { RecalledAt = _time.GetUtcNow() });
@@ -120,7 +120,7 @@ public sealed class ChannelMessageActionServiceTests
         foreach (ChannelMessageRecord target in new[] { note, foreign, recalled, noCli })
         {
             AppendMessageResult result = await service
-                .SendChannelMessageAsync(Handle(s_agent), new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "trả lời", Guid.Empty, target.Id, []))
+                .Outbound.SendChannelMessageAsync(Handle(s_agent), new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "trả lời", Guid.Empty, target.Id, []))
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Invalid, result.Status);
         }
@@ -131,11 +131,11 @@ public sealed class ChannelMessageActionServiceTests
     [Fact]
     public async Task QuotedReply_ToValidMessage_StoresQuoteOnTheOutboundMessage()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord inbound = this.SeedMessage(MessageDirection.Inbound, null, DeliveryState.None);
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Handle(s_agent), new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "dạ vâng", Guid.Empty, inbound.Id, []))
+            .Outbound.SendChannelMessageAsync(Handle(s_agent), new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "dạ vâng", Guid.Empty, inbound.Id, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -147,11 +147,11 @@ public sealed class ChannelMessageActionServiceTests
     [Fact]
     public async Task Read_ByAssignee_EnqueuesSeenOncePerWindow_ForLatestInbound()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord first = this.SeedMessage(MessageDirection.Inbound, null, DeliveryState.None);
         ChannelMessageRecord second = this.SeedMessage(MessageDirection.Inbound, null, DeliveryState.None);
 
-        Assert.Equal(OpStatus.Ok, await service.MarkReadAsync(Handle(s_agent), s_conversationId, first.Seq).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.MessageActions.MarkReadAsync(Handle(s_agent), s_conversationId, first.Seq).ConfigureAwait(true));
         ConnectorCommandRecord seen = Assert.Single(_store.Commands);
         Assert.Equal(ConnectorCommandKind.Seen, seen.Kind);
         Assert.Contains(first.ProviderMessageId!, seen.PayloadJson, StringComparison.Ordinal);
@@ -162,12 +162,12 @@ public sealed class ChannelMessageActionServiceTests
             JsonSerializer.Deserialize(seen.PayloadJson, ConnectorCommandJsonContext.Default.ThreadActionRequest));
 
         // Within the window a further advance is throttled; after it, the next seen targets the newest inbound.
-        Assert.Equal(OpStatus.Ok, await service.MarkReadAsync(Handle(s_agent), s_conversationId, second.Seq).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.MessageActions.MarkReadAsync(Handle(s_agent), s_conversationId, second.Seq).ConfigureAwait(true));
         _ = Assert.Single(_store.Commands);
 
         ChannelMessageRecord third = this.SeedMessage(MessageDirection.Inbound, null, DeliveryState.None);
         _time.Advance(ChannelMessageActionService.SeenThrottle);
-        Assert.Equal(OpStatus.Ok, await service.MarkReadAsync(Handle(s_agent), s_conversationId, third.Seq).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.MessageActions.MarkReadAsync(Handle(s_agent), s_conversationId, third.Seq).ConfigureAwait(true));
         Assert.Equal(2, _store.Commands.Count);
         Assert.Contains(_store.Commands, c => c.PayloadJson.Contains(third.ProviderMessageId!, StringComparison.Ordinal));
     }
@@ -175,11 +175,11 @@ public sealed class ChannelMessageActionServiceTests
     [Fact]
     public async Task Read_BySupervisorWhoIsNotAssigneeAndCannotAssign_NeverEnqueuesSeen()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord inbound = this.SeedMessage(MessageDirection.Inbound, null, DeliveryState.None);
         RequestContext supervisor = Ctx(s_supervisor, Permissions.OmnichannelConversationRead);
 
-        Assert.Equal(OpStatus.Ok, await service.MarkReadAsync(supervisor, s_conversationId, inbound.Seq).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.MessageActions.MarkReadAsync(supervisor, s_conversationId, inbound.Seq).ConfigureAwait(true));
 
         Assert.Empty(_store.Commands);
     }
@@ -187,10 +187,10 @@ public sealed class ChannelMessageActionServiceTests
     [Fact]
     public async Task Read_WithoutNewInboundMessage_DoesNotEnqueueSeen()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         _ = this.SeedSent(s_agent);
 
-        Assert.Equal(OpStatus.Ok, await service.MarkReadAsync(Handle(s_agent), s_conversationId, 5).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.MessageActions.MarkReadAsync(Handle(s_agent), s_conversationId, 5).ConfigureAwait(true));
 
         Assert.Empty(_store.Commands);
     }
@@ -198,10 +198,10 @@ public sealed class ChannelMessageActionServiceTests
     [Fact]
     public async Task Recall_BySender_QueuesOneRecallCommand_WithProviderIdsOnly()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord sent = this.SeedSent(s_agent);
 
-        Assert.Equal(OpStatus.Ok, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, sent.Id).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.MessageActions.RecallMessageAsync(Handle(s_agent), s_conversationId, sent.Id).ConfigureAwait(true));
 
         ConnectorCommandRecord command = Assert.Single(_store.Commands);
         Assert.Equal(ConnectorCommandKind.Recall, command.Kind);
@@ -222,10 +222,10 @@ public sealed class ChannelMessageActionServiceTests
     [Fact]
     public async Task Recall_ByOtherAgentWithoutAssign_IsForbidden()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord sent = this.SeedSent(s_agent);
 
-        Assert.Equal(OpStatus.Forbidden, await service.RecallMessageAsync(Handle(s_otherAgent), s_conversationId, sent.Id).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await service.MessageActions.RecallMessageAsync(Handle(s_otherAgent), s_conversationId, sent.Id).ConfigureAwait(true));
 
         Assert.Empty(_store.Commands);
     }
@@ -233,7 +233,7 @@ public sealed class ChannelMessageActionServiceTests
     [Fact]
     public async Task Recall_ByOtherAgentWithAssign_Queues()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord sent = this.SeedSent(s_agent);
         RequestContext supervisor = Ctx(
             s_supervisor,
@@ -241,7 +241,7 @@ public sealed class ChannelMessageActionServiceTests
             Permissions.OmnichannelConversationHandle,
             Permissions.OmnichannelConversationAssign);
 
-        Assert.Equal(OpStatus.Ok, await service.RecallMessageAsync(supervisor, s_conversationId, sent.Id).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.MessageActions.RecallMessageAsync(supervisor, s_conversationId, sent.Id).ConfigureAwait(true));
 
         _ = Assert.Single(_store.Commands);
     }
@@ -249,14 +249,14 @@ public sealed class ChannelMessageActionServiceTests
     [Fact]
     public async Task Recall_OfCustomerMessageNoteAndPhoneSentMessage_IsInvalid()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord inbound = this.SeedMessage(MessageDirection.Inbound, null, DeliveryState.None);
         ChannelMessageRecord note = this.SeedMessage(MessageDirection.InternalNote, s_agent, DeliveryState.None, providerIds: false);
         ChannelMessageRecord phone = this.SeedMessage(MessageDirection.Outbound, null, DeliveryState.Sent);
 
         foreach (ChannelMessageRecord target in new[] { inbound, note, phone })
         {
-            Assert.Equal(OpStatus.Invalid, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, target.Id).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Invalid, await service.MessageActions.RecallMessageAsync(Handle(s_agent), s_conversationId, target.Id).ConfigureAwait(true));
         }
 
         Assert.Empty(_store.Commands);
@@ -265,11 +265,11 @@ public sealed class ChannelMessageActionServiceTests
     [Fact]
     public async Task Recall_AfterWindow_IsInvalid()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord sent = this.SeedSent(s_agent);
         _time.Advance(ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).Recall!.Window + TimeSpan.FromSeconds(1));
 
-        Assert.Equal(OpStatus.Invalid, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, sent.Id).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.MessageActions.RecallMessageAsync(Handle(s_agent), s_conversationId, sent.Id).ConfigureAwait(true));
 
         Assert.Empty(_store.Commands);
     }
@@ -277,12 +277,12 @@ public sealed class ChannelMessageActionServiceTests
     [Fact]
     public async Task Recall_BeforeDelivery_OrWithoutProviderIds_IsConflict()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord pending = this.SeedSent(s_agent, DeliveryState.Pending);
         ChannelMessageRecord noIds = this.SeedMessage(MessageDirection.Outbound, s_agent, DeliveryState.Sent, providerIds: false);
 
-        Assert.Equal(OpStatus.Conflict, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, pending.Id).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Conflict, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, noIds.Id).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Conflict, await service.MessageActions.RecallMessageAsync(Handle(s_agent), s_conversationId, pending.Id).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Conflict, await service.MessageActions.RecallMessageAsync(Handle(s_agent), s_conversationId, noIds.Id).ConfigureAwait(true));
 
         Assert.Empty(_store.Commands);
     }
@@ -290,10 +290,10 @@ public sealed class ChannelMessageActionServiceTests
     [Fact]
     public async Task Recall_OfAlreadyRecalledMessage_IsOk_AndQueuesNothing()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord recalled = _store.SeedMessage(this.Message(MessageDirection.Outbound, s_agent, DeliveryState.Sent) with { RecalledAt = _time.GetUtcNow() });
 
-        Assert.Equal(OpStatus.Ok, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, recalled.Id).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.MessageActions.RecallMessageAsync(Handle(s_agent), s_conversationId, recalled.Id).ConfigureAwait(true));
 
         Assert.Empty(_store.Commands);
     }
@@ -301,10 +301,10 @@ public sealed class ChannelMessageActionServiceTests
     [Fact]
     public async Task Recall_OnAPlatformWithoutRecall_IsInvalid_AndQueuesNothing()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord sent = this.SeedOnAccount(s_facebookAccountId, s_facebookConversationId, ChannelKind.FacebookPage, ChannelAccountState.Active);
 
-        Assert.Equal(OpStatus.Invalid, await service.RecallMessageAsync(Handle(s_agent), s_facebookConversationId, sent.Id).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.MessageActions.RecallMessageAsync(Handle(s_agent), s_facebookConversationId, sent.Id).ConfigureAwait(true));
 
         Assert.Empty(_store.Commands);
     }
@@ -312,10 +312,10 @@ public sealed class ChannelMessageActionServiceTests
     [Fact]
     public async Task Recall_WhenAccountNotActive_IsUnavailable()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord sent = this.SeedOnAccount(s_facebookAccountId, s_facebookConversationId, ChannelKind.ZaloPersonal, ChannelAccountState.Degraded);
 
-        Assert.Equal(OpStatus.Unavailable, await service.RecallMessageAsync(Handle(s_agent), s_facebookConversationId, sent.Id).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Unavailable, await service.MessageActions.RecallMessageAsync(Handle(s_agent), s_facebookConversationId, sent.Id).ConfigureAwait(true));
 
         Assert.Empty(_store.Commands);
     }
@@ -323,10 +323,10 @@ public sealed class ChannelMessageActionServiceTests
     [Fact]
     public async Task Recall_OfMessageInAnotherConversation_IsNotFound()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord foreign = _store.SeedMessage(this.Message(MessageDirection.Outbound, s_agent, DeliveryState.Sent) with { ConversationId = s_otherConversationId });
 
-        Assert.Equal(OpStatus.NotFound, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, foreign.Id).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await service.MessageActions.RecallMessageAsync(Handle(s_agent), s_conversationId, foreign.Id).ConfigureAwait(true));
 
         Assert.Empty(_store.Commands);
     }
@@ -334,14 +334,14 @@ public sealed class ChannelMessageActionServiceTests
     [Fact]
     public async Task Recall_FromAnotherOrganization_IsNotFound()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord sent = this.SeedSent(s_agent);
         OrganizationId other = new(Guid.Parse("01930000-0000-7000-8000-00000000e00f"));
         MemberId outsider = new(Guid.Parse("01930000-0000-7000-8000-00000000e104"));
         await this.SeedMemberAsync(outsider, other).ConfigureAwait(true);
         RequestContext foreignContext = Handle(outsider) with { OrganizationId = other };
 
-        Assert.Equal(OpStatus.NotFound, await service.RecallMessageAsync(foreignContext, s_conversationId, sent.Id).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await service.MessageActions.RecallMessageAsync(foreignContext, s_conversationId, sent.Id).ConfigureAwait(true));
 
         Assert.Empty(_store.Commands);
     }
@@ -419,7 +419,7 @@ public sealed class ChannelMessageActionServiceTests
             UpdatedAt = _time.GetUtcNow(),
         };
 
-    private async Task<OmnichannelService> CreateAsync()
+    private async Task<OmnichannelServices> CreateAsync()
     {
         if (_service is not null)
         {

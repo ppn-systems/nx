@@ -5,10 +5,10 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel.Contacts;
 using Nx.Domain.Omnichannel.Conversations;
-using Nx.Domain.Omnichannel.Inbox;
 
-namespace Nx.Abstractions.Omnichannel.Inbox;
+namespace Nx.Abstractions.Omnichannel.Contacts;
 
 /// <summary>
 /// Pushes changes of contacts to connected agents. Implementations deliver only after the change committed
