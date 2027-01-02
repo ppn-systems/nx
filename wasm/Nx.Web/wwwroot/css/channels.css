@@ -24,7 +24,8 @@ table.grid .cell-fix { width: 1%; white-space: nowrap; }
     table.grid.grid--brief tbody tr > td:not([data-label]) { flex: 1 1 100%; }
     table.grid.grid--brief tbody tr > td[data-label] { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
     table.grid.grid--brief tbody tr > td.channel-state, table.grid.grid--brief tbody tr > td.duty-state { flex: 1 1 100%; }
-    table.grid.grid--brief tbody tr > td.cell-check { flex: 0 0 auto; }
+    /* Its own width, not the 1% of the wide table, or the box overflows onto the name. */
+    table.grid.grid--brief tbody tr > td.cell-check { flex: 0 0 auto; width: auto; }
     table.grid.grid--brief tbody tr > td.cell-check + td { flex: 1 1 60%; padding-right: 48px; }
 }
 
@@ -32,7 +33,8 @@ table.grid .cell-fix { width: 1%; white-space: nowrap; }
 .select-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (max-width: 899.98px) {
     table.grid.grid--selects thead { position: static; display: block; width: auto; height: auto; overflow: visible; clip: auto; }
-    table.grid.grid--selects thead tr, table.grid.grid--selects thead th.cell-fix { display: block; width: auto; padding: var(--space-2) var(--space-4); }
+    table.grid.grid--selects thead tr { display: block; }
+    table.grid.grid--selects thead th.cell-fix { display: block; width: auto; padding: var(--space-2) var(--space-4); }
     table.grid.grid--selects thead th:not(.cell-fix) { display: none; }
     .grid--selects .select-words { position: static; width: auto; height: auto; overflow: visible; clip: auto; font-weight: 500; }
 }
@@ -43,12 +45,18 @@ table.grid .cell-fix { width: 1%; white-space: nowrap; }
 .duty-figure[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--link); }
 .duty-figure__value { font-size: var(--text-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
 
+/* The sentence, the figures and the time they were read belong together. */
+#availability-caveat { margin-bottom: var(--space-2); }
+
 /* Sharing: people at the left, rules at the right; one column where two would be narrow. */
 .routing-columns { display: grid; gap: var(--space-4); align-items: start; max-width: 1200px; }
 .routing-columns > * { min-width: 0; }
 @media (min-width: 1100px) {
     .routing-columns { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
+
+/* The rules' head is a legend: it stands as high as the heading of the card beside it. */
+.routing-rules > .choices:first-child > legend { display: flex; align-items: center; min-height: var(--control-height); margin-top: calc(var(--space-2) * -1); font-size: var(--text-md); }
 
 /* Tags: two columns of cards. A swatch never stands alone: the colour's name is beside it. */
 .tags-wrap { max-width: 1200px; }

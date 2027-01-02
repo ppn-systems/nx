@@ -114,7 +114,7 @@ else if (_screen is not null)
                                 {
                                     <td data-label="@L["Routing_Pool_Weight"]" class="@(WeightError(agent) is null ? null : "field--invalid")">
                                         <FieldError For="@("weight-" + agent.MemberId.ToString("N"))" Error="@WeightError(agent)" Context="wrong">
-                                            <input class="agent-weight" type="number" min="1" max="@RoutingScreen.MaxWeight" aria-label="@L["Routing_Pool_Weight"]" @attributes="wrong" @bind="agent.Weight" />
+                                            <input class="agent-weight" type="number" min="1" max="@RoutingScreen.MaxWeight" aria-label="@L["Routing_Pool_Weight"]" aria-describedby="routing-weight-help" @attributes="wrong" @bind="agent.Weight" />
                                         </FieldError>
                                     </td>
                                 }
@@ -140,7 +140,7 @@ else if (_screen is not null)
 
             @if (_screen.TakesTurns)
             {
-                <p class="field__help">@L["Routing_Pool_Weight_Help"]</p>
+                <p id="routing-weight-help" class="field__help">@L["Routing_Pool_Weight_Help"]</p>
             }
 
             <MemberSearchBox Id="routing-add-member" Label="@L["Routing_AddMember"]" Search="_screen.Search" Disabled="_screen.MembersUnavailable"
