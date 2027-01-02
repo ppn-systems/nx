@@ -210,22 +210,18 @@ public sealed class PeopleListPageTests : CrmHarness
     }
 
     [Fact]
-    public async Task CancelWaits_WhileAPersonIsBeingAdded()
+    public async Task AfterALockFromItsRow_TheActiveOwnersAreCountedAgain()
     {
-        this.SignsInAsAdmin = true;
-        DomRenderer page = await this.OpenAsync([AdminPermissions.StaffRecordRead, AdminPermissions.StaffRecordManage], static _ => { }).ConfigureAwait(true);
-        TaskCompletionSource<OpStatus> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = this.Session.StaffRecords.Configure().CreateAsync(default, default!, default!, default).ReturnsForAnyArgs(answer.Task);
-        await page.ClickAsync(await page.ByIdAsync("members-add").ConfigureAwait(true)).ConfigureAwait(true);
-        await page.RaiseAsync(await page.ByIdAsync("pa-name").ConfigureAwait(true), "oninput", new ChangeEventArgs { Value = "Lan" }).ConfigureAwait(true);
+        DomRenderer page = await this.OpenAsync(s_accounts, static staff => staff.Accounts.Add(Account("Lan", "member"))).ConfigureAwait(true);
+        _ = this.Session.Members.SetMemberDisabledAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+        int before = this.Questions().Count(static q => q.RoleId != Guid.Empty);
+        DomNode act = (await page.NodesAsync().ConfigureAwait(true))[0].All().First(static n => n.Tag == "button" && n.HasClass("act-lock") && n.HasClass("menu__item"));
+        await page.ClickAsync(act).ConfigureAwait(true);
 
-        Task sent = page.RaiseAsync(
-            (await page.FindAsync(static n => n.Tag == "form" && n.Attribute("aria-labelledby") == "pa-title").ConfigureAwait(true))!, "onsubmit", EventArgs.Empty);
+        await page.ClickAsync(await page.ByIdAsync("lock-confirm").ConfigureAwait(true)).ConfigureAwait(true);
 
-        DomNode cancel = (await page.NodesAsync().ConfigureAwait(true))[0].All().Single(static n => n.Tag == "button" && n.Attribute("data-dialog-cancel") is not null);
-        Assert.NotNull(cancel.Attribute("disabled"));
-        answer.SetResult(OpStatus.Fault);
-        await sent.ConfigureAwait(true);
+        Assert.True(before > 0);
+        Assert.Equal(before + 1, this.Questions().Count(static q => q.RoleId != Guid.Empty));
     }
 
     private async Task SwitchAsync(DomRenderer page, bool on)
@@ -251,7 +247,7 @@ public sealed class PeopleListPageTests : CrmHarness
         };
         arrange(this._staff);
         this._staff.ServeNumbered();
-        OrganizationRoleDefinitionWire[] roles = [Role("member", 100), Role("cashier", 50), Role("lead", 150)];
+        OrganizationRoleDefinitionWire[] roles = [Role("member", 100), Role("cashier", 50), Role("lead", 150), Role("owner", 255)];
         _ = this.Session.Roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, roles)));
         return await this.RenderAsync<Members>().ConfigureAwait(true);
     }

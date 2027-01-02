@@ -350,8 +350,8 @@ public sealed class MembersScreen
                     return;
                 }
 
-                HashSet<Guid> asked = [.. _members.Select(static m => m.MemberId), _selfId()];
-                (string? error, IReadOnlyList<MemberRow> rows) = await this.ReadAsync(asked, ct).ConfigureAwait(false);
+                (string? error, IReadOnlyList<MemberRow> rows) = await this.ReadAsync([.. _members.Select(static m => m.MemberId), _selfId()], ct)
+                    .ConfigureAwait(false);
                 if (!_loads.IsCurrent(ticket))
                 {
                     return;
@@ -366,9 +366,8 @@ public sealed class MembersScreen
                 this.IsAdminList = true;
                 Guid self = _selfId();
                 Dictionary<Guid, MemberRow> present = rows.ToDictionary(static r => r.MemberId);
-                // A row asked for and not answered is gone. A page may have turned meanwhile: a row not asked for stays.
-                this.SetMembers([.. _members.Where(m => present.ContainsKey(m.MemberId) || !asked.Contains(m.MemberId))
-                    .Select(m => present.GetValueOrDefault(m.MemberId) ?? m)]);
+                // A page may have turned meanwhile: a row not asked for stays as it was given.
+                this.SetMembers([.. _members.Select(m => present.GetValueOrDefault(m.MemberId) ?? m)]);
                 if (present.TryGetValue(self, out MemberRow? me))
                 {
                     this.KeepOwnRoles([me]);

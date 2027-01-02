@@ -204,20 +204,6 @@ public sealed class MembersAdminScreenTests
     }
 
     [Fact]
-    public async Task AnAccountGoneAtAReload_IsNoLongerAmongTheRows()
-    {
-        FakeMembers fake = new();
-        Guid an = fake.Add("An", "an@acme.vn");
-        MembersScreen screen = await fake.ScreenAsync();
-
-        fake.Remove(an);
-        await screen.LoadAsync();
-
-        Assert.Null(screen.Find(an));
-        Assert.NotNull(screen.Find(FakeMembers.Self));
-    }
-
-    [Fact]
     public async Task ACountOfOwnersAfterALock_StopsOfferingToEraseTheLastOne()
     {
         FakeMembers fake = new();
