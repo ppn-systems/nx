@@ -1660,10 +1660,15 @@ async function sharedLooksFlow(browser, base, watch) {
     for (const width of [1280, 390]) {
         const { context, page } = await newLayoutPage(browser, base, watch, width, 800);
         const off = [], inside = [];
-        for (const path of ['members', 'roles', 'units', 'channels', 'tags', 'quick-replies', 'sessions', 'availability', 'audit', 'rooms']) {
+        for (const path of ['members', 'roles', 'units', 'channels', 'tags', 'quick-replies', 'sessions', 'availability', 'audit', 'rooms', 'customers']) {
             await page.goto(`${base}/${path}`);
             await page.waitForSelector('.page-header', { state: 'attached', timeout: 60000 });
             await settled(page);
+            // The number of the board comes with its cards.
+            if (path === 'customers') {
+                await page.waitForSelector('#crm-board', { timeout: 60000 });
+                await settled(page);
+            }
             inside.push(...await page.evaluate(name => document.querySelector('.table-wrap .pager') ? [name] : [], path));
             const found = await page.evaluate(() => {
                 const count = document.querySelector('.content .page-header__count');
@@ -1683,7 +1688,7 @@ async function sharedLooksFlow(browser, base, watch) {
                 const beside = actions?.checkVisibility() ? actions.getBoundingClientRect() : null;
                 return {
                     title: title.getBoundingClientRect().width > 2 ? Math.round(baseline(title) - baseline(count)) : null,
-                    own: beside && box.width > 0 && box.bottom <= beside.top,
+                    own: title.getBoundingClientRect().width <= 2 && beside && box.width > 0 && box.bottom <= beside.top,
                 };
             });
             if (found && width >= 900 && found.title !== null && Math.abs(found.title) > 1) { off.push(`${path}: ${found.title}px off the title`); }
