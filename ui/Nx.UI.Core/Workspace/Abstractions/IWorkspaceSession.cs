@@ -39,7 +39,10 @@ public interface IWorkspaceSession
       IConnectionCheckWorkspaceSession,
       IRateLimitWorkspaceSession,
       ILocalDataWorkspaceSession,
-      IPushRegistrationWorkspaceSession
+      IPushRegistrationWorkspaceSession,
+      IRoomHistoryWorkspaceSession,
+      IRoomMembersWorkspaceSession,
+      IMemberNameWorkspaceSession
 {
     /// <summary>Takes the overseen rooms and their messages out of memory; answers still out are dropped.</summary>
     void CloseOverseeRooms();

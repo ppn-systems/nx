@@ -149,7 +149,7 @@ internal static class ChannelVmFixture
         }
 
         IWorkspaceSession session = (IWorkspaceSession)Substitute.For([.. ports], []);
-        IMemberNameWorkspaceSession names = (IMemberNameWorkspaceSession)session;
+        IMemberNameWorkspaceSession names = session;
         _ = names.WithMemberName(Arg.Any<ConversationRoomItem>()).Returns(static call => call.Arg<ConversationRoomItem>());
         _ = names.WithMemberName(Arg.Any<ChatMessageItem>()).Returns(static call => call.Arg<ChatMessageItem>());
         _ = names.WithMemberName(Arg.Any<ConversationMemberItem>()).Returns(static call => call.Arg<ConversationMemberItem>());

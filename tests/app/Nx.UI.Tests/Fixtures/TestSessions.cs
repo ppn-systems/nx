@@ -9,7 +9,6 @@ using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace.Abstractions;
 
@@ -26,9 +25,6 @@ internal static class TestSessions
         IWorkspaceSession session = (IWorkspaceSession)NSubstitute.Substitute.For(
             [
                 typeof(IWorkspaceSession),
-                typeof(IRoomHistoryWorkspaceSession),
-                typeof(IRoomMembersWorkspaceSession),
-                typeof(IMemberNameWorkspaceSession),
                 typeof(ICustomerAccessWorkspaceSession),
                 typeof(IChannelFriendInviteWorkspaceSession),
                 typeof(ICustomerExportSource),
@@ -41,13 +37,13 @@ internal static class TestSessions
         _ = data.OpenLocalDataAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(true));
 
         // No name has been learnt: every row stays as it is.
-        IMemberNameWorkspaceSession names = (IMemberNameWorkspaceSession)session;
+        IMemberNameWorkspaceSession names = session;
         _ = names.WithMemberName(Arg.Any<ChatMessageItem>()).Returns(static call => call.Arg<ChatMessageItem>());
         _ = names.WithMemberName(Arg.Any<ConversationRoomItem>()).Returns(static call => call.Arg<ConversationRoomItem>());
         _ = names.WithMemberName(Arg.Any<ConversationMemberItem>()).Returns(static call => call.Arg<ConversationMemberItem>());
 
         // The server's answer is what a test gave LoadMembersAsync.
-        _ = ((IRoomMembersWorkspaceSession)session).ReloadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = session.ReloadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(async call => (true, await session.LoadMembersAsync(call.Arg<Guid>(), call.Arg<CancellationToken>()).ConfigureAwait(false)));
 
         _ = ((IChannelFriendInviteWorkspaceSession)session).CanAnswerChannelFriendInvites.Returns((bool?)null);

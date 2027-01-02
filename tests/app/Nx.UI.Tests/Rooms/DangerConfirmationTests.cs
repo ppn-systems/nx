@@ -14,7 +14,6 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
@@ -755,7 +754,7 @@ public sealed class DangerConfirmationTests
     public async Task TheQuestionAboutADirectChat_NamesTheOtherPerson()
     {
         ConversationRoomItem direct = Room() with { Kind = ConversationKind.Direct, PeerMemberId = s_colleague, Title = "stand-in" };
-        Scene scene = await OpenAsync(direct, arrange: static session => _ = ((IMemberNameWorkspaceSession)session)
+        Scene scene = await OpenAsync(direct, arrange: static session => _ = session
             .WithMemberName(Arg.Any<ConversationRoomItem>())
             .Returns(static call => call.Arg<ConversationRoomItem>() is { Kind: ConversationKind.Direct } room
                 ? room with { Title = "Anna Trần" }

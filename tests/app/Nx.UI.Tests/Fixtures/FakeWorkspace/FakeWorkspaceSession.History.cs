@@ -9,7 +9,7 @@ using Nx.UI.Core.Rooms.Abstractions;
 namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
 /// <summary>What another device of the member hid or cleared, played on the in-memory rooms.</summary>
-public sealed partial class FakeWorkspaceSession : IRoomHistoryWorkspaceSession
+public sealed partial class FakeWorkspaceSession
 {
     /// <inheritdoc />
     public event Action<RoomHistoryRemoval>? HistoryRemoved;

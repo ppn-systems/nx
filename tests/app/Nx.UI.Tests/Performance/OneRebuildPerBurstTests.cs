@@ -501,7 +501,7 @@ public sealed class OneRebuildPerBurstTests
         Assert.Equal("@trần", Mention(workspace));
 
         members[0] = members[0] with { DisplayName = "trần bình" };
-        IMemberNameWorkspaceSession names = (IMemberNameWorkspaceSession)scene.Session;
+        IMemberNameWorkspaceSession names = scene.Session;
         _ = names.WithMemberName(Arg.Any<ConversationMemberItem>()).Returns(members[0]);
         names.MemberNamesChanged += Raise.Event<Action>();
         ui.RunAll();
@@ -532,7 +532,7 @@ public sealed class OneRebuildPerBurstTests
         members[0] = members[0] with { DisplayName = "Bình" };
         if (namesLearnt)
         {
-            IMemberNameWorkspaceSession names = (IMemberNameWorkspaceSession)scene.Session;
+            IMemberNameWorkspaceSession names = scene.Session;
             _ = names.WithMemberName(Arg.Any<ConversationMemberItem>()).Returns(members[0]);
             names.MemberNamesChanged += Raise.Event<Action>();
         }

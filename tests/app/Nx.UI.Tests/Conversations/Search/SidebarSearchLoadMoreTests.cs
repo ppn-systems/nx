@@ -158,7 +158,7 @@ public sealed class SidebarSearchLoadMoreTests
         inRoom.Query = "older";
         Task searching = inRoom.ExecuteCommand.ExecuteAsync(null);
 
-        ((IRoomHistoryWorkspaceSession)scene.Server.Session).HistoryRemoved +=
+        scene.Server.Session.HistoryRemoved +=
             Raise.Event<Action<RoomHistoryRemoval>>(new RoomHistoryRemoval(FakeHistoryServer.Room, first[0].RoomSeq, []));
         page.SetResult(new MessageSearchPage(OpStatus.Ok, first));
         await searching.ConfigureAwait(true);
@@ -199,7 +199,7 @@ public sealed class SidebarSearchLoadMoreTests
         inRoom.Query = "older";
         await inRoom.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        ((IRoomHistoryWorkspaceSession)scene.Server.Session).HistoryRemoved +=
+        scene.Server.Session.HistoryRemoved +=
             Raise.Event<Action<RoomHistoryRemoval>>(new RoomHistoryRemoval(FakeHistoryServer.Room, first[^1].RoomSeq + 1000, []));
 
         Assert.Empty(scene.Search.Results);

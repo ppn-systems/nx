@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
@@ -123,11 +122,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _cache.Held += kept => _ = _session.SaveKeptMessageAsync(kept, CancellationToken.None);
         _cache.Released += kept => _ = _session.RemoveKeptMessageAsync(kept.Message.RoomId, kept.Message.ClientMessageId, CancellationToken.None);
         _cache.Time = _time;
-        if (_session is IMemberNameWorkspaceSession names)
-        {
-            _cache.Name = names.WithMemberName;
-            _cache.RoomList.Name = names.WithMemberName;
-        }
+        _cache.Name = _session.WithMemberName;
+        _cache.RoomList.Name = _session.WithMemberName;
 
         _labels = new(
             _session,
