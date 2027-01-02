@@ -396,7 +396,10 @@ public sealed class AuditFeedTests
     [InlineData(AuditAction.MemberRolesUpdated, AuditCategory.Access)]
     [InlineData(AuditAction.MemberErased, AuditCategory.Data)]
     [InlineData(AuditAction.ChatOverseeRoomRead, AuditCategory.Data)]
-    [InlineData(AuditAction.PasswordSignInSucceeded, AuditCategory.None)]
+    [InlineData(AuditAction.PasswordSignInSucceeded, AuditCategory.Security)]
+    [InlineData(AuditAction.OrganizationUnitCreated, AuditCategory.Access)]
+    [InlineData(AuditAction.FriendRequestStarted, AuditCategory.Data)]
+    [InlineData(AuditAction.ChatReceiptsEnabled, AuditCategory.None)]
     [InlineData((AuditAction)200, AuditCategory.None)]
     public void Category_MarksSecurityAccessAndData(AuditAction action, AuditCategory category)
         => Assert.Equal(category, AuditText.CategoryOf(action));

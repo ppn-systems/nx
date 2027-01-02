@@ -33,7 +33,7 @@ public static class AuditText
         (AuditAction.StaffReminderChanged, AuditCategory.Data, false),
         (AuditAction.SessionRevoked, AuditCategory.Security, false),
         (AuditAction.TokenReuseDetected, AuditCategory.Security, false),
-        (AuditAction.PasswordSignInSucceeded, AuditCategory.None, false),
+        (AuditAction.PasswordSignInSucceeded, AuditCategory.Security, false),
         (AuditAction.PasswordChanged, AuditCategory.Security, false),
         (AuditAction.MemberProvisioned, AuditCategory.Access, false),
         (AuditAction.CustomRoleUpserted, AuditCategory.Access, false),
@@ -56,9 +56,9 @@ public static class AuditText
         (AuditAction.ChatOverseeRoomRead, AuditCategory.Data, false),
         (AuditAction.ContactsMerged, AuditCategory.Data, false),
         (AuditAction.ChatMessageRemovedByModerator, AuditCategory.Data, false),
-        (AuditAction.OrganizationUnitCreated, AuditCategory.None, true),
-        (AuditAction.OrganizationUnitUpdated, AuditCategory.None, true),
-        (AuditAction.OrganizationUnitDeleted, AuditCategory.None, true),
+        (AuditAction.OrganizationUnitCreated, AuditCategory.Access, true),
+        (AuditAction.OrganizationUnitUpdated, AuditCategory.Access, true),
+        (AuditAction.OrganizationUnitDeleted, AuditCategory.Access, true),
         (AuditAction.OrganizationUnitMembersChanged, AuditCategory.Access, true),
         (AuditAction.DataSubjectExportRequested, AuditCategory.Data, false),
         (AuditAction.DataSubjectExportGenerated, AuditCategory.Data, false),
@@ -71,9 +71,9 @@ public static class AuditText
         (AuditAction.ChatReceiptsDisabled, AuditCategory.None, false),
         (AuditAction.GroupSenderErased, AuditCategory.Data, false),
         (AuditAction.FriendLookupStarted, AuditCategory.Data, false),
-        (AuditAction.FriendRequestStarted, AuditCategory.None, false),
-        (AuditAction.FriendRequestWithdrawn, AuditCategory.None, false),
-        (AuditAction.FriendAttemptRefused, AuditCategory.None, false),
+        (AuditAction.FriendRequestStarted, AuditCategory.Data, false),
+        (AuditAction.FriendRequestWithdrawn, AuditCategory.Data, false),
+        (AuditAction.FriendAttemptRefused, AuditCategory.Data, false),
         (AuditAction.SessionTokenReissued, AuditCategory.Security, false),
         (AuditAction.TagCreated, AuditCategory.Data, true),
         (AuditAction.TagChanged, AuditCategory.Data, true),
@@ -179,7 +179,7 @@ public static class AuditText
         _ => null,
     };
 
-    /// <summary>The mark an entry carries, or <see cref="AuditCategory.None"/> (also for an action the portal does not know).</summary>
+    /// <summary>The mark an entry carries, or <see cref="AuditCategory.None"/> where none fits (also for an action the portal does not know).</summary>
     public static AuditCategory CategoryOf(AuditAction action)
         => s_byAction.TryGetValue(action, out (AuditCategory Category, bool HasUnnamedSentence) known) ? known.Category : AuditCategory.None;
 
