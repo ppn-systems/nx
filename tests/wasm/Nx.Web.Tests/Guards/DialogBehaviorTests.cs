@@ -28,6 +28,7 @@ public sealed partial class DialogBehaviorTests
     // Dialogs with no request that Escape could cut off, each with the reason.
     private static readonly string[] s_neverBusy =
     [
+        "Audit.razor", // The panel shows what the row already holds; nothing is asked or submitted.
         "QrLoginDialog.razor", // Close is how a running QR login is cancelled; nothing is submitted.
         "StaffFilePreview.razor", // Close is how a slow picture is given up, Escape included; nothing is submitted.
     ];

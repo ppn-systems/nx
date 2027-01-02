@@ -195,7 +195,7 @@ internal static class PhoneRoom
 
     // A download that failed brings no bytes, ever.
     private static bool ShowsFailedPicture(this MessageEntryViewModel entry)
-        => entry is { ShowRenderedImagePreview: true, ShowsPhotoAlone: false };
+        => entry.Card is { IsPictureFailed: true } || entry is { ShowRenderedImagePreview: true, ShowsPhotoAlone: false };
 
     /// <summary>Gives a test window the palette and icons the application shell gives the workspace.</summary>
     public static void AddTheme(Window window)

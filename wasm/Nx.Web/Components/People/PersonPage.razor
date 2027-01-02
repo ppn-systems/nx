@@ -11,7 +11,11 @@
 @inject StorageOptions Storage
 @using Nx.Web.ViewModels.Abstractions
 @using Nx.Web.ViewModels.Configuration
+@using System.Threading
 @using Microsoft.JSInterop
+@using Nx.Contracts.Common
+@using Nx.Web.ViewModels.Text
+@using Nx.Web.Components.StaffRecords
 
 @* One person: a record, or an account that has none yet. *@
 
@@ -32,7 +36,8 @@
     }
     else
     {
-        <a class="back-link" href="@("members" + ListQuery)">@L["Staff_Back"]</a>
+        <div class="person-page">
+        <a class="back-link" href="@BackAddress">@L["Staff_Back"]</a>
         <FoldGroup>
         <Head Context="foldAll">
         <div class="page-header">
@@ -75,19 +80,84 @@
                 </div>
             </div>
             <div class="page-header__actions">
-                @if (_screen.CanManage && _screen.Files?.IsRunning != true && _screen.Record is { } shown)
+                @if (_screen.Record is { } shown)
                 {
-                    <ActionMenu Id="person-menu" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, shown.Personal.Name)">
-                        <button type="button" class="menu__item act-merge" @onclick="MergeAsync">@L["Merge_Title"]</button>
-                        @if (shown.RecordId != Guid.Empty && shown.AccountMemberId != Guid.Empty)
-                        {
-                            <button type="button" class="menu__item menu__item--danger act-unlink" @onclick="_screen.AskUnlink">@L["Staff_Unlink"]</button>
-                        }
-                    </ActionMenu>
+                    MemberRow? account = Account;
+                    bool merges = _screen.CanManage && _screen.Files?.IsRunning != true;
+                    bool accountItems = account is not null && AccountMenuItems.Any(_account!.Directory, account);
+                    @if (accountItems && _account!.Directory.CanEdit(account!))
+                    {
+                        <button type="button" class="btn btn--secondary btn--sm act-reset person-wide-only" @onclick="() => OpenReset(account!)">@L["Members_Reset"]</button>
+                    }
+                    @if (merges || accountItems)
+                    {
+                        <div id="@(accountItems ? "member-actions" : null)" class="cluster">
+                            <ActionMenu Id="person-menu" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, shown.Personal.Name)">
+                                @if (accountItems)
+                                {
+                                    <AccountMenuItems Member="account!" Directory="_account!.Directory" OnPressed="Redraw" />
+                                }
+                                @if (merges && shown.RecordId != Guid.Empty && shown.Leaving.Date == 0)
+                                {
+                                    <button type="button" class="menu__item act-leaving" @onclick="RecordLeavingAsync">@L["Staff_Leaving_Record"]</button>
+                                }
+                                @if (merges && shown.RecordId != Guid.Empty && shown.AccountMemberId != Guid.Empty)
+                                {
+                                    <button type="button" class="menu__item menu__item--danger act-unlink" @onclick="_screen.AskUnlink">@L["Staff_Unlink"]</button>
+                                }
+                                @if (accountItems)
+                                {
+                                    <AccountEraseItem Member="account!" Directory="_account!.Directory" OnPressed="Redraw" />
+                                }
+                                @if (merges)
+                                {
+                                    <button type="button" class="menu__item act-merge" @onclick="MergeAsync">@L["Merge_Title"]</button>
+                                    <StaffDeleteItem Screen="_screen" />
+                                }
+                            </ActionMenu>
+                        </div>
+                    }
                 }
                 @foldAll
             </div>
         </div>
+        @if (_screen.Record is { } summary)
+        {
+            string email = _screen.AccountEmail.Length > 0 ? _screen.AccountEmail : summary.Personal.Email;
+            int end = StaffRecordScreen.ContractEnd(summary);
+            int? days = _screen.ContractDaysLeft();
+            bool lastSeen = Account is not null && _account!.Directory.IsAdminList;
+            @if (summary.Personal.Phone.Length + email.Length > 0 || end != 0 || lastSeen)
+            {
+                <dl id="person-head-facts" class="person-head-facts">
+                    @if (summary.Personal.Phone.Length > 0)
+                    {
+                        <div><dt>@L["Staff_Phone"]</dt><dd>@summary.Personal.Phone</dd></div>
+                    }
+                    @if (email.Length > 0)
+                    {
+                        <div><dt>@L["Person_Email"]</dt><dd>@email</dd></div>
+                    }
+                    @if (end != 0)
+                    {
+                        <div id="person-contract-end">
+                            <dt>@L["Person_ContractUntil"]</dt>
+                            <dd>
+                                @StaffDates.Show(end)
+                                @if (days is { } left)
+                                {
+                                    <span class="@("badge " + (left < 0 ? "badge--danger" : "badge--warning"))">@Remaining(left)</span>
+                                }
+                            </dd>
+                        </div>
+                    }
+                    @if (lastSeen)
+                    {
+                        <div id="person-last-seen"><dt>@L["Members_LastSeen"]</dt><dd>@(Account!.LastSeenAtUnixMs <= 0 ? L["Members_Never"].Value : TimeText.Format(Account.LastSeenAtUnixMs, TimeZoneInfo.Local))</dd></div>
+                    }
+                </dl>
+            }
+        }
         </Head>
         <ChildContent>
         @if ((RecordId == Guid.Empty && AccountId == Guid.Empty) || _screen.State == StaffRecordState.NotFound)
@@ -111,21 +181,11 @@
                     <button type="button" class="btn btn--secondary btn--sm" @onclick="ReloadAsync">@L["State_Retry"]</button>
                 </div>
             }
-            @if (StaffMissing.Items(record.Missing).Count > 0)
+            @if (_screen.LockErrorKey is { } lockError)
             {
-                <div id="staff-missing-data" class="notice notice--warning" role="status">
-                    <span>@L["Staff_MissingData"]</span>
-                    @{
-                        List<StaffMissing.Item> missing = StaffMissing.Items(record.Missing);
-                    }
-                    @foreach (StaffMissing.Item item in missing.Take(_allMissing ? missing.Count : MissingShown))
-                    {
-                        <a href="@TabAddress(item.Tab)" @onclick="() => Lead(item)">@L[item.LabelKey]</a>
-                    }
-                    @if (!_allMissing && missing.Count > MissingShown)
-                    {
-                        <button id="staff-missing-more" type="button" class="btn btn--link btn--sm" @onclick="() => _allMissing = true">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Staff_MissingMore"].Value, missing.Count - MissingShown)</button>
-                    }
+                <div id="staff-lock-failed" class="notice notice--warning" role="alert">
+                    <span>@L["Staff_Leaving_LockFailed"] @L[lockError]</span>
+                    <button id="staff-lock-retry" type="button" class="btn btn--secondary btn--sm" disabled="@_screen.IsBusy" @onclick="RetryLockAsync">@L["Staff_Leaving_RetryLock"]</button>
                 </div>
             }
 
@@ -137,12 +197,35 @@
             </div>
 
             <div @key="Current.Id" class="person-sections">
-                <DynamicComponent Type="Current.Component" Parameters="TabParameters" />
                 @if (Current.Key == StaffRoutes.PersonalTab)
                 {
-                    <StaffDeleteSection Screen="_screen" ListsBareAccounts="Session.Can(AdminPermissions.MemberRead)" OnDeleted="BackToList" />
+                    <div class="person-columns">
+                        <div class="person-main">
+                            <DynamicComponent Type="Current.Component" Parameters="TabParameters" />
+                        </div>
+                        <aside class="person-side">
+                            @if (AccountCard(record) is { } card)
+                            {
+                                @card
+                            }
+                            @Attention(record)
+                        </aside>
+                    </div>
+                }
+                else
+                {
+                    <DynamicComponent Type="Current.Component" Parameters="TabParameters" />
                 }
             </div>
+            @if (record.AccountMemberId != Guid.Empty && Session.Can(AdminPermissions.MemberRead))
+            {
+                <MemberAccountView @ref="_view" @key="(record.AccountMemberId, _accountRound)" MemberId="record.AccountMemberId" Embedded="true"
+                                   Body="Current.Key == StaffRoutes.SignInTab" FocusDevices="Current.Key == StaffRoutes.SignInTab && Devices"
+                                   OnState="Keep" OnChanged="ReloadAsync" />
+            }
+
+            <StaffRowDialog Screen="_screen" />
+            <StaffDeleteSection Screen="_screen" ListsBareAccounts="Session.Can(AdminPermissions.MemberRead)" OnDeleted="BackToList" />
 
             @if (_screen.IsConfirmingUnlink)
             {
@@ -150,10 +233,17 @@
                                ConfirmId="staff-unlink-confirm" ConfirmText="@L["Staff_Unlink"]" IsBusy="_screen.IsBusy"
                                OnConfirm="() => _screen.UnlinkAsync()" OnCancel="_screen.CancelUnlink" />
             }
+            @if (_leaveTo is not null)
+            {
+                <ConfirmDialog Title="@L["Staff_Leave_Title"]" MessageId="staff-leave-message" Message="@L[_screen.Files!.IsRunning ? "StaffFile_Leave" : "Staff_Leave"]"
+                               ConfirmId="staff-leave-confirm" ConfirmText="@L["Staff_Leave_Confirm"]"
+                               OnConfirm="Leave" OnCancel="Stay" />
+            }
             <PersonMergeDialog Flow="_merge!" />
         }
         </ChildContent>
         </FoldGroup>
+        </div>
     }
 }
 
@@ -184,10 +274,26 @@
 
     private bool Reads => Session.Can(AdminPermissions.StaffRecordRead);
 
-    // The old address of the devices page is the devices part of the sign-in tab.
-    private bool Devices => TabKey == "sessions" || Nav.Uri.Contains("at=devices", StringComparison.Ordinal);
+    // What the account view below knows, when it is the account of the record shown.
+    private MemberPageScreen? _account;
+    private MemberAccountView? _view;
+    private int _accountRound;
 
-    private StaffRecordTabs.Tab Current => StaffRecordTabs.Find(TabKey == "sessions" ? StaffRoutes.SignInTab : TabKey);
+    private MemberRow? Account => _account is { State: MemberPageState.Ready, Member: { } member }
+        && member.MemberId == _screen?.Record?.AccountMemberId ? member : null;
+
+    private string? _leaveTo;
+    private bool _leaveAllowed;
+    private bool _wantsLeaving;
+
+    // The form that is open, so that the focus goes into it, and back to the button that opened it.
+    private (string First, string Opener)? _form;
+    private string? _focus;
+
+    // The old address of the devices page is the devices part of the sign-in tab.
+    private bool Devices => TabKey == StaffRecordTabs.OldDevicesKey || Nav.Uri.Contains("at=devices", StringComparison.Ordinal);
+
+    private StaffRecordTabs.Tab Current => StaffRecordTabs.Find(TabKey);
 
     // An account nobody answers for: erased, or not visible to this caller. It is shown as an account.
     private bool AccountWithoutPerson => AccountId != Guid.Empty && _screen!.Record is null
@@ -195,6 +301,11 @@
 
     // The filters of the list travel with the person, so that the way back keeps them.
     private string ListQuery => StaffListFilter.FromAddress(Nav.ToBaseRelativePath(Nav.Uri)).ToQueryString();
+
+    // The page and size of the list travel as "list-" pairs, and go back to the list under their own names.
+    private string BackAddress => "members" + StaffRoutes.ListAddress(Nav.ToBaseRelativePath(Nav.Uri), ListQuery);
+
+    private string Carried => StaffRoutes.KeepPlace(Nav.ToBaseRelativePath(Nav.Uri), ListQuery);
 
     private Dictionary<string, object> TabParameters => new() { ["Screen"] = _screen! };
 
@@ -218,6 +329,8 @@
         }
 
         await ShowChosenTabAsync();
+        await FollowFocusAsync();
+        await Js.InvokeVoidAsync("nxPersonFocus.keep");
 
         await base.OnAfterRenderAsync(firstRender);
     }
@@ -250,9 +363,39 @@
         }
     }
 
+    // An opened form takes the focus; a closed one gives it back to the button that opened it.
+    private async Task FollowFocusAsync()
+    {
+        (string First, string Opener)? open = _screen switch
+        {
+            { Personal: not null } => ("sp-name", "staff-edit"),
+            { Work: not null } => ("sw-code", "staff-work-edit"),
+            { Papers: not null } => ("sd-kind", "staff-papers-edit"),
+            { PayInsurance: not null } => ("si-social", "staff-insurance-edit"),
+            { Leaving: not null } => ("sl-date", "staff-leaving-edit"),
+            { SignIn: not null } => ("si-name", "staff-give-sign-in"),
+            _ => null,
+        };
+        if (open != _form)
+        {
+            _focus = open?.First ?? _form?.Opener;
+            _form = open;
+        }
+
+        if (_focus is { } id)
+        {
+            _focus = null;
+            await using IJSObjectReference? element = await Js.InvokeAsync<IJSObjectReference?>("document.getElementById", id);
+            if (element is not null)
+            {
+                await element.InvokeVoidAsync("focus");
+            }
+        }
+    }
+
     private string TabAddress(string tab) => AccountId != Guid.Empty
-        ? StaffRoutes.Account(AccountId, tab, ListQuery)
-        : StaffRoutes.Record(RecordId, tab, ListQuery);
+        ? StaffRoutes.Account(AccountId, tab, Carried)
+        : StaffRoutes.Record(RecordId, tab, Carried);
 
     protected override void OnInitialized()
     {
@@ -260,6 +403,8 @@
         _screen = new StaffRecordScreen(() => Session.StaffRecords, Session.Can, () => Session.IsOrganizationAdmin, Time, OnWritten);
         _screen.Files = new StaffFilesScreen(_screen, () => Session.StaffRecords, Session.Can, Transfer, Storage, () => Session.IsOffline);
         _screen.Files.Changed += OnScreenChanged;
+        _screen.SelfId = () => Session.MemberId;
+        _screen.LockAccount = LockAsync;
         _merge = new PersonMerge(() => Session.StaffRecords, Session.Can, () => Session.IsOrganizationAdmin, Time, OnWritten);
         _screen.Changed += OnScreenChanged;
         Session.Changed += OnAccessChanged;
@@ -273,10 +418,26 @@
             _tab = TabKey;
             _screen!.Hide();
             _screen.Files!.Leave();
-            if (Current.Key != _ledTab)
+            if (_ledTab is null || StaffRecordTabs.Find(_ledTab) != Current)
             {
                 Folds.Unlead();
             }
+
+            // An old address named a part of what is now one tab.
+            if (TabKey == StaffRoutes.WorkTab)
+            {
+                Folds.Lead("staff.work");
+            }
+            else if (TabKey == StaffRoutes.PayTab)
+            {
+                Folds.Lead("staff.insurance");
+            }
+        }
+
+        if (_wantsLeaving && Current.Key == StaffRoutes.HistoryTab && _screen!.Record is not null)
+        {
+            _wantsLeaving = false;
+            _screen.EditLeaving();
         }
 
         if (_shown == (RecordId, AccountId))
@@ -286,6 +447,9 @@
 
         _shown = (RecordId, AccountId);
         _allMissing = false;
+        _account = null;
+        _leaveTo = null;
+        _wantsLeaving = false;
         Folds.Unlead();
         _screen!.Forget();
         _merge!.Close();
@@ -330,12 +494,12 @@
 
         if (screen.Redirect != Guid.Empty)
         {
-            string tab = TabKey is null or "sessions" ? StaffRoutes.SignInTab : TabKey;
-            Nav.NavigateTo(StaffRoutes.Record(screen.Redirect, tab, Devices ? "?at=devices" : ListQuery), replace: true);
+            string tab = TabKey is null or StaffRecordTabs.OldDevicesKey ? StaffRoutes.SignInTab : TabKey;
+            Nav.NavigateTo(StaffRoutes.Record(screen.Redirect, tab, Devices ? "?at=devices" : Carried), replace: true);
         }
         else if (screen.Record is { } record && record.RecordId != Guid.Empty)
         {
-            Nav.NavigateTo(StaffRoutes.Record(record.RecordId, TabKey ?? StaffRoutes.PersonalTab, ListQuery), replace: true);
+            Nav.NavigateTo(StaffRoutes.Record(record.RecordId, TabKey ?? StaffRoutes.PersonalTab, Carried), replace: true);
         }
     }
 
@@ -405,12 +569,12 @@
     {
         _gone = true;
         Toasts.Show("Toast_PersonDetailsDeleted");
-        Nav.NavigateTo("members" + ListQuery, replace: true);
+        Nav.NavigateTo(BackAddress, replace: true);
     }
 
-    private async Task ConfirmLeaveAsync(LocationChangingContext context)
+    private void ConfirmLeaveAsync(LocationChangingContext context)
     {
-        if (!LeavingLosesForm)
+        if (_leaveAllowed || !LeavingLosesForm)
         {
             return;
         }
@@ -421,16 +585,130 @@
             return;
         }
 
-        bool sending = _screen!.Files!.IsRunning;
-        if (await Js.InvokeAsync<bool>("confirm", L[sending ? "StaffFile_Leave" : "Staff_Leave"].Value))
+        context.PreventNavigation();
+        _leaveTo = target;
+        StateHasChanged();
+    }
+
+    private void Leave()
+    {
+        string target = _leaveTo!;
+        _leaveTo = null;
+        _screen!.Cancel();
+        _screen.Files!.Leave();
+        _leaveAllowed = true;
+        Nav.NavigateTo(target);
+        _leaveAllowed = false;
+    }
+
+    private void Stay()
+    {
+        _leaveTo = null;
+        _wantsLeaving = false;
+    }
+
+    private void Keep(MemberPageScreen account) => _account = account;
+
+    // The account view draws the dialogs, and nothing of what it was given changes when one is opened here.
+    private void Redraw() => _view?.Redraw();
+
+    private void OpenReset(MemberRow member)
+    {
+        _account!.Directory.Reset.Open(member);
+        Redraw();
+    }
+
+    private async Task<OpStatus> LockAsync(Guid memberId, CancellationToken ct)
+    {
+        if (Session.Members is not { } members)
         {
-            _screen.Cancel();
-            _screen.Files.Leave();
+            return OpStatus.Unavailable;
+        }
+
+        OpStatus status = await members.SetMemberDisabledAsync(memberId, disabled: true, ct);
+        if (status == OpStatus.Ok)
+        {
+            // The account view reads the account again.
+            _accountRound++;
+        }
+
+        return status;
+    }
+
+    private Task RetryLockAsync() => _screen!.RetryLockAsync();
+
+    private void RecordLeavingAsync()
+    {
+        if (Current.Key == StaffRoutes.HistoryTab)
+        {
+            _screen!.EditLeaving();
         }
         else
         {
-            context.PreventNavigation();
+            _wantsLeaving = true;
+            Nav.NavigateTo(TabAddress(StaffRoutes.HistoryTab));
         }
+    }
+
+    private string Remaining(int days) => days < 0
+        ? L["Person_ContractOver"].Value
+        : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Person_DaysLeft"].Value, days);
+
+    // The account beside the profile: whether it is open, its roles and the way to its devices.
+    private RenderFragment? AccountCard(Nx.Socket.Identity.StaffRecords.StaffRecordSnapshot record)
+    {
+        if (record.AccountMemberId == Guid.Empty)
+        {
+            return null;
+        }
+
+        MemberRow? member = Account;
+        bool locked = _screen!.AccountLocked == true;
+        return @<section id="person-account" class="card stack stack--sm">
+            <h2>@L["Member_AccountTitle"]</h2>
+            @if (locked || _screen.AccountLocked == false)
+            {
+                <p><span class="@("badge " + (locked ? "badge--danger" : "badge--success"))">@L[locked ? "Members_Status_Disabled" : "Person_InUse"]</span></p>
+            }
+            @if (member is not null && _account!.Directory.IsAdminList)
+            {
+                <p class="person-facts">@(member.RoleSlugs.Count == 0 ? L["Member_NoRoles"].Value : string.Join(", ", member.RoleSlugs.Select(slug => RoleText.Name(L, slug, _account.Directory.Roles))))</p>
+            }
+            <a class="btn btn--link btn--sm" href="@TabAddress(StaffRoutes.SignInTab)">@L["Person_SeeAccount"]</a>
+        </section>;
+    }
+
+    // What is still to do for this person: what is missing, and a contract that ends.
+    private RenderFragment Attention(Nx.Socket.Identity.StaffRecords.StaffRecordSnapshot record)
+    {
+        List<StaffMissing.Item> missing = StaffMissing.Items(record.Missing);
+        int? days = _screen!.ContractDaysLeft();
+        if (missing.Count == 0 && days is null)
+        {
+            return static _ => { };
+        }
+
+        return @<section id="staff-missing-data" class="card stack stack--sm" role="status">
+            <h2>@L["Person_Attention"]</h2>
+            @if (days is { } left)
+            {
+                <a id="person-attention-contract" href="@TabAddress(StaffRoutes.ContractsTab)">@L["Person_ContractUntil"] @StaffDates.Show(StaffRecordScreen.ContractEnd(record)) · @Remaining(left)</a>
+            }
+            @if (missing.Count > 0)
+            {
+                <p class="person-facts">@L["Staff_MissingData"]</p>
+                <ul class="person-missing">
+                    @foreach (StaffMissing.Item item in missing.Take(_allMissing ? missing.Count : MissingShown))
+                    {
+                        <li><a href="@TabAddress(item.Tab)" @onclick="() => Lead(item)">@L[item.LabelKey]</a></li>
+                    }
+                </ul>
+                @if (!_allMissing && missing.Count > MissingShown)
+                {
+                    <button id="staff-missing-more" type="button" class="btn btn--link btn--sm" @onclick="() => _allMissing = true">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Staff_MissingMore"].Value, missing.Count - MissingShown)</button>
+                }
+            }
+        </section>;
     }
 
     protected override void Dispose(bool disposing)

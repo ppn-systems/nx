@@ -164,6 +164,6 @@ public sealed class PortalLimitGuardTests
         string login = PortalAssets.ReadSource("Layout/LoginForm.razor");
         Assert.Contains("id=\"login-organization\" name=\"organization\" type=\"text\" maxlength=\"@Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.MaxOrganizationSlug\"", login, StringComparison.Ordinal);
         Assert.Contains("id=\"login-email\" name=\"email\" type=\"email\" maxlength=\"@Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.MaxEmail\"", login, StringComparison.Ordinal);
-        Assert.Contains("id=\"login-password\" name=\"password\" type=\"password\" maxlength=\"@Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.MaxPassword\"", login, StringComparison.Ordinal);
+        Assert.Contains("id=\"login-password\" name=\"password\" type=\"@(_revealed ? \"text\" : \"password\")\" maxlength=\"@Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.MaxPassword\"", login, StringComparison.Ordinal);
     }
 }

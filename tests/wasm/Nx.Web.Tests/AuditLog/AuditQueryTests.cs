@@ -77,6 +77,29 @@ public sealed class AuditQueryTests
     public void MalformedAddress_FallsBackToTheDefault(string address)
         => Assert.Equal(AuditQuery.Default(s_today), AuditQuery.Parse(address, s_today));
 
+    [Theory]
+    [InlineData("before")]
+    [InlineData("after")]
+    public void PlaceInTheList_RoundTrips_AndIsNoFilter(string side)
+    {
+        DateOnly today = new(2026, 3, 11);
+        Guid row = Guid.CreateVersion7();
+
+        AuditQuery query = AuditQuery.Parse($"audit?{side}={row:D}", today);
+
+        Assert.Equal(side == "before" ? (row, Guid.Empty) : (Guid.Empty, row), (query.BeforeId, query.AfterId));
+        Assert.Equal(AuditQuery.Default(today), query.Filters);
+        Assert.Equal(query, AuditQuery.Parse(query.ToAddress(today), today));
+    }
+
+    [Fact]
+    public void BothPlaces_FallBackToTheDefault()
+    {
+        DateOnly today = new(2026, 3, 11);
+
+        Assert.Equal(AuditQuery.Default(today), AuditQuery.Parse($"audit?before={Guid.CreateVersion7():D}&after={Guid.CreateVersion7():D}", today));
+    }
+
     [Fact]
     public void UnknownParameter_IsIgnored()
         => Assert.Equal(AuditAction.MemberDisabled, AuditQuery.Parse("audit?utm=x&action=13", s_today).Action);

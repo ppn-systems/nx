@@ -100,7 +100,8 @@ public sealed class RoomPhotoViewerAdapterTests
                 this.Shared.Add,
                 new WorkspaceViewModel(ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions), Substitute.For<IUIDispatcher>(), this.Loc, this.Picker, this.Time).ActionBanner,
                 roomId => this.Context.ActiveRoom is { BlocksSharing: true } shown && shown.RoomId == roomId,
-                _ => false,
+                // The room stays, whichever one is shown by now.
+                roomId => this.Context.ActiveRoom! with { RoomId = roomId },
                 Substitute.For<IUIDispatcher>(),
                 _ => false,
                 id => this.RemovedFiles.GetValueOrDefault(id));

@@ -77,7 +77,7 @@ public sealed class ClientAddressForwardingWebSocketIntegrationTests
         // Nalix keeps one process-wide connection guard that reads the trusted-proxy file only when it is created; drop any guard left by an earlier host.
         _ = SingletonBase<InstanceManager>.Instance.RemoveInstance(typeof(IConnectionGuard));
         _ = SingletonBase<InstanceManager>.Instance.RemoveInstance(typeof(ConnectionGuard));
-        (HostRuntime runtime, Uri uri) = await TestHost.StartAsync(port => Startup.BuildHost(Options(port), NullLogger.Instance)).ConfigureAwait(false);
+        (HostRuntime runtime, Uri uri) = await TestHost.StartAsync(port => TestHost.Build(Options(port), NullLogger.Instance)).ConfigureAwait(false);
         try
         {
             await WaitForGuardToTrustAsync(clientAddress).ConfigureAwait(false);

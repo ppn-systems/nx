@@ -5,6 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Sessions;
 using Nx.Web.ViewModels.Session;
 
 namespace Nx.Web.ViewModels.Screens;
@@ -66,6 +67,8 @@ public sealed class LoginScreen
             {
                 SignInProblem.None => null,
                 _ when result.Refusal != OpStatus.Ok => ScreenErrors.ForStatus(result.Refusal),
+                // One text for a wrong organization code, email or password: which one it was is never said.
+                SignInProblem.Rejected when result.Failure == IdentityAuthFailure.InvalidCredentials => "Login_Error_SignIn",
                 SignInProblem.Rejected => ScreenErrors.ForAuthFailure(result.Failure),
                 SignInProblem.NoAdminAccess => "Login_Error_NoAdminAccess",
                 SignInProblem.Unreachable => "Login_Error_Unreachable",

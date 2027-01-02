@@ -20,11 +20,6 @@ public interface IComplianceSocketClient
     /// <summary>Records that the caller read and accepted privacy-notice <paramref name="version"/>.</summary>
     Task<OpStatus> AcknowledgePrivacyNoticeAsync(int version, CancellationToken ct = default);
 
-    /// <summary>Reads one page of the organization audit log, newest first.</summary>
-    Task<(OpStatus Status, IReadOnlyList<AuditEntrySnapshot> Entries, bool HasMore)> ListAuditLogAsync(
-        AuditLogFilter filter,
-        CancellationToken ct = default);
-
     /// <summary>
     /// Reads one page of the organization audit log, newest first, with how many entries match: of one of
     /// <see cref="AuditLogFilter.Actions"/>, older than <see cref="AuditLogFilter.BeforeId"/> or directly newer than

@@ -1,5 +1,4 @@
 @inject AdminSession Session
-@inject NavigationManager Nav
 @inject IStringLocalizer<Strings> L
 @implements IDisposable
 @using Nx.Contracts.Identity.Members
@@ -25,19 +24,25 @@
         </section>
         @if (Screen.SignIn is { } form)
         {
-            <form id="sign-in-form" class="card stack" @onsubmit="() => SubmitAsync(false)" @onsubmit:preventDefault autocomplete="off">
+            <form id="sign-in-form" class="card person-form" @onsubmit="() => SubmitAsync(false)" @onsubmit:preventDefault autocomplete="off">
                 <h2>@L["Person_GiveSignIn"]</h2>
                 <div class="field">
                     <label class="field__label" for="si-name">@L["Person_AppName"]</label>
-                    <input id="si-name" type="text" maxlength="128" value="@form.Name" @oninput="e => form.Name = Text(e)" />
+                    <FieldError For="si-name" Error="@StaffErrorText.For(Screen, L, "si-name")" Context="invalid">
+                        <input id="si-name" @attributes="invalid" type="text" maxlength="128" value="@form.Name" @oninput="e => form.Name = Text(e)" />
+                    </FieldError>
                 </div>
                 <div class="field">
                     <label class="field__label" for="si-email">@L["Person_SignInEmail"]</label>
-                    <input id="si-email" type="email" maxlength="@MemberProvisionDraft.MaxEmailLength" value="@form.Email" @oninput="e => form.Email = Text(e)" />
+                    <FieldError For="si-email" Error="@StaffErrorText.For(Screen, L, "si-email")" Context="invalid">
+                        <input id="si-email" @attributes="invalid" type="email" maxlength="@MemberProvisionDraft.MaxEmailLength" value="@form.Email" @oninput="e => form.Email = Text(e)" />
+                    </FieldError>
                 </div>
                 <div class="field">
                     <label class="field__label" for="si-password">@L["Provision_Password"]</label>
-                    <input id="si-password" type="password" maxlength="@MemberProvisionDraft.MaxPasswordLength" autocomplete="new-password" value="@form.Password" @oninput="e => form.Password = Text(e)" />
+                    <FieldError For="si-password" Error="@StaffErrorText.For(Screen, L, "si-password")" Context="invalid">
+                        <input id="si-password" @attributes="invalid" type="password" maxlength="@MemberProvisionDraft.MaxPasswordLength" autocomplete="new-password" value="@form.Password" @oninput="e => form.Password = Text(e)" />
+                    </FieldError>
                 </div>
                 <label class="check"><input type="checkbox" checked="@form.MustChangePassword" @onchange="e => form.MustChangePassword = e.Value is true" /><span>@L["Provision_MustChange"]</span></label>
                 @if (_directory is { Roles.Count: > 0 } directory)
@@ -53,13 +58,13 @@
                         }
                     </fieldset>
                 }
-                @if (form.ErrorKey is not null)
+                @if (StaffErrorText.ForForm(Screen, L) is { } refusal)
                 {
-                    <p class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L[form.ErrorKey].Value, form.MinPasswordLength)</p>
+                    <p class="error" role="alert">@refusal</p>
                 }
-                <div class="cluster">
-                    <button id="si-submit" class="@("btn btn--primary" + (Screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@Screen.IsBusy" aria-busy="@(Screen.IsBusy ? "true" : "false")">@L["Person_GiveSignIn"]</button>
+                <div class="cluster person-form-buttons">
                     <button id="si-cancel" type="button" class="btn btn--secondary" disabled="@Screen.IsBusy" @onclick="Screen.Cancel">@L["Common_Cancel"]</button>
+                    <button id="si-submit" class="@("btn btn--primary" + (Screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@Screen.IsBusy" aria-busy="@(Screen.IsBusy ? "true" : "false")">@L["Person_GiveSignIn"]</button>
                 </div>
             </form>
 
@@ -101,11 +106,6 @@
                 }
             </section>
         }
-        @if (Session.Can(AdminPermissions.MemberRead))
-        {
-            <MemberAccountView @key="record.AccountMemberId" MemberId="record.AccountMemberId" Embedded="true"
-                               FocusDevices="AsksForDevices" OnChanged="ReloadAsync" />
-        }
     }
 }
 
@@ -116,13 +116,7 @@
 
     [Inject] private TimeProvider Time { get; set; } = default!;
 
-    // The old address of the devices page stays as it is for an account without a record, which has no address to go on to.
-    private bool AsksForDevices => Nav.Uri.Contains("at=devices", StringComparison.Ordinal)
-        || Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].EndsWith("/sessions", StringComparison.Ordinal);
-
     private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? string.Empty;
-
-    private Task ReloadAsync() => Screen.RecordId == Guid.Empty ? Task.CompletedTask : Screen.LoadAsync(Screen.RecordId);
 
     // The roles are read when the form opens, for whoever may read them.
     private async Task OpenAsync()

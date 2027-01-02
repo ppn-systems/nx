@@ -143,7 +143,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             showsLinks: this.ShowsLinks,
             onBulkDownloadFailed: count => actionBanner.Show(_loc.Format("AttachmentBulkFailedFormat", count)),
             bulkDownload: (roomId, objectId, fileName) => _attachments.DownloadObjectAsync(objectId, fileName, this.SizeIn(roomId, a => a.ObjectId == objectId), roomId),
-            onBulkDownloadSaved: _attachments.TellSaved);
+            onBulkDownloadSaved: _attachments.TellSaved,
+            activeRoom: () => _cache.FindRoom(_room.ActiveRoomId),
+            isFileHeld: (messageId, objectId) => _session.IsObjectCachedLocally(objectId) || _cache.TryGetSavedAttachmentPath(messageId, out _));
         this.ActionSheet = new MessageActionSheetViewModel(this.TimelineEntries);
         this.PollVoters = new PollVotersViewModel(_loc, this.MemberPicture);
         this.MessageDetails = new MessageDetailsDialogViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? _room.ActiveRoomTitle, _room.Presence.SeenByDetailText, roomId => _cache.FindRoom(roomId)?.ExternalChannel);
@@ -182,7 +184,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _forwarder.Open,
             actionBanner,
             _room.IsRoomSharingBlocked,
-            roomId => _cache.FindRoom(roomId) is null,
+            _cache.FindRoom,
             _dispatcher,
             _cache.IsOver,
             _cache.RemovedFileOf);

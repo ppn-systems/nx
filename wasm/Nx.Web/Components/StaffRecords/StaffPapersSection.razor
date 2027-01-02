@@ -5,10 +5,10 @@
 {
     @if (Screen.Papers is { } form)
     {
-        <form id="staff-papers-form" class="card stack" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
+        <form id="staff-papers-form" class="card person-form" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
             <h2>@L["Staff_Papers"]</h2>
             <StaffProtectionNote State="record.Protection" />
-            <div class="field">
+            <div class="field person-short">
                 <label class="field__label" for="sd-kind">@L["Staff_PaperKind"]</label>
                 <select id="sd-kind" value="@form.Draft.Kind" @onchange="e => SetKind(e.Value?.ToString())">
                     <option value="@StaffPaperKind.NotGiven">@L["Staff_NotEntered"]</option>
@@ -21,9 +21,11 @@
             {
                 <StaffSecretInput Id="sd-number" Label="@L["Staff_IdNumber"]" Secret="number" />
             }
-            <div class="field">
+            <div class="field person-short">
                 <label class="field__label" for="sd-issued">@L["Staff_IssueDate"]</label>
-                <input id="sd-issued" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(form.Draft.IssueDate)" @onchange="e => Set(d => d with { IssueDate = StaffDates.FromInput(e.Value?.ToString()) })" />
+                <FieldError For="sd-issued" Error="@StaffErrorText.For(Screen, L, "sd-issued")" Context="invalid">
+                    <input id="sd-issued" @attributes="invalid" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(form.Draft.IssueDate)" @onchange="e => Set(d => d with { IssueDate = StaffDates.FromInput(e.Value?.ToString()) })" />
+                </FieldError>
                 <StaffStoredValue Present="@(form.Present is null ? null : StaffDates.Show(form.Present.IssueDate))" Typed="@StaffDates.Show(form.Draft.IssueDate)" />
             </div>
             <div class="field">
@@ -31,9 +33,11 @@
                 <input id="sd-place" type="text" maxlength="@StaffLimits.MaxText" value="@form.Draft.IssuePlace" @oninput="e => Set(d => d with { IssuePlace = e.Value?.ToString() ?? string.Empty })" />
                 <StaffStoredValue Present="@form.Present?.IssuePlace" Typed="@form.Draft.IssuePlace" />
             </div>
-            <div class="field">
+            <div class="field person-short">
                 <label class="field__label" for="sd-expiry">@L["Staff_PaperExpiry"]</label>
-                <input id="sd-expiry" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(form.Draft.Expiry)" @onchange="e => Set(d => d with { Expiry = StaffDates.FromInput(e.Value?.ToString()) })" />
+                <FieldError For="sd-expiry" Error="@StaffErrorText.For(Screen, L, "sd-expiry")" Context="invalid">
+                    <input id="sd-expiry" @attributes="invalid" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(form.Draft.Expiry)" @onchange="e => Set(d => d with { Expiry = StaffDates.FromInput(e.Value?.ToString()) })" />
+                </FieldError>
                 <StaffStoredValue Present="@(form.Present is null ? null : StaffDates.Show(form.Present.Expiry))" Typed="@StaffDates.Show(form.Draft.Expiry)" />
             </div>
             <StaffFormButtons Screen="Screen" />
