@@ -7,6 +7,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.People.C2S;
+using Nx.Contracts.Identity.People.S2C;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Contracts.Identity.StaffRecords.C2S;
 using Nx.Contracts.Identity.StaffRecords.S2C;
@@ -32,7 +34,7 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
                 req => req.RecordId = recordId,
                 ToRecord,
                 ct,
-                RequestRetryMode.Idempotent),
+                RequestRetryMode.PureRead),
             status => (status, null)).ConfigureAwait(false);
     }
 
@@ -57,7 +59,7 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
                 req => Populate(req, query),
                 ToPeople,
                 ct,
-                RequestRetryMode.Idempotent),
+                RequestRetryMode.PureRead),
             status => (status, null)).ConfigureAwait(false);
     }
 
@@ -357,7 +359,7 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
                 static _ => { },
                 static reply => (reply.Status, reply.Months),
                 ct,
-                RequestRetryMode.Idempotent),
+                RequestRetryMode.PureRead),
             status => (status, 0)).ConfigureAwait(false);
     }
 
@@ -373,7 +375,7 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
                 req => req.RecordId = recordId,
                 ToFiles,
                 ct,
-                RequestRetryMode.Idempotent),
+                RequestRetryMode.PureRead),
             status => (status, null)).ConfigureAwait(false);
     }
 

@@ -34,7 +34,7 @@ public sealed partial class AppShellViewModel
     /// <summary>The window was hidden instead of closed; the first time the member is told that the app keeps running.</summary>
     public void NoteHiddenToTray()
     {
-        if (_alerts is not null && this.Settings.TakeKeepsRunningHint())
+        if (_alerts is not null && this.Keeper.TakeKeepsRunningHint())
         {
             _alerts.ShowKeepsRunning();
         }

@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.People;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Identity.Abstractions;
 using Nx.Socket.Identity.StaffRecords;

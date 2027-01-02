@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -89,7 +90,7 @@ public sealed class ConnectorRunLoop
             }
         }
 
-        Task listen = _listener.RunAsync(_channels, _onNotification, SweepAloneAsync, ct);
+        Task listen = this.ListenAsync(SweepAloneAsync, ct);
         Task periodic = PeriodicSweep.RunAsync(_sweepInterval, _time, SweepAloneAsync, ex => _logger.SweepFailed(ErrorDescription.Of(ex)), ct);
         try
         {
@@ -108,6 +109,30 @@ public sealed class ConnectorRunLoop
             catch (TimeoutException)
             {
                 // Bounded by the run budget; unfinished never-started jobs are recovered by the lease sweep.
+            }
+        }
+    }
+
+    // The sweep goes on without the listener, so a listener that is gone is told here and not at the stop.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "The error is logged here and the periodic sweep goes on.")]
+    private async Task ListenAsync(Func<CancellationToken, Task> catchUp, CancellationToken ct)
+    {
+        try
+        {
+            await _listener.RunAsync(_channels, _onNotification, catchUp, ct).ConfigureAwait(false);
+            if (!ct.IsCancellationRequested)
+            {
+                _logger.ListenerEnded("none");
+            }
+        }
+        catch (Exception ex) when (!(ex is OperationCanceledException && ct.IsCancellationRequested))
+        {
+            _logger.ListenerEnded(ErrorDescription.Of(ex));
+
+            // The only error PostgresNotificationListener lets out. It is told here like any other and still fails the run.
+            if (ex is OutOfMemoryException)
+            {
+                throw;
             }
         }
     }

@@ -10,10 +10,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Codec.DataFrames;
 using Nalix.Codec.Pooling;
 using Nalix.Codec.Security.Hashing;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Identity.Members;
 using Nx.Application.Identity.Roles;
 using Nx.Application.Identity.Sessions;
@@ -272,6 +274,12 @@ public sealed class AccessTokenConnectWebSocketIntegrationTests : IAsyncLifetime
             Markers = new InMemoryConversationMarkerStore(_omniStore, _omniStore),
             GroupParticipants = new InMemoryGroupParticipantStore(_omniStore),
             PollActions = new InMemoryChannelPollActionStore(_omniStore),
+            FriendRequests = new InMemoryChannelFriendRequestStore(),
+            FriendInvites = Substitute.For<IChannelFriendInviteStore>(),
+            CareReports = Substitute.For<ICareReportStore>(),
+            CustomerList = new InMemoryCustomerListStore(),
+            CustomerBook = new InMemoryCustomerBookStore(),
+            InboxFilters = new InMemoryInboxFilterStore(),
         };
         (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
             Options(port),

@@ -3,7 +3,10 @@
 
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -64,7 +67,7 @@ public sealed class StoragePendingObjectSweeper
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "A failing sweep must not stop the periodic loop, and one organization failing must not block the others.")]
+        Justification = "A failing sweep must not stop the periodic loop of the host's StoragePendingSweepWorker, and one organization failing must not block the others.")]
     public async Task SweepAsync(CancellationToken ct)
     {
         try
@@ -80,15 +83,25 @@ public sealed class StoragePendingObjectSweeper
                 }
                 catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
                 {
-                    _logger.StoragePendingSweepFailed(ex, "organization");
+                    _logger.StoragePendingSweepFailed("organization", Describe(ex));
                 }
             }
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
-            _logger.StoragePendingSweepFailed(ex, "pass");
+            _logger.StoragePendingSweepFailed("pass", Describe(ex));
         }
     }
+
+    // The type, with the SQL state or HTTP status where there is one. Never the message or the object: the object store can
+    // quote the key of a file.
+    private static string Describe(Exception exception)
+        => exception switch
+        {
+            DbException { SqlState: { } state } => $"{exception.GetType().Name} (SqlState {state})",
+            HttpRequestException { StatusCode: { } status } => string.Create(CultureInfo.InvariantCulture, $"{exception.GetType().Name} (HTTP {(int)status})"),
+            _ => exception.GetType().Name,
+        };
 
     // A staff scan that was uploaded and never filed: its row stays until the store confirms, so a failed deletion is
     // tried again here. The purge is not asked, which a legal hold or an operator may have stopped.

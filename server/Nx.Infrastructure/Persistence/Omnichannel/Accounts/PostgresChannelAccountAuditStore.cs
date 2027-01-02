@@ -55,7 +55,7 @@ public sealed class PostgresChannelAccountAuditStore : IChannelAccountAuditStore
                 actorMemberId,
                 action,
                 nowUtc,
-                detailJson: string.Concat("{\"channelAccountId\":\"", channelAccountId.ToString("D"), "\"}"),
+                detailJson: StoreAuditDetail.ChannelAccount(channelAccountId),
                 targetKind: AuditTargetKind.ChannelAccount,
                 targetId: channelAccountId);
             await AuditLogWriter.InsertAuditLogAsync(session, organizationId, entry, ct).ConfigureAwait(false);

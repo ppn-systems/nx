@@ -18,7 +18,7 @@ using Xunit;
 
 namespace Nx.Socket.Tests.Connection;
 
-/// <summary>Which requests are sent again after a reconnect or a rate limit.</summary>
+/// <summary>Which requests are sent again after a rate limit, and which on a next connection too.</summary>
 public sealed class RequestRetryModeTests
 {
     [Fact]
@@ -34,13 +34,13 @@ public sealed class RequestRetryModeTests
         _ = await messages.SyncRoomAsync(room, 0).ConfigureAwait(true);
         Assert.Equal(RequestRetryMode.Idempotent, channel.Take());
         _ = await messages.GetRoomHistoryAsync(room, 0).ConfigureAwait(true);
-        Assert.Equal(RequestRetryMode.Idempotent, channel.Take());
+        Assert.Equal(RequestRetryMode.PureRead, channel.Take());
         _ = await polls.CreatePollAsync(room, Guid.CreateVersion7(), "q", ["a", "b"], false, false, 0).ConfigureAwait(true);
         Assert.Equal(RequestRetryMode.Idempotent, channel.Take());
         _ = await polls.GetPollsAsync(room, []).ConfigureAwait(true);
-        Assert.Equal(RequestRetryMode.Idempotent, channel.Take());
+        Assert.Equal(RequestRetryMode.PureRead, channel.Take());
         _ = await polls.ListVotersAsync(room, Guid.CreateVersion7(), 0, Guid.Empty).ConfigureAwait(true);
-        Assert.Equal(RequestRetryMode.Idempotent, channel.Take());
+        Assert.Equal(RequestRetryMode.PureRead, channel.Take());
     }
 
     // A second try of one of these would write a second audit row.

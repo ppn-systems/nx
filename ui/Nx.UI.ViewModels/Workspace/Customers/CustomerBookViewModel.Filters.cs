@@ -7,7 +7,7 @@ using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Omnichannel;
-using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
+using Nx.UI.ViewModels.Workspace.Filters;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.UI.Core.Text;
@@ -44,29 +44,8 @@ public sealed partial class CustomerBookViewModel
     private CustomerBookOrder _order;
     private bool _ascending;
     private Guid _stageId;
-    private Charge _charge;
-    private Guid _colleagueId;
-    private string _colleagueName = string.Empty;
     private InboxPhoneFilter _phone;
     private CustomerBoughtFilter _bought;
-    private Dates _dates;
-
-    private enum Charge
-    {
-        Anyone,
-        Me,
-        Nobody,
-        Colleague,
-    }
-
-    private enum Dates
-    {
-        Any,
-        Today,
-        Week,
-        Month,
-        Range,
-    }
 
     /// <summary>The orders.</summary>
     public ObservableRangeList<CustomerBookChoiceViewModel> OrderChoices { get; } = [];
@@ -77,9 +56,6 @@ public sealed partial class CustomerBookViewModel
     /// <summary>The tags.</summary>
     public ObservableRangeList<CustomerBookChoiceViewModel> TagChoices { get; } = [];
 
-    /// <summary>Anyone, me, nobody and, for who may hand out, a colleague.</summary>
-    public ObservableRangeList<CustomerBookChoiceViewModel> ChargeChoices { get; } = [];
-
     /// <summary>Either, with a phone, without.</summary>
     public ObservableRangeList<CustomerBookChoiceViewModel> PhoneChoices { get; } = [];
 
@@ -89,34 +65,11 @@ public sealed partial class CustomerBookViewModel
     /// <summary>The channel accounts.</summary>
     public ObservableRangeList<CustomerBookChoiceViewModel> AccountChoices { get; } = [];
 
+    /// <summary>Who is in charge.</summary>
+    public AssigneeFilterViewModel Assignee { get; }
+
     /// <summary>When the customer was added.</summary>
-    public ObservableRangeList<CustomerBookChoiceViewModel> DateChoices { get; } = [];
-
-    /// <summary>The colleagues to choose from.</summary>
-    public ObservableRangeList<CustomerBookChoiceViewModel> Colleagues { get; } = [];
-
-    /// <summary>The colleague search.</summary>
-    public MemberSearch Search { get; }
-
-    /// <summary>True while the colleague picker is open.</summary>
-    [ObservableProperty]
-    public partial bool IsPickingColleague { get; private set; }
-
-    /// <summary>Text of the colleague search.</summary>
-    [ObservableProperty]
-    public partial string ColleagueQuery { get; set; } = string.Empty;
-
-    /// <summary>First day of the chosen range.</summary>
-    [ObservableProperty]
-    public partial DateTime? FromDate { get; set; }
-
-    /// <summary>Last day of the chosen range.</summary>
-    [ObservableProperty]
-    public partial DateTime? ToDate { get; set; }
-
-    // The days the question is asked with: a range that runs backwards is not taken.
-    private DateTime? _firstDay;
-    private DateTime? _lastDay;
+    public DateRangeFilter Dates { get; }
 
     /// <summary>Said at the two days when the last is before the first; empty otherwise.</summary>
     [ObservableProperty]
@@ -134,9 +87,6 @@ public sealed partial class CustomerBookViewModel
     /// <summary>True when <see cref="LimitNotice"/> is shown.</summary>
     public bool HasLimitNotice => this.LimitNotice.Length > 0;
 
-    /// <summary>True when the two days of a range are asked for.</summary>
-    public bool IsRange => _dates == Dates.Range;
-
     /// <summary>True when there are tags to choose.</summary>
     public bool HasTagChoices => this.TagChoices.Count > 0;
 
@@ -147,11 +97,11 @@ public sealed partial class CustomerBookViewModel
     public int ChoiceCount
         => (_stageId == Guid.Empty ? 0 : 1)
             + _tagIds.Count
-            + (_charge == Charge.Anyone ? 0 : 1)
+            + (this.Assignee.IsSet ? 1 : 0)
             + (_phone == InboxPhoneFilter.Any ? 0 : 1)
             + _accountIds.Count
             + (_bought == CustomerBoughtFilter.Any ? 0 : 1)
-            + (this.HasDates ? 1 : 0);
+            + (this.Dates.IsSet ? 1 : 0);
 
     /// <summary>True when a choice is set.</summary>
     public bool HasChoices => this.ChoiceCount > 0;
@@ -196,9 +146,6 @@ public sealed partial class CustomerBookViewModel
     /// <summary>Title of the tags.</summary>
     public string TagsTitle => _loc.Get("BookColumnTags");
 
-    /// <summary>Title of the people in charge.</summary>
-    public string ChargeTitle => _loc.Get("BookColumnPerson");
-
     /// <summary>Title of the phone filter.</summary>
     public string PhoneTitle => _loc.Get("BookColumnPhone");
 
@@ -220,19 +167,17 @@ public sealed partial class CustomerBookViewModel
     /// <summary>Text of the button that drops the filters.</summary>
     public string ClearText => _loc.Get("BookClear");
 
-    private bool HasDates => _dates != Dates.Any && (_dates != Dates.Range || _firstDay is not null || _lastDay is not null);
-
     /// <summary>The question the filters, the order and the search ask.</summary>
     internal CustomerBookRequest BuildRequest()
     {
-        (long from, long to) = this.DateBounds();
+        (long from, long to) = this.Dates.Bounds();
         return new CustomerBookRequest
         {
             Text = this.SearchText.Trim(),
             StageId = _stageId,
             TagIds = [.. _tagIds],
-            AssigneeMemberId = _charge == Charge.Me ? _session.Account.MemberId : _charge == Charge.Colleague ? _colleagueId : Guid.Empty,
-            Unassigned = _charge == Charge.Nobody,
+            AssigneeMemberId = this.Assignee.AssigneeMemberId,
+            Unassigned = this.Assignee.Unassigned,
             Phone = _phone,
             ChannelAccountIds = [.. _accountIds],
             Bought = _bought,
@@ -240,22 +185,6 @@ public sealed partial class CustomerBookViewModel
             AddedToUnixMs = to,
             Order = _order,
             Ascending = _ascending,
-        };
-    }
-
-    // Whole days of the device's calendar; the server leaves the end itself out.
-    private (long From, long To) DateBounds()
-    {
-        TimeZoneInfo zone = _time.LocalTimeZone;
-        DateTime today = LocalDays.Of(_time.GetUtcNow(), zone);
-        long Start(DateTime day) => LocalDays.Start(day, zone).ToUnixTimeMilliseconds();
-        return _dates switch
-        {
-            Dates.Today => (Start(today), Start(today.AddDays(1))),
-            Dates.Week => (Start(today.AddDays(-6)), Start(today.AddDays(1))),
-            Dates.Month => (Start(today.AddDays(-29)), Start(today.AddDays(1))),
-            Dates.Range => (_firstDay is { } first ? Start(first) : 0, _lastDay is { } last ? Start(last.AddDays(1)) : 0),
-            Dates.Any or _ => (0, 0),
         };
     }
 
@@ -272,7 +201,7 @@ public sealed partial class CustomerBookViewModel
     [RelayCommand]
     private void ClearFilters()
     {
-        if (!this.HasChoices && _dates == Dates.Any)
+        if (!this.HasChoices && !this.Dates.IsChosen)
         {
             return;
         }
@@ -295,21 +224,17 @@ public sealed partial class CustomerBookViewModel
         this.StartOver(keep: true);
     }
 
-    private void DisposeFilters() => this.Search.Close();
+    private void DisposeFilters() => this.Assignee.StopPicking();
 
     private void ResetChoices()
     {
         _stageId = Guid.Empty;
         _tagIds.Clear();
-        _charge = Charge.Anyone;
-        _colleagueId = Guid.Empty;
-        _colleagueName = string.Empty;
+        this.Assignee.Reset();
         _phone = InboxPhoneFilter.Any;
         _accountIds.Clear();
         _bought = CustomerBoughtFilter.Any;
-        _dates = Dates.Any;
-        this.FromDate = null;
-        this.ToDate = null;
+        this.Dates.Reset();
         this.CloseFilterPickers();
     }
 
@@ -327,14 +252,7 @@ public sealed partial class CustomerBookViewModel
     private void CloseFilterPickers()
     {
         this.LimitNotice = string.Empty;
-        if (this.IsPickingColleague)
-        {
-            this.IsPickingColleague = false;
-            this.Search.Close();
-        }
-
-        this.Colleagues.Clear();
-        this.ColleagueQuery = string.Empty;
+        this.Assignee.StopPicking();
     }
 
     private void OnChoiceChanged()
@@ -345,21 +263,19 @@ public sealed partial class CustomerBookViewModel
 
     private void OnFilterRightsChanged()
     {
-        if (!_disposed && !_permissions().CanAssign)
+        if (!_disposed)
         {
-            this.CloseFilterPickers();
-            if (_charge == Charge.Colleague)
+            if (!_permissions().CanAssign)
             {
-                _charge = Charge.Anyone;
-                _colleagueId = Guid.Empty;
-                _colleagueName = string.Empty;
+                this.LimitNotice = string.Empty;
+            }
+
+            if (this.Assignee.ApplyRights())
+            {
                 this.OnChoiceChanged();
                 return;
             }
-        }
 
-        if (!_disposed)
-        {
             this.ShowFilterChoices();
         }
     }
@@ -404,82 +320,37 @@ public sealed partial class CustomerBookViewModel
         }
     }
 
-    private void ChooseCharge(Charge charge)
+    // A member picked again asks again; every other choice only when it is another one.
+    private void OnAssigneeChosen(bool differs)
     {
-        if (charge == Charge.Colleague)
+        this.LimitNotice = string.Empty;
+        if (differs || this.Assignee.IsMember)
         {
-            this.OpenColleagues();
-            return;
-        }
-
-        this.CloseFilterPickers();
-        this.Set(ref _charge, charge);
-    }
-
-    private void OpenColleagues()
-    {
-        if (!_permissions().CanAssign)
-        {
-            return;
-        }
-
-        this.ColleagueQuery = string.Empty;
-        this.IsPickingColleague = true;
-        _ = this.Search.OpenAsync();
-    }
-
-    private void ChooseColleague(Guid memberId, string name)
-    {
-        this.CloseFilterPickers();
-        _charge = Charge.Colleague;
-        _colleagueId = memberId;
-        _colleagueName = name;
-        this.OnChoiceChanged();
-    }
-
-    private void ShowColleagues()
-    {
-        if (this.IsPickingColleague)
-        {
-            this.Colleagues.ReplaceAll(this.Search.Results
-                .Where(m => m.MemberId != _session.Account.MemberId)
-                .Select(m => new CustomerBookChoiceViewModel(() => this.ChooseColleague(m.MemberId, m.DisplayName), m.MemberId)
-                {
-                    Text = m.DisplayName,
-                    IsSelected = _charge == Charge.Colleague && _colleagueId == m.MemberId,
-                }));
+            this.OnChoiceChanged();
         }
     }
 
-    partial void OnColleagueQueryChanged(string value)
+    private void OnPeriodChosen(bool differs)
     {
-        if (this.IsPickingColleague)
+        this.LimitNotice = string.Empty;
+        if (differs)
         {
-            this.Search.SetQuery(value);
+            this.OnChoiceChanged();
         }
     }
 
-    partial void OnFromDateChanged(DateTime? value) => this.OnRangeChanged();
-
-    partial void OnToDateChanged(DateTime? value) => this.OnRangeChanged();
-
-    private void OnRangeChanged()
+    // A range that runs backwards is said and not taken: the question keeps the days of before.
+    private void OnDaysPicked()
     {
         this.ShowRangeNotice();
-        if (this.HasRangeNotice)
-        {
-            return;
-        }
-
-        (_firstDay, _lastDay) = (this.FromDate, this.ToDate);
-        if (_dates == Dates.Range)
+        if (!this.HasRangeNotice && this.Dates.Take(this.Dates.FromDate, this.Dates.ToDate))
         {
             this.OnChoiceChanged();
         }
     }
 
     private void ShowRangeNotice()
-        => this.RangeNotice = this.FromDate > this.ToDate ? _loc.Get("BookRangeBackwards") : string.Empty;
+        => this.RangeNotice = this.Dates.IsBackwards ? _loc.Get("BookRangeBackwards") : string.Empty;
 
     private CustomerBookChoiceViewModel Choice(Action choose, string text, bool selected, Guid id = default, uint color = 0)
         => new(choose, id, color) { Text = text, IsSelected = selected };
@@ -511,21 +382,8 @@ public sealed partial class CustomerBookViewModel
         Replace(this.TagChoices, _tagNames.Select(t => this.Choice(
             () => this.Toggle(_tagIds, t.Key, MaxTags, "BookTagLimit"), t.Value, _tagIds.Contains(t.Key), t.Key)));
 
-        List<CustomerBookChoiceViewModel> charge =
-        [
-            this.Choice(() => this.ChooseCharge(Charge.Anyone), _loc.Get("BookAny"), _charge == Charge.Anyone),
-            this.Choice(() => this.ChooseCharge(Charge.Me), _loc.Get("BookMe"), _charge == Charge.Me),
-            this.Choice(() => this.ChooseCharge(Charge.Nobody), _loc.Get("BookNobody"), _charge == Charge.Nobody),
-        ];
-        if (_permissions().CanAssign)
-        {
-            charge.Add(this.Choice(
-                () => this.ChooseCharge(Charge.Colleague),
-                _charge == Charge.Colleague ? _colleagueName : _loc.Get("BookColleague"),
-                _charge == Charge.Colleague));
-        }
-
-        Replace(this.ChargeChoices, charge);
+        this.Assignee.Show();
+        this.Dates.Show();
         Replace(this.PhoneChoices,
         [
             this.Choice(() => this.Set(ref _phone, InboxPhoneFilter.Any), _loc.Get("BookAny"), _phone == InboxPhoneFilter.Any),
@@ -543,16 +401,7 @@ public sealed partial class CustomerBookViewModel
             a.Name,
             _accountIds.Contains(a.ChannelAccountId),
             a.ChannelAccountId)));
-        Replace(this.DateChoices,
-        [
-            this.Choice(() => this.Set(ref _dates, Dates.Any), _loc.Get("BookAny"), _dates == Dates.Any),
-            this.Choice(() => this.Set(ref _dates, Dates.Today), _loc.Get("BookToday"), _dates == Dates.Today),
-            this.Choice(() => this.Set(ref _dates, Dates.Week), _loc.Get("BookWeek"), _dates == Dates.Week),
-            this.Choice(() => this.Set(ref _dates, Dates.Month), _loc.Get("BookMonth"), _dates == Dates.Month),
-            this.Choice(() => this.Set(ref _dates, Dates.Range), _loc.Get("BookRange"), _dates == Dates.Range),
-        ]);
 
-        this.OnPropertyChanged(nameof(this.IsRange));
         this.OnPropertyChanged(nameof(this.HasTagChoices));
         this.OnPropertyChanged(nameof(this.HasAccountChoices));
         this.OnPropertyChanged(nameof(this.ChoiceCount));

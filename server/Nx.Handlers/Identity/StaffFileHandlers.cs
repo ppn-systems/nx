@@ -13,6 +13,7 @@ using Nx.Contracts.Identity.StaffRecords.C2S;
 using Nx.Contracts.Identity.StaffRecords.S2C;
 using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 

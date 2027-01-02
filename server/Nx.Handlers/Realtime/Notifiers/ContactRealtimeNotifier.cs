@@ -14,7 +14,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Contacts;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Routing;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 
 namespace Nx.Handlers.Realtime.Notifiers;
 
@@ -47,7 +47,7 @@ internal sealed class ContactRealtimeNotifier : IContactRealtimeNotifier
         try
         {
             using PacketScope<ContactChangedEvent> contactLease = PacketFactory<ContactChangedEvent>.Acquire();
-            contactLease.Value.Contact = OmnichannelWireMapper.ToWire(contact);
+            contactLease.Value.Contact = CustomerWireMapper.ToWire(contact);
             IReadOnlyList<Audience> audiences = await _fanOut
                 .ResolveContactAudiencesAsync(organizationId, conversations, contact.CreatedByMemberId, ct)
                 .ConfigureAwait(false);
@@ -62,7 +62,7 @@ internal sealed class ContactRealtimeNotifier : IContactRealtimeNotifier
                 await _fanOut.FanOutAsync(organizationId, audience, contactLease.Value, ct).ConfigureAwait(false);
 
                 using PacketScope<ConversationChangedEvent> lease = PacketFactory<ConversationChangedEvent>.Acquire();
-                lease.Value.Conversation = OmnichannelWireMapper.ToGroupEventWire(conversations[i]);
+                lease.Value.Conversation = ConversationWireMapper.ToGroupEventWire(conversations[i]);
                 await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
             }
         }

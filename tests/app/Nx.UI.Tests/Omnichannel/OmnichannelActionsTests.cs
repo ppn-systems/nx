@@ -37,7 +37,7 @@ public sealed class OmnichannelActionsTests
         await using (vm.ConfigureAwait(true))
         {
             Assert.True(vm.ConversationList.Inbox.IsOffered);
-            Assert.True(vm.ConversationList.Inbox.CanChooseColleague);
+            Assert.True(vm.ConversationList.Inbox.Assignee.CanChooseMember);
             Assert.True(vm.ConversationList.OmnichannelLabels.CanManage);
             Assert.True(vm.Customers.IsAvailable);
             Assert.True(vm.Customers.CanMove);
@@ -56,15 +56,15 @@ public sealed class OmnichannelActionsTests
                 }
             };
             List<string?> inbox = [];
-            vm.ConversationList.Inbox.PropertyChanged += (_, e) => inbox.Add(e.PropertyName);
+            vm.ConversationList.Inbox.Assignee.PropertyChanged += (_, e) => inbox.Add(e.PropertyName);
             List<string?> library = [];
             vm.MessageComposer.QuickReplyLibrary.PropertyChanged += (_, e) => library.Add(e.PropertyName);
 
             Take(session, OmnichannelPermissions.Read);
 
-            // Choosing a colleague is what the right to assign adds to the inbox filters.
-            Assert.False(vm.ConversationList.Inbox.CanChooseColleague);
-            Assert.Contains(nameof(vm.ConversationList.Inbox.CanChooseColleague), inbox);
+            // Choosing a member is what the right to assign adds to the inbox filters.
+            Assert.False(vm.ConversationList.Inbox.Assignee.CanChooseMember);
+            Assert.Contains(nameof(vm.ConversationList.Inbox.Assignee.CanChooseMember), inbox);
             Assert.False(vm.ConversationList.OmnichannelLabels.CanManage);
             Assert.True(vm.Customers.IsAvailable);
             Assert.False(vm.Customers.CanMove);

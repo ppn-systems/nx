@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -80,12 +81,14 @@ public sealed class ProfileCoverHeadlessTests
     {
         _ = await SharedHeadlessSession.Instance.Dispatch(async () =>
         {
-            int asked = 0;
+            // Every width asked, not the last one: a decode for the former box may already be on a pool thread, where
+            // cancelling does not stop it, and ask after the one that counts.
+            ConcurrentQueue<int> asked = new();
             ThumbnailImage picture = new()
             {
                 Codec = (_, width) =>
                 {
-                    Volatile.Write(ref asked, width ?? 0);
+                    asked.Enqueue(width ?? 0);
                     return Bitmap(2, 2);
                 },
                 Stretch = Stretch.UniformToFill,
@@ -95,7 +98,7 @@ public sealed class ProfileCoverHeadlessTests
                 DecodeHeight = 132,
             };
 
-            await PictureScene.UntilAsync(() => Volatile.Read(ref asked) == 792).ConfigureAwait(true);
+            await PictureScene.UntilAsync(() => asked.Contains(792)).ConfigureAwait(true);
             return true;
         }, CancellationToken.None).ConfigureAwait(true);
     }

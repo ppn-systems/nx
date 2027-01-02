@@ -32,9 +32,13 @@ using Nx.Application.Omnichannel.Tags;
 using Nx.Application.Storage;
 using Nx.Domain.Omnichannel.Friends;
 using Nx.Domain.Omnichannel.Polls;
+using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Infrastructure.Persistence.Omnichannel.Accounts;
 using Nx.Infrastructure.Persistence.Omnichannel.Conversations;
+using Nx.Infrastructure.Persistence.Omnichannel.Customers;
+using Nx.Infrastructure.Persistence.Omnichannel.Friends;
 using Nx.Infrastructure.Persistence.Omnichannel.Inbound;
+using Nx.Infrastructure.Persistence.Omnichannel.Inbox;
 using Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 using Nx.Infrastructure.Persistence.Omnichannel.Polls;
 using Nx.Infrastructure.Persistence.Omnichannel.Routing;
@@ -63,6 +67,12 @@ internal static class OmnichannelComposition
             Markers = new PostgresConversationMarkerStore(dataSource),
             GroupParticipants = new PostgresGroupParticipantStore(dataSource),
             PollActions = new PostgresChannelPollActionStore(dataSource),
+            FriendRequests = new PostgresChannelFriendRequestStore(dataSource),
+            FriendInvites = new PostgresChannelFriendInviteStore(dataSource),
+            CareReports = new PostgresCareReportStore(dataSource),
+            CustomerList = new PostgresCustomerListStore(dataSource),
+            CustomerBook = new PostgresCustomerBookStore(dataSource),
+            InboxFilters = new PostgresInboxFilterStore(dataSource),
         };
     }
 

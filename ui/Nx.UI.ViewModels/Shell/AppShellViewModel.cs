@@ -148,9 +148,11 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             this.CancelAddServer,
             effectiveUpdateService.NotifyProtocolVersionMismatch);
 
+        this.Keeper = new PreferencesKeeper(preferencesStore, startupService.IsOnByDefault);
+        this.Keeper.Changed += this.OnPreferencesChanged;
         this.Settings = new SettingsViewModel(
             _loc,
-            preferencesStore,
+            this.Keeper,
             storageService,
             _time,
             this.SyncActiveWorkspaceAsync,
@@ -233,8 +235,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             _toasts.NotifyDueReminder,
             _toasts.NotifyDueTask,
             _pictures,
-            (scopeKey, board) => this.Settings.RememberCustomerView(scopeKey, board),
-            (scopeKey, pipeline, listsOne) => this.Settings.RememberCustomerPipeline(scopeKey, pipeline, listsOne));
+            (scopeKey, board) => this.Keeper.RememberCustomerView(scopeKey, board),
+            (scopeKey, pipeline, listsOne) => this.Keeper.RememberCustomerPipeline(scopeKey, pipeline, listsOne));
     }
 
     // Nothing once the shown account's scope was removed (a sign-out still waiting) or another one took its place. While
@@ -273,6 +275,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     /// <summary>Multi-category Settings dialog ViewModel.</summary>
     public SettingsViewModel Settings { get; }
+
+    /// <summary>The preferences, and what the app keeps with them.</summary>
+    public PreferencesKeeper Keeper { get; }
 
     /// <summary>The measurement of how smooth the app runs, a page of the settings.</summary>
     public PerformanceViewModel Performance { get; }
@@ -531,7 +536,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         this.ChooseServer.CanCancel = _scopes.Count > 0;
         _endedSessions.Forget(scopeKey);
-        this.Settings.RecordLastSignIn(session.Account.Server.DisplayHost, SignInSlug(session.Account), session.Account.Email);
+        this.Keeper.RecordLastSignIn(session.Account.Server.DisplayHost, SignInSlug(session.Account), session.Account.Email);
         _scopes.RefreshRailBadges();
         _ = this.RefreshActiveAccountAvatarAsync(session);
         this.EndStartScreen();
@@ -746,7 +751,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.DropMeasurementOf(scopeKey);
         if (endedByServer)
         {
-            this.Settings.ForgetCustomerView(scopeKey);
+            this.Keeper.ForgetCustomerView(scopeKey);
         }
 
         // Read before the scope goes. A single account that ends leaves the screen as it always did.
@@ -939,6 +944,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.RequiredPassword.PropertyChanged -= this.OnRequiredPasswordChanged;
         _loc.LocaleChanged -= this.OnLocaleChanged;
         this.Settings.PreferencesChanged -= this.OnPreferencesChanged;
+        this.Keeper.Changed -= this.OnPreferencesChanged;
         this.Settings.PropertyChanged -= this.OnSettingsPropertyChanged;
         this.Settings.Detach();
         this.ChooseServer.Detach();

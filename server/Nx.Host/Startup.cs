@@ -14,6 +14,7 @@ using Nx.Abstractions.Identity.Members;
 using Nx.Abstractions.Identity.Organizations;
 using Nx.Abstractions.Identity.Roles;
 using Nx.Abstractions.Identity.Sessions;
+using Nx.Abstractions.Identity.People;
 using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Omnichannel.Accounts;
@@ -72,6 +73,8 @@ internal static class Startup
         Func<OmnichannelNotifiers, IDealPipelineService>? omniDealPipelineFactory = null,
         Func<OmnichannelNotifiers, IMemberPermissionResolver, IFollowUpService>? omniFollowUpFactory = null,
         IStaffRecordService? staffRecordService = null,
+        IPeopleService? peopleService = null,
+        IStaffReminderService? staffReminderService = null,
         IStaffFileService? staffFileService = null,
         ICustomerListService? customerListService = null,
         IInboxFilterService? inboxFilterService = null,
@@ -175,6 +178,8 @@ internal static class Startup
             MemberAdmin = memberAdminService,
             PrivacyNotices = privacyNoticeService,
             StaffRecords = staffRecordService,
+            People = peopleService,
+            StaffReminders = staffReminderService,
             StaffFiles = staffFileService,
             LocalDataKeyShares = localDataKeyShareService,
             DataSubjects = dataSubjectService,

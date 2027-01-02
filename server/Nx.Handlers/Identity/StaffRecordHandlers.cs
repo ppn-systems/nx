@@ -11,34 +11,44 @@ using Nalix.Abstractions.Security;
 using Nalix.Codec.DataFrames;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity.Members;
+using Nx.Abstractions.Identity.People;
 using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.People.C2S;
+using Nx.Contracts.Identity.People.S2C;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Contracts.Identity.StaffRecords.C2S;
 using Nx.Contracts.Identity.StaffRecords.S2C;
 using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Identity;
 
-/// <summary>Handles staff records (<c>0x1080</c>–<c>0x10AD</c> and the reminders at <c>0x10D0</c>). StaffRecordService decides who may do what.</summary>
+/// <summary>Handles staff records (<c>0x1080</c>–<c>0x10AD</c> and the reminders at <c>0x10D0</c>). The services decide who may do what.</summary>
 [PacketHandler("Nx.Identity.StaffRecords")]
 public sealed partial class StaffRecordHandlers
 {
     private static readonly ProvisionMemberOutcome s_badRoles = new(OpStatus.Invalid, default);
 
     private readonly IStaffRecordService _service;
+    private readonly IPeopleService _people;
+    private readonly IStaffReminderService _reminders;
     private readonly ConnectionRegistry _registry;
 
-    internal StaffRecordHandlers(IStaffRecordService service, ConnectionRegistry registry)
+    internal StaffRecordHandlers(IStaffRecordService service, IPeopleService people, IStaffReminderService reminders, ConnectionRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(people);
+        ArgumentNullException.ThrowIfNull(reminders);
         ArgumentNullException.ThrowIfNull(registry);
 
         _service = service;
+        _people = people;
+        _reminders = reminders;
         _registry = registry;
     }
 
@@ -148,10 +158,10 @@ public sealed partial class StaffRecordHandlers
         ArgumentNullException.ThrowIfNull(context);
 
         PeopleQuery query = StaffRecordWireMapper.ToQuery(context.Packet);
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListPeople, ListPeopleReply, (IStaffRecordService Service, PeopleQuery Query), PeopleOutcome>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListPeople, ListPeopleReply, (IPeopleService Service, PeopleQuery Query), PeopleOutcome>(
             context,
             _registry,
-            (_service, query),
+            (_people, query),
             static (rc, state, ct) => state.Service.ListPeopleAsync(rc, state.Query, ct),
             static (reply, outcome) => StaffRecordWireMapper.Fill(reply, outcome),
             static (reply, _) => StaffRecordWireMapper.Fill(reply, PeopleOutcome.Refused(OpStatus.Unauthorized)));

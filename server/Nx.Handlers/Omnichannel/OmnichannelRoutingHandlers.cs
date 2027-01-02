@@ -13,6 +13,7 @@ using Nx.Contracts.Omnichannel.Routing.C2S;
 using Nx.Contracts.Omnichannel.Routing.S2C;
 using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
@@ -57,7 +58,7 @@ public sealed class OmnichannelRoutingHandlers
                 reply.Status = state.Status;
                 if (state.Status == OpStatus.Ok)
                 {
-                    reply.Settings = OmnichannelWireMapper.ToWire(state.Settings, state.Agents);
+                    reply.Settings = RoutingWireMapper.ToWire(state.Settings, state.Agents);
                 }
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
@@ -73,7 +74,7 @@ public sealed class OmnichannelRoutingHandlers
     public ValueTask HandleSetRoutingSettingsAsync(IPacketContext<SetRoutingSettings> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        SetRoutingSettingsCommand command = OmnichannelWireMapper.ToCommand(context.Packet.Settings, context.Packet.ApplyNewWeightsNow);
+        SetRoutingSettingsCommand command = RoutingWireMapper.ToCommand(context.Packet.Settings, context.Packet.ApplyNewWeightsNow);
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
@@ -99,7 +100,7 @@ public sealed class OmnichannelRoutingHandlers
             static (ListAgentAvailabilityReply reply, AgentAvailabilityResult state) =>
             {
                 reply.Status = state.Status;
-                reply.Agents = state.Status == OpStatus.Ok ? OmnichannelWireMapper.ToWire(state.Agents) : [];
+                reply.Agents = state.Status == OpStatus.Ok ? RoutingWireMapper.ToWire(state.Agents) : [];
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }

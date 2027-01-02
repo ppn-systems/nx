@@ -237,7 +237,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
                 role == RoomMemberRole.Owner ? RoomSystemEventCodes.AdministratorAppointedOwner : RoomSystemEventCodes.AdministratorRemovedOwner,
                 nowUtc,
                 ct).ConfigureAwait(false);
-            await AuditAsync(session, organizationId, actorId, AuditAction.RoomRoleChangedByAdministrator, roomId, targetId, nowUtc, ct, RoleDetail(role))
+            await AuditAsync(session, organizationId, actorId, AuditAction.RoomRoleChangedByAdministrator, roomId, targetId, nowUtc, ct, StoreAuditDetail.RoomRole(role))
                 .ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return new AdministeredRoomChange { Status = OpStatus.Ok, Affected = [targetId], Event = message };
@@ -411,7 +411,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
                 isClosed ? RoomSystemEventCodes.AdministratorClosedRoom : RoomSystemEventCodes.AdministratorReopenedRoom,
                 nowUtc,
                 ct).ConfigureAwait(false);
-            await AuditAsync(session, organizationId, actorId, AuditAction.RoomClosedStateChanged, roomId, null, nowUtc, ct, ClosedDetail(isClosed))
+            await AuditAsync(session, organizationId, actorId, AuditAction.RoomClosedStateChanged, roomId, null, nowUtc, ct, StoreAuditDetail.RoomClosed(isClosed))
                 .ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return new AdministeredRoomChange { Status = OpStatus.Ok, Event = message };
@@ -429,10 +429,6 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
         _ = cmd.Parameters.AddWithValue(roomId.Value);
         _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
-
-    private static string RoleDetail(RoomMemberRole role) => role == RoomMemberRole.Owner ? """{"owner":1}""" : """{"owner":0}""";
-
-    private static string ClosedDetail(bool isClosed) => isClosed ? """{"closed":1}""" : """{"closed":0}""";
 
     private static Task AuditAsync(
         OrganizationDbSession session,

@@ -25,6 +25,7 @@ using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Conversations.Labels;
+using Nx.UI.ViewModels.Workspace.Filters;
 using Xunit;
 using static Nx.UI.Tests.Fixtures.Scenes.PictureScene;
 
@@ -85,11 +86,11 @@ public sealed class InboxFilterViewModelTests
 
     private static void Phone(SectionScene scene, InboxPhoneFilter phone) => Inbox(scene).PhoneChoices[(int)phone].SelectCommand.Execute(null);
 
-    // 0 anyone, 1 me, 2 nobody.
-    private static void Charge(SectionScene scene, int choice) => Inbox(scene).ChargeChoices[choice].SelectCommand.Execute(null);
+    // 0 anyone, 1 me, 2 nobody, 3 a member.
+    private static void Assignee(SectionScene scene, int choice) => Inbox(scene).Assignee.Choices[choice].SelectCommand.Execute(null);
 
     // 0 any, 1 today, 2 week, 3 month, 4 range.
-    private static void Dates(SectionScene scene, int choice) => Inbox(scene).DateChoices[choice].SelectCommand.Execute(null);
+    private static void Dates(SectionScene scene, int choice) => Inbox(scene).Dates.Choices[choice].SelectCommand.Execute(null);
 
     private static void Push(SectionScene scene, ConversationRoomItem room)
         => scene.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room);
@@ -120,11 +121,11 @@ public sealed class InboxFilterViewModelTests
             Assert.Equal(InboxPhoneFilter.WithoutPhone, this.Asked.Phone);
             Phone(scene, InboxPhoneFilter.Any);
 
-            Charge(scene, 1);
+            Assignee(scene, 1);
             Assert.Equal((s_me, false), (this.Asked.AssigneeMemberId, this.Asked.Unassigned));
-            Charge(scene, 2);
+            Assignee(scene, 2);
             Assert.Equal((Guid.Empty, true), (this.Asked.AssigneeMemberId, this.Asked.Unassigned));
-            Charge(scene, 0);
+            Assignee(scene, 0);
 
             Dates(scene, 1);
             Assert.Equal((Unix("2026-12-18T00:00Z"), Unix("2026-12-19T00:00Z")), (this.Asked.FromUnixMs, this.Asked.ToUnixMs));
@@ -133,21 +134,34 @@ public sealed class InboxFilterViewModelTests
             Dates(scene, 3);
             Assert.Equal((Unix("2026-11-19T00:00Z"), Unix("2026-12-19T00:00Z")), (this.Asked.FromUnixMs, this.Asked.ToUnixMs));
 
-            // A range with no day yet is no filter; the two days work in either order.
+            // A range with no day yet is no filter.
             int before = _inbox.Reads.Count;
             Dates(scene, 4);
             Assert.False(Inbox(scene).HasChoices);
             Assert.Equal(before, _inbox.Reads.Count);
-            Inbox(scene).FromDate = new DateTime(2026, 12, 10);
+            Inbox(scene).Dates.FromDate = new DateTime(2026, 12, 10);
             Assert.Equal((Unix("2026-12-10T00:00Z"), 0L), (this.Asked.FromUnixMs, this.Asked.ToUnixMs));
-            Inbox(scene).ToDate = new DateTime(2026, 12, 5);
+            Assert.Equal(1, Inbox(scene).ChoiceCount);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task ARangeThatRunsBackwards_IsAskedInItsOrder()
+    {
+        SectionScene scene = await this.StartAsync().ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            Dates(scene, 4);
+            Inbox(scene).Dates.FromDate = new DateTime(2026, 12, 10);
+            Inbox(scene).Dates.ToDate = new DateTime(2026, 12, 5);
+
             Assert.Equal((Unix("2026-12-05T00:00Z"), Unix("2026-12-11T00:00Z")), (this.Asked.FromUnixMs, this.Asked.ToUnixMs));
             Assert.Equal(1, Inbox(scene).ChoiceCount);
         }
     }
 
     [SingleThreadFact]
-    public async Task AColleague_IsSearched_ChosenAndSent_AndTheMemberIsNotAmongThem()
+    public async Task AMember_IsSearched_ChosenAndSent_AndTheMemberIsNotAmongThem()
     {
         SectionScene scene = await this.StartAsync(
             permissions: [OmnichannelPermissions.Read, OmnichannelPermissions.Assign],
@@ -158,26 +172,27 @@ public sealed class InboxFilterViewModelTests
                     null)))).ConfigureAwait(true);
         await using (scene.ConfigureAwait(true))
         {
-            Inbox(scene).ColleagueChoice.SelectCommand.Execute(null);
-            await Inbox(scene).Search.Settled.ConfigureAwait(true);
-            Assert.True(Inbox(scene).IsPickingColleague);
+            Assignee(scene, 3);
+            await Inbox(scene).Assignee.Search.Settled.ConfigureAwait(true);
+            Assert.True(Inbox(scene).Assignee.IsPickingMember);
             Assert.Empty(_inbox.Reads);
 
-            InboxChoiceViewModel only = Assert.Single(Inbox(scene).Colleagues);
+            FilterChoiceViewModel only = Assert.Single(Inbox(scene).Assignee.Members);
             only.SelectCommand.Execute(null);
 
             Assert.Equal(s_colleague, this.Asked.AssigneeMemberId);
-            Assert.Equal("Minh Anh", Inbox(scene).ColleagueChoice.Text);
-            Assert.True(Inbox(scene).ColleagueChoice.IsSelected);
-            Assert.False(Inbox(scene).IsPickingColleague);
+            Assert.Equal("Minh Anh", Inbox(scene).Assignee.Choices[3].Text);
+            Assert.True(Inbox(scene).Assignee.Choices[3].IsSelected);
+            Assert.False(Inbox(scene).Assignee.IsPickingMember);
 
-            // Losing the right to assign takes the colleague away and reads without them.
+            // Losing the right to assign takes the member away and reads without them.
             OmnichannelPermissionSet less = Granted(OmnichannelPermissions.Read);
             _ = scene.Session.OmnichannelPermissions.Returns(less);
             _inbox.Answer = static (_, _) => FakeInboxClient.Page(Room(9));
             scene.Session.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(less);
 
-            Assert.False(Inbox(scene).CanChooseColleague);
+            Assert.False(Inbox(scene).Assignee.CanChooseMember);
+            Assert.Equal(3, Inbox(scene).Assignee.Choices.Count);
             Assert.False(Inbox(scene).HasChoices);
         }
     }
@@ -190,7 +205,7 @@ public sealed class InboxFilterViewModelTests
         {
             Tab(scene, ConversationFilterKind.Unread);
             Phone(scene, InboxPhoneFilter.WithPhone);
-            Charge(scene, 2);
+            Assignee(scene, 2);
             Dates(scene, 1);
 
             InboxFilter asked = this.Asked;
@@ -218,9 +233,9 @@ public sealed class InboxFilterViewModelTests
             TaskCompletionSource held = new();
             _inbox.Answer = static (_, _) => FakeInboxClient.Page(Room(7));
             _inbox.Hold = held;
-            Charge(scene, 1);
+            Assignee(scene, 1);
             _inbox.Answer = static (_, _) => FakeInboxClient.Page(Room(8));
-            Charge(scene, 2);
+            Assignee(scene, 2);
             Assert.Equal([Id(8)], Rows(scene));
 
             held.SetResult();
@@ -399,12 +414,12 @@ public sealed class InboxFilterViewModelTests
             _inbox.Answer = static (_, after) => after is null
                 ? new InboxPage(OpStatus.Ok, [Room(1)], new InboxKey(Id(1), 1))
                 : FakeInboxClient.Page(Room(7));
-            Charge(scene, 1);
+            Assignee(scene, 1);
             TaskCompletionSource held = new();
             _inbox.Hold = held;
             Task more = Inbox(scene).LoadMoreCommand.ExecuteAsync(null);
             _inbox.Answer = static (_, _) => FakeInboxClient.Page(Room(8));
-            Charge(scene, 2);
+            Assignee(scene, 2);
 
             held.SetResult();
             await more.ConfigureAwait(true);
@@ -550,13 +565,13 @@ public sealed class InboxFilterViewModelTests
         await using (scene.ConfigureAwait(true))
         {
             _inbox.Answer = static (_, _) => FakeInboxClient.Page(Room(7), Room(8));
-            Charge(scene, 1);
+            Assignee(scene, 1);
             scene.Session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(Id(7));
             Assert.Equal([Id(8)], Rows(scene));
 
             TaskCompletionSource held = new();
             _inbox.Hold = held;
-            Charge(scene, 2);
+            Assignee(scene, 2);
             scene.Session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(Id(7));
             held.SetResult();
             await UntilAsync(() => Rows(scene).SequenceEqual([Id(8)])).ConfigureAwait(true);
@@ -569,7 +584,7 @@ public sealed class InboxFilterViewModelTests
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
         await using (scene.ConfigureAwait(true))
         {
-            Charge(scene, 1);
+            Assignee(scene, 1);
             int reads = _inbox.Reads.Count;
             int totals = _inbox.TotalReads;
             scene.Time.Advance(TimeSpan.FromSeconds(15));
@@ -604,10 +619,10 @@ public sealed class InboxFilterViewModelTests
             switch (choice)
             {
                 case "me":
-                    Charge(scene, 1);
+                    Assignee(scene, 1);
                     break;
                 case "nobody":
-                    Charge(scene, 2);
+                    Assignee(scene, 2);
                     break;
                 case "week":
                     Dates(scene, 2);
@@ -617,11 +632,11 @@ public sealed class InboxFilterViewModelTests
                     _inbox.Hold = new TaskCompletionSource();
                     if (choice == "from")
                     {
-                        Inbox(scene).FromDate = SectionScene.Now.UtcDateTime.Date.AddDays(-2);
+                        Inbox(scene).Dates.FromDate = SectionScene.Now.UtcDateTime.Date.AddDays(-2);
                     }
                     else
                     {
-                        Inbox(scene).ToDate = SectionScene.Now.UtcDateTime.Date.AddDays(-10);
+                        Inbox(scene).Dates.ToDate = SectionScene.Now.UtcDateTime.Date.AddDays(-10);
                     }
 
                     break;
@@ -641,7 +656,7 @@ public sealed class InboxFilterViewModelTests
             _inbox.Answer = static (_, _) => FakeInboxClient.Page(Room(8));
             TaskCompletionSource held = new();
             _inbox.Hold = held;
-            Charge(scene, 2);
+            Assignee(scene, 2);
             Push(scene, Room(9));
             scene.Session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(Id(9));
             held.SetResult();
@@ -659,7 +674,7 @@ public sealed class InboxFilterViewModelTests
         {
             InboxKey key = new(Id(2), 42);
             _inbox.Answer = (_, after) => after is null ? new InboxPage(OpStatus.Ok, [Room(1)], key) : FakeInboxClient.Failed();
-            Charge(scene, 1);
+            Assignee(scene, 1);
             await Inbox(scene).LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             await Inbox(scene).LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -752,7 +767,7 @@ public sealed class InboxFilterViewModelTests
                 : FakeInboxClient.Page(At(30, 3), At(40, 4));
             TaskCompletionSource held = new();
             _inbox.Hold = held;
-            Charge(scene, 2);
+            Assignee(scene, 2);
             Push(scene, At(40, 4));
             held.SetResult();
             await UntilAsync(() => Rows(scene).Contains(Id(21))).ConfigureAwait(true);
@@ -841,7 +856,7 @@ public sealed class InboxFilterViewModelTests
         await using (scene.ConfigureAwait(true))
         {
             _inbox.Answer = static (_, _) => FakeInboxClient.Page(Room(7, static r => r with { ExternalChannel = ChannelKind.ZaloPersonal }));
-            Charge(scene, 1);
+            Assignee(scene, 1);
 
             await List(scene).ToggleConversationPinCommand.ExecuteAsync(Id(7)).ConfigureAwait(true);
 
@@ -874,7 +889,7 @@ public sealed class InboxFilterViewModelTests
         {
             scene.Workspace.L.Locale = AppLocale.English;
 
-            Assert.Equal("Me", Inbox(scene).ChargeChoices[1].Text);
+            Assert.Equal("Me", Inbox(scene).Assignee.Choices[1].Text);
         }
     }
 
@@ -890,7 +905,7 @@ public sealed class InboxFilterViewModelTests
                 [string.Empty, "3", "99+"],
                 List(scene).FilterTabs.Select(static t => t.CountText));
             Assert.Equal("Chưa trả lời 99+", List(scene).FilterTabs[2].Name);
-            Assert.Equal("Chưa ai · 4", Inbox(scene).ChargeChoices[2].Text);
+            Assert.Equal("Chưa ai · 4", Inbox(scene).Assignee.Choices[2].Text);
 
             Push(scene, Unread(0));
             Push(scene, Unread(0));
@@ -934,7 +949,7 @@ public sealed class InboxFilterViewModelTests
             Tab(scene, ConversationFilterKind.Unread);
             Phone(scene, InboxPhoneFilter.WithPhone);
             Dates(scene, 4);
-            Inbox(scene).FromDate = new DateTime(2026, 12, 1);
+            Inbox(scene).Dates.FromDate = new DateTime(2026, 12, 1);
 
             await scene.Workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
             Assert.DoesNotContain(Id(7), Rows(scene));
@@ -942,8 +957,8 @@ public sealed class InboxFilterViewModelTests
 
             Assert.Equal(ConversationFilterKind.All, List(scene).ActiveFilter);
             Assert.False(Inbox(scene).HasChoices);
-            Assert.Null(Inbox(scene).FromDate);
-            Assert.False(Inbox(scene).IsRange);
+            Assert.Null(Inbox(scene).Dates.FromDate);
+            Assert.False(Inbox(scene).Dates.IsRange);
             Assert.DoesNotContain(Id(7), Rows(scene));
         }
     }
@@ -1005,7 +1020,7 @@ public sealed class InboxFilterViewModelTests
         await using (scene.ConfigureAwait(true))
         {
             _inbox.Answer = static (_, _) => FakeInboxClient.Page(Room(7));
-            Charge(scene, 1);
+            Assignee(scene, 1);
             ICustomerAccessWorkspaceSession access = (ICustomerAccessWorkspaceSession)scene.Session;
             _ = access.IsCustomerAccessWithheld.Returns(true);
 
@@ -1081,8 +1096,8 @@ public sealed class InboxFilterViewModelTests
         {
             Dates(scene, 4);
             DateTime date = DateTime.Parse(day, CultureInfo.InvariantCulture);
-            Inbox(scene).FromDate = date;
-            Inbox(scene).ToDate = date;
+            Inbox(scene).Dates.FromDate = date;
+            Inbox(scene).Dates.ToDate = date;
 
             Assert.Equal((Unix(from), Unix(to)), (this.Asked.FromUnixMs, this.Asked.ToUnixMs));
         }

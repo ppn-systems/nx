@@ -12,6 +12,7 @@ using Nx.Contracts.Omnichannel.Contacts.C2S;
 using Nx.Contracts.Omnichannel.Contacts.S2C;
 using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
@@ -57,7 +58,7 @@ public sealed class OmnichannelContactHandlers
                 reply.Status = state.Status;
                 if (state.Contact is not null)
                 {
-                    reply.Contact = OmnichannelWireMapper.ToWire(state.Contact);
+                    reply.Contact = CustomerWireMapper.ToWire(state.Contact);
                 }
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
@@ -81,7 +82,7 @@ public sealed class OmnichannelContactHandlers
             static (ListPhoneDuplicatesReply reply, PhoneDuplicatesResult state) =>
             {
                 reply.Status = state.Status;
-                reply.Duplicates = OmnichannelWireMapper.ToWire(state.Duplicates);
+                reply.Duplicates = CustomerWireMapper.ToWire(state.Duplicates);
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
@@ -117,7 +118,7 @@ public sealed class OmnichannelContactHandlers
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid targetContactId = context.Packet.TargetContactId;
-        Guid[] sourceContactIds = OmnichannelWireMapper.CopyIds(context.Packet.SourceContactIds);
+        Guid[] sourceContactIds = ConversationWireMapper.CopyIds(context.Packet.SourceContactIds);
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,

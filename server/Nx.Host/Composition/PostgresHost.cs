@@ -26,12 +26,7 @@ using Nx.Host.Internal;
 using Nx.Handlers.Session;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Identity.Audit;
-using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Infrastructure.Persistence.Omnichannel.Accounts;
-using Nx.Infrastructure.Persistence.Omnichannel.Customers;
-using Nx.Infrastructure.Persistence.Omnichannel.Friends;
-using Nx.Infrastructure.Persistence.Omnichannel.Inbox;
 
 namespace Nx.Host.Composition;
 
@@ -53,7 +48,7 @@ internal static class PostgresHost
                 await PostgresRuntimeRoleGuard.InspectAsync(dataSource, cts.Token).ConfigureAwait(false);
             if (roleStatus.IsPrivileged)
             {
-                if (!PostgresRuntimeRoleGuard.IsDevelopment(options.EnvironmentName))
+                if (!options.IsDevelopment)
                 {
                     logger.PrivilegedRoleRefused(roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity);
                     Environment.ExitCode = 78;
@@ -176,6 +171,8 @@ internal static class PostgresHost
                     staffProtector,
                     new MemberProvisioning(stores.Members, stores.Identity.Roles, stores.Identity.Organizations, TimeProvider.System),
                     loggerFactory),
+                peopleService: IdentityComposition.CreatePeopleService(dataSource, staffProtector, loggerFactory),
+                staffReminderService: IdentityComposition.CreateStaffReminderService(dataSource),
                 staffFileService: IdentityComposition.CreateStaffFileService(
                     dataSource,
                     storage.StaffFiles,
@@ -233,18 +230,18 @@ internal static class PostgresHost
                     loggerFactory),
                 omniFriendRequestFactory: () => OmnichannelComposition.CreateFriendRequestService(
                     stores.Omnichannel,
-                    new PostgresChannelFriendRequestStore(dataSource),
-                    new PostgresAuditLogWriter(dataSource),
+                    stores.Omnichannel.FriendRequests,
+                    stores.Identity.AuditWriter,
                     stores.Members,
                     options.FriendRequests,
                     TimeProvider.System,
                     loggerFactory,
-                    new PostgresChannelFriendInviteStore(dataSource)),
+                    stores.Omnichannel.FriendInvites),
                 omniFriendInviteFactory: () => OmnichannelComposition.CreateFriendInviteService(
                     stores.Omnichannel,
-                    new PostgresChannelFriendRequestStore(dataSource),
-                    new PostgresChannelFriendInviteStore(dataSource),
-                    new PostgresAuditLogWriter(dataSource),
+                    stores.Omnichannel.FriendRequests,
+                    stores.Omnichannel.FriendInvites,
+                    stores.Identity.AuditWriter,
                     stores.Members,
                     options.FriendAnswers,
                     TimeProvider.System,
@@ -257,18 +254,18 @@ internal static class PostgresHost
                 omniPollActionFactory: () => OmnichannelComposition.CreateChannelPollActionService(
                     stores.Omnichannel,
                     stores.Members,
-                    new PostgresAuditLogWriter(dataSource),
+                    stores.Identity.AuditWriter,
                     options.ChannelPolls,
                     TimeProvider.System),
                 omniNotifiersCreated: created => omnichannelNotifiers = created,
-                careReportService: new CareReportService(stores.Members, new PostgresCareReportStore(dataSource)),
-                customerListService: new CustomerListService(new PostgresCustomerListStore(dataSource), stores.Members, TimeProvider.System),
-                inboxFilterService: new InboxFilterService(new PostgresInboxFilterStore(dataSource), new CallerAccessGuard(stores.Members, stores.Omnichannel.Conversations)),
+                careReportService: new CareReportService(stores.Members, stores.Omnichannel.CareReports),
+                customerListService: new CustomerListService(stores.Omnichannel.CustomerList, stores.Members, TimeProvider.System),
+                inboxFilterService: new InboxFilterService(stores.Omnichannel.InboxFilters, new CallerAccessGuard(stores.Members, stores.Omnichannel.Conversations)),
                 customerBookService: new CustomerBookService(
-                    new PostgresCustomerBookStore(dataSource),
+                    stores.Omnichannel.CustomerBook,
                     stores.Inbox,
                     stores.Members,
-                    new PostgresAuditLogWriter(dataSource),
+                    stores.Identity.AuditWriter,
                     TimeProvider.System));
 
             openSessions.Inner = new OpenSessionConnections(runtime.ConnectionRegistry);

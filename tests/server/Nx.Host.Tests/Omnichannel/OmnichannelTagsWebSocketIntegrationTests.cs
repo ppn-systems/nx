@@ -8,10 +8,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Codec.DataFrames;
 using Nalix.Codec.Pooling;
 using Nalix.Codec.Security.Hashing;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Identity.Members;
 using Nx.Application.Identity.Roles;
 using Nx.Application.Identity.Sessions;
@@ -34,7 +36,7 @@ using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Conversations;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Host.Tests.Fixtures;
@@ -79,6 +81,12 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             Markers = new InMemoryConversationMarkerStore(x, x),
             GroupParticipants = new InMemoryGroupParticipantStore(x),
             PollActions = new InMemoryChannelPollActionStore(x),
+            FriendRequests = new InMemoryChannelFriendRequestStore(),
+            FriendInvites = Substitute.For<IChannelFriendInviteStore>(),
+            CareReports = Substitute.For<ICareReportStore>(),
+            CustomerList = new InMemoryCustomerListStore(),
+            CustomerBook = new InMemoryCustomerBookStore(),
+            InboxFilters = new InMemoryInboxFilterStore(),
         };
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
@@ -335,9 +343,9 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             TagIds = [tagA, tagB],
         };
 
-        Assert.Equal([tagA, tagB], OmnichannelWireMapper.ToWire(summary).TagIds);
-        Assert.Equal([tagA, tagB], OmnichannelWireMapper.ToGroupEventWire(summary).TagIds);
-        Assert.Empty(OmnichannelWireMapper.ToWire(summary with { TagIds = [] }).TagIds);
+        Assert.Equal([tagA, tagB], ConversationWireMapper.ToWire(summary).TagIds);
+        Assert.Equal([tagA, tagB], ConversationWireMapper.ToGroupEventWire(summary).TagIds);
+        Assert.Empty(ConversationWireMapper.ToWire(summary with { TagIds = [] }).TagIds);
     }
 
     private static async Task<TReply> CallAsync<TRequest, TReply>(SocketSession session, Action<TRequest> populate)

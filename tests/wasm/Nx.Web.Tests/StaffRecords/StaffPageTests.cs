@@ -13,6 +13,7 @@ using NSubstitute;
 using NSubstitute.Extensions;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.People;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Identity.Members;
