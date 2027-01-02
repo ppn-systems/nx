@@ -60,7 +60,8 @@ No test enforces these; the suite grows without them.
 
 ## Fixtures
 
-- PostgreSQL: use `PostgresTestDatabase`, one cloned database per test on a cluster shared by the process. Do not start a container per test or per class. Connections to the template or maintenance database turn pooling off. A query against a cluster-wide view filters by the current database. Never drop or truncate shared objects. Only tests that need cluster-level state own a container.
+- PostgreSQL: use `PostgresTestDatabase`, one cloned database per test on a cluster shared by the process. A clone is migrated and has the `nx_runtime` login, so a test class adds no set-up for either: the code under test gets `Runtime`, seeding and reading back use `Admin`, `ExecAsync`, `ScalarAsync` and `CountAsync`, and `WaitForLockWaitersAsync` waits for a blocked statement.
+- Plain rows, member records and request contexts come from `Nx.Server.TestDoubles/Seeding` (`PostgresSeed`, `TestMembers`, `TestRequests`). A value the test is about stays an argument in the test. Do not start a container per test or per class. Connections to the template or maintenance database turn pooling off. A query against a cluster-wide view filters by the current database. Never drop or truncate shared objects. Only tests that need cluster-level state own a container.
 - Container images are pinned to the tags production uses in `deploy/docker-compose.yml`; change both together. Tests never depend on the development compose file.
 - In-process host: copy `WireHelloWebSocketIntegrationTests` in `tests/server/Nx.Host.Tests`. Such classes share the collection `NxHostWebSocket`, because Nalix keeps process-wide state, and bind to a free port.
 - A store interface has an in-memory double; a new method needs it.
