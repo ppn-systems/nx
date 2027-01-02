@@ -45,7 +45,7 @@ public sealed class MemberSecondLineTests
         }
     }
 
-    // store-1-members.zip was written when a row still carried the translated word under the name RoleLabel.
+    // store-1-members.zip was written when a row still carried the translated word for the role.
     [Fact]
     public async Task MembersStoredByTheVersionBefore_AreShownByName()
     {
