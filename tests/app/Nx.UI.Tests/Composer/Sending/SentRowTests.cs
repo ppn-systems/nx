@@ -100,7 +100,7 @@ public sealed class SentRowTests : IAsyncDisposable
             PickedMediaFile file = Pdf();
 
             // A repeat: a first send of a file with a quote is refused on the device.
-            sent = await files.SendAsync(conversation, Guid.CreateVersion7(), file, string.Empty, quote, [], false, default, repeat: true).ConfigureAwait(true);
+            sent = await files.RepeatAttachmentMessageAsync(conversation, Guid.CreateVersion7(), file, string.Empty, quote, [], false).ConfigureAwait(true);
         }
         else
         {
@@ -136,8 +136,8 @@ public sealed class SentRowTests : IAsyncDisposable
                 using WorkspaceObjectTransferService transfer = new(_socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
                 AttachmentSessionService files = new(_socket.Messages, _socket.ChannelMessages, transfer, new ChannelRoomStore(store), store, _state, TimeProvider.System);
                 _ = forwarded
-                    ? await files.ForwardAsync(room, Guid.CreateVersion7(), ChatAttachmentPreview.Create(Guid.CreateVersion7(), "report.pdf", "application/pdf", 10), string.Empty, default).ConfigureAwait(true)
-                    : await files.SendAsync(room, Guid.CreateVersion7(), Pdf(), string.Empty, new QuoteReplyPreview(Guid.CreateVersion7(), "An", "earlier"), [], false, default).ConfigureAwait(true);
+                    ? await files.ForwardAttachmentMessageAsync(room, Guid.CreateVersion7(), ChatAttachmentPreview.Create(Guid.CreateVersion7(), "report.pdf", "application/pdf", 10), string.Empty, default).ConfigureAwait(true)
+                    : await files.SendAttachmentMessageAsync(room, Guid.CreateVersion7(), Pdf(), string.Empty, new QuoteReplyPreview(Guid.CreateVersion7(), "An", "earlier"), [], false).ConfigureAwait(true);
             }
             finally
             {

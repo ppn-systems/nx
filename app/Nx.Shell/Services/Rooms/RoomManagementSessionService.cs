@@ -10,14 +10,12 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
 using Nx.Shell.Services.Abstractions;
-using Nx.Shell.Services.Composer;
 using Nx.Shell.Services.Conversations;
 using Nx.Shell.Services.Omnichannel;
 using Nx.Shell.Services.Session;
 using Nx.Shell.Services.Storage;
 using Nx.Socket.Chat.Abstractions;
 using Nx.Socket.Chat.Rooms;
-using Nx.Socket.Omnichannel.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
@@ -26,7 +24,7 @@ using Nx.UI.Core.Storage.Abstractions;
 
 namespace Nx.Shell.Services.Rooms;
 
-/// <summary>Room members, preferences, search, board and attachment messages over the socket.</summary>
+/// <summary>Room members, preferences, search and board over the socket.</summary>
 internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSession, IRoomBoardWorkspaceSession, IObjectStorageWorkspaceSession
 {
     private readonly IRoomSocketClient _rooms;
@@ -35,7 +33,6 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly MessageSearchSessionService _search;
-    private readonly AttachmentSessionService _attachments;
     private readonly ChannelRoomStore _channelRooms;
     private readonly ILocalWorkspaceStore _store;
     private readonly Action<Guid, long> _keepCleared;
@@ -43,7 +40,6 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     public RoomManagementSessionService(
         IRoomSocketClient rooms,
         IChatMessageSocketClient messages,
-        IChannelMessageSocketClient channelMessages,
         WorkspaceObjectTransferService objectTransfer,
         LocalizationService localization,
         TimeProvider time,
@@ -54,7 +50,6 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     {
         ArgumentNullException.ThrowIfNull(rooms);
         ArgumentNullException.ThrowIfNull(messages);
-        ArgumentNullException.ThrowIfNull(channelMessages);
         ArgumentNullException.ThrowIfNull(objectTransfer);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
@@ -69,7 +64,6 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         _channelRooms = channelRooms;
         _store = store;
         _search = new MessageSearchSessionService(messages, localization, state);
-        _attachments = new AttachmentSessionService(messages, channelMessages, objectTransfer, channelRooms, store, state, time);
     }
 
     public Task<OpStatus> AddRoomMembersAsync(
@@ -290,36 +284,6 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
 
     public Task<OpStatus> DeleteRoomBoardItemAsync(Guid roomId, Guid itemId, CancellationToken ct = default)
         => RefusableAsync(() => _rooms.DeleteRoomBoardItemAsync(roomId, itemId, ct));
-
-    public Task<ChatMessageItem> SendAttachmentMessageAsync(
-        Guid roomId,
-        Guid clientMessageId,
-        PickedMediaFile file,
-        string captionBody,
-        QuoteReplyPreview? quoteReply,
-        IReadOnlyList<Guid> mentionIds,
-        bool mentionAll,
-        CancellationToken ct = default)
-        => _attachments.SendAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, ct);
-
-    public Task<ChatMessageItem> RepeatAttachmentMessageAsync(
-        Guid roomId,
-        Guid clientMessageId,
-        PickedMediaFile file,
-        string captionBody,
-        QuoteReplyPreview? quoteReply,
-        IReadOnlyList<Guid> mentionIds,
-        bool mentionAll,
-        CancellationToken ct = default)
-        => _attachments.SendAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, ct, repeat: true);
-
-    public Task<ChatMessageItem> ForwardAttachmentMessageAsync(
-        Guid roomId,
-        Guid clientMessageId,
-        ChatAttachmentPreview attachment,
-        string captionBody,
-        CancellationToken ct = default)
-        => _attachments.ForwardAsync(roomId, clientMessageId, attachment, captionBody, ct);
 
     public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
         => _objectTransfer.DownloadBytesAsync(objectId, ct);

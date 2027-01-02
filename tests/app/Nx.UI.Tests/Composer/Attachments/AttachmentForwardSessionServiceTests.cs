@@ -37,7 +37,7 @@ public sealed class AttachmentForwardSessionServiceTests
         using Fixture f = new();
         f.ArrangeSend(clientId, OpStatus.Ok);
 
-        ChatMessageItem sent = await f.Service.ForwardAsync(s_room, clientId, Source(sourceObjectId), " cap ", default).ConfigureAwait(true);
+        ChatMessageItem sent = await f.Service.ForwardAttachmentMessageAsync(s_room, clientId, Source(sourceObjectId), " cap ", default).ConfigureAwait(true);
 
         _ = await f.Socket.Messages.Received(1).SendMessageAsync(s_room, clientId, "cap", null, null, false, sourceObjectId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = await f.Socket.Storage.DidNotReceiveWithAnyArgs().RequestObjectUploadAsync(default, default, default!, default!, default, default, default, default).ConfigureAwait(true);
@@ -56,7 +56,7 @@ public sealed class AttachmentForwardSessionServiceTests
         using Fixture f = new();
         f.ArrangeSend(clientId, OpStatus.Ok);
 
-        ChatMessageItem sent = await f.Service.ForwardAsync(s_room, clientId, Source(Guid.CreateVersion7()), "   ", default).ConfigureAwait(true);
+        ChatMessageItem sent = await f.Service.ForwardAttachmentMessageAsync(s_room, clientId, Source(Guid.CreateVersion7()), "   ", default).ConfigureAwait(true);
 
         Assert.Equal("report.pdf", sent.Body);
     }
@@ -68,7 +68,7 @@ public sealed class AttachmentForwardSessionServiceTests
         using Fixture f = new();
         f.ArrangeSend(clientId, OpStatus.Forbidden);
 
-        ChatMessageItem sent = await f.Service.ForwardAsync(s_room, clientId, Source(Guid.CreateVersion7()), "cap", default).ConfigureAwait(true);
+        ChatMessageItem sent = await f.Service.ForwardAttachmentMessageAsync(s_room, clientId, Source(Guid.CreateVersion7()), "cap", default).ConfigureAwait(true);
 
         Assert.Equal(MessageDeliveryState.Failed, sent.DeliveryState);
     }

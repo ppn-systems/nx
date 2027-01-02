@@ -12,20 +12,17 @@ using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.Contracts.Storage;
 using Nx.Shell.Services.Omnichannel;
 using Nx.Shell.Services.Rooms;
 using Nx.Shell.Services.Storage;
 using Nx.Socket.Chat.Messages;
 using Nx.Socket.Chat.Rooms;
 using Nx.Socket.Connection.Abstractions;
-using Nx.Socket.Storage;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Storage.LocalStore;
-using Nx.UI.Tests.Contacts;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
@@ -48,23 +45,8 @@ public sealed class RoomManagementSessionServiceTests
     {
         transfer = new WorkspaceObjectTransferService(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
         LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
-        return new RoomManagementSessionService(socket.Rooms, socket.Messages, socket.ChannelMessages, transfer, localization ?? new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), new ChannelRoomStore(store), store, static (_, _) => { });
+        return new RoomManagementSessionService(socket.Rooms, socket.Messages, transfer, localization ?? new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), new ChannelRoomStore(store), store, static (_, _) => { });
     }
-
-    private static void ArrangeUpload(ISocketSession socket, Guid objectId)
-    {
-        _ = socket.Storage.RequestObjectUploadAsync(
-                Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
-                Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.example.test", "ticket"));
-        _ = socket.Storage.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-    }
-
-    private static void ArrangeSend(ISocketSession socket, Guid clientId)
-        => _ = socket.Messages.SendMessageAsync(
-                s_room, clientId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid[]?>(),
-                Arg.Any<bool>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(new SendMessageOutcome(OpStatus.Ok, Guid.CreateVersion7(), 7, 1_700_000_000_000));
 
     [Fact]
     public async Task SearchRoomMessages_NotOk_AnswersTheStatusAndNoHit()
@@ -190,32 +172,6 @@ public sealed class RoomManagementSessionServiceTests
             _ = await service.UpsertRoomBoardItemAsync(item, s_room, RoomBoardItemKind.Note, "t", "c", null, true).ConfigureAwait(true);
 
             _ = await socket.Rooms.Received(1).UpsertRoomBoardItemAsync(item, s_room, RoomBoardItemKind.Note, "t", "c", 0L, true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        }
-    }
-
-    [Fact]
-    public async Task SendAttachmentMessage_NonImage_PassesNullPreviewBytes()
-    {
-        Guid objectId = Guid.CreateVersion7();
-        Guid clientId = Guid.CreateVersion7();
-        ISocketSession socket = Substitute.For<ISocketSession>();
-        using HttpClient http = new(new FakeSidecarHandler());
-        RoomManagementSessionService service = Create(socket, http, out WorkspaceObjectTransferService transfer);
-        using (transfer)
-        {
-            ArrangeUpload(socket, objectId);
-            ArrangeSend(socket, clientId);
-
-            ChatMessageItem document = await service
-                .SendAttachmentMessageAsync(s_room, clientId, ContactAndManagementBehaviourTests.File("a.pdf", "application/pdf"), string.Empty, null, [], false)
-                .ConfigureAwait(true);
-            ChatMessageItem image = await service
-                .SendAttachmentMessageAsync(s_room, clientId, ContactAndManagementBehaviourTests.File("a.png", "image/png"), string.Empty, null, [], false)
-                .ConfigureAwait(true);
-
-            Assert.Null(document.Attachment!.ImageBytes);
-            Assert.Equal("a.pdf", document.Body);
-            Assert.NotNull(image.Attachment!.ImageBytes);
         }
     }
 }

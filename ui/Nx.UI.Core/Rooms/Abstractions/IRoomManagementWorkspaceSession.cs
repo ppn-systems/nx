@@ -19,7 +19,7 @@ namespace Nx.UI.Core.Rooms.Abstractions;
 public readonly record struct MessageSearchCursor(DateTimeOffset CreatedAtUtc, Guid MessageId);
 
 /// <summary>
-/// Segregated workspace session port for group/DM management, search, mutual groups, and S3 attachments.
+/// Segregated workspace session port for group/DM management, search and mutual groups.
 /// </summary>
 public interface IRoomManagementWorkspaceSession
 {
@@ -98,40 +98,4 @@ public interface IRoomManagementWorkspaceSession
 
     /// <summary>Lists mutual groups shared with <paramref name="peerMemberId"/>.</summary>
     Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(Guid peerMemberId, CancellationToken ct = default);
-
-    /// <summary>
-    /// Sends an attachment again under the client message id it already has. Nothing is refused on the device: the
-    /// server may hold the message and answers a stored send as stored.
-    /// </summary>
-    Task<ChatMessageItem> RepeatAttachmentMessageAsync(
-        Guid roomId,
-        Guid clientMessageId,
-        PickedMediaFile file,
-        string captionBody,
-        QuoteReplyPreview? quoteReply,
-        IReadOnlyList<Guid> mentionIds,
-        bool mentionAll,
-        CancellationToken ct = default);
-
-    /// <summary>Uploads an image or file attachment to S3-compatible storage and sends a message referencing it.</summary>
-    Task<ChatMessageItem> SendAttachmentMessageAsync(
-        Guid roomId,
-        Guid clientMessageId,
-        PickedMediaFile file,
-        string captionBody,
-        QuoteReplyPreview? quoteReply,
-        IReadOnlyList<Guid> mentionIds,
-        bool mentionAll,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Forwards an already stored attachment into <paramref name="roomId"/> without uploading: the server clones the stored object into
-    /// the destination room and the clone id equals <paramref name="clientMessageId"/>.
-    /// </summary>
-    Task<ChatMessageItem> ForwardAttachmentMessageAsync(
-        Guid roomId,
-        Guid clientMessageId,
-        ChatAttachmentPreview attachment,
-        string captionBody,
-        CancellationToken ct = default);
 }

@@ -226,7 +226,7 @@ public sealed partial class SocketWorkspaceSession
         IReadOnlyList<Guid> mentionIds,
         bool mentionAll,
         CancellationToken ct = default)
-        => _roomManagement.SendAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, ct);
+        => _attachments.SendAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, ct);
 
     /// <inheritdoc />
     public Task<ChatMessageItem> RepeatAttachmentMessageAsync(
@@ -238,7 +238,7 @@ public sealed partial class SocketWorkspaceSession
         IReadOnlyList<Guid> mentionIds,
         bool mentionAll,
         CancellationToken ct = default)
-        => _roomManagement.RepeatAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, ct);
+        => _attachments.RepeatAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, ct);
 
     /// <inheritdoc />
     public Task<ChatMessageItem> ForwardAttachmentMessageAsync(
@@ -247,7 +247,7 @@ public sealed partial class SocketWorkspaceSession
         ChatAttachmentPreview attachment,
         string captionBody,
         CancellationToken ct = default)
-        => _roomManagement.ForwardAttachmentMessageAsync(roomId, clientMessageId, attachment, captionBody, ct);
+        => _attachments.ForwardAttachmentMessageAsync(roomId, clientMessageId, attachment, captionBody, ct);
 
     /// <inheritdoc />
     public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)

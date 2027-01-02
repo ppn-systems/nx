@@ -29,6 +29,7 @@ public interface IWorkspaceSession
       IOrganizationProfileWorkspaceSession,
       IAnnouncementWorkspaceSession,
       IRoomManagementWorkspaceSession,
+      IAttachmentWorkspaceSession,
       IRoomPreferenceWorkspaceSession,
       IRoomBoardWorkspaceSession,
       IObjectStorageWorkspaceSession,
