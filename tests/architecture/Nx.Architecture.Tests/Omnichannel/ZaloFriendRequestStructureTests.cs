@@ -80,6 +80,18 @@ public sealed partial class ZaloFriendRequestStructureTests
     [GeneratedRegex(@"\.\s*(?:AcceptFriendRequestAsync|RejectFriendRequestAsync|AcceptAsync|DeclineAsync)\s*\(")]
     private static partial Regex AnswerStart();
 
+    // A block that could not be recorded is known only to the instance that found it, so both friend handlers share one.
+    [Fact]
+    public void ZaloConnector_MakesOneInstanceOfTheFriendTurns()
+    {
+        int instances = RepositoryLayout.SourceFiles("satellites/Nx.Connector.Zalo").Sum(path => FriendTurnsCreation().Count(File.ReadAllText(path)));
+
+        Assert.Equal(1, instances);
+    }
+
+    [GeneratedRegex(@"\bnew\s+ZaloFriendTurns\b|\bZaloFriendTurns\??\s+\w+(?:\s*\{[^}]*\})?\s*=\s*new\b")]
+    private static partial Regex FriendTurnsCreation();
+
     [Fact]
     public void FriendRequestServiceAndPackets_TakeOneTargetAtATime()
     {
