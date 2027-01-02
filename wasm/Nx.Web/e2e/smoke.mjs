@@ -2196,6 +2196,7 @@ async function staffRecords(browser, base, watch, pg) {
     check('the activity log names changed fields in the words of the form',
         ['Điện thoại', 'Ngày sinh', 'Mã nhân viên', 'Chức danh', 'Tài khoản'].every(word => fields.includes(word))
         && !/birthDate|employeeCode|\bphone\b|\bposition\b/.test(fields), fields);
+    await openAccounts(page);
 
     // An administrator who holds none of the staff nodes sees the page as it was.
     await page.click('#members-add');
