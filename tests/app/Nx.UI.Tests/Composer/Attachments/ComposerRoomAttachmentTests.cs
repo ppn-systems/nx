@@ -91,7 +91,7 @@ public sealed class ComposerRoomAttachmentTests
 
         await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.DidNotReceive().SendAttachmentMessageAsync(
+        _ = await h.Session.Attachments.DidNotReceive().SendAttachmentMessageAsync(
             Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = await h.Session.Received(1).SendMessageAsync(
             s_customer, Arg.Any<Guid>(), "Xin chào", Arg.Any<QuoteReplyPreview?>(), false,
@@ -367,7 +367,7 @@ public sealed class ComposerRoomAttachmentTests
             IsRefusalTransient = true,
             FailureReason = MessageFailureReason.StorageFull,
         };
-        _ = h.Session.SendAttachmentMessageAsync(
+        _ = h.Session.Attachments.SendAttachmentMessageAsync(
             Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult(refused with { ClientMessageId = call.ArgAt<Guid>(1) }));
         await h.PickFileAsync("a.pdf").ConfigureAwait(true);

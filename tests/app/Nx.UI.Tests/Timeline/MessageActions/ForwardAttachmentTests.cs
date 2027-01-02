@@ -57,7 +57,7 @@ public sealed class ForwardAttachmentTests
             h.Select(s_roomB);
             await h.Vm.MessageTimeline.ShareDialog.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = h.Session.Received(2).ForwardAttachmentMessageAsync(
+            _ = h.Session.Attachments.Received(2).ForwardAttachmentMessageAsync(
                 s_roomB, Arg.Any<Guid>(), Arg.Is<ChatAttachmentPreview>(a => a.ObjectId == s_fileObject), Arg.Any<string>(), Arg.Any<CancellationToken>());
             _ = h.Session.DidNotReceive().SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>());
@@ -74,7 +74,7 @@ public sealed class ForwardAttachmentTests
             h.Select(s_roomB);
             await h.Vm.MessageTimeline.ShareDialog.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = h.Session.Received(1).ForwardAttachmentMessageAsync(
+            _ = h.Session.Attachments.Received(1).ForwardAttachmentMessageAsync(
                 s_roomB, Arg.Any<Guid>(), Arg.Any<ChatAttachmentPreview>(), "see this", Arg.Any<CancellationToken>());
             _ = h.Session.DidNotReceive().SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>());
@@ -99,7 +99,7 @@ public sealed class ForwardAttachmentTests
             omni.IsSelected = true;
             await h.Vm.MessageTimeline.ShareDialog.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = h.Session.DidNotReceive().ForwardAttachmentMessageAsync(
+            _ = h.Session.Attachments.DidNotReceive().ForwardAttachmentMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<ChatAttachmentPreview>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
             _ = h.Session.Received(1).SendMessageAsync(
                 s_roomOmni, Arg.Any<Guid>(), "see this", Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>());
@@ -117,7 +117,7 @@ public sealed class ForwardAttachmentTests
 
             await h.Vm.MessageTimeline.ShareDialog.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = h.Session.DidNotReceive().ForwardAttachmentMessageAsync(
+            _ = h.Session.Attachments.DidNotReceive().ForwardAttachmentMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<ChatAttachmentPreview>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
             _ = h.Session.DidNotReceive().SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>());
@@ -220,7 +220,7 @@ public sealed class ForwardAttachmentTests
             _ = session.LoadMessagesAsync(s_roomB, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
             _ = session.SendMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>())
                 .Returns(call => Task.FromResult(Msg(98, call.ArgAt<Guid>(0), call.ArgAt<string>(2))));
-            _ = session.ForwardAttachmentMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<ChatAttachmentPreview>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            _ = session.Attachments.ForwardAttachmentMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<ChatAttachmentPreview>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(call => Task.FromResult(Msg(99, call.ArgAt<Guid>(0), call.ArgAt<string>(3), call.ArgAt<ChatAttachmentPreview>(2))));
             WorkspaceViewModel vm = new(
                 session,

@@ -26,7 +26,6 @@ public interface IWorkspaceSession
       IAccountWorkspaceSession,
       IOrganizationProfileWorkspaceSession,
       IAnnouncementWorkspaceSession,
-      IAttachmentWorkspaceSession,
       IMessageSearchWorkspaceSession,
       IRoomPreferenceWorkspaceSession,
       IObjectStorageWorkspaceSession,
@@ -71,6 +70,9 @@ public interface IWorkspaceSession
 
     /// <summary>The polls of a platform's groups.</summary>
     IChannelPollWorkspaceSession ChannelPolls { get; }
+
+    /// <summary>The messages that carry a file.</summary>
+    IAttachmentWorkspaceSession Attachments { get; }
 
     /// <summary>Takes the overseen rooms and their messages out of memory; answers still out are dropped.</summary>
     void CloseOverseeRooms();

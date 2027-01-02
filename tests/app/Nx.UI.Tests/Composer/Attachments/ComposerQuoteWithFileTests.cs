@@ -86,7 +86,7 @@ public sealed class ComposerQuoteWithFileTests
         Assert.Equal("gửi bạn", composer.ComposerText);
         Assert.Equal(s_quote, composer.ActiveQuoteReply);
         Assert.True(composer.Attachments.HasPendingAttachment);
-        _ = await h.Session.DidNotReceiveWithAnyArgs().SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ConfigureAwait(true);
+        _ = await h.Session.Attachments.DidNotReceiveWithAnyArgs().SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ConfigureAwait(true);
     });
 
     [Theory]

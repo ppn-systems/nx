@@ -261,6 +261,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     /// <inheritdoc />
     public IChannelPollWorkspaceSession ChannelPolls => _channelPolls;
 
+    /// <inheritdoc />
+    public IAttachmentWorkspaceSession Attachments => _attachments;
+
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
         get => this.Account;

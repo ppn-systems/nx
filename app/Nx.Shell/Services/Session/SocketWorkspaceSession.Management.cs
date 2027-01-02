@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
@@ -78,39 +77,6 @@ public sealed partial class SocketWorkspaceSession
         _roomSync.NoteHistory(roomId, page.Messages);
         return page with { Messages = await this.NamedAsync(Task.FromResult(page.Messages), ct).ConfigureAwait(false) };
     }
-
-    /// <inheritdoc />
-    public Task<ChatMessageItem> SendAttachmentMessageAsync(
-        Guid roomId,
-        Guid clientMessageId,
-        PickedMediaFile file,
-        string captionBody,
-        QuoteReplyPreview? quoteReply,
-        IReadOnlyList<Guid> mentionIds,
-        bool mentionAll,
-        CancellationToken ct = default)
-        => _attachments.SendAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, ct);
-
-    /// <inheritdoc />
-    public Task<ChatMessageItem> RepeatAttachmentMessageAsync(
-        Guid roomId,
-        Guid clientMessageId,
-        PickedMediaFile file,
-        string captionBody,
-        QuoteReplyPreview? quoteReply,
-        IReadOnlyList<Guid> mentionIds,
-        bool mentionAll,
-        CancellationToken ct = default)
-        => _attachments.RepeatAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, ct);
-
-    /// <inheritdoc />
-    public Task<ChatMessageItem> ForwardAttachmentMessageAsync(
-        Guid roomId,
-        Guid clientMessageId,
-        ChatAttachmentPreview attachment,
-        string captionBody,
-        CancellationToken ct = default)
-        => _attachments.ForwardAttachmentMessageAsync(roomId, clientMessageId, attachment, captionBody, ct);
 
     /// <inheritdoc />
     public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)

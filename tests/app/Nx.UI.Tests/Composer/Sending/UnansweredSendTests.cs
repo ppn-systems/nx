@@ -814,7 +814,7 @@ public sealed partial class UnansweredSendTests
                         IsInternalNote = call.ArgAt<bool>(4),
                     });
                 });
-            _ = this.Session.SendAttachmentMessageAsync(
+            _ = this.Session.Attachments.SendAttachmentMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
                 .Returns(call =>
                 {
@@ -824,7 +824,7 @@ public sealed partial class UnansweredSendTests
                 });
 
             _ = this.Session.IsRoomKindKnown(Arg.Any<Guid>()).Returns(true);
-            _ = this.Session.RepeatAttachmentMessageAsync(
+            _ = this.Session.Attachments.RepeatAttachmentMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
                 .Returns(call =>
                 {

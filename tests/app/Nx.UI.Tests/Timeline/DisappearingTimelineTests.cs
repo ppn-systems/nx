@@ -407,7 +407,7 @@ public sealed class DisappearingTimelineTests
         Scene scene = await Scene.OpenAsync([source], secondDisappearingSeconds: 60).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         _ = scene.Session.DownloadObjectBytesAsync(default, default).ReturnsForAnyArgs(Task.FromResult<byte[]?>([1, 2, 3]));
-        _ = scene.Session.ForwardAttachmentMessageAsync(default, default, default!, default!, default)
+        _ = scene.Session.Attachments.ForwardAttachmentMessageAsync(default, default, default!, default!, default)
             .ThrowsAsyncForAnyArgs(new TimeoutException());
         scene.Entries().Single().ShareCommand.Execute(null);
         scene.Vm.MessageTimeline.ShareDialog.FilteredTargets.Single(t => t.RoomId == s_second).IsSelected = true;

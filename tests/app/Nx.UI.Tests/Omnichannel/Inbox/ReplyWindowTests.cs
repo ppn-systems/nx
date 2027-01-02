@@ -160,7 +160,7 @@ public sealed class ReplyWindowTests
     {
         ConversationRoomItem room = Room(s_now.AddHours(5));
         IWorkspaceSession session = CreateSession(room);
-        _ = session.SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ReturnsForAnyArgs(call =>
+        _ = session.Attachments.SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ReturnsForAnyArgs(call =>
             Task.FromResult(Refused(room.RoomId, call.ArgAt<Guid>(1), "gửi anh")));
         WorkspaceViewModel vm = await OpenAsync(session, new FakeTimeProvider(s_now), picker: PickerWithImage()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
@@ -170,7 +170,7 @@ public sealed class ReplyWindowTests
 
             await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.ReceivedWithAnyArgs(1).SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ConfigureAwait(true);
+            _ = await session.Attachments.ReceivedWithAnyArgs(1).SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ConfigureAwait(true);
             Assert.Equal("gửi anh", vm.MessageComposer.ComposerText);
             Assert.Equal("báo giá.png", Assert.Single(vm.MessageComposer.Attachments.PendingAttachments).FileName);
         }
@@ -203,7 +203,7 @@ public sealed class ReplyWindowTests
     {
         ConversationRoomItem room = Room(s_now.AddHours(5));
         IWorkspaceSession session = CreateSession(room);
-        _ = session.SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ReturnsForAnyArgs(call =>
+        _ = session.Attachments.SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ReturnsForAnyArgs(call =>
             Task.FromResult(Refused(room.RoomId, call.ArgAt<Guid>(1), string.Empty)));
         FakeFilePickerService picker = new();
         string[] names = [.. Enumerable.Range(1, AttachmentBatch.MaxFiles).Select(static i => $"{i}.png")];
@@ -260,7 +260,7 @@ public sealed class ReplyWindowTests
         IWorkspaceSession session = CreateSession(room, other);
         TaskCompletionSource<ChatMessageItem> reply = new();
         Guid clientMessageId = Guid.Empty;
-        _ = session.SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ReturnsForAnyArgs(call =>
+        _ = session.Attachments.SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ReturnsForAnyArgs(call =>
         {
             clientMessageId = call.ArgAt<Guid>(1);
             return reply.Task;
