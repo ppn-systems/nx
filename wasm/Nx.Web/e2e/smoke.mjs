@@ -5511,7 +5511,7 @@ async function fileLibraryFlow(browser, base, store, watch, pg, consoleLines) {
     await page.waitForURL(/files\?kind=picture$/, { timeout: 15000 });
     await page.waitForSelector('#files-grid .file-mark--lock', { state: 'detached', timeout: 15000 });
     // The run's other steps keep pictures of their own: this is the newest of the ones seeded here.
-    const card = page.locator('#files-grid [data-card]:has-text("Ảnh hoạt động thử")').first();
+    const card = page.locator('#files-grid [data-card]:has-text("canh-thu-")').first();
     await card.click();
     await page.waitForFunction(() => { const c = document.getElementById('files-picture'); return c && !c.hidden && c.width > 0; },
         null, { timeout: 30000 });
@@ -5541,7 +5541,7 @@ async function fileLibraryFlow(browser, base, store, watch, pg, consoleLines) {
 
 // ------------------------------------------------ Deleting from the file library (802).
 
-const LIBRARY_CARD = '#files-grid li:has([data-card]:has-text("Ảnh hoạt động thử"))';
+const LIBRARY_CARD = '#files-grid li:has([data-card]:has-text("canh-thu-"))';
 
 async function deleteTwoLibraryFiles(page, shots, pg) {
     const cards = page.locator('#files-grid [data-card]');
@@ -5614,7 +5614,7 @@ async function refuseALibraryFileForItsRank(browser, base, store, watch, pg) {
     await page.goto(`${base}/files`);
     await page.waitForSelector('#files-grid [data-card]', { timeout: 60000 });
     // The newest file is the owner's.
-    const tick = page.locator(`${LIBRARY_CARD} [data-tick]`).first();
+    const tick = page.locator('#files-grid li:has([data-card]:has-text("cua-chu-thu")) [data-tick]');
     const id = await tick.getAttribute('data-tick');
     await tick.click();
     await page.click('#files-bar-delete');
