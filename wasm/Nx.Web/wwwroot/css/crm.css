@@ -69,6 +69,15 @@ table.tasks td.tasks__note { overflow-wrap: anywhere; color: var(--text-secondar
 .pipeline-head__about { grid-column: 1 / -1; margin: 0; }
 .pipeline-head__about > span:not(:last-child) { margin-right: var(--space-2); }
 
+/* Wide, what is said of a pipeline stands beside its name, so its table starts high. */
+@media (min-width: 900px) {
+    .pipeline-head { grid-template-columns: fit-content(40%) minmax(0, 1fr) auto; }
+    .pipeline-head__title, .pipeline-head__about, .pipeline-head__acts { grid-row: 1; }
+    .pipeline-head__title { grid-column: 1; }
+    .pipeline-head__about { grid-column: 2; }
+    .pipeline-head__acts { grid-column: 3; }
+}
+
 /* On a phone a step is one line: its name, its colour and its acts. */
 @media (max-width: 899.98px) {
     table.grid#deal-stages-table tbody tr, table.grid#deal-stages-archived-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-3); }

@@ -3,7 +3,6 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
@@ -12,7 +11,6 @@ using Nx.Contracts.Common;
 using Nx.Socket.Omnichannel.Accounts;
 using Nx.Web.Pages.Omnichannel;
 using Nx.Web.Tests.Crm;
-using Nx.Web.ViewModels.Screens.Omnichannel.Linking;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
@@ -64,8 +62,7 @@ public sealed class ProxiesPageTests : CrmHarness
         Assert.Equal("proxy.example.com", (await page.ByIdAsync("proxy-host").ConfigureAwait(true)).Attribute("value"));
         // Without resources the sentence is its key alone, so the reason it is filled with is read from the screen.
         Proxies component = await page.ComponentAsync<Proxies>().ConfigureAwait(true) ?? throw new InvalidOperationException("no page");
-        EgressProxiesScreen screen = (EgressProxiesScreen)typeof(Proxies).GetField("_screen", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(component)!;
-        Assert.Equal(reason, screen.EditorErrorKey);
+        Assert.Equal(reason, component.EditorErrorKey);
     }
 
     private static async Task TypeAsync(DomRenderer page, string host, string port, string name)

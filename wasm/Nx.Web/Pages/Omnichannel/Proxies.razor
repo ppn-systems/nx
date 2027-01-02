@@ -179,9 +179,9 @@ else
                 {
                     <div id="proxy-no-key" class="notice notice--info" role="status">@L["Proxy_Error_NoKey"]</div>
                 }
-                @if (_screen.EditorErrorKey is not null && HostError is null && PortError is null && NameError is null && UserError is null)
+                @if (EditorErrorKey is not null && HostError is null && PortError is null && NameError is null && UserError is null)
                 {
-                    <p id="proxy-error" class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Common_SaveFailed"].Value, L[_screen.EditorErrorKey].Value)</p>
+                    <p id="proxy-error" class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Common_SaveFailed"].Value, L[EditorErrorKey].Value)</p>
                 }
                 @if (draft.PasswordDropped && !_screen.IsBusy && draft.ShowsCredentialFields)
                 {
@@ -208,6 +208,9 @@ else
 @code {
     private EgressProxiesScreen _screen = default!;
 
+    // The key of what the form says. A test without resources reads here the reason the sentence is filled with.
+    internal string? EditorErrorKey => _screen.EditorErrorKey;
+
     protected override Task ReloadAsync() => _screen.LoadAsync();
 
     // What is wrong with one field stands under it; anything else stands above the buttons.
@@ -221,7 +224,7 @@ else
 
     private static string Marked(string? error) => error is null ? "field" : "field field--invalid";
 
-    private string? ErrorFor(FormField field) => _screen.FieldInError == field ? L[_screen.EditorErrorKey!].Value : null;
+    private string? ErrorFor(FormField field) => _screen.FieldInError == field ? L[EditorErrorKey!].Value : null;
 
     protected override async Task OnInitializedAsync()
     {

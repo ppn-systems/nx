@@ -62,7 +62,7 @@ else
                 </div>
                 <div class="field">
                     <label class="field__label" for="stats-direction">@L["Book_Direction"]</label>
-                    <select id="stats-direction" value="@(_screen.SortDescending ? "desc" : "asc")" @onchange="() => _screen.Sort(_screen.SortColumn)">
+                    <select id="stats-direction" value="@(_screen.SortDescending ? "desc" : "asc")" @onchange="OnDirection">
                         <option value="asc">@L["Book_Ascending"]</option>
                         <option value="desc">@L["Book_Descending"]</option>
                     </select>
@@ -266,6 +266,15 @@ else
     private string PeriodNow => _screen.Period == CarePeriodChoice.Own
         ? $"{_screen.OwnFrom.ToString("d", CultureInfo.CurrentCulture)} – {_screen.OwnTo.ToString("d", CultureInfo.CurrentCulture)}"
         : L["Stats_Period_" + _screen.Period];
+
+    // Asking for the order of the column again turns it round, so only a change of direction asks.
+    private void OnDirection(ChangeEventArgs e)
+    {
+        if (_screen.SortDescending != (e.Value?.ToString() == "desc"))
+        {
+            _screen.Sort(_screen.SortColumn);
+        }
+    }
 
     private void OnOrder(ChangeEventArgs e)
     {

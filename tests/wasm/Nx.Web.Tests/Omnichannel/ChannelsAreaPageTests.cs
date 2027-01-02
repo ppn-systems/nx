@@ -182,6 +182,18 @@ public sealed class ChannelsAreaPageTests : CrmHarness
 
         Assert.Equal("routing-weight-help", share.Attribute("aria-describedby"));
         Assert.Contains("Routing_Pool_Weight_Help", (await page.ByIdAsync("routing-weight-help").ConfigureAwait(true)).Text, StringComparison.Ordinal);
+
+        // A wrong share is said first, and the explanation stays with the field.
+        await page.RaiseAsync(share, "onchange", new ChangeEventArgs { Value = "0" }).ConfigureAwait(true);
+        DomNode form = await page.FindAsync(static n => n.Tag == "form").ConfigureAwait(true) ?? throw new InvalidOperationException("no form");
+        await page.RaiseAsync(form, "onsubmit", EventArgs.Empty).ConfigureAwait(true);
+
+        DomNode wrong = await page.FindAsync(static n => n.HasClass("agent-weight")).ConfigureAwait(true) ?? throw new InvalidOperationException("no field");
+        string[] said = wrong.Attribute("aria-describedby")!.Split(' ');
+        Assert.Equal(2, said.Length);
+        Assert.StartsWith("weight-", said[0], StringComparison.Ordinal);
+        Assert.Equal("routing-weight-help", said[1]);
+        Assert.Equal("true", wrong.Attribute("aria-invalid"));
     }
 
     [Fact]

@@ -1280,8 +1280,8 @@ async function layoutPages(page, base, visit) {
     await visit('customer');
 }
 
-async function newLayoutPage(browser, base, watch, width, height) {
-    const context = await browser.newContext({ locale: 'vi-VN', viewport: { width, height }, serviceWorkers: 'block' });
+async function newLayoutPage(browser, base, watch, width, height, { locale = 'vi-VN', colorScheme = 'light' } = {}) {
+    const context = await browser.newContext({ locale, colorScheme, viewport: { width, height }, serviceWorkers: 'block' });
     const page = await context.newPage();
     watch(page);
     await signIn(page, base);
@@ -1381,7 +1381,6 @@ const LAYOUT_PAGES = {
     files: { tall: 'the sentence that every look is recorded stays under the title, above the bar' },
     rooms: { tall: 'the intro and the bar' },
     statistics: { tall: 'at 1366 px the bar and the head of the first section stand above its figures' },
-    'deal-stages': { tall: 'the pipeline, its mark, who uses it and the number of its steps stand above its table (894)' },
 };
 
 // With NX_SMOKE_SHOTS only: each page of the check as it was measured, some also dark, and the audit page in the other brand.
@@ -1456,7 +1455,7 @@ function measureRepairs() {
             if (step.scrollWidth > step.clientWidth + 1 || Math.abs(box(step).top - box(step.parentElement).top) > 2) { faults.push(`the step "${step.textContent}" is cut`); }
         }
         for (const row of all('#deal-stages-table tbody tr')) { oneLine('a step', [row.querySelector('td.stage-name'), row.querySelector('td.actions .btn, td.actions .menu__trigger')].filter(e => e && shown(e))); }
-        for (const marks of all('#people-table .person-marks')) { oneLine('the marks of a person', [...marks.querySelectorAll('.badge')].filter(shown)); }
+        for (const marks of all('#people-table .person-marks, #members-table .person-marks')) { oneLine('the marks of a person', [...marks.querySelectorAll('.badge')].filter(shown)); }
         if (document.getElementById('stats-members')) {
             if (!all('#stats-period-now').length) { faults.push('the chosen period is not said'); }
             if (all('#stats-members thead th').some(th => box(th).height > 1 && box(th).width > 1 && getComputedStyle(th.parentElement.parentElement).position !== 'absolute')) { faults.push('the table of agents still has heads'); }
@@ -1499,6 +1498,11 @@ function measureRepairs() {
         const under = box(members.nextElementSibling).top - box(members).bottom;
         if (above > 17 || under > 17) { faults.push(`${Math.round(above)}px above the members' heading and ${Math.round(under)}px under it`); }
     }
+    // "Mở tất cả" stands one gap under what is above it.
+    for (const fold of all('.fold-all')) {
+        const gap = fold.previousElementSibling ? box(fold).top - box(fold.previousElementSibling).bottom : 0;
+        if (gap > 17) { faults.push(`${Math.round(gap)}px above "Mở tất cả"`); }
+    }
     // An import: its acts stand clear of the table, and on a phone a line of the file begins with the name.
     for (const acts of all('.dialog__body > .cluster + .table-wrap')) {
         const gap = box(acts).top - box(acts.previousElementSibling).bottom;
@@ -1517,15 +1521,24 @@ function measureRepairs() {
     return faults;
 }
 
-async function repairsCheck(browser, base, watch) {
-    for (const [width, height] of [[360, 780], [400, 844], [768, 1024], [1280, 800]]) {
-        const { context, page } = await newLayoutPage(browser, base, watch, width, height);
+// A stage and a customer with names as long as a person writes them; the pass that reads them puts the names back.
+const LONG_STAGE = 'Chờ phụ huynh xác nhận lịch học thử';
+const LONG_NAME = 'Zyx Nguyễn Hoàng Thị Phương Thảo Nguyên Khánh Linh';
+
+async function repairsCheck(browser, base, watch, pg) {
+    const passes = [[360, 780], [400, 844], [768, 1024], [1280, 800], [1440, 900],
+        [360, 780, { locale: 'en-US' }, ' in English'], [360, 780, { colorScheme: 'dark' }, ' in the dark'], [360, 780, {}, ' with long names', true]];
+    const rename = (stage, to, customer, into) => pg(`UPDATE omni_deal_stage SET name = '${to}' WHERE name = '${stage}';
+        UPDATE omni_contact SET display_name = '${into}' WHERE display_name = '${customer}';`);
+    for (const [width, height, options = {}, how = '', long = false] of passes) {
+        if (long) { rename('Báo giá', LONG_STAGE, 'Zyx Nam', LONG_NAME); }
+        const { context, page } = await newLayoutPage(browser, base, watch, width, height, options);
         const faults = [];
         let pages = 0;
         await layoutPages(page, base, async name => {
             pages += 1;
             faults.push(...(await page.evaluate(measureRepairs)).map(item => `${name}: ${item}`));
-            await layoutShot(page, name, width);
+            if (!how) { await layoutShot(page, name, width); }
             if (name !== 'members') { return; }
             // The bar of several chosen is one line, its menu with it.
             await page.locator('#members-select-all').check();
@@ -1534,7 +1547,8 @@ async function repairsCheck(browser, base, watch) {
             if (width < 900 && Math.max(...bar) - Math.min(...bar) > 3) { faults.push(`members: the bar of several chosen is on more than one line (${bar.join(', ')})`); }
             await page.locator('#members-select-all').uncheck();
         });
-        check(`at ${width} px the repairs of the last round hold on ${pages} pages`, pages >= 40 && faults.length === 0, [...new Set(faults)].join('; '));
+        if (long) { rename(LONG_STAGE, 'Báo giá', LONG_NAME, 'Zyx Nam'); }
+        check(`at ${width} px${how} the repairs of the last round hold on ${pages} pages`, pages >= 40 && faults.length === 0, [...new Set(faults)].join('; '));
         await context.close();
     }
 }
@@ -1567,7 +1581,7 @@ async function layoutFlow(browser, base, watch, pg) {
         await context.close();
     }
     await layoutCheck(browser, base, watch);
-    await repairsCheck(browser, base, watch);
+    await repairsCheck(browser, base, watch, pg);
     await pagerFlow(browser, base, watch, pg);
     removeCustomers(pg);
     clearStorage(pg);

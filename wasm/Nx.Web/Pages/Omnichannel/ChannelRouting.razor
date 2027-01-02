@@ -114,7 +114,7 @@ else if (_screen is not null)
                                 {
                                     <td data-label="@L["Routing_Pool_Weight"]" class="@(WeightError(agent) is null ? null : "field--invalid")">
                                         <FieldError For="@("weight-" + agent.MemberId.ToString("N"))" Error="@WeightError(agent)" Context="wrong">
-                                            <input class="agent-weight" type="number" min="1" max="@RoutingScreen.MaxWeight" aria-label="@L["Routing_Pool_Weight"]" aria-describedby="routing-weight-help" @attributes="wrong" @bind="agent.Weight" />
+                                            <input class="agent-weight" type="number" min="1" max="@RoutingScreen.MaxWeight" aria-label="@L["Routing_Pool_Weight"]" @attributes="wrong" aria-describedby="@WeightDescribedBy(agent)" @bind="agent.Weight" />
                                         </FieldError>
                                     </td>
                                 }
@@ -344,6 +344,11 @@ else if (_screen is not null)
 
     private string? WeightError(RoutingAgentRow agent)
         => _screen?.FieldInError == FormField.Weight && agent.Weight is < 1 or > RoutingScreen.MaxWeight ? L["Routing_Error_Weight"].Value : null;
+
+    // The field keeps its explanation while it is wrong: what is wrong is read first. It stands after the splat, which
+    // would otherwise name the error alone.
+    private string WeightDescribedBy(RoutingAgentRow agent)
+        => WeightError(agent) is null ? "routing-weight-help" : "weight-" + agent.MemberId.ToString("N") + "-error routing-weight-help";
 
     // A page left with changes asks first; the browser's own question covers a closed tab.
     private void ConfirmLeave(LocationChangingContext context)

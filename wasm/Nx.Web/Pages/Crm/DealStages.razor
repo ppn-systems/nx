@@ -80,12 +80,12 @@
                 </ActionMenu>
             }
         </div>
-        <p class="muted pipeline-head__about">@L["DealStages_Fixed"] @string.Format(CultureInfo.CurrentCulture, L["DealStages_Count"].Value, _screen.Active.Count, DealStagesScreen.MaxActive)</p>
-        <p class="muted pipeline-head__about">
-            <span id="pipeline-who-uses">@L["Pipelines_Who"]: @WhoUses(shown)</span>
+        <p class="pipeline-head__about">
+            <span class="muted">@L["DealStages_Fixed"] @string.Format(CultureInfo.CurrentCulture, L["DealStages_Count"].Value, _screen.Active.Count, DealStagesScreen.MaxActive)</span>
+            <span id="pipeline-who-uses" class="muted">@L["Pipelines_Who"]: @WhoUses(shown)</span>
             @if (shown.IsDefault && shown.CanChange)
             {
-                <span>@L["Pipelines_DefaultStays"]</span>
+                <span class="muted">@L["Pipelines_DefaultStays"]</span>
             }
         </p>
     </div>

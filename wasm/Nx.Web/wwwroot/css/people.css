@@ -200,7 +200,7 @@ table.grid.people-grid td.person-sign-in { white-space: normal; line-height: 1.4
 }
 
 /* The import: its acts stand clear of the table under them, and on a phone a line of the file begins with the name. */
-.dialog__body > .cluster + .table-wrap { margin-top: var(--space-3); }
+.dialog__body > .cluster + .table-wrap:has(> #import-result) { margin-top: var(--space-4); }
 @media (max-width: 899.98px) {
     #import-preview tbody tr { display: flex; flex-direction: column; }
     #import-preview td.cell-name { order: -1; }
