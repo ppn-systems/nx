@@ -47,20 +47,20 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
         {
             List<NotificationOutboxEntry> entries = [];
             NpgsqlBatchCommand release = session.CreateFirstCommand(PushSql.ReleaseStaleClaims);
-            Add(release, organizationId.Value);
-            Add(release, (_timeProvider.GetUtcNow() - staleClaimAge).ToUniversalTime());
-            Add(release, PushDeliveryPolicy.MaxAttempts);
+            release.AddValue(organizationId.Value);
+            release.AddValue((_timeProvider.GetUtcNow() - staleClaimAge).ToUniversalTime());
+            release.AddValue(PushDeliveryPolicy.MaxAttempts);
 
             NpgsqlBatchCommand expire = session.AddToFirstBatch(PushSql.ExpireStalePushJobs);
-            Add(expire, organizationId.Value);
-            Add(expire, maxJobAge.TotalSeconds);
+            expire.AddValue(organizationId.Value);
+            expire.AddValue(maxJobAge.TotalSeconds);
 
             if (limit > 0)
             {
                 NpgsqlBatchCommand claim = session.AddToFirstBatch(PushSql.ClaimPushJobs);
-                Add(claim, organizationId.Value);
-                Add(claim, _timeProvider.GetUtcNow());
-                Add(claim, limit);
+                claim.AddValue(organizationId.Value);
+                claim.AddValue(_timeProvider.GetUtcNow());
+                claim.AddValue(limit);
             }
 
             // The first two statements return no rows, so the reader starts on the claim's result set.
@@ -98,9 +98,9 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
 
                 Guid[] members = [.. memberIds];
                 using NpgsqlCommand devices = new(PushSql.ListActiveDevicesForMembers, session.Connection, session.Transaction);
-                Add(devices, organizationId.Value);
-                Add(devices, _timeProvider.GetUtcNow());
-                Add(devices, members);
+                devices.AddValue(organizationId.Value);
+                devices.AddValue(_timeProvider.GetUtcNow());
+                devices.AddValue(members);
 
                 NpgsqlDataReader reader = await devices.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -229,16 +229,16 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(PushSql.UpsertDevice);
-            Add(first, device.OrganizationId.Value);
-            Add(first, device.Id == Guid.Empty ? Guid.CreateVersion7() : device.Id);
-            Add(first, device.MemberId.Value);
-            Add(first, device.DeviceSessionId);
-            Add(first, (short)device.Provider);
-            Add(first, (short)device.Platform);
-            Add(first, device.Token);
-            Add(first, device.AppId ?? string.Empty);
-            Add(first, string.IsNullOrWhiteSpace(device.Locale) ? "vi-VN" : device.Locale);
-            Add(first, _timeProvider.GetUtcNow());
+            first.AddValue(device.OrganizationId.Value);
+            first.AddValue(device.Id == Guid.Empty ? Guid.CreateVersion7() : device.Id);
+            first.AddValue(device.MemberId.Value);
+            first.AddValue(device.DeviceSessionId);
+            first.AddValue((short)device.Provider);
+            first.AddValue((short)device.Platform);
+            first.AddValue(device.Token);
+            first.AddValue(device.AppId ?? string.Empty);
+            first.AddValue(string.IsNullOrWhiteSpace(device.Locale) ? "vi-VN" : device.Locale);
+            first.AddValue(_timeProvider.GetUtcNow());
 
             PushDeviceRecord saved;
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
@@ -305,12 +305,6 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
     private static string Truncate(string? error)
         => string.IsNullOrEmpty(error) ? string.Empty : error.Length <= 200 ? error : error[..200];
 
-    private static void Add(NpgsqlCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
-
-    private static void Add(NpgsqlBatchCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
-
     /// <summary>Runs one outcome statement; the first statement of the session carries the tenant pin, later ones reuse the pinned transaction. Returns <see langword="false"/> (the next "first" flag).</summary>
     private static async Task<bool> RunBatchStatementAsync(OrganizationDbSession session, bool first, string sql, CancellationToken ct, params object[] args)
     {
@@ -319,7 +313,7 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
             NpgsqlBatchCommand command = session.CreateFirstCommand(sql);
             foreach (object arg in args)
             {
-                Add(command, arg);
+                command.AddValue(arg);
             }
 
             _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
@@ -329,7 +323,7 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
             using NpgsqlCommand command = new(sql, session.Connection, session.Transaction);
             foreach (object arg in args)
             {
-                Add(command, arg);
+                command.AddValue(arg);
             }
 
             _ = await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
@@ -344,10 +338,10 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(sql);
-            Add(first, organizationId.Value);
+            first.AddValue(organizationId.Value);
             foreach (object arg in args)
             {
-                Add(first, arg);
+                first.AddValue(arg);
             }
 
             int rows = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);

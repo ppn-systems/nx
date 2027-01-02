@@ -61,13 +61,13 @@ public sealed class PostgresConversationMarkerPullStore : IConversationMarkerPul
             {
                 rows = 0;
                 using NpgsqlCommand cmd = new(ConversationMarkerPullSql.ReadStates, session.Connection, session.Transaction);
-                Add(cmd, organizationId.Value);
-                Add(cmd, channelAccountId);
-                Add(cmd, _pageSize);
-                Add(cmd, after);
-                Add(cmd, (short)ConversationMarkerKind.Pin);
-                Add(cmd, (short)ConversationMarkerKind.Mute);
-                Add(cmd, (short)ConversationMarkerKind.ManualUnread);
+                cmd.AddValue(organizationId.Value);
+                cmd.AddValue(channelAccountId);
+                cmd.AddValue(_pageSize);
+                cmd.AddValue(after);
+                cmd.AddValue((short)ConversationMarkerKind.Pin);
+                cmd.AddValue((short)ConversationMarkerKind.Mute);
+                cmd.AddValue((short)ConversationMarkerKind.ManualUnread);
 
                 NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -149,16 +149,16 @@ public sealed class PostgresConversationMarkerPullStore : IConversationMarkerPul
                     : null;
 
                 using NpgsqlCommand cmd = new(ConversationMarkerPullSql.ApplyPulled, session.Connection, session.Transaction);
-                Add(cmd, organizationId.Value);
-                Add(cmd, pulled.ConversationId);
-                Add(cmd, channelAccountId);
-                Add(cmd, (short)change.Kind);
-                Add(cmd, change.Kind != ConversationMarkerKind.Mute && change.Enabled);
-                Add(cmd, until);
-                Add(cmd, readAt.ToUniversalTime());
-                Add(cmd, (short)ConversationMarkerKind.Pin);
-                Add(cmd, (short)ConversationMarkerKind.Mute);
-                Add(cmd, (short)ConversationMarkerKind.ManualUnread);
+                cmd.AddValue(organizationId.Value);
+                cmd.AddValue(pulled.ConversationId);
+                cmd.AddValue(channelAccountId);
+                cmd.AddValue((short)change.Kind);
+                cmd.AddValue(change.Kind != ConversationMarkerKind.Mute && change.Enabled);
+                cmd.AddValue(until);
+                cmd.AddValue(readAt.ToUniversalTime());
+                cmd.AddValue((short)ConversationMarkerKind.Pin);
+                cmd.AddValue((short)ConversationMarkerKind.Mute);
+                cmd.AddValue((short)ConversationMarkerKind.ManualUnread);
 
                 NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -174,7 +174,4 @@ public sealed class PostgresConversationMarkerPullStore : IConversationMarkerPul
             return changed;
         }
     }
-
-    private static void Add(NpgsqlCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

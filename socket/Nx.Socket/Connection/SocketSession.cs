@@ -575,12 +575,6 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
         return map(reply);
     }
 
-    ValueTask<TResponse> ISocketRequestChannel.RequestIdempotentAsync<TResponse>(
-        IPacket request,
-        int timeoutMs,
-        CancellationToken ct)
-        => this.SendAsync<TResponse>(request, timeoutMs, RequestRetryMode.Idempotent, ct);
-
     void ISocketRequestChannel.ThrowIfDisposed() => ObjectDisposedException.ThrowIf(this.IsDisposed, this);
 
     void ISocketRequestChannel.MarkAuthenticated() => _isAuthenticated = true;

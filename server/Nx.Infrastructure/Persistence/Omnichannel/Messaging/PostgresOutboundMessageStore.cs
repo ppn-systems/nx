@@ -73,9 +73,9 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
         await using (session.ConfigureAwait(false))
         {
             using NpgsqlCommand find = new(OutboundMessageSql.FindMessageByClientId, session.Connection, session.Transaction);
-            Add(find, organizationId.Value);
-            Add(find, conversationId);
-            Add(find, clientMessageId);
+            find.AddValue(organizationId.Value);
+            find.AddValue(conversationId);
+            find.AddValue(clientMessageId);
 
             NpgsqlDataReader reader = await find.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -136,8 +136,8 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
             long lastSeq;
             using (NpgsqlCommand lockCmd = new(OutboundMessageSql.LockConversationById, session.Connection, session.Transaction))
             {
-                Add(lockCmd, organizationId.Value);
-                Add(lockCmd, conversationId);
+                lockCmd.AddValue(organizationId.Value);
+                lockCmd.AddValue(conversationId);
 
                 NpgsqlDataReader lockReader = await lockCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (lockReader.ConfigureAwait(false))
@@ -157,9 +157,9 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
                 && !await TryLockAttachmentAsync(session, organizationId, attachment.ObjectId, ct).ConfigureAwait(false))
             {
                 using NpgsqlCommand stored = new(OutboundMessageSql.FindMessageByClientId, session.Connection, session.Transaction);
-                Add(stored, organizationId.Value);
-                Add(stored, conversationId);
-                Add(stored, clientMessageId);
+                stored.AddValue(organizationId.Value);
+                stored.AddValue(conversationId);
+                stored.AddValue(clientMessageId);
                 if (await stored.ExecuteScalarAsync(ct).ConfigureAwait(false) is null)
                 {
                     return new AppendOutboundResult(false, 0, Guid.Empty, null, AttachmentUnavailable: true);
@@ -171,30 +171,30 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
             bool created;
             using (NpgsqlCommand insert = new(OutboundMessageSql.InsertAuthoredMessage, session.Connection, session.Transaction))
             {
-                Add(insert, organizationId.Value);
-                Add(insert, conversationId);
-                Add(insert, seq);
-                Add(insert, messageId);
-                Add(insert, (short)direction);
-                Add(insert, clientMessageId);
-                Add(insert, senderMemberId.Value);
-                Add(insert, body);
-                Add(insert, attachment?.ObjectId);
-                Add(insert, attachment?.FileName ?? string.Empty);
-                Add(insert, attachment?.ContentType ?? string.Empty);
-                Add(insert, attachment?.SizeBytes ?? 0L);
-                Add(insert, (short)(isOutbound ? DeliveryState.Pending : DeliveryState.None));
-                Add(insert, now);
-                Add(insert, quotedMessageId);
+                insert.AddValue(organizationId.Value);
+                insert.AddValue(conversationId);
+                insert.AddValue(seq);
+                insert.AddValue(messageId);
+                insert.AddValue((short)direction);
+                insert.AddValue(clientMessageId);
+                insert.AddValue(senderMemberId.Value);
+                insert.AddValue(body);
+                insert.AddValue(attachment?.ObjectId);
+                insert.AddValue(attachment?.FileName ?? string.Empty);
+                insert.AddValue(attachment?.ContentType ?? string.Empty);
+                insert.AddValue(attachment?.SizeBytes ?? 0L);
+                insert.AddValue((short)(isOutbound ? DeliveryState.Pending : DeliveryState.None));
+                insert.AddValue(now);
+                insert.AddValue(quotedMessageId);
                 created = await insert.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
             }
 
             if (!created)
             {
                 using NpgsqlCommand find = new(OutboundMessageSql.FindMessageByClientId, session.Connection, session.Transaction);
-                Add(find, organizationId.Value);
-                Add(find, conversationId);
-                Add(find, clientMessageId);
+                find.AddValue(organizationId.Value);
+                find.AddValue(conversationId);
+                find.AddValue(clientMessageId);
 
                 long existingSeq;
                 Guid existingId;
@@ -210,8 +210,8 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
                 if (isOutbound)
                 {
                     using NpgsqlCommand jobCmd = new(OutboundMessageSql.FindJobIdForMessage, session.Connection, session.Transaction);
-                    Add(jobCmd, organizationId.Value);
-                    Add(jobCmd, existingId);
+                    jobCmd.AddValue(organizationId.Value);
+                    jobCmd.AddValue(existingId);
                     object? scalar = await jobCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
                     existingJob = scalar is Guid jobId ? jobId : null;
                 }
@@ -223,13 +223,13 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
             {
                 ChannelMention mention = mentions[ordinal];
                 using NpgsqlCommand mentionCmd = new(OutboundMessageSql.InsertOutboundMention, session.Connection, session.Transaction);
-                Add(mentionCmd, organizationId.Value);
-                Add(mentionCmd, conversationId);
-                Add(mentionCmd, seq);
-                Add(mentionCmd, (short)ordinal);
-                Add(mentionCmd, mention.ProviderUserId);
-                Add(mentionCmd, mention.Offset);
-                Add(mentionCmd, mention.Length);
+                mentionCmd.AddValue(organizationId.Value);
+                mentionCmd.AddValue(conversationId);
+                mentionCmd.AddValue(seq);
+                mentionCmd.AddValue((short)ordinal);
+                mentionCmd.AddValue(mention.ProviderUserId);
+                mentionCmd.AddValue(mention.Offset);
+                mentionCmd.AddValue(mention.Length);
                 _ = await mentionCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
@@ -250,18 +250,18 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
             using (NpgsqlBatch append = new(session.Connection, session.Transaction))
             {
                 NpgsqlBatchCommand hold = new(MessageAppendSql.LockConversationContact);
-                Add(hold, organizationId.Value);
-                Add(hold, conversationId);
+                hold.AddValue(organizationId.Value);
+                hold.AddValue(conversationId);
                 NpgsqlBatchCommand update = new(MessageAppendSql.UpdateConversationAfterMessage);
-                Add(update, organizationId.Value);
-                Add(update, conversationId);
-                Add(update, seq);
-                Add(update, now);
-                Add(update, false);
-                Add(update, now);
-                Add(update, isOutbound);
-                Add(update, messageId);
-                Add(update, senderMemberId.Value);
+                update.AddValue(organizationId.Value);
+                update.AddValue(conversationId);
+                update.AddValue(seq);
+                update.AddValue(now);
+                update.AddValue(false);
+                update.AddValue(now);
+                update.AddValue(isOutbound);
+                update.AddValue(messageId);
+                update.AddValue(senderMemberId.Value);
                 append.BatchCommands.Add(hold);
                 append.BatchCommands.Add(update);
                 _ = await append.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
@@ -279,8 +279,8 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(StorageSql.LockCommittedObjects, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, new[] { objectId });
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(new[] { objectId });
         return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
     }
 
@@ -296,21 +296,15 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
         CancellationToken ct)
     {
         using NpgsqlCommand job = new(OutboundMessageSql.InsertOutboundJob, session.Connection, session.Transaction);
-        Add(job, organizationId.Value);
-        Add(job, jobId);
-        Add(job, channelAccountId);
-        Add(job, conversationId);
-        Add(job, messageId);
-        Add(job, now);
-        Add(job, (short)OutboundJobKind.Send);
-        Add(job, (short)0);
-        Add(job, (short)part);
+        job.AddValue(organizationId.Value);
+        job.AddValue(jobId);
+        job.AddValue(channelAccountId);
+        job.AddValue(conversationId);
+        job.AddValue(messageId);
+        job.AddValue(now);
+        job.AddValue((short)OutboundJobKind.Send);
+        job.AddValue((short)0);
+        job.AddValue((short)part);
         _ = await job.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
-
-    private static void Add(NpgsqlCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
-
-    private static void Add(NpgsqlBatchCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

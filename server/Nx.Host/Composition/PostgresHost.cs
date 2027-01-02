@@ -127,12 +127,12 @@ internal static class PostgresHost
                     storage.ForgetFigures,
                     TimeProvider.System,
                     loggerFactory.CreateLogger("Nx.Application.Storage")),
-                omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelService(
+                omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelServices(
                     stores.Omnichannel,
                     stores.Members,
                     notifiers.Conversations,
                     TimeProvider.System,
-                    loggerFactory.CreateLogger<OmnichannelService>(),
+                    loggerFactory.CreateLogger("Nx.Application.Omnichannel"),
                     stores.Routing,
                     pageTokenProtector,
                     new PostgresAccessTokenAccountStore(dataSource),
@@ -149,7 +149,7 @@ internal static class PostgresHost
                 omniAudienceResolver: stores.Audience,
                 omniTagFactory: notifiers => OmnichannelComposition.CreateTagService(
                     stores.Tags,
-                    stores.InboxQuery,
+                    stores.Inbox,
                     stores.Members,
                     notifiers.Conversations,
                     notifiers.Catalogs,
@@ -202,8 +202,8 @@ internal static class PostgresHost
                     stores.Identity.Announcements,
                     announcementRealtime,
                     TimeProvider.System),
-                omniInboxFactory: notifiers => OmnichannelComposition.CreateInboxService(
-                    stores.InboxQuery,
+                omniInboxFactory: notifiers => OmnichannelComposition.CreateContactService(
+                    stores.Inbox,
                     stores.Members,
                     notifiers.Contacts,
                     notifiers.Deals,
@@ -214,7 +214,7 @@ internal static class PostgresHost
                     stores.Deals,
                     stores.DealStages,
                     stores.DealPipelines,
-                    stores.InboxQuery,
+                    stores.Inbox,
                     stores.Members,
                     notifiers.Deals,
                     TimeProvider.System,
@@ -222,7 +222,7 @@ internal static class PostgresHost
                 omniFollowUpFactory: (notifiers, permissions) => OmnichannelComposition.CreateFollowUpService(
                     stores.Omnichannel,
                     stores.FollowUps,
-                    stores.InboxQuery,
+                    stores.Inbox,
                     stores.Members,
                     permissions,
                     notifiers.FollowUps,
@@ -263,7 +263,7 @@ internal static class PostgresHost
                 inboxFilterService: new InboxFilterService(new PostgresInboxFilterStore(dataSource), new CallerAccessGuard(stores.Members, stores.Omnichannel.Conversations)),
                 customerBookService: new CustomerBookService(
                     new PostgresCustomerBookStore(dataSource),
-                    stores.InboxQuery,
+                    stores.Inbox,
                     stores.Members,
                     new PostgresAuditLogWriter(dataSource),
                     TimeProvider.System));

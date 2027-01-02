@@ -18,7 +18,9 @@ using Nx.Abstractions.Chat.Messages;
 using Nx.Abstractions.Chat.Rooms;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity.Organizations;
-using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Accounts;
+using Nx.Abstractions.Omnichannel.Conversations;
+using Nx.Abstractions.Omnichannel.Messaging;
 using Nx.Application.Identity.Members;
 using Nx.Application.Identity.Organizations;
 using Nx.Application.Identity.Roles;
@@ -66,7 +68,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
     private readonly IRoomMembershipService _membership = Substitute.For<IRoomMembershipService>();
     private readonly IRoomMessagingService _messaging = Substitute.For<IRoomMessagingService>();
     private readonly IRoomAdministrationService _administration = Substitute.For<IRoomAdministrationService>();
-    private readonly IOmnichannelService _omnichannel = Substitute.For<IOmnichannelService>();
+    private readonly IConversationAssignmentService _assignment = Substitute.For<IConversationAssignmentService>();
     private readonly ConnectionAuthThrottle _authThrottle = new();
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
@@ -79,7 +81,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
         _ = Directory.CreateDirectory(_tempDir);
 
         _ = this._membership.AddRoomMembersAsync(default!, default, default!, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
-        _ = this._omnichannel.SetAssigneesAsync(default!, default, default!, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+        _ = this._assignment.SetAssigneesAsync(default!, default, default!, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
 
         TestPbkdf2Config.EnsureFastIterations();
         _ = await new ServerBootstrapService(_store, _store, _store, _store, _time).BootstrapAsync(new BootstrapOrganizationCommand
@@ -148,7 +150,18 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
                 Administration = this._administration,
                 Polls = Substitute.For<IRoomPollService>(),
             },
-            omnichannelFactory: _ => this._omnichannel)).ConfigureAwait(false);
+            omnichannelFactory: _ => new OmnichannelServices
+            {
+                Accounts = Substitute.For<IChannelAccountService>(),
+                AccountManager = Substitute.For<IChannelAccountManagerService>(),
+                TokenAccounts = Substitute.For<IAccessTokenAccountService>(),
+                Sync = Substitute.For<IConversationSyncService>(),
+                History = Substitute.For<IConversationHistoryService>(),
+                Assignment = this._assignment,
+                Markers = Substitute.For<IConversationMarkerService>(),
+                Outbound = Substitute.For<IOutboundMessageService>(),
+                MessageActions = Substitute.For<IChannelMessageActionService>(),
+            })).ConfigureAwait(false);
 
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }
@@ -260,7 +273,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
             OpStatus status = await owner.Conversations.SetConversationAssigneesAsync(Guid.NewGuid(), NewIds(SetConversationAssignees.MaxAssigneeMemberIds)).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
-            _ = await this._omnichannel.ReceivedWithAnyArgs(1).SetAssigneesAsync(default!, default, default!, default).ConfigureAwait(true);
+            _ = await this._assignment.ReceivedWithAnyArgs(1).SetAssigneesAsync(default!, default, default!, default).ConfigureAwait(true);
         }
         finally
         {

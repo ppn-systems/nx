@@ -45,8 +45,8 @@ public sealed class PostgresAutoAssignStore : IAutoAssignStore
         {
             Guid channelAccountId;
             NpgsqlBatchCommand first = session.CreateFirstCommand(RoutingSql.GetConversationAccount);
-            RoutingSessionQueries.Add(first, organizationId.Value);
-            RoutingSessionQueries.Add(first, conversationId);
+            first.AddValue(organizationId.Value);
+            first.AddValue(conversationId);
             if (await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false) is not Guid found)
             {
                 return new AutoAssignResult(null);
@@ -61,8 +61,8 @@ public sealed class PostgresAutoAssignStore : IAutoAssignStore
             Guid[] assignees;
             using (NpgsqlCommand lockCmd = new(RoutingSql.LockConversationForRouting, session.Connection, session.Transaction))
             {
-                RoutingSessionQueries.Add(lockCmd, organizationId.Value);
-                RoutingSessionQueries.Add(lockCmd, conversationId);
+                lockCmd.AddValue(organizationId.Value);
+                lockCmd.AddValue(conversationId);
                 NpgsqlDataReader reader = await lockCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
@@ -111,10 +111,10 @@ public sealed class PostgresAutoAssignStore : IAutoAssignStore
             int affected;
             using (NpgsqlCommand update = new(RoutingSql.AssignConversation, session.Connection, session.Transaction))
             {
-                RoutingSessionQueries.Add(update, organizationId.Value);
-                RoutingSessionQueries.Add(update, conversationId);
-                RoutingSessionQueries.Add(update, member);
-                RoutingSessionQueries.Add(update, now);
+                update.AddValue(organizationId.Value);
+                update.AddValue(conversationId);
+                update.AddValue(member);
+                update.AddValue(now);
                 affected = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 

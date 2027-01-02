@@ -15,6 +15,7 @@ using Nx.Contracts.Omnichannel.Linking.S2C;
 using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Contracts.Omnichannel.Proxies.C2S;
 using Nx.Contracts.Omnichannel.Proxies.S2C;
+using Nx.Socket.Connection;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Omnichannel.Abstractions;
 
@@ -70,7 +71,8 @@ internal sealed class ChannelAccountSocketClient : IChannelAccountSocketClient
         => _channel.RequestPooledAsync<ListEgressProxies, ListEgressProxiesReply, ListEgressProxiesOutcome>(
             static _ => { },
             static reply => new ListEgressProxiesOutcome(reply.Status, CopyEgressProxies(reply.Proxies), reply.CanStoreCredentials, reply.ServerCountry),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<UpsertEgressProxyOutcome> UpsertEgressProxyAsync(EgressProxyDraft proxy, CancellationToken ct = default)
@@ -177,7 +179,8 @@ internal sealed class ChannelAccountSocketClient : IChannelAccountSocketClient
         => _channel.RequestPooledAsync<ListChannelAccounts, ListChannelAccountsReply, ListChannelAccountsOutcome>(
             static _ => { },
             static reply => new ListChannelAccountsOutcome(reply.Status, CopyChannelAccounts(reply.Accounts), reply.CallerCanManage, reply.PollFeatures, reply.FriendAnswersEnabled),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public IDisposable SubscribeChannelAccountStatusChanged(Action<ChannelAccountSnapshot> callback)

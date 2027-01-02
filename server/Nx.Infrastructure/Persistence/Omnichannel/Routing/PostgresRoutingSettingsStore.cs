@@ -107,8 +107,8 @@ public sealed class PostgresRoutingSettingsStore : IRoutingSettingsStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(RoutingSql.ChannelAccountExists);
-            RoutingSessionQueries.Add(first, organizationId.Value);
-            RoutingSessionQueries.Add(first, settings.ChannelAccountId);
+            first.AddValue(organizationId.Value);
+            first.AddValue(settings.ChannelAccountId);
             if (await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false) is null)
             {
                 return null;
@@ -120,17 +120,17 @@ public sealed class PostgresRoutingSettingsStore : IRoutingSettingsStore
             int version;
             using (NpgsqlCommand upsert = new(RoutingSql.UpsertSettings, session.Connection, session.Transaction))
             {
-                RoutingSessionQueries.Add(upsert, organizationId.Value);
-                RoutingSessionQueries.Add(upsert, settings.ChannelAccountId);
-                RoutingSessionQueries.Add(upsert, (short)settings.Mode);
-                RoutingSessionQueries.Add(upsert, (short)settings.OnlinePolicy);
-                RoutingSessionQueries.Add(upsert, (short)settings.Visibility);
-                RoutingSessionQueries.Add(upsert, settings.ShuffleEachCycle);
-                RoutingSessionQueries.Add(upsert, settings.AutoAssignFirstReplier);
-                RoutingSessionQueries.Add(upsert, settings.MaxUnrepliedPerAgent);
-                RoutingSessionQueries.Add(upsert, settings.KeepReturningCustomerAgent);
-                RoutingSessionQueries.Add(upsert, _timeProvider.GetUtcNow());
-                RoutingSessionQueries.Add(upsert, updatedBy.Value);
+                upsert.AddValue(organizationId.Value);
+                upsert.AddValue(settings.ChannelAccountId);
+                upsert.AddValue((short)settings.Mode);
+                upsert.AddValue((short)settings.OnlinePolicy);
+                upsert.AddValue((short)settings.Visibility);
+                upsert.AddValue(settings.ShuffleEachCycle);
+                upsert.AddValue(settings.AutoAssignFirstReplier);
+                upsert.AddValue(settings.MaxUnrepliedPerAgent);
+                upsert.AddValue(settings.KeepReturningCustomerAgent);
+                upsert.AddValue(_timeProvider.GetUtcNow());
+                upsert.AddValue(updatedBy.Value);
                 version = (int)(await upsert.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 1);
             }
 
@@ -184,8 +184,8 @@ public sealed class PostgresRoutingSettingsStore : IRoutingSettingsStore
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(RoutingSql.GetSettings, session.Connection, session.Transaction);
-        RoutingSessionQueries.Add(cmd, organizationId.Value);
-        RoutingSessionQueries.Add(cmd, channelAccountId);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(channelAccountId);
 
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))

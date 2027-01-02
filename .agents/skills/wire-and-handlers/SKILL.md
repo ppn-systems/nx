@@ -67,8 +67,8 @@ Review the golden diff like code: it is the wire change.
 ## Socket client rules
 
 - Nx owns reconnect (`socket/Nx.Socket.Sessions`); the SDK's own reconnect stays off. That project references neither Nalix nor UI.
-- Only a request that is safe to repeat is `Idempotent`: a read, a write that ends in the same state when applied twice, or a send the server deduplicates by its client id (`SendMessage`, `CreatePoll`). Other mutations are sent once.
-- A typed request goes through `RequestPooledAsync` with its retry mode written at the call; a read that writes an audit row is not `Idempotent`, because a retry writes a second row. No test checks this for a new call.
+- Only a request that is safe to repeat is `Idempotent`: a read that writes nothing, a write that ends in the same state when applied twice, or a send the server deduplicates by its client id (`SendMessage`, `CreatePoll`). Other mutations are sent once. The mode sends again after a timeout or a retryable rejection on the same connection only: a request under way when the connection breaks fails.
+- A typed request goes through `RequestPooledAsync` with its retry mode written at the call. A read that writes anything is not `Idempotent`: an audit row, a counter that can lock somebody out, a default row. `SocketRequestRetryTests` in `Nx.Architecture.Tests` lists every typed request as repeated, a read sent once with its reason, or a write; a new one fails until it is listed. Read the handler, the service and the store before listing it as repeated: the test cannot tell.
 - Where the answer carries a status, a refusal becomes that status through `RequestRefusal.AsAnswerAsync`.
 - A reply is disposable (`using`); a push callback copies into a snapshot before it returns. UI code sees snapshots and outcomes, never packets.
 - TOFU is switched on only inside `ServerProbeClient` (D2). Trap: Nalix `TransportOptions.AllowTofu` defaults to `true`, so options that set only the pinned key still trust an unknown key on first use. Every normal session sets `AllowTofu = false` explicitly together with the pinned key.

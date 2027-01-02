@@ -17,7 +17,6 @@ using Nalix.Codec.Security.Hashing;
 using Nx.Application.Identity.Members;
 using Nx.Application.Identity.Roles;
 using Nx.Application.Identity.Sessions;
-using Nx.Application.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -267,7 +266,7 @@ public sealed class AccessTokenConnectWebSocketIntegrationTests : IAsyncLifetime
             Conversations = _omniStore,
             Messages = _omniStore,
             OutboundMessages = _omniStore,
-            MessageActions = _omniStore,
+            ReactionJobs = _omniStore,
             Media = _omniStore,
             Proxies = _omniStore,
             Markers = new InMemoryConversationMarkerStore(_omniStore, _omniStore),
@@ -303,12 +302,12 @@ public sealed class AccessTokenConnectWebSocketIntegrationTests : IAsyncLifetime
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
             },
-            omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelService(
+            omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelServices(
                 stores,
                 _identityStore,
                 notifiers.Conversations,
                 _time,
-                NullLogger<OmnichannelService>.Instance,
+                NullLogger.Instance,
                 new RoutingStores { Settings = routing, Availability = routing, AutoAssign = routing, Queue = routing },
                 _protector,
                 _omniStore),

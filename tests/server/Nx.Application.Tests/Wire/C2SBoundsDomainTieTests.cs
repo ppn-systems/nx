@@ -4,8 +4,8 @@
 using System;
 using System.Reflection;
 using Nx.Application.Identity.Sessions;
+using Nx.Application.Omnichannel.Contacts;
 using Nx.Application.Omnichannel.Conversations;
-using Nx.Application.Omnichannel.Inbox;
 using Nx.Application.Omnichannel.QuickReplies;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Application.Push;

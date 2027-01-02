@@ -5,7 +5,7 @@ using System;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
-using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Messaging;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.Messages.C2S;
@@ -20,14 +20,14 @@ namespace Nx.Handlers.Omnichannel;
 [PacketHandler("Nx.OmnichannelMessageActions")]
 public sealed class OmnichannelMessageActionHandlers
 {
-    private readonly IOmnichannelService _service;
+    private readonly IChannelMessageActionService _messageActions;
     private readonly ConnectionRegistry _registry;
 
-    internal OmnichannelMessageActionHandlers(IOmnichannelService service, ConnectionRegistry registry)
+    internal OmnichannelMessageActionHandlers(IChannelMessageActionService messageActions, ConnectionRegistry registry)
     {
-        ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(messageActions);
         ArgumentNullException.ThrowIfNull(registry);
-        _service = service;
+        _messageActions = messageActions;
         _registry = registry;
     }
 
@@ -47,8 +47,8 @@ public sealed class OmnichannelMessageActionHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_service, conversationId, messageId, reaction),
-            static (rc, state, ct) => state._service.ReactMessageAsync(rc, state.conversationId, state.messageId, state.reaction, ct));
+            (_messageActions, conversationId, messageId, reaction),
+            static (rc, state, ct) => state._messageActions.ReactMessageAsync(rc, state.conversationId, state.messageId, state.reaction, ct));
     }
 
     /// <summary>Opcode <c>0x4065</c>. Recalls an agent-sent message for both sides.</summary>
@@ -66,7 +66,7 @@ public sealed class OmnichannelMessageActionHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_service, conversationId, messageId),
-            static (rc, state, ct) => state._service.RecallMessageAsync(rc, state.conversationId, state.messageId, ct));
+            (_messageActions, conversationId, messageId),
+            static (rc, state, ct) => state._messageActions.RecallMessageAsync(rc, state.conversationId, state.messageId, ct));
     }
 }

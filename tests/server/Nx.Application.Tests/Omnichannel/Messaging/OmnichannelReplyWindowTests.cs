@@ -8,7 +8,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel.Messaging;
-using Nx.Application.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -25,6 +24,7 @@ using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Routing;
+using Nx.Host.Composition;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
@@ -47,7 +47,7 @@ public sealed class OmnichannelReplyWindowTests
     [Fact]
     public async Task Reply_OneSecondBeforeTheDeadline_IsAccepted()
     {
-        OmnichannelService service = await this.CreateAsync(ChannelKind.FacebookPage, s_customerWrote, []).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync(ChannelKind.FacebookPage, s_customerWrote, []).ConfigureAwait(true);
         this._time.Advance(TimeSpan.FromHours(24) - TimeSpan.FromSeconds(1));
 
         AppendMessageResult result = await this.ReplyAsync(service).ConfigureAwait(true);
@@ -63,7 +63,7 @@ public sealed class OmnichannelReplyWindowTests
     public async Task Reply_AtTheDeadlineOrWithoutAnyCustomerMessage_IsRefusedWithoutAnySideEffect(bool customerWrote)
     {
         // Unassigned: an accepted reply would claim the conversation first.
-        OmnichannelService service = await this.CreateAsync(ChannelKind.FacebookPage, customerWrote ? s_customerWrote : null, []).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync(ChannelKind.FacebookPage, customerWrote ? s_customerWrote : null, []).ConfigureAwait(true);
         this._time.Advance(TimeSpan.FromHours(24));
 
         AppendMessageResult result = await this.ReplyAsync(service).ConfigureAwait(true);
@@ -81,7 +81,7 @@ public sealed class OmnichannelReplyWindowTests
     [Fact]
     public async Task RepeatOfAStoredReply_AfterTheDeadline_IsAnsweredAsStored()
     {
-        OmnichannelService service = await this.CreateAsync(ChannelKind.FacebookPage, s_customerWrote, [s_agent.Value]).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync(ChannelKind.FacebookPage, s_customerWrote, [s_agent.Value]).ConfigureAwait(true);
         Guid clientMessageId = Guid.CreateVersion7();
         AppendMessageResult first = await this.ReplyAsync(service, clientMessageId).ConfigureAwait(true);
         this._time.Advance(TimeSpan.FromHours(24));
@@ -97,7 +97,7 @@ public sealed class OmnichannelReplyWindowTests
     [Fact]
     public async Task Reply_OnAChannelWithoutAWindow_IsNeverRefused()
     {
-        OmnichannelService service = await this.CreateAsync(ChannelKind.ZaloPersonal, null, []).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync(ChannelKind.ZaloPersonal, null, []).ConfigureAwait(true);
         this._time.Advance(TimeSpan.FromDays(400));
 
         AppendMessageResult result = await this.ReplyAsync(service).ConfigureAwait(true);
@@ -108,11 +108,11 @@ public sealed class OmnichannelReplyWindowTests
     [Fact]
     public async Task InternalNote_AfterTheDeadline_IsAccepted()
     {
-        OmnichannelService service = await this.CreateAsync(ChannelKind.FacebookPage, s_customerWrote, [s_agent.Value]).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync(ChannelKind.FacebookPage, s_customerWrote, [s_agent.Value]).ConfigureAwait(true);
         this._time.Advance(TimeSpan.FromDays(3));
 
         AppendMessageResult result = await service
-            .AddInternalNoteAsync(Agent(), s_conversationId, Guid.CreateVersion7(), "gọi lại cho khách")
+            .Outbound.AddInternalNoteAsync(Agent(), s_conversationId, Guid.CreateVersion7(), "gọi lại cho khách")
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -155,7 +155,7 @@ public sealed class OmnichannelReplyWindowTests
             ]),
         };
 
-    private async Task<OmnichannelService> CreateAsync(ChannelKind kind, DateTimeOffset? customerWrote, IReadOnlyList<Guid> assignees)
+    private async Task<OmnichannelServices> CreateAsync(ChannelKind kind, DateTimeOffset? customerWrote, IReadOnlyList<Guid> assignees)
     {
         InMemoryRoutingStore routing = new(_store, _time);
         await _identity.CreateProvisionedMemberAsync(
@@ -214,6 +214,6 @@ public sealed class OmnichannelReplyWindowTests
         return OmnichannelServiceComposer.Create(_store, _identity, _realtime, _time, routing);
     }
 
-    private Task<AppendMessageResult> ReplyAsync(OmnichannelService service, Guid? clientMessageId = null)
-        => service.SendChannelMessageAsync(Agent(), new SendChannelMessageCommand(s_conversationId, clientMessageId ?? Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, []));
+    private Task<AppendMessageResult> ReplyAsync(OmnichannelServices service, Guid? clientMessageId = null)
+        => service.Outbound.SendChannelMessageAsync(Agent(), new SendChannelMessageCommand(s_conversationId, clientMessageId ?? Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, []));
 }

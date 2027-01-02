@@ -29,6 +29,7 @@ using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Messaging;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Storage;
+using Nx.Host.Composition;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
@@ -278,7 +279,7 @@ public sealed class OmnichannelOutboundAttachmentGateTests
     private async Task<AppendMessageResult> SendAsync(Guid conversationId, string body, StorageObjectId media, Guid? clientMessageId = null, IOutboundMessageStore? outbound = null)
     {
         await this.EnsureSeededAsync().ConfigureAwait(false);
-        Nx.Application.Omnichannel.OmnichannelService service =
+        OmnichannelServices service =
             OmnichannelServiceComposer.Create(_store, _identity, _realtime, _time, _routing, outboundStore: outbound);
         RequestContext agent = new()
         {
@@ -303,7 +304,7 @@ public sealed class OmnichannelOutboundAttachmentGateTests
             ]),
         };
         return await service
-            .SendChannelMessageAsync(agent, new SendChannelMessageCommand(conversationId, clientMessageId ?? Guid.CreateVersion7(), body, media.Value, Guid.Empty, []))
+            .Outbound.SendChannelMessageAsync(agent, new SendChannelMessageCommand(conversationId, clientMessageId ?? Guid.CreateVersion7(), body, media.Value, Guid.Empty, []))
             .ConfigureAwait(false);
     }
 

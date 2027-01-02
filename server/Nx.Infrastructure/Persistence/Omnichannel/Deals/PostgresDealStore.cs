@@ -36,7 +36,7 @@ public sealed class PostgresDealStore : IDealStore
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = DealSessionQueries.Command(session, DealSql.Get, organizationId.Value, dealId);
+            using NpgsqlCommand cmd = session.CreateCommand(DealSql.Get, organizationId.Value, dealId);
             return await DealSessionQueries.ReadOneAsync(cmd, ct).ConfigureAwait(false);
         }
     }
@@ -47,7 +47,7 @@ public sealed class PostgresDealStore : IDealStore
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = DealSessionQueries.Command(session, DealSql.ListForContact, organizationId.Value, contactId, DealRules.MaxClosedListed);
+            using NpgsqlCommand cmd = session.CreateCommand(DealSql.ListForContact, organizationId.Value, contactId, DealRules.MaxClosedListed);
             return await DealSessionQueries.ReadAsync(cmd, ct).ConfigureAwait(false);
         }
     }
@@ -140,7 +140,7 @@ public sealed class PostgresDealStore : IDealStore
                     return new DealWriteResult(DealWriteStatus.Ok, deal);
                 }
 
-                using NpgsqlCommand cmd = DealSessionQueries.Command(session, DealSql.Update, organizationId.Value, dealId, need, amount, now);
+                using NpgsqlCommand cmd = session.CreateCommand(DealSql.Update, organizationId.Value, dealId, need, amount, now);
                 return new DealWriteResult(DealWriteStatus.Ok, await DealSessionQueries.ReadOneAsync(cmd, token).ConfigureAwait(false));
             },
             ct);
@@ -188,7 +188,7 @@ public sealed class PostgresDealStore : IDealStore
                     return new DealWriteResult(DealWriteStatus.Forbidden, null);
                 }
 
-                using NpgsqlCommand cmd = DealSessionQueries.Command(session, DealSql.Move, organizationId.Value, dealId, stageId, now);
+                using NpgsqlCommand cmd = session.CreateCommand(DealSql.Move, organizationId.Value, dealId, stageId, now);
                 DealRecord? moved = await DealSessionQueries.ReadOneAsync(cmd, token).ConfigureAwait(false);
                 await DealSessionQueries.InsertStepAsync(session, organizationId, dealId, stageId, actor.MemberId, now, token).ConfigureAwait(false);
                 return new DealWriteResult(DealWriteStatus.Ok, moved);
@@ -218,8 +218,8 @@ public sealed class PostgresDealStore : IDealStore
                     return new DealWriteResult(DealWriteStatus.Refused, null);
                 }
 
-                using NpgsqlCommand cmd = DealSessionQueries.Command(
-                    session, DealSql.Close, organizationId.Value, dealId, (short)outcome, amount, (short)lostReason, by.Value, now);
+                using NpgsqlCommand cmd = session.CreateCommand(
+                    DealSql.Close, organizationId.Value, dealId, (short)outcome, amount, (short)lostReason, by.Value, now);
                 return new DealWriteResult(DealWriteStatus.Ok, await DealSessionQueries.ReadOneAsync(cmd, token).ConfigureAwait(false));
             },
             ct);
@@ -261,7 +261,7 @@ public sealed class PostgresDealStore : IDealStore
                     return new DealWriteResult(DealWriteStatus.Refused, null);
                 }
 
-                using NpgsqlCommand cmd = DealSessionQueries.Command(session, DealSql.Reopen, organizationId.Value, dealId, stageId, now);
+                using NpgsqlCommand cmd = session.CreateCommand(DealSql.Reopen, organizationId.Value, dealId, stageId, now);
                 DealRecord? reopened = await DealSessionQueries.ReadOneAsync(cmd, token).ConfigureAwait(false);
                 if (stageId != deal.StageId)
                 {
@@ -285,11 +285,11 @@ public sealed class PostgresDealStore : IDealStore
     {
         if (conversationId != Guid.Empty)
         {
-            using NpgsqlCommand find = DealSessionQueries.Command(session, DealSql.FindDirectConversationAccount, organizationId.Value, conversationId, contactId);
+            using NpgsqlCommand find = session.CreateCommand(DealSql.FindDirectConversationAccount, organizationId.Value, conversationId, contactId);
             return await find.ExecuteScalarAsync(ct).ConfigureAwait(false) as Guid?;
         }
 
-        using NpgsqlCommand newest = DealSessionQueries.Command(session, DealSql.FindContactAccount, organizationId.Value, contactId);
+        using NpgsqlCommand newest = session.CreateCommand(DealSql.FindContactAccount, organizationId.Value, contactId);
         NpgsqlDataReader reader = await newest.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {
@@ -308,7 +308,7 @@ public sealed class PostgresDealStore : IDealStore
         Guid contactId,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = DealSessionQueries.Command(session, DealSql.LockContact, organizationId.Value, contactId);
+        using NpgsqlCommand cmd = session.CreateCommand(DealSql.LockContact, organizationId.Value, contactId);
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {
@@ -322,7 +322,7 @@ public sealed class PostgresDealStore : IDealStore
         Guid contactId,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = DealSessionQueries.Command(session, DealSql.GetOpen, organizationId.Value, contactId);
+        using NpgsqlCommand cmd = session.CreateCommand(DealSql.GetOpen, organizationId.Value, contactId);
         return await DealSessionQueries.ReadOneAsync(cmd, ct).ConfigureAwait(false);
     }
 
@@ -349,7 +349,7 @@ public sealed class PostgresDealStore : IDealStore
                 }
 
                 DealRecord? seen;
-                using (NpgsqlCommand get = DealSessionQueries.Command(session, DealSql.Get, organizationId.Value, dealId))
+                using (NpgsqlCommand get = session.CreateCommand(DealSql.Get, organizationId.Value, dealId))
                 {
                     seen = await DealSessionQueries.ReadOneAsync(get, ct).ConfigureAwait(false);
                 }
@@ -361,7 +361,7 @@ public sealed class PostgresDealStore : IDealStore
                 }
 
                 DealRecord? deal;
-                using (NpgsqlCommand locked = DealSessionQueries.Command(session, DealSql.GetForUpdate, organizationId.Value, dealId))
+                using (NpgsqlCommand locked = session.CreateCommand(DealSql.GetForUpdate, organizationId.Value, dealId))
                 {
                     deal = await DealSessionQueries.ReadOneAsync(locked, ct).ConfigureAwait(false);
                 }

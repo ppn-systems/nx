@@ -7,7 +7,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel.Conversations;
-using Nx.Application.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -23,6 +22,7 @@ using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Routing;
+using Nx.Host.Composition;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
@@ -50,11 +50,11 @@ public sealed class GetConversationServiceTests
     [Fact]
     public async Task VisibleConversation_CarriesTheCallersReadPosition_NotAnotherMembers()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         _ = await _store.MarkConversationReadAsync(s_organizationA, s_conversationA, s_agentA, 2).ConfigureAwait(true);
         _ = await _store.MarkConversationReadAsync(s_organizationA, s_conversationA, s_otherA, 4).ConfigureAwait(true);
 
-        GetConversationResult result = await service.GetConversationAsync(Reader(), s_conversationA).ConfigureAwait(true);
+        GetConversationResult result = await service.Sync.GetConversationAsync(Reader(), s_conversationA).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
         Assert.Equal(s_conversationA, result.Conversation!.Conversation.Id);
@@ -64,9 +64,9 @@ public sealed class GetConversationServiceTests
     [Fact]
     public async Task WithoutReadPermission_IsForbidden()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
-        GetConversationResult result = await service.GetConversationAsync(Context(s_organizationA, s_agentA), s_conversationA).ConfigureAwait(true);
+        GetConversationResult result = await service.Sync.GetConversationAsync(Context(s_organizationA, s_agentA), s_conversationA).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, result.Status);
         Assert.Null(result.Conversation);
@@ -75,7 +75,7 @@ public sealed class GetConversationServiceTests
     [Fact]
     public async Task HiddenForeignAndUnknown_AreTheSameNotFound()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         _ = await _routing
             .SaveSettingsAsync(
                 s_organizationA,
@@ -85,11 +85,11 @@ public sealed class GetConversationServiceTests
                 s_agentA)
             .ConfigureAwait(true);
 
-        GetConversationResult hidden = await service.GetConversationAsync(Reader(), s_conversationA).ConfigureAwait(true);
+        GetConversationResult hidden = await service.Sync.GetConversationAsync(Reader(), s_conversationA).ConfigureAwait(true);
         GetConversationResult foreign = await service
-            .GetConversationAsync(Context(s_organizationB, s_agentB, Permissions.OmnichannelConversationRead), s_conversationA)
+            .Sync.GetConversationAsync(Context(s_organizationB, s_agentB, Permissions.OmnichannelConversationRead), s_conversationA)
             .ConfigureAwait(true);
-        GetConversationResult unknown = await service.GetConversationAsync(Reader(), Guid.CreateVersion7()).ConfigureAwait(true);
+        GetConversationResult unknown = await service.Sync.GetConversationAsync(Reader(), Guid.CreateVersion7()).ConfigureAwait(true);
 
         Assert.Equal(new GetConversationResult(OpStatus.NotFound, null), hidden);
         Assert.Equal(hidden, foreign);
@@ -123,7 +123,7 @@ public sealed class GetConversationServiceTests
             ]),
         };
 
-    private async Task<OmnichannelService> CreateAsync()
+    private async Task<OmnichannelServices> CreateAsync()
     {
         await this.SeedMemberAsync(s_organizationA, s_agentA).ConfigureAwait(false);
         await this.SeedMemberAsync(s_organizationB, s_agentB).ConfigureAwait(false);

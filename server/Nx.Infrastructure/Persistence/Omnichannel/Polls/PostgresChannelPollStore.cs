@@ -34,29 +34,26 @@ public sealed class PostgresChannelPollStore : IChannelPollStore
         await using (session.ConfigureAwait(false))
         {
             using NpgsqlCommand apply = new(ChannelPollSql.ApplySnapshot, session.Connection, session.Transaction);
-            Add(apply, organizationId.Value);
-            Add(apply, conversationId);
-            Add(apply, seq);
-            Add(apply, snapshot.ProviderPollId);
-            Add(apply, snapshot.OptionIds.ToArray());
-            Add(apply, snapshot.OptionTexts.ToArray());
-            Add(apply, snapshot.OptionCounts.ToArray());
-            Add(apply, snapshot.OptionChosen.ToArray());
-            Add(apply, snapshot.OptionsCut);
-            Add(apply, snapshot.IsMultiple);
-            Add(apply, snapshot.IsAnonymous);
-            Add(apply, snapshot.IsResultHidden);
-            Add(apply, snapshot.IsOwn);
-            Add(apply, snapshot.IsClosed);
-            Add(apply, snapshot.ClosesAt?.ToUniversalTime());
-            Add(apply, snapshot.ReadStartedAt.ToUniversalTime());
+            apply.AddValue(organizationId.Value);
+            apply.AddValue(conversationId);
+            apply.AddValue(seq);
+            apply.AddValue(snapshot.ProviderPollId);
+            apply.AddValue(snapshot.OptionIds.ToArray());
+            apply.AddValue(snapshot.OptionTexts.ToArray());
+            apply.AddValue(snapshot.OptionCounts.ToArray());
+            apply.AddValue(snapshot.OptionChosen.ToArray());
+            apply.AddValue(snapshot.OptionsCut);
+            apply.AddValue(snapshot.IsMultiple);
+            apply.AddValue(snapshot.IsAnonymous);
+            apply.AddValue(snapshot.IsResultHidden);
+            apply.AddValue(snapshot.IsOwn);
+            apply.AddValue(snapshot.IsClosed);
+            apply.AddValue(snapshot.ClosesAt?.ToUniversalTime());
+            apply.AddValue(snapshot.ReadStartedAt.ToUniversalTime());
             _ = apply.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = (object?)snapshot.VotedByMemberId ?? DBNull.Value });
             bool stored = await apply.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
             await session.CommitAsync(ct).ConfigureAwait(false);
             return stored;
         }
     }
-
-    private static void Add(NpgsqlCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

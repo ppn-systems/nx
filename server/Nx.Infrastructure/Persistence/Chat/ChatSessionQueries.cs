@@ -74,6 +74,41 @@ internal static class ChatSessionQueries
         }
     }
 
+    /// <summary>The room, read with <paramref name="sql"/> ($1 organization, $2 room), which says whether its row is locked.</summary>
+    internal static async Task<RoomRecord?> ReadRoomAsync(
+        OrganizationDbSession session,
+        string sql,
+        OrganizationId organizationId,
+        RoomId roomId,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = session.CreateCommand(sql, organizationId.Value, roomId.Value);
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            return await reader.ReadAsync(ct).ConfigureAwait(false)
+                ? await ChatDataReaderMapper.ReadRoomAsync(reader, ct).ConfigureAwait(false)
+                : null;
+        }
+    }
+
+    internal static async Task<RoomMemberRecord?> ReadRoomMemberAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = session.CreateCommand(RoomMembershipSql.GetRoomMember, organizationId.Value, roomId.Value, memberId.Value);
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            return await reader.ReadAsync(ct).ConfigureAwait(false)
+                ? await ChatDataReaderMapper.ReadRoomMemberAsync(reader, ct).ConfigureAwait(false)
+                : null;
+        }
+    }
+
     internal static async Task<bool> InsertRoomMemberCoreAsync(
         OrganizationDbSession session,
         RoomMemberRecord member,

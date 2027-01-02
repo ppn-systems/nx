@@ -301,13 +301,13 @@ public sealed class PostgresRoomModerationStore : IRoomModerationStore
         await using (session.ConfigureAwait(false))
         {
             // The room row first: a send, an add, a role change and another clear wait here, so what is read below stays true.
-            RoomRecord? room = await ReadRoomForUpdateAsync(session, organizationId, roomId, ct).ConfigureAwait(false);
+            RoomRecord? room = await ChatSessionQueries.ReadRoomAsync(session, RoomAdministrationSql.LockRoom, organizationId, roomId, ct).ConfigureAwait(false);
             if (room is null || room.ArchivedAt is not null)
             {
                 return new ClearedForEveryone(OpStatus.NotFound, [], null);
             }
 
-            RoomMemberRecord? actor = await ReadMemberAsync(session, organizationId, roomId, actorId, ct).ConfigureAwait(false);
+            RoomMemberRecord? actor = await ChatSessionQueries.ReadRoomMemberAsync(session, organizationId, roomId, actorId, ct).ConfigureAwait(false);
             OpStatus allowed = RoomAuthorizer.ResolveClearHistoryForEveryone(actorRole, room, actor, upToRoomSeq);
             if (allowed != OpStatus.Ok)
             {
@@ -331,46 +331,6 @@ public sealed class PostgresRoomModerationStore : IRoomModerationStore
             await AuditAsync(session, organizationId, actorId, AuditAction.RoomHistoryClearedForEveryone, roomId, nowUtc, ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return new ClearedForEveryone(OpStatus.Ok, members, message);
-        }
-    }
-
-    private static async Task<RoomRecord?> ReadRoomForUpdateAsync(
-        OrganizationDbSession session,
-        OrganizationId organizationId,
-        RoomId roomId,
-        CancellationToken ct)
-    {
-        using NpgsqlCommand cmd = new(RoomAdministrationSql.LockRoom, session.Connection, session.Transaction);
-        _ = cmd.Parameters.AddWithValue(organizationId.Value);
-        _ = cmd.Parameters.AddWithValue(roomId.Value);
-
-        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        await using (reader.ConfigureAwait(false))
-        {
-            return await reader.ReadAsync(ct).ConfigureAwait(false)
-                ? await ChatDataReaderMapper.ReadRoomAsync(reader, ct).ConfigureAwait(false)
-                : null;
-        }
-    }
-
-    private static async Task<RoomMemberRecord?> ReadMemberAsync(
-        OrganizationDbSession session,
-        OrganizationId organizationId,
-        RoomId roomId,
-        MemberId memberId,
-        CancellationToken ct)
-    {
-        using NpgsqlCommand cmd = new(RoomMembershipSql.GetRoomMember, session.Connection, session.Transaction);
-        _ = cmd.Parameters.AddWithValue(organizationId.Value);
-        _ = cmd.Parameters.AddWithValue(roomId.Value);
-        _ = cmd.Parameters.AddWithValue(memberId.Value);
-
-        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        await using (reader.ConfigureAwait(false))
-        {
-            return await reader.ReadAsync(ct).ConfigureAwait(false)
-                ? await ChatDataReaderMapper.ReadRoomMemberAsync(reader, ct).ConfigureAwait(false)
-                : null;
         }
     }
 

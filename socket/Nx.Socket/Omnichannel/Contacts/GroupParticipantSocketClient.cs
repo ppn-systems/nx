@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
+using Nx.Socket.Connection;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Omnichannel.Abstractions;
 
@@ -24,7 +25,8 @@ internal sealed class GroupParticipantSocketClient : IGroupParticipantSocketClie
         => _channel.RequestPooledAsync<GetGroupParticipants, GetGroupParticipantsReply, GroupParticipantsOutcome>(
             req => PopulateGetGroupParticipants(req, conversationId),
             static reply => CopyGroupParticipants(reply),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     internal static void PopulateGetGroupParticipants(GetGroupParticipants req, Guid conversationId)
         => req.ConversationId = conversationId;

@@ -21,8 +21,8 @@ internal static class RoutingSessionQueries
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(RoutingSql.GetAgents, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, channelAccountId);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(channelAccountId);
 
         List<RoutingAgent> rows = [];
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -47,8 +47,8 @@ internal static class RoutingSessionQueries
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(RoutingSql.GetCycle, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, channelAccountId);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(channelAccountId);
 
         List<CycleSlot> rows = [];
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -81,8 +81,8 @@ internal static class RoutingSessionQueries
         }
 
         using NpgsqlCommand cmd = new(RoutingSql.GetLoads, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, ids);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(ids);
 
         List<AgentLoad> rows = [];
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -104,8 +104,8 @@ internal static class RoutingSessionQueries
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(RoutingSql.AdvisoryLock, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, channelAccountId);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(channelAccountId);
         _ = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
     }
 
@@ -114,15 +114,9 @@ internal static class RoutingSessionQueries
         using NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
         for (int i = 0; i < values.Length; i++)
         {
-            Add(cmd, values[i]);
+            cmd.AddValue(values[i]);
         }
 
         _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
-
-    internal static void Add(NpgsqlCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
-
-    internal static void Add(NpgsqlBatchCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }
