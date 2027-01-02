@@ -12,7 +12,7 @@ using Nx.Contracts.Storage.C2S;
 using Nx.Contracts.Storage.S2C;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Handlers.Internal;
+namespace Nx.Handlers.Mapping;
 
 internal static class StorageWireMapper
 {

@@ -16,6 +16,15 @@ internal enum RequestRetryMode
     /// <summary>Fail fast on rejection; never retry.</summary>
     None,
 
-    /// <summary>Safe to send twice: the SDK retries timeouts and retryable rejections within a bounded budget, never a broken connection.</summary>
+    /// <summary>
+    /// Safe to send twice on one connection: the SDK retries timeouts and retryable rejections within a bounded budget,
+    /// never a broken connection.
+    /// </summary>
     Idempotent,
+
+    /// <summary>
+    /// A read that writes nothing. Retried like <see cref="Idempotent"/>, and when its connection is lost it is sent once
+    /// more on the next one of the same session that is signed in as the same member, within the same deadline.
+    /// </summary>
+    PureRead,
 }

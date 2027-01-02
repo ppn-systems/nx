@@ -59,6 +59,7 @@ In production and staging the Host image runs once as the database owner in migr
 
 - Each `I*Store` in `server/Nx.Abstractions` has a PostgreSQL implementation and an in-memory double in `tests/server/Nx.Server.TestDoubles`. A new store method needs both, or service tests stop compiling.
 - Every store-interface method needs a production caller (`StoreInterfaceCallerGuardTests`).
+- The host builds each store class once, in `server/Nx.Host/Composition/PostgresStores.cs` or one of its bundles (`OmnichannelStores`, `ChatStores`, `PostgresIdentityStores`, ...), and passes that instance on; `PostgresHostStoreOwnershipTests` (no Docker) fails on a second construction.
 - Npgsql is referenced only by `Nx.Infrastructure`. Connectors use the stores from there; they do not write their own SQL elsewhere.
 - Commit first, then publish realtime events; never notify from inside a store.
 - A table that holds personal data also needs export, erasure and retention coverage, and a row in the register that `PersonalDataCoverageTests` reads: see `identity-and-privacy`.

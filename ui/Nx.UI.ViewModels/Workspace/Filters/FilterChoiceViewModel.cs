@@ -5,12 +5,12 @@ using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-namespace Nx.UI.ViewModels.Workspace.Conversations;
+namespace Nx.UI.ViewModels.Workspace.Filters;
 
 /// <summary>One choice of a filter panel: a text, whether it is the chosen one, and what a tap does.</summary>
-public partial class InboxChoiceViewModel : ObservableObject
+public partial class FilterChoiceViewModel : ObservableObject
 {
-    internal InboxChoiceViewModel(Action select) => this.SelectCommand = new RelayCommand(select);
+    internal FilterChoiceViewModel(Action select) => this.SelectCommand = new RelayCommand(select);
 
     /// <summary>Localized text.</summary>
     [ObservableProperty]

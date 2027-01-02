@@ -67,7 +67,7 @@ internal sealed class StorageSocketClient : IStorageSocketClient
                 reply.SidecarBaseUrl ?? string.Empty,
                 reply.PresignTicket ?? string.Empty),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <inheritdoc />
     public Task<ObjectUploadLinkOutcome> RequestObjectUploadLinkAsync(
@@ -105,7 +105,7 @@ internal sealed class StorageSocketClient : IStorageSocketClient
             static _ => { },
             static reply => ToUsage(reply),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <inheritdoc />
     public Task<StorageLevelSnapshot> GetStorageLevelAsync(CancellationToken ct = default)
@@ -113,7 +113,7 @@ internal sealed class StorageSocketClient : IStorageSocketClient
             static _ => { },
             static reply => new StorageLevelSnapshot(reply.Status, reply.LimitBytes, reply.UsedBytes),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <inheritdoc />
     public Task<OpStatus> SetStorageLimitAsync(long limitBytes, CancellationToken ct = default)

@@ -109,7 +109,7 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
                     account.CreatedByMemberId,
                     AuditAction.ChannelAccountProxyChanged,
                     now,
-                    detailJson: string.Concat("{\"channelAccountId\":\"", account.Id.ToString("D"), "\",\"proxyId\":\"", assigned.ToString("D"), "\",\"removed\":false}"),
+                    detailJson: StoreAuditDetail.ChannelAccountProxy(account.Id, assigned, removed: false),
                     targetKind: AuditTargetKind.ChannelAccount,
                     targetId: account.Id);
                 await AuditLogWriter.InsertAuditLogAsync(session, account.OrganizationId, entry, ct).ConfigureAwait(false);
@@ -360,7 +360,7 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
                 managerMemberId is null ? AuditAction.ChannelAccountManagerCleared : AuditAction.ChannelAccountManagerSet,
                 nowUtc,
                 targetMemberId: target,
-                detailJson: string.Concat("{\"channelAccountId\":\"", channelAccountId.ToString("D"), "\"}"),
+                detailJson: StoreAuditDetail.ChannelAccount(channelAccountId),
                 targetKind: AuditTargetKind.ChannelAccount,
                 targetId: channelAccountId);
             await AuditLogWriter.InsertAuditLogAsync(session, organizationId, entry, ct).ConfigureAwait(false);

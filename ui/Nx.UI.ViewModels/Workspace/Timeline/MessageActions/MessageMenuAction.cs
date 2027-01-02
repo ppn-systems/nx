@@ -35,6 +35,6 @@ public enum MessageMenuActionKind
 /// </summary>
 /// <param name="Kind">What it does.</param>
 /// <param name="Label">The words a person reads.</param>
-/// <param name="Command">What runs; <see langword="null"/> when this device cannot do it.</param>
+/// <param name="Command">What runs; set on every line that is listed, typed as the commands of a row are.</param>
 /// <param name="IsDanger">True when it takes something away.</param>
 public sealed record MessageMenuAction(MessageMenuActionKind Kind, string Label, IRelayCommand? Command, bool IsDanger = false);

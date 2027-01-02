@@ -127,7 +127,7 @@ public sealed partial class AppShellViewModel
             return stored;
         }
 
-        string shownLast = await this.Settings.ReadShownAccountAsync().ConfigureAwait(false);
+        string shownLast = await this.Keeper.ReadShownAccountAsync().ConfigureAwait(false);
         return [.. stored.OrderByDescending(scopeKey => string.Equals(scopeKey, shownLast, StringComparison.Ordinal))];
     }
 
@@ -372,7 +372,7 @@ public sealed partial class AppShellViewModel
         _ = _decidedByMember.Add(scopeKey);
         _isAddingServer = false;
         this.StopSigningOut(scopeKey);
-        this.Settings.RememberShownAccount(scopeKey);
+        this.Keeper.RememberShownAccount(scopeKey);
 
         // A restored account of another scope gives up the hold without being signed out, and waits for it again.
         if (_privacyGate.SetAside(held => _served.Contains(held)
@@ -391,8 +391,8 @@ public sealed partial class AppShellViewModel
     {
         this.EndStartScreen();
         _ = _decidedByMember.Add(scopeKey);
-        this.Settings.ForgetShownAccount(scopeKey);
-        this.Settings.ForgetCustomerView(scopeKey);
+        this.Keeper.ForgetShownAccount(scopeKey);
+        this.Keeper.ForgetCustomerView(scopeKey);
         this.DropPushTargetOnSignOut();
         this.ForgetWaiting(scopeKey);
     }
@@ -418,7 +418,7 @@ public sealed partial class AppShellViewModel
         {
             closed.AllowedAt = ++_memberActions;
             _isAddingServer = false;
-            this.Settings.RememberShownAccount(scopeKey);
+            this.Keeper.RememberShownAccount(scopeKey);
             this.ShowClosed(closed);
             return true;
         }
@@ -430,7 +430,7 @@ public sealed partial class AppShellViewModel
 
         _memberActions++;
         _isAddingServer = false;
-        this.Settings.RememberShownAccount(scopeKey);
+        this.Keeper.RememberShownAccount(scopeKey);
         return true;
     }
 }

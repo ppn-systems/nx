@@ -12,6 +12,7 @@ using Nx.Contracts.Omnichannel.Customers.C2S;
 using Nx.Contracts.Omnichannel.Customers.S2C;
 using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
@@ -47,7 +48,7 @@ public sealed class OmnichannelCustomerBookHandlers
     {
         ArgumentNullException.ThrowIfNull(context);
         // Copied before the first await: the packet goes back to its pool.
-        CustomerBookRequest asked = OmnichannelWireMapper.ToRequest(context.Packet);
+        CustomerBookRequest asked = CustomerWireMapper.ToRequest(context.Packet);
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
             _registry,
@@ -56,7 +57,7 @@ public sealed class OmnichannelCustomerBookHandlers
             static (ListCustomerBookReply reply, CustomerBookResult state) =>
             {
                 reply.Status = state.Status;
-                reply.Customers = OmnichannelWireMapper.ToWire(state.Page?.Customers ?? []);
+                reply.Customers = CustomerWireMapper.ToWire(state.Page?.Customers ?? []);
                 reply.HasMore = state.Page?.HasMore ?? false;
                 reply.NextPosition = state.Page?.NextPosition ?? 0;
                 reply.NextName = state.Page?.NextName ?? string.Empty;
@@ -80,7 +81,7 @@ public sealed class OmnichannelCustomerBookHandlers
         (string Name, string Phone, CustomerDetailsInput Details) asked = (
             packet.DisplayName,
             packet.PhoneNumber,
-            OmnichannelWireMapper.ToDetailsInput(packet.BirthDay, packet.BirthMonth, packet.BirthYear, packet.Email, packet.Gender));
+            CustomerWireMapper.ToDetailsInput(packet.BirthDay, packet.BirthMonth, packet.BirthYear, packet.Email, packet.Gender));
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
             _registry,
@@ -105,7 +106,7 @@ public sealed class OmnichannelCustomerBookHandlers
     {
         ArgumentNullException.ThrowIfNull(context);
         // Copied before the first await: the packet goes back to its pool.
-        CustomerImportLine[] lines = OmnichannelWireMapper.ToImportLines(context.Packet.Lines);
+        CustomerImportLine[] lines = CustomerWireMapper.ToImportLines(context.Packet.Lines);
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
             _registry,
@@ -114,7 +115,7 @@ public sealed class OmnichannelCustomerBookHandlers
             static (ImportCustomersReply reply, CustomerImportResult state) =>
             {
                 reply.Status = state.Status;
-                reply.Outcomes = OmnichannelWireMapper.CopyOutcomes(state.Outcomes);
+                reply.Outcomes = CustomerWireMapper.CopyOutcomes(state.Outcomes);
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
@@ -129,7 +130,7 @@ public sealed class OmnichannelCustomerBookHandlers
     public ValueTask HandleExportAsync(IPacketContext<ExportCustomers> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        (Guid Export, CustomerBookRequest Request) asked = (context.Packet.ExportId, OmnichannelWireMapper.ToRequest(context.Packet));
+        (Guid Export, CustomerBookRequest Request) asked = (context.Packet.ExportId, CustomerWireMapper.ToRequest(context.Packet));
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
             _registry,
@@ -139,7 +140,7 @@ public sealed class OmnichannelCustomerBookHandlers
             {
                 reply.Status = state.Status;
                 reply.ExportId = state.ExportId;
-                reply.Customers = OmnichannelWireMapper.ToWire(state.Customers ?? []);
+                reply.Customers = CustomerWireMapper.ToWire(state.Customers ?? []);
                 reply.HasMore = state.HasMore;
                 reply.Total = state.Total;
                 reply.TooMany = state.TooMany;
@@ -166,7 +167,7 @@ public sealed class OmnichannelCustomerBookHandlers
             static (GetCustomerDetailsReply reply, CustomerDetailsResult state) =>
             {
                 reply.Status = state.Status;
-                reply.Details = OmnichannelWireMapper.ToWire(state.Details);
+                reply.Details = CustomerWireMapper.ToWire(state.Details);
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
@@ -185,7 +186,7 @@ public sealed class OmnichannelCustomerBookHandlers
         (Guid Contact, long Version, CustomerDetailsInput Details) asked = (
             packet.ContactId,
             packet.Version,
-            OmnichannelWireMapper.ToDetailsInput(packet.BirthDay, packet.BirthMonth, packet.BirthYear, packet.Email, packet.Gender));
+            CustomerWireMapper.ToDetailsInput(packet.BirthDay, packet.BirthMonth, packet.BirthYear, packet.Email, packet.Gender));
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
             _registry,
@@ -194,7 +195,7 @@ public sealed class OmnichannelCustomerBookHandlers
             static (SetCustomerDetailsReply reply, CustomerDetailsResult state) =>
             {
                 reply.Status = state.Status;
-                reply.Details = OmnichannelWireMapper.ToWire(state.Details);
+                reply.Details = CustomerWireMapper.ToWire(state.Details);
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }

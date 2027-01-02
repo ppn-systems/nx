@@ -100,7 +100,7 @@ public sealed class ThemeFollowsTheSystemTests : IDisposable
             await this.WithLoadedShellAsync(shell =>
             {
                 Assert.Equal(ThemePreference.Dark, shell.ThemePreference);
-                shell.Settings.RecordLastSignIn("chat.example.com", "vi-du", "binh@example.com");
+                shell.Keeper.RecordLastSignIn("chat.example.com", "vi-du", "binh@example.com");
             }).ConfigureAwait(true);
 
             await this.WithLoadedShellAsync(shell => Assert.Equal(ThemePreference.Dark, shell.ThemePreference)).ConfigureAwait(true);
@@ -248,7 +248,7 @@ public sealed class ThemeFollowsTheSystemTests : IDisposable
             await using (shell.ConfigureAwait(true))
             {
                 // What a restored session does when it signs in before the file has answered.
-                shell.Settings.RememberShownAccount("0123456789abcdef");
+                shell.Keeper.RememberShownAccount("0123456789abcdef");
                 Assert.Equal("fedcba9876543210", (await store.LoadAsync().ConfigureAwait(true)).LastShownScopeKey);
 
                 await shell.Settings.LoadAsync().ConfigureAwait(true);
@@ -274,8 +274,8 @@ public sealed class ThemeFollowsTheSystemTests : IDisposable
                 // Twice, to end on a language the file does not hold.
                 shell.L.ToggleLocale();
                 shell.L.ToggleLocale();
-                shell.Settings.RecordLastSignIn("moi.example.com", "vi-du", "binh@example.com");
-                shell.Settings.ForgetShownAccount("fedcba9876543210");
+                shell.Keeper.RecordLastSignIn("moi.example.com", "vi-du", "binh@example.com");
+                shell.Keeper.ForgetShownAccount("fedcba9876543210");
 
                 await shell.Settings.LoadAsync().ConfigureAwait(true);
 
@@ -286,7 +286,7 @@ public sealed class ThemeFollowsTheSystemTests : IDisposable
                 Assert.Equal("moi.example.com", after.LastServerHost);
                 Assert.Equal("binh@example.com", after.LastEmail);
                 Assert.Equal(string.Empty, after.LastShownScopeKey);
-                Assert.Equal(2, after.CustomerBoardChoices.Count);
+                Assert.Equal(2, after.CustomerViewChoices.Count);
                 Assert.True(after.LockOnIdle);
                 Assert.False(after.SendOnEnter);
             }
@@ -332,7 +332,11 @@ public sealed class ThemeFollowsTheSystemTests : IDisposable
             LastServerHost = "chat.example.com",
             LastEmail = "an@example.com",
             LastShownScopeKey = "fedcba9876543210",
-            CustomerBoardChoices = new Dictionary<string, bool> { ["0000000000000001"] = true, ["0000000000000002"] = true },
+            CustomerViewChoices = new Dictionary<string, CustomerViewChoice>
+            {
+                ["0000000000000001"] = new() { Board = true },
+                ["0000000000000002"] = new() { Board = true },
+            },
         });
 
     private static void AssertStoredSurvived(UserPreferences after)
@@ -343,7 +347,7 @@ public sealed class ThemeFollowsTheSystemTests : IDisposable
         Assert.False(after.SendOnEnter);
         Assert.Equal("chat.example.com", after.LastServerHost);
         Assert.Equal("an@example.com", after.LastEmail);
-        Assert.Equal(2, after.CustomerBoardChoices.Count);
+        Assert.Equal(2, after.CustomerViewChoices.Count);
     }
 
     private sealed class CountingPreferencesStore(UserPreferences stored) : IUserPreferencesStore

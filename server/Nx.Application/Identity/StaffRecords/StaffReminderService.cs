@@ -149,7 +149,7 @@ public sealed class StaffReminderService : IStaffReminderService
                                 context,
                                 AuditAction.StaffReminderChanged,
                                 recordId,
-                                AuditDetail.StaffReminderChanged(ReminderName(kind), StaffRecordPolicy.ToWireDate(until)),
+                                StaffRecordAuditDetail.StaffReminderChanged(ReminderName(kind), StaffRecordPolicy.ToWireDate(until)),
                                 now));
                 },
                 ct)
