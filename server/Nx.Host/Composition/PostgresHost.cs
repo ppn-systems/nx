@@ -127,12 +127,12 @@ internal static class PostgresHost
                     storage.ForgetFigures,
                     TimeProvider.System,
                     loggerFactory.CreateLogger("Nx.Application.Storage")),
-                omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelService(
+                omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelServices(
                     stores.Omnichannel,
                     stores.Members,
                     notifiers.Conversations,
                     TimeProvider.System,
-                    loggerFactory.CreateLogger<OmnichannelService>(),
+                    loggerFactory.CreateLogger("Nx.Application.Omnichannel"),
                     stores.Routing,
                     pageTokenProtector,
                     new PostgresAccessTokenAccountStore(dataSource),

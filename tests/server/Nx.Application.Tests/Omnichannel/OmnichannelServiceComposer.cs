@@ -13,15 +13,16 @@ using Nx.Application.Omnichannel.Accounts;
 using Nx.Application.Omnichannel.Conversations;
 using Nx.Application.Omnichannel.Messaging;
 using Nx.Application.Storage;
+using Nx.Host.Composition;
 using Nx.Server.TestDoubles.Omnichannel;
 
 namespace Nx.Application.Tests.Omnichannel;
 
-/// <summary>Builds an <see cref="OmnichannelService"/> whose store ports are all backed by one in-memory store.</summary>
+/// <summary>Builds an <see cref="OmnichannelServices"/> whose store ports are all backed by one in-memory store.</summary>
 internal static class OmnichannelServiceComposer
 {
-    /// <summary>Creates the service with <paramref name="store"/> behind every store port.</summary>
-    internal static OmnichannelService Create(
+    /// <summary>Creates the services with <paramref name="store"/> behind every store port.</summary>
+    internal static OmnichannelServices Create(
         InMemoryOmnichannelStore store,
         IMemberDirectoryReader memberDirectory,
         IConversationRealtimeNotifier realtime,
@@ -31,7 +32,7 @@ internal static class OmnichannelServiceComposer
         ILogger? logger = null,
         IOutboundMessageStore? outboundStore = null)
     {
-        ILogger log = logger ?? NullLogger<OmnichannelService>.Instance;
+        ILogger log = logger ?? NullLogger.Instance;
         CallerAccessGuard guard = new(memberDirectory, store);
         ConversationEventPublisher publisher = new(store, realtime, log);
 
@@ -39,7 +40,7 @@ internal static class OmnichannelServiceComposer
         ConversationSyncService sync = new(store, store, new InMemoryGroupParticipantStore(store), guard);
         ConversationHistoryService history = new(store, store, store, guard, time);
         ChannelAccountManagerService accountManager = new(store, memberDirectory, guard, time, log);
-        ConversationAssignmentService workflow = new(store, store, memberDirectory, guard, publisher);
+        ConversationAssignmentService assignment = new(store, store, memberDirectory, guard, publisher);
         MediaAccess mediaAccess = new(store, routing);
         OutboundMessageService outbound = new(store, store, outboundStore ?? store, store, store, routing, mediaAccess, guard, publisher, log, new InMemoryGroupParticipantStore(store), time);
         ChannelMessageActionService actions = new(store, store, store, store, store, guard, time);
@@ -47,6 +48,17 @@ internal static class OmnichannelServiceComposer
         AccessTokenAccountService tokenAccounts = new(store, store, pageTokens, guard, time, log);
         ConversationMarkerService markers = new(new InMemoryConversationMarkerStore(store, store), store, store, guard, realtime, log, time);
 
-        return new OmnichannelService(accounts, accountManager, sync, history, workflow, outbound, actions, tokenAccounts, markers);
+        return new OmnichannelServices
+        {
+            Accounts = accounts,
+            AccountManager = accountManager,
+            TokenAccounts = tokenAccounts,
+            Sync = sync,
+            History = history,
+            Assignment = assignment,
+            Markers = markers,
+            Outbound = outbound,
+            MessageActions = actions,
+        };
     }
 }

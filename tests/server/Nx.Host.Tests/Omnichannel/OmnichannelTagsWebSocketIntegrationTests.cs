@@ -15,7 +15,6 @@ using Nalix.Codec.Security.Hashing;
 using Nx.Application.Identity.Members;
 using Nx.Application.Identity.Roles;
 using Nx.Application.Identity.Sessions;
-using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.QuickReplies;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
@@ -152,12 +151,12 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
             },
-            omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelService(
+            omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelServices(
                 AllStores(_omniStore),
                 _identityStore,
                 notifiers.Conversations,
                 _time,
-                NullLogger<OmnichannelService>.Instance,
+                NullLogger.Instance,
                 new RoutingStores
                 {
                     Settings = routingStore,

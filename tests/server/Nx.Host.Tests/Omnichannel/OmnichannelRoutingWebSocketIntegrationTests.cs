@@ -21,7 +21,6 @@ using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Application.Identity.Members;
 using Nx.Application.Identity.Roles;
 using Nx.Application.Identity.Sessions;
-using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -186,12 +185,12 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
             },
-            omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelService(
+            omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelServices(
                 AllStores(_omniStore),
                 _identityStore,
                 notifiers.Conversations,
                 _time,
-                NullLogger<OmnichannelService>.Instance,
+                NullLogger.Instance,
                 AllRoutingStores(_routingStore),
                 null,
                 new InMemoryOmnichannelStore()),

@@ -38,8 +38,8 @@ internal sealed record HostServices
     /// <summary>Deletion of files of chat messages.</summary>
     public IFileDeletionService? FileDeletion { get; init; }
 
-    /// <summary>Gets the omnichannel service.</summary>
-    public IOmnichannelService? Omnichannel { get; init; }
+    /// <summary>Gets the omnichannel account and conversation services.</summary>
+    public OmnichannelServices? Omnichannel { get; init; }
 
     /// <summary>Gets the customer-care figures service.</summary>
     public ICareReportService? CareReports { get; init; }

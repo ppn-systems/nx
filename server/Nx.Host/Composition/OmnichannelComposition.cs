@@ -42,7 +42,7 @@ using Nx.Infrastructure.Security;
 
 namespace Nx.Host.Composition;
 
-/// <summary>Composes the omnichannel persistence stores and the <see cref="OmnichannelService"/> collaborator graph.</summary>
+/// <summary>Composes the omnichannel persistence stores and the <see cref="OmnichannelServices"/> collaborator graph.</summary>
 internal static class OmnichannelComposition
 {
     /// <summary>Creates one PostgreSQL-backed store per omnichannel persistence port.</summary>
@@ -190,13 +190,13 @@ internal static class OmnichannelComposition
         return new EgressProxyService(stores.Proxies, stores.Accounts, protector, guard, time, serverCountry);
     }
 
-    /// <summary>Creates the omnichannel service facade and its injected collaborator graph from the store ports they use.</summary>
-    internal static OmnichannelService CreateOmnichannelService(
+    /// <summary>Creates the omnichannel services and their collaborator graph from the store ports they use.</summary>
+    internal static OmnichannelServices CreateOmnichannelServices(
         OmnichannelStores stores,
         IMemberDirectoryReader memberDirectory,
         IConversationRealtimeNotifier realtime,
         TimeProvider time,
-        ILogger<OmnichannelService> logger,
+        ILogger logger,
         RoutingStores routing,
         IPageTokenProtector? pageTokens,
         IAccessTokenAccountStore tokenAccountStore,
@@ -214,7 +214,7 @@ internal static class OmnichannelComposition
         ConversationSyncService sync = new(stores.Conversations, stores.Messages, stores.GroupParticipants, guard);
         ConversationHistoryService history = new(stores.Messages, stores.Accounts, stores.Commands, guard, time);
         ChannelAccountManagerService accountManager = new(stores.Accounts, memberDirectory, guard, time, logger);
-        ConversationAssignmentService workflow = new(stores.Conversations, stores.Accounts, memberDirectory, guard, publisher);
+        ConversationAssignmentService assignment = new(stores.Conversations, stores.Accounts, memberDirectory, guard, publisher);
         ConversationMarkerService markers = new(stores.Markers, stores.Conversations, stores.Accounts, guard, realtime, logger, time);
         MediaAccess mediaAccess = CreateMediaAccess(stores, routing);
         OutboundMessageService outbound = new(
@@ -239,7 +239,18 @@ internal static class OmnichannelComposition
             guard,
             time);
 
-        return new OmnichannelService(accounts, accountManager, sync, history, workflow, outbound, actions, tokenAccounts, markers);
+        return new OmnichannelServices
+        {
+            Accounts = accounts,
+            AccountManager = accountManager,
+            TokenAccounts = tokenAccounts,
+            Sync = sync,
+            History = history,
+            Assignment = assignment,
+            Markers = markers,
+            Outbound = outbound,
+            MessageActions = actions,
+        };
     }
 
     /// <summary>Creates the routing service.</summary>

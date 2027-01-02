@@ -26,6 +26,7 @@ using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Accounts;
+using Nx.Host.Composition;
 using Nx.Infrastructure.Security;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
@@ -235,7 +236,7 @@ public sealed class EgressProxyServiceTests : IDisposable
         EgressProxyService proxies = await this.CreateAsync(_protector).ConfigureAwait(true);
         Guid id = await CreateProxyAsync(proxies, Admin()).ConfigureAwait(true);
 
-        OpStatus status = (await this.Accounts().StartQrLoginAsync(Admin(), ChannelKind.ZaloPersonal, Guid.Empty, id).ConfigureAwait(true)).Status;
+        OpStatus status = (await this.Accounts().Accounts.StartQrLoginAsync(Admin(), ChannelKind.ZaloPersonal, Guid.Empty, id).ConfigureAwait(true)).Status;
 
         Assert.Equal(OpStatus.Ok, status);
         string payload = Assert.Single(_store.Commands).PayloadJson;
@@ -252,10 +253,10 @@ public sealed class EgressProxyServiceTests : IDisposable
         RequestContext ofB = Context(s_organizationB, s_adminOfB, Permissions.OmnichannelChannelAccountManage);
         Guid foreign = await CreateProxyAsync(proxies, ofB).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await proxies.AssignAsync(Admin(), s_zalo, own).ConfigureAwait(true));
-        OmnichannelService service = this.Accounts();
+        OmnichannelServices service = this.Accounts();
 
         async Task<OpStatus> Start(ChannelKind kind, Guid accountId, Guid proxyId)
-            => (await service.StartQrLoginAsync(Admin(), kind, accountId, proxyId).ConfigureAwait(false)).Status;
+            => (await service.Accounts.StartQrLoginAsync(Admin(), kind, accountId, proxyId).ConfigureAwait(false)).Status;
 
         Assert.Equal(OpStatus.NotFound, await Start(ChannelKind.ZaloPersonal, Guid.Empty, Guid.CreateVersion7()).ConfigureAwait(true));
         Assert.Equal(OpStatus.NotFound, await Start(ChannelKind.ZaloPersonal, Guid.Empty, foreign).ConfigureAwait(true));
@@ -271,13 +272,13 @@ public sealed class EgressProxyServiceTests : IDisposable
         EgressProxyService proxies = await this.CreateAsync(_protector).ConfigureAwait(true);
         Guid id = await CreateProxyAsync(proxies, Admin()).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await proxies.AssignAsync(Admin(), s_zalo, id).ConfigureAwait(true));
-        OmnichannelService service = this.Accounts();
+        OmnichannelServices service = this.Accounts();
         RequestContext reader = Context(s_organizationA, s_admin, Permissions.OmnichannelConversationRead);
 
         RequestContext manager = Context(s_organizationA, s_admin, Permissions.OmnichannelConversationRead, Permissions.OmnichannelChannelAccountManage);
 
-        Assert.Contains((await service.ListChannelAccountsAsync(manager).ConfigureAwait(true)).Accounts, a => a.EgressProxyId == id);
-        Assert.All((await service.ListChannelAccountsAsync(reader).ConfigureAwait(true)).Accounts, static a => Assert.Null(a.EgressProxyId));
+        Assert.Contains((await service.Accounts.ListChannelAccountsAsync(manager).ConfigureAwait(true)).Accounts, a => a.EgressProxyId == id);
+        Assert.All((await service.Accounts.ListChannelAccountsAsync(reader).ConfigureAwait(true)).Accounts, static a => Assert.Null(a.EgressProxyId));
     }
 
     // The upsert answers its status alone, so the new proxy is the one the list did not hold before.
@@ -289,7 +290,7 @@ public sealed class EgressProxyServiceTests : IDisposable
         return Assert.Single(after.Proxies, p => !before.Contains(p.Proxy.Id)).Proxy.Id;
     }
 
-    private OmnichannelService Accounts()
+    private OmnichannelServices Accounts()
         => OmnichannelServiceComposer.Create(_store, _identity, new RecordingOmnichannelRealtimeNotifier(), _time, new InMemoryRoutingStore(_store, _time));
 
     private static ChaChaProxyCredentialProtector NewProtector()
