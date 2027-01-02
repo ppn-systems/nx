@@ -19,9 +19,9 @@ Owner decisions that apply: D2, D11, D17.
 A feature that talks to the server passes through these, and the build breaks if one is missing:
 
 1. The contract packet and the `I<Feature>SocketClient` with its implementation in `socket/Nx.Socket` (see `wire-and-handlers`).
-2. A session service in `app/Nx.Shell/Services/<Feature>` behind the workspace session.
-3. An `I*WorkspaceSession` interface in `ui/Nx.UI.Core`. View models see only these interfaces, never packets or the socket. `IWorkspaceSession` inherits every port, so a new one is inherited by it too and nothing asks a session what it is (`SessionPortCastGuardTests`).
-4. **The test double `FakeWorkspaceSession` in `tests/app/Nx.UI.Tests/Fixtures/FakeWorkspace`.** It implements the same interfaces, so a new member there is mandatory; while no test reaches it, it throws `NotSupportedException`. A substituted session comes from `TestSessions.Substitute()`.
+2. A session service in `app/Nx.Shell/Services/<Feature>` that implements the port of step 3. What the feature pushes is an event of that port, raised by the service.
+3. An `I*WorkspaceSession` port in `ui/Nx.UI.Core`. `IWorkspaceSession` hands it out as a property that is never null (`Labels`, `Tags`, `QuickReplies`, `Polls`, `ChannelPolls`). It does not inherit the port and `SocketWorkspaceSession` forwards nothing; what the service needs from the session it gets in its constructor. View models see only these interfaces, never packets or the socket, and one that needs a single port takes the port, not the session. Older ports are still inherited by `IWorkspaceSession`: add none of those. Nothing asks a session what it is (`SessionPortCastGuardTests`).
+4. **The test double `FakeWorkspaceSession` in `tests/app/Nx.UI.Tests/Fixtures/FakeWorkspace`** hands out its own implementation of the port, a private class nested in the fake; while no test reaches a member, it throws `NotSupportedException`. A substituted session comes from `TestSessions.Substitute()`, which substitutes a handed-out port by itself: set up and assert on the port (`session.Polls.Received(1)`, never `session.Received(1).Polls`), and clear its calls on the port too, because `session.ClearReceivedCalls()` leaves them.
 5. View model in `ui/Nx.UI.ViewModels`, view in `ui/Nx.UI.Components`.
 6. Strings (below).
 
