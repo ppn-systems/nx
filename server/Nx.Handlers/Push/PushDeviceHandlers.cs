@@ -11,7 +11,6 @@ using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.Push.C2S;
 using Nx.Contracts.Identity.Push.S2C;
 using Nx.Domain.Identity.Roles;
-using Nx.Domain.Push;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
@@ -87,8 +86,8 @@ public sealed class PushDeviceHandlers
     private static RegisterPushDeviceCommand BuildCommand(RegisterPushDevice packet)
         => new()
         {
-            Provider = (PushProvider)(short)packet.Provider,
-            Platform = (PushPlatform)(short)packet.Platform,
+            Provider = packet.Provider,
+            Platform = packet.Platform,
             Token = packet.Token,
             AppId = packet.AppId,
             Locale = packet.Locale,

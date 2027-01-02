@@ -4,9 +4,9 @@
 namespace Nx.Contracts.Identity.Push;
 
 /// <summary>
-/// Client platform of a registered push device. Numeric values match the server push platform column.
+/// Client platform of a registered push device. The numbers are stored in <c>push_device.platform</c>.
 /// </summary>
-public enum PushDevicePlatform : byte
+public enum PushPlatform : byte
 {
     /// <summary>Android.</summary>
     Android = 1,

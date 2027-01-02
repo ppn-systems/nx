@@ -176,6 +176,63 @@ public sealed class RoutingScreen : IDisposable
         }
     }
 
+    /// <summary>Gets what saving would change, as keys of the words that name each part, in the order of the page.</summary>
+    public IReadOnlyList<string> ChangedParts
+    {
+        get
+        {
+            if (this.Loaded is not { } loaded || !this.IsChanged)
+            {
+                return [];
+            }
+
+            RoutingSettingsSnapshot edited = this.Edited(loaded);
+            List<string> parts = [];
+            if (!edited.Agents.OrderBy(static a => a.SortOrder).Select(static a => (a.MemberId, a.Weight))
+                    .SequenceEqual(loaded.Agents.OrderBy(static a => a.SortOrder).Select(static a => (a.MemberId, a.Weight))))
+            {
+                parts.Add("Routing_Part_People");
+            }
+
+            if (edited.Mode != loaded.Mode)
+            {
+                parts.Add("Routing_Part_Mode");
+            }
+
+            if (edited.Visibility != loaded.Visibility)
+            {
+                parts.Add("Routing_Part_Visibility");
+            }
+
+            if (edited.OnlinePolicy != loaded.OnlinePolicy
+                || edited.ShuffleEachCycle != loaded.ShuffleEachCycle
+                || edited.AutoAssignFirstReplier != loaded.AutoAssignFirstReplier
+                || edited.KeepReturningCustomerAgent != loaded.KeepReturningCustomerAgent
+                || edited.MaxUnrepliedPerAgent != loaded.MaxUnrepliedPerAgent
+                || this.AppliesWeightsNow)
+            {
+                parts.Add("Routing_Part_Rules");
+            }
+
+            return parts;
+        }
+    }
+
+    /// <summary>Puts back what was read from the server.</summary>
+    public void Discard()
+    {
+        if (this.Loaded is not { } loaded || this.IsBusy)
+        {
+            return;
+        }
+
+        bool remote = this.HasRemoteChange;
+        this.Adopt(loaded);
+        this.HasRemoteChange = remote;
+        this.ErrorKey = null;
+        this.RaiseChanged();
+    }
+
     private bool AppliesWeightsNow => this.ApplyNewWeightsNow && this.TakesTurns;
 
     /// <summary>Gets a value indicating whether a cycle-based mode has an empty pool.</summary>

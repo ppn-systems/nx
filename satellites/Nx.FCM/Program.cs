@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Npgsql;
-using Nx.Domain.Push;
+using Nx.Contracts.Identity.Push;
 using Nx.FCM.Configuration;
 using Nx.FCM.Delivery;
 using Nx.FCM.Internal;

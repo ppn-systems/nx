@@ -111,6 +111,6 @@ public static class OutboundFailureCodes
     /// <summary><c>window_closed</c>.</summary>
     public const string WindowClosed = "window_closed";
 
-    /// <summary><c>zalo_api_error</c>.</summary>
-    public const string ProviderApiError = "zalo_api_error";
+    /// <summary><c>provider_api_error</c>.</summary>
+    public const string ProviderApiError = "provider_api_error";
 }

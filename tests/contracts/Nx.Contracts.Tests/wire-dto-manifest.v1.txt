@@ -108,8 +108,8 @@ enum Nx.Contracts.Identity.Members.MemberGender : Byte | Unspecified=0 | Male=1 
 enum Nx.Contracts.Identity.Members.MemberStatus : Byte | Invited=1 | Active=2 | Disabled=3
 enum Nx.Contracts.Identity.People.PeopleSignInFilter : Byte | All=0 | NoSignIn=1 | NotYetIn=2 | Locked=3 | Unseen30Days=4 | Unseen90Days=5 | RoleEnding=6 | Elevated=7
 enum Nx.Contracts.Identity.People.PeopleSort : Byte | Name=0 | Department=1 | StartDate=2 | LastSignIn=3
-enum Nx.Contracts.Identity.Push.PushDevicePlatform : Byte | Android=1 | Ios=2 | MacOs=3 | Windows=4
-enum Nx.Contracts.Identity.Push.PushDeviceProvider : Byte | Fcm=1 | Apns=2 | Wns=3
+enum Nx.Contracts.Identity.Push.PushPlatform : Byte | Android=1 | Ios=2 | MacOs=3 | Windows=4
+enum Nx.Contracts.Identity.Push.PushProvider : Byte | Fcm=1 | Apns=2 | Wns=3
 enum Nx.Contracts.Identity.Roles.OrganizationCapabilities : UInt16 | None=0 | OmniAgent=1 | OmniSupervisor=2 | Oversee=4 | ComplianceExport=8
 enum Nx.Contracts.Identity.Roles.OrganizationRole : Byte | Guest=1 | Member=2 | Admin=3 | Owner=4
 enum Nx.Contracts.Identity.Sessions.IdentityAuthFailure : Byte | None=0 | InvalidRequest=1 | NotProvisioned=2 | InvalidCredentials=3 | AccountDisabled=4 | OrganizationSuspended=5 | SessionExpired=6 | SessionRevoked=7 | RateLimited=8

@@ -378,7 +378,7 @@ public sealed class TemporaryPasswordWebSocketIntegrationTests : IAsyncLifetime
         RequestRejectedException notice = await Assert.ThrowsAsync<RequestRejectedException>(() => session.Compliance.GetPrivacyNoticeStatusAsync()).ConfigureAwait(true);
         Assert.Equal(ProtocolReason.UNAUTHORIZED, notice.Reason);
         RequestRejectedException push = await Assert.ThrowsAsync<RequestRejectedException>(() => session.PushDevices
-            .RegisterPushDeviceAsync(PushDeviceProvider.Fcm, PushDevicePlatform.Android, "fcm-token-1", "com.nx.chat", "vi-VN")).ConfigureAwait(true);
+            .RegisterPushDeviceAsync(PushProvider.Fcm, PushPlatform.Android, "fcm-token-1", "com.nx.chat", "vi-VN")).ConfigureAwait(true);
         Assert.Equal(ProtocolReason.UNAUTHORIZED, push.Reason);
         Assert.Equal(OpStatus.Forbidden, await session.DeviceSessions
             .RevokeDeviceSessionAsync(memberId, otherDeviceSessionId).ConfigureAwait(true));

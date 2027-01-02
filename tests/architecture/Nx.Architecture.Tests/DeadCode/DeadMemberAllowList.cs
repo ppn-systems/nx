@@ -183,8 +183,6 @@ internal static class DeadMemberAllowList
     {
         ["AnnouncementLevel.None"] = "Zero value of a wire enum; a packet without a level reads as this.",
         ["AnnouncementState.None"] = "Zero value of a wire enum; a packet without a state reads as this.",
-        ["PushDevicePlatform.MacOs"] = "Sent as a number by a macOS client; the wire and the database hold it.",
-        ["PushDeviceProvider.Wns"] = "Sent as a number by a Windows client; the wire and the database hold it.",
         ["ConversationState.Pending"] = "State of a conversation, which prompt 660 leaves alone.",
         ["ConversationState.Resolved"] = "State of a conversation, which prompt 660 leaves alone.",
         ["EgressProxyKind.Unspecified"] = "Zero value of a wire enum; a packet without a kind reads as this and is refused.",

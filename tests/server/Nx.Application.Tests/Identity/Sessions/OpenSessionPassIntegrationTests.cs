@@ -15,6 +15,7 @@ using Nx.Application.Identity.Sessions;
 using Nx.Application.Tests.Push;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Push;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;

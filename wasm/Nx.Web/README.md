@@ -179,6 +179,12 @@ A page that adds an account of a platform has one button, "Kết nối tài kho�
 `#channels-add-<Kind>`. A page shows only the settings that the current choice uses (sharing customers out depends on its
 mode), and saving sends what is hidden as it was loaded.
 
+The pages of the channels area (`css/channels.css`): an account's name opens how its customers are shared out, and a row
+shows one line of reason and the button that repairs it. Sharing has a save bar and asks before it is left with changes.
+On duty, a row shows the one state that decides (`AvailabilityScreen.StateOf`), and the figures above filter by it; who
+can receive now is not given as a number while the reading is loading or may be old. Accounts and duty are paged over what
+the browser holds, accounts by 20, 50 or 100 and duty by 100.
+
 `PortalStyleTests` fails on a class that no markup or script uses, a custom property that is not both defined and used, and a
 `url(…)` that points to no file.
 

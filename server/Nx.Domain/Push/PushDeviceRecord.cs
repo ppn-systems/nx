@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using Nx.Contracts.Identity.Push;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Domain.Push;
