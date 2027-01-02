@@ -69,7 +69,7 @@ internal sealed class ContactLabelLookup(
         {
             if (labels[i].LabelId == labelId.Value)
             {
-                return localization.Format("ContactsFilterByLabelFormat", labels[i].Name);
+                return localization.Format(nameof(LocalizationService.ContactsFilterByLabelFormat), labels[i].Name);
             }
         }
 

@@ -4,6 +4,7 @@
 using System;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
@@ -100,7 +101,7 @@ public sealed partial class WorkspaceViewModel
                 return;
             }
 
-            name = found.Length == 0 ? _loc.Get("CareCustomerFallback") : found;
+            name = found.Length == 0 ? _loc.CareCustomerFallback : found;
         }
 
         if (!_disposed && wish == _wishes)
@@ -127,7 +128,7 @@ public sealed partial class WorkspaceViewModel
 
         if (room is null)
         {
-            string key = status is OpStatus.NotFound or OpStatus.Forbidden ? "ConversationGoneNotice" : "ConversationOpenFailedNotice";
+            string key = status is OpStatus.NotFound or OpStatus.Forbidden ? nameof(LocalizationService.ConversationGoneNotice) : nameof(LocalizationService.ConversationOpenFailedNotice);
             this.ActionBanner.Show(_loc.Get(key));
             return;
         }

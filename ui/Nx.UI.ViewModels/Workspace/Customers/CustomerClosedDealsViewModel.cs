@@ -334,11 +334,11 @@ internal sealed class CustomerClosedDealsViewModel
 
     public void ShowTexts()
     {
-        this.Won.Name = _loc.Get("CareWon");
-        this.Lost.Name = _loc.Get("CareLost");
+        this.Won.Name = _loc.CareWon;
+        this.Lost.Name = _loc.CareLost;
         foreach (ClosedDealsColumnViewModel column in this.Columns)
         {
-            column.PeriodText = _loc.Get("CustomerClosedPeriod");
+            column.PeriodText = _loc.CustomerClosedPeriod;
             foreach (CustomerDealCardViewModel card in column.Cards)
             {
                 this.Show(card);
@@ -438,7 +438,7 @@ internal sealed class CustomerClosedDealsViewModel
         card.DetailText = deal.Outcome == DealOutcome.Lost
             ? day + " · " + CustomerCareText.Reason(deal.LostReason, _loc)
             : day;
-        card.AccessibleName = string.Join(", ", card.Name, _loc.Get(deal.Outcome == DealOutcome.Won ? "CareWon" : "CareLost"), card.DetailText);
+        card.AccessibleName = string.Join(", ", card.Name, _loc.Get(deal.Outcome == DealOutcome.Won ? nameof(LocalizationService.CareWon) : nameof(LocalizationService.CareLost)), card.DetailText);
     }
 
     private Task<ClosedDealPage> ReadPageAsync(DealOutcome outcome, ClosedDealKey? after)

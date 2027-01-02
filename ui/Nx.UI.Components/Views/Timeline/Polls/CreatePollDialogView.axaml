@@ -69,7 +69,7 @@
                 BoxShadow="{DynamicResource Nx.ShadowFloat}">
             <Grid RowDefinitions="Auto,*,Auto">
                 <Grid ColumnDefinitions="*,Auto" Margin="16,8,6,0">
-                    <TextBlock Text="{Binding L.PollModalTitle}" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"
+                    <TextBlock Text="{Binding L.PollDialogTitle}" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"
                                TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
                     <Button x:Name="PollClose" AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1" Command="{Binding CloseCommand}"
                             Width="44" Height="44" Padding="0"

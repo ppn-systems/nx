@@ -255,7 +255,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
 
     /// <summary>The title as a screen reader says it, with the mark when there is one.</summary>
     public string SpokenTitle => this.IsActiveCustomerStranger
-        ? string.Format(_loc.ActiveCulture, _loc.Get("CustomerStrangerNameFormat"), this.ActiveRoomTitle)
+        ? string.Format(_loc.ActiveCulture, _loc.CustomerStrangerNameFormat, this.ActiveRoomTitle)
         : this.ActiveRoomTitle;
 
     /// <summary>Shows the title of <paramref name="room"/> and the initials made from it.</summary>
@@ -903,6 +903,6 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// <summary>Localized audited Oversee banner text.</summary>
     public string OverseeBannerText
         => this.IsOverseenRoomDeleted
-            ? $"{_loc.OverseeDeletedRoom}. {_loc.Get("OverseeBannerText")}"
-            : _loc.Get("OverseeBannerText");
+            ? $"{_loc.OverseeDeletedRoom}. {_loc.OverseeBannerText}"
+            : _loc.OverseeBannerText;
 }

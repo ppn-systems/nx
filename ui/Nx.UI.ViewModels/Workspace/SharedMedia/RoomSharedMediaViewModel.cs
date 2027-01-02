@@ -369,7 +369,7 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
     public partial int SelectedCount { get; set; }
 
     /// <summary>Localized "N selected" label.</summary>
-    public string SelectedCountText => _loc.Format("MediaSelectionCountFormat", this.SelectedCount);
+    public string SelectedCountText => _loc.Format(nameof(LocalizationService.MediaSelectionCountFormat), this.SelectedCount);
 
     /// <summary>True when the room allows sharing and a selected row is a downloadable attachment.</summary>
     [ObservableProperty]

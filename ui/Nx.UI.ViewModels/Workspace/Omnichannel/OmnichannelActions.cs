@@ -233,7 +233,7 @@ internal sealed partial class OmnichannelActions : ObservableObject, IOmnichanne
     private string ErrorTextHere(Guid roomId, string message)
         => roomId == Guid.Empty || roomId == _room.ActiveRoomId
             ? message
-            : _loc.Format("OmnichannelErrorOtherConversationFormat", message);
+            : _loc.Format(nameof(LocalizationService.OmnichannelErrorOtherConversationFormat), message);
 
     private string OwnError(OmnichannelAction action, Guid roomId)
         => _error is { } error && error.Action == action && error.RoomId == roomId ? error.Message : string.Empty;

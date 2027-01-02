@@ -82,25 +82,25 @@ public sealed partial class CustomerAddViewModel : ObservableObject
     public partial bool CanOpenHolder { get; private set; }
 
     /// <summary>Title of the form.</summary>
-    public string Title => _loc.Get("BookAdd");
+    public string Title => _loc.BookAdd;
 
     /// <summary>Label of the name.</summary>
-    public string NameLabel => _loc.Get("BookAddName");
+    public string NameLabel => _loc.BookAddName;
 
     /// <summary>Label of the phone.</summary>
-    public string PhoneLabel => _loc.Get("BookColumnPhone");
+    public string PhoneLabel => _loc.BookColumnPhone;
 
     /// <summary>Text of the button that shows the details.</summary>
-    public string MoreText => _loc.Get("BookAddMore");
+    public string MoreText => _loc.BookAddMore;
 
     /// <summary>Text of the button that adds.</summary>
-    public string SaveText => _loc.Get("BookAddSave");
+    public string SaveText => _loc.BookAddSave;
 
     /// <summary>Text of the button that closes.</summary>
-    public string CancelText => _loc.Get("CareCancel");
+    public string CancelText => _loc.CareCancel;
 
     /// <summary>Text of the button that opens the holder of the number.</summary>
-    public string HolderText => _loc.Get("BookAddOpenHolder");
+    public string HolderText => _loc.BookAddOpenHolder;
 
     private bool CanSave => !this.IsSaving && !string.IsNullOrWhiteSpace(this.Name);
 
@@ -137,7 +137,7 @@ public sealed partial class CustomerAddViewModel : ObservableObject
 
         this.ClearMessage();
         bool details = this.Details.Check();
-        this.PhoneError = CustomerInputRules.IsPhone(this.Phone) ? string.Empty : _loc.Get("BookPhoneWrong");
+        this.PhoneError = CustomerInputRules.IsPhone(this.Phone) ? string.Empty : _loc.BookPhoneWrong;
         if (!details || this.HasPhoneError)
         {
             return;
@@ -174,16 +174,16 @@ public sealed partial class CustomerAddViewModel : ObservableObject
             _holder = added.ContactId;
             _holderPhone = phone;
             this.CanOpenHolder = added.ContactId != Guid.Empty;
-            this.Say("BookAddInUse");
+            this.Say(nameof(LocalizationService.BookAddInUse));
         }
         else
         {
             this.Say(added.Status switch
             {
-                OpStatus.Invalid => "BookAddInvalid",
-                OpStatus.Forbidden => "CareForbidden",
+                OpStatus.Invalid => nameof(LocalizationService.BookAddInvalid),
+                OpStatus.Forbidden => nameof(LocalizationService.CareForbidden),
                 OpStatus.Ok or OpStatus.Conflict or OpStatus.Stale or OpStatus.Unauthorized or OpStatus.NotFound or OpStatus.RateLimited
-                    or OpStatus.Unavailable or OpStatus.Fault or _ => "BookAddFailed",
+                    or OpStatus.Unavailable or OpStatus.Fault or _ => nameof(LocalizationService.BookAddFailed),
             });
         }
     }
@@ -206,7 +206,7 @@ public sealed partial class CustomerAddViewModel : ObservableObject
         this.Details.ShowTexts();
         if (this.HasPhoneError)
         {
-            this.PhoneError = _loc.Get("BookPhoneWrong");
+            this.PhoneError = _loc.BookPhoneWrong;
         }
 
         if (_messageKey.Length > 0)

@@ -123,7 +123,7 @@ public sealed partial class DangerConfirmViewModel : ObservableObject
         => this.Ask(
             room,
             _loc.DangerClearTitle,
-            _loc.Format("DangerClearMessageFormat", room.Title),
+            _loc.Format(nameof(LocalizationService.DangerClearMessageFormat), room.Title),
             string.Empty,
             _loc.DangerClearConfirmButton,
             needsAcknowledgement: false,
@@ -140,7 +140,7 @@ public sealed partial class DangerConfirmViewModel : ObservableObject
         => this.Ask(
             room,
             _loc.DangerLeaveTitle,
-            _loc.Format("DangerLeaveMessageFormat", room.Title),
+            _loc.Format(nameof(LocalizationService.DangerLeaveMessageFormat), room.Title),
             leavesNoLeader ? _loc.DangerLeaveNoLeaderWarning : string.Empty,
             _loc.LeaveGroupButtonLabel,
             needsAcknowledgement: false,
@@ -153,7 +153,7 @@ public sealed partial class DangerConfirmViewModel : ObservableObject
         => this.Ask(
             room,
             _loc.DangerDissolveTitle,
-            _loc.Format("DangerDissolveMessageFormat", room.Title),
+            _loc.Format(nameof(LocalizationService.DangerDissolveMessageFormat), room.Title),
             string.Empty,
             _loc.DeleteGroupButtonLabel,
             needsAcknowledgement: true,
@@ -171,10 +171,10 @@ public sealed partial class DangerConfirmViewModel : ObservableObject
 
         this.Ask(
             room,
-            _loc.Get("PollEndQuestionTitle"),
-            _loc.Get("PollEndQuestionMessage"),
+            _loc.PollEndQuestionTitle,
+            _loc.PollEndQuestionMessage,
             string.Empty,
-            _loc.Get("PollEndButton"),
+            _loc.PollEndButton,
             needsAcknowledgement: false,
             send,
             static () => Task.CompletedTask,
@@ -189,10 +189,10 @@ public sealed partial class DangerConfirmViewModel : ObservableObject
     internal void AskEndChannelPoll(ConversationRoomItem room, Func<Task> end)
         => this.Ask(
             room,
-            _loc.Get("ChannelPollEnd"),
-            _loc.Get("ChannelPollEndQuestion"),
+            _loc.ChannelPollEnd,
+            _loc.ChannelPollEndQuestion,
             string.Empty,
-            _loc.Get("ChannelPollEnd"),
+            _loc.ChannelPollEnd,
             needsAcknowledgement: false,
             () =>
             {

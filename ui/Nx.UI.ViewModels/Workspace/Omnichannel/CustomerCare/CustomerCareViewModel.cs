@@ -163,7 +163,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     public partial bool HasFoldedLine { get; private set; }
 
     /// <summary>What a screen reader says for the line beside a conversation.</summary>
-    public string LineName => this.HasFoldedLine ? this.FoldedName : _loc.Get("CustomerStartCare");
+    public string LineName => this.HasFoldedLine ? this.FoldedName : _loc.CustomerStartCare;
 
     /// <summary>Name of the pipeline of the open deal; empty while there is only one.</summary>
     [ObservableProperty]
@@ -590,7 +590,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
             s.Name,
             s.ColorArgb,
             s.StageId == current,
-            _loc.Format(s.StageId == current ? "CareStepCurrentFormat" : "CareStepNameFormat", s.Name)))];
+            _loc.Format(s.StageId == current ? nameof(LocalizationService.CareStepCurrentFormat) : nameof(LocalizationService.CareStepNameFormat), s.Name)))];
 
         // Unchanged steps keep their buttons, and with them the keyboard focus.
         if (!rows.SequenceEqual(this.Steps))
@@ -611,7 +611,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         this.TaskText = task is null
             ? string.Empty
             : CustomerCareText.Kind(task.Kind, _loc) + " · " + CustomerCareText.Due(task.DueAtUtc, _time, _loc);
-        this.TaskName = this.IsTaskOverdue ? _loc.Get("CareTaskOverdueName") + ", " + this.TaskText : this.TaskText;
+        this.TaskName = this.IsTaskOverdue ? _loc.CareTaskOverdueName + ", " + this.TaskText : this.TaskText;
         this.IsTaskAfterReplyWindow = task is not null && this.IsReplyClosedAt(task.DueAtUtc);
         this.ShowFoldedLine(rows.Find(static r => r.IsCurrent));
         this.ShowHistory();
@@ -635,7 +635,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         this.CanChangePipeline = targets.Count > 0;
 
         CustomerPipeline? into = several && this.OffersOpenDeal ? this.OpeningPipeline() : null;
-        this.OpenPipelineText = into is null ? string.Empty : _loc.Format("CareOpenInFormat", into.Name);
+        this.OpenPipelineText = into is null ? string.Empty : _loc.Format(nameof(LocalizationService.CareOpenInFormat), into.Name);
         List<CustomerPipelineTarget> choices = into is null
             ? []
             : [.. CustomerPipelineTarget.For(_stages, Guid.Empty).Where(t => t.PipelineId != into.PipelineId)];
@@ -694,7 +694,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         }
 
         this.CloseEditors();
-        this.SetNotice(this.CanEdit ? "CareStale" : "CareForbidden");
+        this.SetNotice(this.CanEdit ? nameof(LocalizationService.CareStale) : nameof(LocalizationService.CareForbidden));
     }
 
     private void ShowFoldedLine(CustomerStageRow? step)
@@ -715,7 +715,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         bool cut = _isHistoryCut || _deals.Count(static d => d.Outcome != DealOutcome.Open) >= ClosedDealsPage;
         this.BoughtText = !this.IsLoaded || won == 0 || cut
             ? string.Empty
-            : _loc.Format("CareBoughtFormat", won);
+            : _loc.Format(nameof(LocalizationService.CareBoughtFormat), won);
     }
 
     private void ShowSuggestions() => _offers.Show(this.AmountInput, _filledAmount);
@@ -738,7 +738,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
                 won ? string.Empty : amount,
             ];
             rows.Add(new CustomerHistoryRow(
-                _loc.Format(won ? "CareHistoryWonFormat" : "CareHistoryLostFormat", closed),
+                _loc.Format(won ? nameof(LocalizationService.CareHistoryWonFormat) : nameof(LocalizationService.CareHistoryLostFormat), closed),
                 string.Join(" · ", detail.Where(static t => t.Length > 0)),
                 reopens && deal.LostReason != DealLostReason.Merged ? deal : null,
                 won ? amount : string.Empty,
@@ -749,7 +749,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         {
             DateTime done = TimeZoneInfo.ConvertTime(task.DoneAtUtc ?? default, _time.LocalTimeZone).DateTime;
             rows.Add(new CustomerHistoryRow(
-                _loc.Format("CareHistoryTaskFormat", CustomerCareText.Kind(task.Kind, _loc), done), task.Note, null));
+                _loc.Format(nameof(LocalizationService.CareHistoryTaskFormat), CustomerCareText.Kind(task.Kind, _loc), done), task.Note, null));
         }
 
         if (!rows.SequenceEqual(this.History))
@@ -799,7 +799,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
         if (_writes.IsBusy(_contactId))
         {
-            this.SetNotice("CareBusy");
+            this.SetNotice(nameof(LocalizationService.CareBusy));
             return false;
         }
 
@@ -822,7 +822,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
             .ConfigureAwait(true);
         if (answer is null)
         {
-            this.SetNotice("CareBusy");
+            this.SetNotice(nameof(LocalizationService.CareBusy));
             return false;
         }
 
@@ -854,7 +854,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         {
             this.SetNotice(answer.Status == OpStatus.Conflict && conflict is not null ? conflict : CustomerWrites.RefusalKey(answer.Status));
         }
-        else if (_noticeKey == "CareBusy")
+        else if (_noticeKey == nameof(LocalizationService.CareBusy))
         {
             this.SetNotice(string.Empty);
         }
@@ -877,7 +877,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
             .ConfigureAwait(true);
         if (answer is null)
         {
-            this.SetNotice("CareBusy");
+            this.SetNotice(nameof(LocalizationService.CareBusy));
             return false;
         }
 
@@ -891,7 +891,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         {
             _taskChanges++;
             this.OpenTask = answer.Open;
-            if (_noticeKey == "CareBusy")
+            if (_noticeKey == nameof(LocalizationService.CareBusy))
             {
                 this.SetNotice(string.Empty);
             }
@@ -915,7 +915,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     }
 
     /// <summary>A pasted amount that could not be taken as it is left the field alone.</summary>
-    public void RefuseAmount() => this.SetNotice("CareAmountRefused");
+    public void RefuseAmount() => this.SetNotice(nameof(LocalizationService.CareAmountRefused));
 
     [RelayCommand]
     private void UseAmount(CustomerAmountRow? row)
@@ -969,7 +969,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         if (contact == _contactId && (!_stages.IsListed(pipeline) || _stages.Pipeline(pipeline) is not { CanUse: true, IsArchived: false }))
         {
             _openIn = Guid.Empty;
-            this.SetNotice("CarePipelineGone");
+            this.SetNotice(nameof(LocalizationService.CarePipelineGone));
             this.Show();
         }
     }
@@ -1149,6 +1149,6 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task ReopenAsync(CustomerHistoryRow? row)
         => row?.Deal is { } deal
-            ? this.WriteDealAsync(client => client.ReopenDealAsync(deal.DealId, deal.Version), conflict: "CustomerAlreadyInCare")
+            ? this.WriteDealAsync(client => client.ReopenDealAsync(deal.DealId, deal.Version), conflict: nameof(LocalizationService.CustomerAlreadyInCare))
             : Task.CompletedTask;
 }

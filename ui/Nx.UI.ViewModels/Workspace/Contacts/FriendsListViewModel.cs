@@ -121,7 +121,7 @@ public sealed partial class FriendsListViewModel : ObservableObject
     public bool ShowsAlphabetIndex => this.FriendRows.Count - this.FriendGroups.Count >= AlphabetIndexFriends;
 
     /// <summary>Localized friends section header with count.</summary>
-    public string FriendsHeaderText => _loc.Format("ContactsFriendsCountFormat", this.TotalFriendsCount);
+    public string FriendsHeaderText => _loc.Format(nameof(LocalizationService.ContactsFriendsCountFormat), this.TotalFriendsCount);
 
     /// <summary>Localized active friends sort button label.</summary>
     public string FriendsSortLabel => this.IsFriendsSortDescending ? _loc.ContactsSortNameDesc : _loc.ContactsSortNameAsc;

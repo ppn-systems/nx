@@ -460,7 +460,7 @@ internal sealed class RoomSyncSessionService(
             Section = WorkspaceSection.InternalChat,
             Kind = ConversationKind.Direct,
             PeerMemberId = peerMemberId,
-            Title = loc.Format("FallbackMemberNameFormat", peerMemberId.ToString("N")[..6]),
+            Title = loc.Format(nameof(LocalizationService.FallbackMemberNameFormat), peerMemberId.ToString("N")[..6]),
             AvatarColorIndex = AvatarPalette.FromId(outcome.RoomId),
             LastSeq = outcome.LastSeq,
             MemberCount = 2,

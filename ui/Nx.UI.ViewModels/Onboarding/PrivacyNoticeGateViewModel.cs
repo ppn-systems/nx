@@ -135,7 +135,7 @@ public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
     public bool HasError => this.ErrorMessage.Length > 0;
 
     /// <summary>Localized "Version N" line.</summary>
-    public string VersionText => _loc.Format("PrivacyNoticeVersion", this.Version);
+    public string VersionText => _loc.Format(nameof(LocalizationService.PrivacyNoticeVersion), this.Version);
 
     /// <summary>True when <paramref name="scopeKey"/> has a live privacy notice client (otherwise the gate does not apply).</summary>
     public bool HasClient(string scopeKey) => _clients.Find(scopeKey) is not null;

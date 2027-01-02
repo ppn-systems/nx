@@ -50,7 +50,7 @@ internal sealed class CustomerAmountOffers(LocalizationService localization)
     public void Forget() => _picked = string.Empty;
 
     /// <summary>The number without the sign, then the word of the currency: said once.</summary>
-    public string Spoken(long amount) => localization.Format("CareAmountSpokenFormat", CustomerCareText.Amount(amount));
+    public string Spoken(long amount) => localization.Format(nameof(LocalizationService.CareAmountSpokenFormat), CustomerCareText.Amount(amount));
 
     /// <summary>The five reasons a deal is lost for.</summary>
     public IEnumerable<CustomerChoice> Reasons()

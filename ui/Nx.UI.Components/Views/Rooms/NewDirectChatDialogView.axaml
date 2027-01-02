@@ -48,7 +48,7 @@
             <Grid RowDefinitions="Auto,Auto,Auto,*">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
                     <TextBlock Grid.Column="0"
-                               Text="{Binding L.NewDirectChatModalTitle}"
+                               Text="{Binding L.NewDirectChatDialogTitle}"
                                TextWrapping="Wrap"
                                FontSize="16"
                                FontWeight="Bold"

@@ -31,7 +31,7 @@
                     <PathIcon Data="{DynamicResource Nx.Icon.ChevronLeft}" Width="20" Height="20" />
                 </Button>
                 <TextBlock Grid.Column="1"
-                           Text="{Binding L.SettingsModalTitle}"
+                           Text="{Binding L.SettingsDialogTitle}"
                            FontSize="17"
                            FontWeight="Bold"
                            Margin="6,0,0,0"

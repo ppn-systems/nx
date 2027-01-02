@@ -73,16 +73,16 @@ public sealed partial class CustomerRecordViewModel : ObservableObject
     public partial string Name { get; private set; } = string.Empty;
 
     /// <summary>Text of the button that opens the conversation.</summary>
-    public string MessageText => _loc.Get("CustomerMessage");
+    public string MessageText => _loc.CustomerMessage;
 
     /// <summary>Name of the button that goes back.</summary>
-    public string BackText => _loc.Get("CustomerRecordBack");
+    public string BackText => _loc.CustomerRecordBack;
 
     /// <summary>Name of the button that closes the record.</summary>
-    public string CloseText => _loc.Get("CustomerRecordClose");
+    public string CloseText => _loc.CustomerRecordClose;
 
     /// <summary>Said when there is no conversation to write in.</summary>
-    public string NoConversationText => _loc.Get("CustomerNoConversation");
+    public string NoConversationText => _loc.CustomerNoConversation;
 
     /// <summary>The customer the care card is to show; <see langword="null"/> while no record is on screen.</summary>
     internal (Guid ContactId, Guid ConversationId)? Shown

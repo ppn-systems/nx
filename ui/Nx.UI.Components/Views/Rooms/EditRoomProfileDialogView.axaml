@@ -16,7 +16,7 @@
             <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
         </Style>
     </UserControl.Styles>
-    <controls:DialogFrame Title="{Binding L.EditGroupModalTitle}"
+    <controls:DialogFrame Title="{Binding L.EditGroupDialogTitle}"
                           Close="{Binding CloseCommand}"
                           CloseName="{Binding L.CloseButton}"
                           CloseOnTapBeside="True"

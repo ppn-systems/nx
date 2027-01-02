@@ -7,33 +7,46 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Nx.UI.Core.Rooms;
 using Xunit;
 
 namespace Nx.Architecture.Tests.Client;
 
 /// <summary>
-/// A key the client asks for by a literal is one of <c>Strings.resx</c>. A missing key fails nothing else: the screen
-/// shows the key.
+/// The client names a text key with <c>nameof</c>, so that a wrong key fails the build. A key that is put together at run
+/// time is walked here instead: a missing key fails nothing else, the screen shows the key.
 /// </summary>
 public sealed partial class LocalizationKeyGuardTests
 {
     [Fact]
-    public void EveryLiteralKey_GivenToGetOrFormat_IsInTheResx()
+    public void NoLiteralKey_IsGivenToGetOrFormat()
     {
-        HashSet<string> keys = XDocument.Load(Path.Combine(RepositoryLayout.Root, "ui", "Nx.UI.Core", "Resources", "Strings.resx"))
-            .Root!.Elements("data")
-            .Select(static data => (string)data.Attribute("name")!)
-            .ToHashSet(StringComparer.Ordinal);
-
-        (string File, string Key)[] asked =
+        (string File, string Text)[] sources =
         [
             .. RepositoryLayout.SourceFiles("ui", "app")
-                .SelectMany(static file => LiteralKeys(File.ReadAllText(file)).Select(key => (RepositoryLayout.Relative(file), key))),
+                .Select(static file => (RepositoryLayout.Relative(file), File.ReadAllText(file))),
         ];
 
-        Assert.NotEmpty(asked);
-        string[] missing = [.. asked.Where(one => !keys.Contains(one.Key)).Select(static one => $"{one.File}: {one.Key}")];
-        Assert.True(missing.Length == 0, "Keys that Strings.resx does not have; add each to both resx files:\n" + string.Join('\n', missing));
+        Assert.Contains(sources, static source => CallPattern().IsMatch(source.Text));
+        string[] literal = [.. sources.SelectMany(static source => LiteralKeys(source.Text).Select(key => $"{source.File}: \"{key}\""))];
+        Assert.True(literal.Length == 0, "A text key is written as a string. Write nameof(LocalizationService.<Key>), or read the property <Key> where the text is only read:\n" + string.Join('\n', literal));
+    }
+
+    [Fact]
+    public void EveryPipelineColourName_IsInBothResxFiles()
+    {
+        // The one key that is composed: CustomerPipelinesViewModel makes it from the place in the palette.
+        string[] wanted = [.. Enumerable.Range(0, LabelPalette.Stored.Count).Select(static index => $"PipelineColor{index}")];
+
+        Assert.NotEmpty(wanted);
+        foreach (string file in (string[])["Strings.resx", "Strings.en.resx"])
+        {
+            HashSet<string> keys = XDocument.Load(Path.Combine(RepositoryLayout.Root, "ui", "Nx.UI.Core", "Resources", file))
+                .Root!.Elements("data")
+                .Select(static data => (string)data.Attribute("name")!)
+                .ToHashSet(StringComparer.Ordinal);
+            Assert.Empty(wanted.Where(key => !keys.Contains(key)).Select(key => $"{file}: {key}"));
+        }
     }
 
     [Fact]
@@ -44,9 +57,11 @@ public sealed partial class LocalizationKeyGuardTests
             b = loc?.Format(
                 many ? "Two" : "Three", Name("no"), "no");
             c = this.L.Get(Pick(kind, "Four")) + string.Format("no {0}", x) + _loc.Get($"no_{kind}") + _loc.Get(key);
+            d = loc.Get(kind switch { A => nameof(LocalizationService.No), B => "Five", _ => "Six" });
+            e = loc.Format(nameof(LocalizationService.No), "no");
             """;
 
-        Assert.Equal(["One", "Two", "Three", "Four"], LiteralKeys(source));
+        Assert.Equal(["One", "Two", "Three", "Four", "Five", "Six"], LiteralKeys(source));
     }
 
     private static IEnumerable<string> LiteralKeys(string source)
@@ -60,7 +75,7 @@ public sealed partial class LocalizationKeyGuardTests
                 if (current == '"')
                 {
                     int end = source.IndexOf('"', at + 1);
-                    // A key made at run time is no literal.
+                    // A composed key is no literal; its family is walked by a test of its own.
                     if (source[at - 1] != '$')
                     {
                         yield return source[(at + 1)..end];
@@ -68,7 +83,7 @@ public sealed partial class LocalizationKeyGuardTests
 
                     at = end;
                 }
-                else if (current == '(')
+                else if (current is '(' or '{')
                 {
                     depth++;
                 }
@@ -76,7 +91,7 @@ public sealed partial class LocalizationKeyGuardTests
                 {
                     break;
                 }
-                else if (current == ')')
+                else if (current is ')' or '}')
                 {
                     depth--;
                 }

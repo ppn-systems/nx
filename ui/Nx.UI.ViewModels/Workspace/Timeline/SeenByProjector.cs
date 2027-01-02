@@ -118,12 +118,12 @@ public static class SeenByProjector
 
         if (result.Names.Count == 0)
         {
-            return loc.Format("SeenByCount", result.SeenCount);
+            return loc.Format(nameof(LocalizationService.SeenByCount), result.SeenCount);
         }
 
         IEnumerable<string> shown = result.Names.Take(MaxInlineNames);
         string joined = string.Join(", ", shown);
         int more = result.SeenCount - result.Names.Take(MaxInlineNames).Count();
-        return more > 0 ? loc.Format("SeenByMore", joined, more) : loc.Format("SeenBy", joined);
+        return more > 0 ? loc.Format(nameof(LocalizationService.SeenByMore), joined, more) : loc.Format(nameof(LocalizationService.SeenBy), joined);
     }
 }

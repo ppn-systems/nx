@@ -246,7 +246,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
         if (this.IsOpen && !this.May)
         {
             this.Close();
-            _closedWith("CareForbidden");
+            _closedWith(nameof(LocalizationService.CareForbidden));
         }
     }
 
@@ -274,7 +274,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
         if (!_writing && subject != Guid.Empty && Signature(_stages.Pipeline(subject), _stages.IsListed(subject)) != _signature)
         {
             this.LeaveEditor();
-            this.SetNotice("PipelineChangedElsewhere");
+            this.SetNotice(nameof(LocalizationService.PipelineChangedElsewhere));
         }
 
         this.Show();
@@ -390,7 +390,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
     {
         if (this.Own.Count(static p => !p.IsArchived) >= MaxOwn)
         {
-            this.SetNotice("PipelineOwnLimit");
+            this.SetNotice(nameof(LocalizationService.PipelineOwnLimit));
             return;
         }
 
@@ -403,7 +403,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
         }
 
         // The app checked the name and the member's own five: what is left is the organization's limit.
-        this.SayNamed(status, invalid: "PipelineOrganizationLimit");
+        this.SayNamed(status, invalid: nameof(LocalizationService.PipelineOrganizationLimit));
     }
 
     [RelayCommand]
@@ -454,7 +454,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
         Guid[] order = [.. active.Select(static l => l.Id)];
         OpStatus? status = await this.WriteAsync(() => pipelines ? _client.ReorderPipelinesAsync(order) : _client.ReorderStagesAsync(order))
             .ConfigureAwait(true);
-        this.Say(status, status is OpStatus.Invalid or OpStatus.Conflict ? "PipelineOrderChanged" : null);
+        this.Say(status, status is OpStatus.Invalid or OpStatus.Conflict ? nameof(LocalizationService.PipelineOrderChanged) : null);
     }
 
     private bool CanAddStep => !string.IsNullOrWhiteSpace(this.NewStepName);
@@ -469,7 +469,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
 
         if (this.Steps.Count(static l => !l.IsArchived) >= MaxSteps)
         {
-            this.SetNotice("PipelineStepLimit");
+            this.SetNotice(nameof(LocalizationService.PipelineStepLimit));
             return;
         }
 
@@ -528,13 +528,13 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
 
         if (this.Own.Count(static p => !p.IsArchived) >= MaxOwn)
         {
-            this.SetNotice("PipelineOwnLimit");
+            this.SetNotice(nameof(LocalizationService.PipelineOwnLimit));
             return;
         }
 
         this.SayNamed(
             await this.WriteAsync(() => _client.ArchivePipelineAsync(line.Id, archived: false, Guid.Empty)).ConfigureAwait(true),
-            invalid: "PipelineOrganizationLimit");
+            invalid: nameof(LocalizationService.PipelineOrganizationLimit));
     }
 
     [RelayCommand]
@@ -551,7 +551,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
 
         if (this.Steps.Count(static l => !l.IsArchived) >= MaxSteps)
         {
-            this.SetNotice("PipelineStepLimit");
+            this.SetNotice(nameof(LocalizationService.PipelineStepLimit));
             return;
         }
 
@@ -615,13 +615,13 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
         else if (targeted && (status is OpStatus.Invalid or OpStatus.NotFound or OpStatus.Conflict
             || (status == OpStatus.Forbidden && !this.IsUsable(subject, target))))
         {
-            this.Ask(subject, "PipelineTargetGone");
+            this.Ask(subject, nameof(LocalizationService.PipelineTargetGone));
         }
         else if (status == OpStatus.Forbidden)
         {
             // Not the bare refusal: a customer the member cannot see stands there, and a manager can move them.
             this.CancelQuestion();
-            this.SetNotice("PipelineHiddenCustomer");
+            this.SetNotice(nameof(LocalizationService.PipelineHiddenCustomer));
         }
         else
         {
@@ -659,7 +659,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
 
         bool step = asked.StageId != Guid.Empty;
         string name = step ? _stages.Find(asked.StageId)?.Name ?? string.Empty : _stages.Pipeline(asked.PipelineId)?.Name ?? string.Empty;
-        this.QuestionText = _loc.Format("PipelineArchiveQuestionFormat", name);
+        this.QuestionText = _loc.Format(nameof(LocalizationService.PipelineArchiveQuestionFormat), name);
         this.TargetPipelines.ReplaceAll(step ? [] : this.Targets(asked).Select(p => new CustomerTargetChoice(p.PipelineId, p.Name, p.PipelineId == _targetPipeline)));
         CustomerDealStage[] stages = [.. CustomerStageCatalog.StagesOf(_stages.Pipeline(_targetPipeline)).Where(s => s.StageId != asked.StageId)];
         if (_targetStage == Guid.Empty && stages.Length > 0)
@@ -696,7 +696,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
 
     // Making, renaming and restoring: a conflict says that the name is in use.
     private void SayNamed(OpStatus? status, string? invalid = null)
-        => this.Say(status, status == OpStatus.Conflict ? "PipelineNameTaken" : status == OpStatus.Invalid ? invalid : null);
+        => this.Say(status, status == OpStatus.Conflict ? nameof(LocalizationService.PipelineNameTaken) : status == OpStatus.Invalid ? invalid : null);
 
     private void Say(OpStatus? status, string? key = null)
     {
@@ -705,7 +705,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
             return;
         }
 
-        this.SetNotice(key ?? (status == OpStatus.Forbidden ? "CareForbidden" : "CareWriteFailed"));
+        this.SetNotice(key ?? (status == OpStatus.Forbidden ? nameof(LocalizationService.CareForbidden) : nameof(LocalizationService.CareWriteFailed)));
     }
 
     private void SetNotice(string key)
