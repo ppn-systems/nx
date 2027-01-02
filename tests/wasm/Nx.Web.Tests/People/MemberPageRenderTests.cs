@@ -77,6 +77,20 @@ public sealed class MemberPageRenderTests : IAsyncLifetime
         }
     }
 
+    // The mark says which of its two reasons holds, so that it never stands against the time of a sign-in.
+    [Theory]
+    [InlineData(0, false, "Members_NotYetInShort", "Members_PasswordNotChanged")]
+    [InlineData(1_000, true, "Members_PasswordNotChanged", "Members_NotYetInShort")]
+    public async Task TheMarkOfWhoIsNotInYet_SaysWhich(long lastSeen, bool mustChange, string said, string unsaid)
+    {
+        _ = this.Enqueue(["*"], new(s_other, "An", "an@acme.test", MemberStatus.Active, mustChange, [], lastSeen, 1, 1));
+
+        string html = await RenderAsync(await this.SignInAsync().ConfigureAwait(true), s_other.ToString()).ConfigureAwait(true);
+
+        Assert.Contains(said, html, StringComparison.Ordinal);
+        Assert.DoesNotContain(unsaid, html, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("not-a-member-id")]
     [InlineData("00000000-0000-7000-8000-000000000001")]
@@ -185,13 +199,13 @@ public sealed class MemberPageRenderTests : IAsyncLifetime
         }).ConfigureAwait(true);
     }
 
-    private ISocketSession Enqueue(string[] permissions)
+    private ISocketSession Enqueue(string[] permissions, AdminMemberSnapshot? other = null)
     {
         ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
                 OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), s_self, Guid.CreateVersion7(), "Owner", permissions)));
-        IReadOnlyList<AdminMemberSnapshot> members = [new(s_other, "An", "an@acme.test", MemberStatus.Active, false, [], 0, 1, 1)];
+        IReadOnlyList<AdminMemberSnapshot> members = [other ?? new(s_other, "An", "an@acme.test", MemberStatus.Active, false, [], 0, 1, 1)];
         _ = session.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
         _ = session.Roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, Array.Empty<Nx.Contracts.Identity.Roles.OrganizationRoleDefinitionWire>())));
         IReadOnlyList<DeviceSessionSnapshot> devices = [new(Guid.CreateVersion7(), "Phone", 1, 2, false)];

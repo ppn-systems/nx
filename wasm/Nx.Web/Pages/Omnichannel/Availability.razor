@@ -34,27 +34,29 @@ else
         </div>
     }
 
-    @* Figures that filter. A figure the screen does not know, while it loads or when what it says may be old, is a dash. *@
-    <div class="duty-figures" role="group" aria-label="@L["Availability_Figures"]">
-        <button type="button" class="duty-figure" aria-pressed="@Pressed(DutyState.Ready)" @onclick="() => Filter(DutyState.Ready)">
-            <span>@L["Availability_Duty_Ready"]</span>
-            <span class="duty-figure__value" id="availability-ready">@(Known ? Number(_screen.ReadyOnlineCount) : "—")</span>
-        </button>
+    <div class="stack stack--sm">
+        @* Figures that filter. A figure the screen does not know, while it loads or when what it says may be old, is a dash. *@
+        <div class="duty-figures" role="group" aria-label="@L["Availability_Figures"]">
+            <button type="button" class="duty-figure" aria-pressed="@Pressed(DutyState.Ready)" @onclick="() => Filter(DutyState.Ready)">
+                <span>@L["Availability_Duty_Ready"]</span>
+                <span class="duty-figure__value" id="availability-ready">@(Known ? Number(_screen.ReadyOnlineCount) : "—")</span>
+            </button>
+            @if (Known)
+            {
+                @foreach (DutyState state in Enum.GetValues<DutyState>().Where(s => s != DutyState.Ready && (_screen.CountOf(s) > 0 || _screen.StateFilter == s)))
+                {
+                    <button type="button" class="duty-figure" aria-pressed="@Pressed(state)" @onclick="() => Filter(state)">
+                        <span>@L["Availability_Duty_" + state]</span>
+                        <span class="duty-figure__value">@Number(_screen.CountOf(state))</span>
+                    </button>
+                }
+            }
+        </div>
         @if (Known)
         {
-            @foreach (DutyState state in Enum.GetValues<DutyState>().Where(s => s != DutyState.Ready && (_screen.CountOf(s) > 0 || _screen.StateFilter == s)))
-            {
-                <button type="button" class="duty-figure" aria-pressed="@Pressed(state)" @onclick="() => Filter(state)">
-                    <span>@L["Availability_Duty_" + state]</span>
-                    <span class="duty-figure__value">@Number(_screen.CountOf(state))</span>
-                </button>
-            }
+            <p class="muted duty-read" aria-live="polite">@Format("Availability_ReadyOnline", ReadTime)</p>
         }
     </div>
-    @if (Known)
-    {
-        <p class="muted duty-read" aria-live="polite">@Format("Availability_ReadyOnline", ReadTime)</p>
-    }
 
     @if (_screen.NobodyReady)
     {

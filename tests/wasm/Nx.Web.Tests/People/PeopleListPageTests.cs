@@ -114,6 +114,35 @@ public sealed class PeopleListPageTests : CrmHarness
         Assert.Equal(60, this.Session.Members.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == "SetMemberDisabledAsync"));
     }
 
+    [Theory]
+    [InlineData("bulk-lock", "Bulk_Confirm_Lock")]
+    [InlineData("bulk-unlock", "Bulk_Confirm_Unlock")]
+    public async Task TheQuestionBeforeActingOnSeveral_NamesTheAct_OnItsButton(string act, string name)
+    {
+        DomRenderer page = await this.OpenAsync(s_accounts, static staff => staff.Accounts.Add(Account("Lan", "member"))).ConfigureAwait(true);
+        await page.RaiseAsync(await page.ByIdAsync("members-select-all").ConfigureAwait(true), "onchange", new ChangeEventArgs { Value = true }).ConfigureAwait(true);
+
+        await page.ClickAsync(await page.ByIdAsync(act).ConfigureAwait(true)).ConfigureAwait(true);
+
+        Assert.Equal(name, (await page.ByIdAsync("bulk-confirm").ConfigureAwait(true)).Text.Trim());
+    }
+
+    [Theory]
+    [InlineData("bulk-add-role", "Bulk_AddRole", "Bulk_Confirm_AddRole")]
+    [InlineData("bulk-remove-role", "Bulk_RemoveRole", "Bulk_Confirm_RemoveRole")]
+    public async Task TheQuestionAboutARole_NamesTheAct_AndTheNumberOnceTheRoleIsChosen(string act, string before, string after)
+    {
+        DomRenderer page = await this.OpenAsync([.. s_accounts, AdminPermissions.RoleAssign],
+            static staff => staff.Accounts.Add(Account("Lan", "member", "cashier"))).ConfigureAwait(true);
+        await page.RaiseAsync(await page.ByIdAsync("members-select-all").ConfigureAwait(true), "onchange", new ChangeEventArgs { Value = true }).ConfigureAwait(true);
+        await page.ClickAsync(await page.ByIdAsync(act).ConfigureAwait(true)).ConfigureAwait(true);
+        Assert.Equal(before, (await page.ByIdAsync("bulk-confirm").ConfigureAwait(true)).Text.Trim());
+
+        await page.RaiseAsync(await page.ByIdAsync("bulk-role").ConfigureAwait(true), "onchange", new ChangeEventArgs { Value = "cashier" }).ConfigureAwait(true);
+
+        Assert.Equal(after, (await page.ByIdAsync("bulk-confirm").ConfigureAwait(true)).Text.Trim());
+    }
+
     [Fact]
     public async Task ADepartmentAndASearch_NarrowTheQuestion_AndStayOutOfTheAddress()
     {

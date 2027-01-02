@@ -46,7 +46,28 @@ else
                 </select>
             }
         </Quick>
+        <End>
+            <p id="stats-period-now" class="stats-period">@PeriodNow</p>
+        </End>
         <Panel>
+            <div class="stats-order">
+                <div class="field">
+                    <label class="field__label" for="stats-order">@L["Book_Order"]</label>
+                    <select id="stats-order" value="@_screen.SortColumn" @onchange="OnOrder">
+                        @foreach (CareMemberColumn column in Enum.GetValues<CareMemberColumn>())
+                        {
+                            <option value="@column">@L["Stats_Col_" + column]</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="stats-direction">@L["Book_Direction"]</label>
+                    <select id="stats-direction" value="@(_screen.SortDescending ? "desc" : "asc")" @onchange="OnDirection">
+                        <option value="asc">@L["Book_Ascending"]</option>
+                        <option value="desc">@L["Book_Descending"]</option>
+                    </select>
+                </div>
+            </div>
             <div class="field">
                 <label class="field__label" for="stats-from">@L["Stats_From"]</label>
                 <input id="stats-from" type="date" value="@Iso(_screen.OwnFrom)" @onchange="e => SetRangeAsync(e, first: true)" />
@@ -164,10 +185,10 @@ else
                             {
                                 <tr @key="member.MemberId">
                                     <th scope="row">@(member.IsErased ? L["Stats_ErasedMember"].Value : member.DisplayName)</th>
-                                    <td class="cell-num">@Count(member.Replies)</td>
-                                    <td class="cell-num">@Count(member.AnsweredWaits)</td>
-                                    <td class="cell-num">@(member.AnsweredWaits == 0 ? "—" : Duration(TimeSpan.FromMilliseconds(member.MedianWaitMs)))</td>
-                                    <td class="cell-num">@Count(member.AssignedNow)</td>
+                                    <td class="cell-num" data-label="@L["Stats_Col_Replies"]">@Count(member.Replies)</td>
+                                    <td class="cell-num" data-label="@L["Stats_Col_AnsweredWaits"]">@Count(member.AnsweredWaits)</td>
+                                    <td class="cell-num" data-label="@L["Stats_Col_MedianWait"]">@(member.AnsweredWaits == 0 ? "—" : Duration(TimeSpan.FromMilliseconds(member.MedianWaitMs)))</td>
+                                    <td class="cell-num" data-label="@L["Stats_Col_AssignedNow"]">@Count(member.AssignedNow)</td>
                                 </tr>
                             }
                         </tbody>
@@ -240,6 +261,28 @@ else
                 : value.ToString("N0", CultureInfo.CurrentCulture);
             return new CareChart.CareChartPoint(Day(day), value, text);
         })];
+
+    // On a phone the choices are behind "Lọc", so the period is said beside it.
+    private string PeriodNow => _screen.Period == CarePeriodChoice.Own
+        ? $"{_screen.OwnFrom.ToString("d", CultureInfo.CurrentCulture)} – {_screen.OwnTo.ToString("d", CultureInfo.CurrentCulture)}"
+        : L["Stats_Period_" + _screen.Period];
+
+    // Asking for the order of the column again turns it round, so only a change of direction asks.
+    private void OnDirection(ChangeEventArgs e)
+    {
+        if (_screen.SortDescending != (e.Value?.ToString() == "desc"))
+        {
+            _screen.Sort(_screen.SortColumn);
+        }
+    }
+
+    private void OnOrder(ChangeEventArgs e)
+    {
+        if (Enum.TryParse(e.Value?.ToString(), out CareMemberColumn column) && column != _screen.SortColumn)
+        {
+            _screen.Sort(column);
+        }
+    }
 
     private void OnMeasure(ChangeEventArgs e)
     {

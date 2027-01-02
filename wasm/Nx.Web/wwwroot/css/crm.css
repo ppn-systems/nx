@@ -2,8 +2,8 @@
 
 .board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(168px, 1fr); gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-2); }
 .board__col { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; min-height: 240px; padding: var(--space-2); border-radius: var(--radius-lg); background: var(--surface-2); }
-.board__title { display: flex; align-items: baseline; gap: var(--space-2); min-height: 28px; font-size: var(--text-md); }
-.board__title .swatch { align-self: center; margin: 0; }
+.board__title { display: flex; align-items: center; gap: var(--space-2); min-height: 28px; font-size: var(--text-md); }
+.board__title .swatch { margin: 0; }
 .board__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .board__count { color: var(--text-secondary); font-weight: 500; }
 .board__cards { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
@@ -11,9 +11,11 @@
 .crm-card { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius); background: var(--surface-1); box-shadow: var(--shadow-card); }
 .crm-card[draggable="true"] { cursor: grab; }
 .crm-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
-.crm-card__name { min-width: 0; padding-block: 6px; color: var(--text-primary); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+/* The name and "…" add no height of their own, so that the card has the same space above its name as below its last line;
+   what a finger presses still reaches into that space. */
+.crm-card__name { min-width: 0; padding-block: var(--space-3); margin-block: calc(var(--space-3) * -1); color: var(--text-primary); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
 .crm-card__name:hover { color: var(--link); text-decoration: underline; }
-.crm-card .menu__trigger { margin: -4px -6px -4px 0; border-color: transparent; background: transparent; }
+.crm-card .menu__trigger { margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0; border-color: transparent; background: transparent; }
 .crm-card__line { margin: 0; font-size: var(--text-label); overflow-wrap: anywhere; }
 .crm-card__line--late { color: var(--danger); font-weight: 500; }
 .board-other { display: none; }
@@ -59,10 +61,40 @@ table.tasks td.tasks__note { overflow-wrap: anywhere; color: var(--text-secondar
     table.grid.tasks td.actions .btn { min-height: 44px; }
 }
 
-/* What stands under the steps: one line of help and the pipeline's acts. */
-.pipeline-foot { margin: var(--space-3) 0; }
-.pipeline-foot__help { flex: 1 1 260px; margin: 0; }
-.pipeline-foot__help > span:not(:last-child) { margin-right: var(--space-2); }
+/* What stands above the steps: the pipeline, its mark and its acts on one line, then who uses it and the number of steps. */
+.pipeline-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-3); margin-bottom: var(--space-3); }
+.pipeline-head__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.pipeline-head__title h2 { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.pipeline-head__acts { display: flex; align-items: center; gap: var(--space-2); }
+.pipeline-head__about { grid-column: 1 / -1; margin: 0; }
+.pipeline-head__about > span:not(:last-child) { margin-right: var(--space-2); }
+
+/* Wide, what is said of a pipeline stands beside its name, so its table starts high. */
+@media (min-width: 900px) {
+    .pipeline-head { grid-template-columns: fit-content(40%) minmax(0, 1fr) auto; }
+    .pipeline-head__title, .pipeline-head__about, .pipeline-head__acts { grid-row: 1; }
+    .pipeline-head__title { grid-column: 1; }
+    .pipeline-head__about { grid-column: 2; }
+    .pipeline-head__acts { grid-column: 3; }
+}
+
+/* On a phone a step is one line: its name, its colour and its acts. */
+@media (max-width: 899.98px) {
+    table.grid#deal-stages-table tbody tr, table.grid#deal-stages-archived-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-3); }
+    table.grid#deal-stages-table td.stage-name, table.grid#deal-stages-archived-table td.stage-name { flex: 1 1 0; min-width: 0; padding: 0; overflow-wrap: anywhere; }
+    table.grid#deal-stages-table td[data-label], table.grid#deal-stages-archived-table td[data-label] { display: block; margin: 0; }
+    table.grid#deal-stages-table td[data-label]::before, table.grid#deal-stages-archived-table td[data-label]::before { content: none; }
+    table.grid#deal-stages-table td.actions, table.grid#deal-stages-archived-table td.actions { flex-wrap: nowrap; align-items: center; margin: 0; }
+    table.grid#deal-stages-table td.actions > .menu__trigger { position: static; }
+}
+
+/* The four acts of a deal are one line on the narrowest phone. */
+.record__acts { flex-wrap: nowrap; }
+.record__acts > .btn { min-width: 0; }
+@media (max-width: 399.98px) {
+    .record__acts > .btn { padding-inline: var(--space-2); }
+}
+#record-show-amount { border-inline-width: 0; }
 
 /* A field that may be left empty says so; every other one has to be filled. */
 .field__optional { color: var(--text-secondary); font-weight: 400; }
@@ -80,6 +112,8 @@ table.book tbody tr { position: relative; }
 table.book td.cell-name a { overflow-wrap: anywhere; }
 table.book td.cell-name a::after { content: ""; position: absolute; inset: 0; }
 table.book td.cell-empty > span:empty::after { content: "—"; color: var(--text-secondary); }
+.book__deal { display: flex; }
+.book__pipeline { white-space: pre; }
 .book__chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
 .book__more { color: var(--text-secondary); font-size: var(--text-label); font-weight: 600; }
 .birthday__fields { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: var(--space-3); }
@@ -103,13 +137,22 @@ table.book td.cell-empty > span:empty::after { content: "—"; color: var(--text
     table.grid.book td.cell-empty, table.grid.book td.book__bought, table.book td.cell-name .cell-sub { display: none; }
     table.grid.book td.book__name, table.grid.book td.book__phone { flex: 1 1 100%; }
     table.grid.book td.cell-name > a { padding-block: 0; }
-    table.grid.book td.book__step, table.grid.book td.book__person { max-width: 36%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-    table.book td.book__step:not(.cell-empty) ~ td.book__person::before,
-    table.book td.book__step:not(.cell-empty) ~ td.book__last::before,
-    table.book td.book__person:not(.cell-empty) ~ td.book__last::before { content: "· "; color: var(--text-secondary); }
+    table.grid.book td.book__person { display: flex; column-gap: var(--space-1); max-width: 36%; white-space: nowrap; }
+    table.grid.book td.book__person > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    /* The step is whole, on two lines if it is long. The pipeline shows only where both fit one line. */
+    table.grid.book td.book__step { max-width: 100%; }
+    /* Lines stack upwards, so the step is the upper one. The pipeline gives its line no height: alone on it, it hangs
+       below the box and is cut away; beside the step it reads as part of the same line. */
+    .book__deal { flex-wrap: wrap-reverse; overflow: hidden; }
+    .book__pipeline { align-self: flex-end; margin-bottom: -1lh; }
+    .book__stage { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+    /* A dot ends the part before it, so that no line begins with one. */
+    table.book td.book__step:has(~ td.book__person:not(.cell-empty), ~ td.book__last:not(.cell-empty)) .book__stage::after { content: "\00a0·"; color: var(--text-secondary); }
+    table.book td.book__person:has(~ td.book__last:not(.cell-empty))::after { content: "·"; color: var(--text-secondary); }
     table.grid.book td.book__tags { order: 1; flex: 1 1 100%; }
     .task-row .btn { min-height: 44px; }
-    .crm-card__name { min-height: 44px; display: flex; align-items: center; }
+    .crm-card__name { display: flex; align-items: center; }
+    .crm-card .menu__trigger { margin-block: calc(var(--space-3) * -1); }
 }
 
 /* One column at a time where only one fits; the line of steps above chooses it. The board keeps its own width. */
@@ -151,6 +194,13 @@ table.book td.cell-empty > span:empty::after { content: "—"; color: var(--text
 #stats-day-table th, #stats-day-table td { padding-inline: var(--space-2); }
 #stats-day-table tbody th { width: auto; min-width: 96px; }
 #stats-day-table td { min-width: 0; }
+
+/* The period and the order of the figures, which only a phone keeps behind "Lọc". */
+.stats-period, .stats-order { display: none; }
+@media (max-width: 899.98px) {
+    .stats-period { display: block; font-weight: 600; }
+    .stats-order { display: block; }
+}
 
 /* The colours of a tag or a step, each with its name. */
 .color-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); gap: var(--space-2); }

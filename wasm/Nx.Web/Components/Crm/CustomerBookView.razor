@@ -138,7 +138,7 @@ else
                 @foreach (CustomerBookEntry row in _screen.Customers)
                 {
                     string channels = string.Join(", ", row.ChannelKinds.Select(k => L[ChannelPresentationTable.For(k).KindLabelKey].Value).Distinct());
-                    string step = DealPipelineText.Stage(L, row.StageId, _screen.Pipelines, _screen.Names) ?? string.Empty;
+                    (string? Pipeline, string Step) deal = DealPipelineText.Parts(L, row.StageId, _screen.Pipelines, _screen.Names) ?? (null, string.Empty);
                     IReadOnlyList<TagSnapshot> tags = _screen.TagsOf(row);
                     string people = row.AssigneeMemberIds.Count > 0 ? _screen.Names.NamesOrDashes(row.AssigneeMemberIds) : string.Empty;
                     string bought = Bought(row);
@@ -151,7 +151,10 @@ else
                             }
                         </td>
                         <td class="cell-date book__phone @Empty(row.MaskedPhone)"><span>@Shown(row.MaskedPhone)</span></td>
-                        <td class="book__step @Empty(step)"><span>@Shown(step)</span></td>
+                        <td class="book__step @Empty(deal.Step)">
+                            @* On a phone the stage matters more: the pipeline is shown only where there is room for both. *@
+                            <span class="book__deal">@if (deal.Pipeline is { } pipeline){<span class="book__pipeline">@($"{pipeline} · ")</span>}<span class="book__stage" title="@deal.Step">@Shown(deal.Step)</span></span>
+                        </td>
                         <td class="book__tags @Empty(tags.Count > 0 ? "tags" : string.Empty)">
                             <span class="book__chips">
                                 @if (tags.Count == 0)

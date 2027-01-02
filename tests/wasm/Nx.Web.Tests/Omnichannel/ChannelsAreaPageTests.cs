@@ -167,6 +167,36 @@ public sealed class ChannelsAreaPageTests : CrmHarness
     }
 
     [Fact]
+    public async Task TheShareOfAnAgent_IsExplained_ToWhoeverReachesItsField()
+    {
+        DomRenderer page = await this.ShowAsync<ChannelRouting>(
+            s_manager,
+            "channels/" + s_account.ToString("D") + "/routing",
+            _ => this.Session.Routing.GetRoutingSettingsAsync(s_account, Arg.Any<CancellationToken>()).Returns(Task.FromResult(new GetRoutingSettingsOutcome(
+                OpStatus.Ok,
+                new RoutingSettingsSnapshot { ChannelAccountId = s_account, Mode = RoutingMode.RoundRobin, Agents = [new(Guid.CreateVersion7(), 1, 0)] }))),
+            new Dictionary<string, object?> { [nameof(ChannelRouting.AccountIdText)] = s_account.ToString() }).ConfigureAwait(true);
+        _ = await page.ByIdAsync("routing-pool").ConfigureAwait(true);
+
+        DomNode share = await page.FindAsync(static n => n.HasClass("agent-weight")).ConfigureAwait(true) ?? throw new InvalidOperationException("no field");
+
+        Assert.Equal("routing-weight-help", share.Attribute("aria-describedby"));
+        Assert.Contains("Routing_Pool_Weight_Help", (await page.ByIdAsync("routing-weight-help").ConfigureAwait(true)).Text, StringComparison.Ordinal);
+
+        // A wrong share is said first, and the explanation stays with the field.
+        await page.RaiseAsync(share, "onchange", new ChangeEventArgs { Value = "0" }).ConfigureAwait(true);
+        DomNode form = await page.FindAsync(static n => n.Tag == "form").ConfigureAwait(true) ?? throw new InvalidOperationException("no form");
+        await page.RaiseAsync(form, "onsubmit", EventArgs.Empty).ConfigureAwait(true);
+
+        DomNode wrong = await page.FindAsync(static n => n.HasClass("agent-weight")).ConfigureAwait(true) ?? throw new InvalidOperationException("no field");
+        string[] said = wrong.Attribute("aria-describedby")!.Split(' ');
+        Assert.Equal(2, said.Length);
+        Assert.StartsWith("weight-", said[0], StringComparison.Ordinal);
+        Assert.Equal("routing-weight-help", said[1]);
+        Assert.Equal("true", wrong.Attribute("aria-invalid"));
+    }
+
+    [Fact]
     public async Task Accounts_PutTroubleFirst_OpenSharingByName_AndShowFiftyAPage()
     {
         List<ChannelAccountSnapshot> rows =

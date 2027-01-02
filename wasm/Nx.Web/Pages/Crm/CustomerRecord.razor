@@ -171,7 +171,7 @@
                     }
                     @if (_screen.CanHandle && _screen.Editor == CustomerRecordEditor.None)
                     {
-                        <div class="cluster">
+                        <div class="cluster record__acts">
                             <button id="record-won" type="button" class="btn btn--secondary" @onclick="() => _screen.AskClose(DealOutcome.Won)">@L["Crm_Won"]</button>
                             <button id="record-lost" type="button" class="btn btn--secondary" @onclick="() => _screen.AskClose(DealOutcome.Lost)">@L["Crm_Lost"]</button>
                             <button id="record-edit" type="button" class="btn btn--secondary" @onclick="() => _screen.Edit(CustomerRecordEditor.Need)">@L["Common_Edit"]</button>

@@ -285,7 +285,9 @@
 
     private Guid ShownStage
         => View.ShownOutcome != DealOutcome.Open ? Guid.Empty
-            : Columns.Any(s => s.StageId == View.ShownStageId) ? View.ShownStageId : Columns.FirstOrDefault()?.StageId ?? Guid.Empty;
+            : Columns.Any(s => s.StageId == View.ShownStageId) ? View.ShownStageId
+            // Until a person chooses: the first step that holds somebody, else the first.
+            : (Columns.FirstOrDefault(s => _screen.Count(s.StageId) > 0) ?? Columns.FirstOrDefault())?.StageId ?? Guid.Empty;
 
     // The customers the board cannot show: those in other pipelines, and those with a task and no step.
     private RenderFragment Outside(string place) => @<text>
@@ -449,6 +451,12 @@
 
     private async Task MoveAsync(Guid contactId, Guid stageId)
     {
+        // Moving a card keeps the column it is in on a phone, which the move may leave empty.
+        if (View.ShownStageId == Guid.Empty)
+        {
+            View.ShownStageId = ShownStage;
+        }
+
         _focus = contactId;
         _ = await _screen.MoveAsync(contactId, stageId);
     }

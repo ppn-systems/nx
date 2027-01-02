@@ -88,7 +88,7 @@
                 {
                     <button type="button" class="btn btn--secondary" data-dialog-cancel disabled="@Bulk.IsPreparing" @onclick="OnClose">@L["Common_Cancel"]</button>
                     <button id="bulk-confirm" type="button" class="@("btn btn--primary" + (Bulk.IsPreparing ? " is-loading" : string.Empty))"
-                            disabled="@(Bulk.IsPreparing || Bulk.NeedsRole || Bulk.Targets.Count == 0)" aria-busy="@(Bulk.IsPreparing ? "true" : "false")" @onclick="OnConfirm">@L["Bulk_Run"]</button>
+                            disabled="@(Bulk.IsPreparing || Bulk.NeedsRole || Bulk.Targets.Count == 0)" aria-busy="@(Bulk.IsPreparing ? "true" : "false")" @onclick="OnConfirm">@ActName(action)</button>
                 }
             </div>
         </div>
@@ -101,6 +101,11 @@
     [Parameter] public EventCallback OnConfirm { get; set; }
 
     [Parameter] public EventCallback OnClose { get; set; }
+
+    // The button names the act and how many it reaches; before a role is chosen there is no number to name.
+    private string ActName(BulkAction action) => Bulk.NeedsRole
+        ? L["Bulk_" + action].Value
+        : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Bulk_Confirm_" + action].Value, Bulk.Targets.Count);
 
     private string Summary() => string.Format(
         System.Globalization.CultureInfo.CurrentCulture,

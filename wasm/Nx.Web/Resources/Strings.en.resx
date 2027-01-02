@@ -365,6 +365,10 @@
   <data name="Bulk_Body_Unlock" xml:space="preserve"><value>Unlock {0} accounts? These people can sign in again.</value></data>
   <data name="Bulk_Body_AddRole" xml:space="preserve"><value>Add this role to {0} accounts? A role they hold with an end date becomes permanent.</value></data>
   <data name="Bulk_Body_RemoveRole" xml:space="preserve"><value>Remove this role from {0} accounts? A role they hold with an end date becomes permanent.</value></data>
+  <data name="Bulk_Confirm_Lock" xml:space="preserve"><value>Lock {0} accounts</value></data>
+  <data name="Bulk_Confirm_Unlock" xml:space="preserve"><value>Unlock {0} accounts</value></data>
+  <data name="Bulk_Confirm_AddRole" xml:space="preserve"><value>Add the role to {0} accounts</value></data>
+  <data name="Bulk_Confirm_RemoveRole" xml:space="preserve"><value>Remove the role from {0} accounts</value></data>
   <data name="Bulk_SkippedCount" xml:space="preserve"><value>{0} selected accounts are skipped:</value></data>
   <data name="Bulk_Summary" xml:space="preserve"><value>Done: {0}. Refused: {1}. Unknown: {2}. Not tried: {3}.</value></data>
   <data name="Bulk_State_Done" xml:space="preserve"><value>Done</value></data>
@@ -708,7 +712,7 @@
   <data name="Routing_MaxUnreplied_Help" xml:space="preserve"><value>0 to 10000; 0 means no limit.</value></data>
   <data name="Routing_Pool" xml:space="preserve"><value>Agents who receive conversations</value></data>
   <data name="Routing_Pool_Member" xml:space="preserve"><value>Member</value></data>
-  <data name="Routing_Pool_Weight" xml:space="preserve"><value>Gets more than others</value></data>
+  <data name="Routing_Pool_Weight" xml:space="preserve"><value>Share</value></data>
   <data name="Routing_Pool_Empty" xml:space="preserve"><value>No agents in the pool yet.</value></data>
   <data name="Routing_MoveUp" xml:space="preserve"><value>Move up</value></data>
   <data name="Routing_MoveDown" xml:space="preserve"><value>Move down</value></data>
@@ -728,7 +732,7 @@
   <data name="Routing_Error_AccountGone" xml:space="preserve"><value>This channel account no longer exists.</value></data>
   <data name="Routing_Error_MaxUnreplied" xml:space="preserve"><value>The unreplied limit must be between 0 and 10000.</value></data>
   <data name="Routing_Error_TooManyAgents" xml:space="preserve"><value>The pool holds at most 200 agents.</value></data>
-  <data name="Routing_Error_Weight" xml:space="preserve"><value>“Gets more than others” must be from 1 to 100.</value></data>
+  <data name="Routing_Error_Weight" xml:space="preserve"><value>“Share” must be from 1 to 100.</value></data>
   <data name="Routing_Error_Duplicate" xml:space="preserve"><value>A member can appear only once in the pool.</value></data>
   <data name="Toast_RoutingSaved" xml:space="preserve"><value>Routing settings saved.</value></data>
   <data name="Toast_RoutingCycleReset" xml:space="preserve"><value>The cycle was restarted.</value></data>
@@ -1786,10 +1790,10 @@
   <data name="Staff_Manager" xml:space="preserve"><value>Direct manager</value></data>
   <data name="Staff_Manager_Clear" xml:space="preserve"><value>Clear</value></data>
   <data name="Staff_Manager_Pick" xml:space="preserve"><value>Choose a manager</value></data>
-  <data name="Staff_Mark_Expired" xml:space="preserve"><value>expired</value></data>
-  <data name="Staff_Mark_Expiring" xml:space="preserve"><value>expiring</value></data>
-  <data name="Staff_Mark_Left" xml:space="preserve"><value>left</value></data>
-  <data name="Staff_Mark_Missing" xml:space="preserve"><value>incomplete</value></data>
+  <data name="Staff_Mark_Expired" xml:space="preserve"><value>Expired</value></data>
+  <data name="Staff_Mark_Expiring" xml:space="preserve"><value>Expiring</value></data>
+  <data name="Staff_Mark_Left" xml:space="preserve"><value>Left</value></data>
+  <data name="Staff_Mark_Missing" xml:space="preserve"><value>Incomplete</value></data>
   <data name="Staff_Marks" xml:space="preserve"><value>Attention</value></data>
   <data name="Staff_MissingData" xml:space="preserve"><value>Still missing:</value></data>
   <data name="Staff_Missing_Contract" xml:space="preserve"><value>Employment contract</value></data>
@@ -2374,6 +2378,7 @@
   <data name="Audit_PollLimit_daily_limit" xml:space="preserve"><value>Daily limit reached</value></data>
   <data name="Members_ListActions" xml:space="preserve"><value>More actions for the list</value></data>
   <data name="Members_NotYetInShort" xml:space="preserve"><value>Not signed in yet</value></data>
+  <data name="Members_PasswordNotChanged" xml:space="preserve"><value>Password not changed</value></data>
   <data name="Members_Unseen" xml:space="preserve"><value>Not seen lately</value></data>
   <data name="Bulk_LeftOut" xml:space="preserve"><value>{0} people cannot be chosen: {1}.</value></data>
   <data name="Bulk_Everybody" xml:space="preserve"><value>Select all {0} people who match</value></data>

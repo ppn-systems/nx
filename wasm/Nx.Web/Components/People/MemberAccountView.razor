@@ -304,7 +304,8 @@
 
         _memberId = MemberId;
         _page?.Leave();
-        MembersScreen directory = new(() => Session.Members, () => Session.Roles, () => Session.Compliance, Session.Can, () => Session.MemberId);
+        MembersScreen directory = new(() => Session.Members, () => Session.Roles, () => Session.Compliance, Session.Can, () => Session.MemberId,
+            people: () => Session.StaffRecords, only: MemberId);
         _page = new MemberPageScreen(directory, () => Session.DeviceSessions, () => Session.Compliance, Session.Can, MemberId, () => Session.SignOutAsync(), () => Session.SignOutAllDevicesAsync());
         await ReloadAsync();
     }

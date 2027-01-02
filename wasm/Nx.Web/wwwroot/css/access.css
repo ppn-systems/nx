@@ -2,6 +2,9 @@
 
 /* A permission with its words, in the form of a role and on its page. */
 .perm-group > .fold { margin-block: 0; }
+/* A folded group is its heading alone: the same space above and below it. */
+.perm-group > .fold, #role-advanced { padding-block: var(--space-3); }
+.perm-group > .fold > .card__head:first-child, #role-advanced > .card__head:first-child { margin-top: 0; }
 .perm-list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0 0 var(--space-3); padding: 0; list-style: none; }
 .perm { display: block; }
 .perm__name, .perm__text, .perm__risk, .perm__node { display: block; overflow-wrap: anywhere; }
@@ -21,6 +24,8 @@ table.grid td.role-kind, table.grid td.unit-kind { white-space: nowrap; }
 /* One role: what is ticked at the left, what it amounts to beside it. */
 .role-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
 .role-layout > * { min-width: 0; }
+/* The gap of a stack spaces its fields: a field adds no margin of its own under it. */
+.role-layout .stack > .field { margin-bottom: 0; }
 .role-overview { overflow-wrap: anywhere; }
 @media (min-width: 1100px) {
     .role-layout { grid-template-columns: minmax(0, 1fr) 320px; }

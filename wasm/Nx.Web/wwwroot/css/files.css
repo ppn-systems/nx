@@ -56,9 +56,10 @@
 
 @media (max-width: 899.98px) {
     .dialog.panel-side { width: 100%; height: 100%; border-width: 0; border-radius: 0; }
-    /* The box for every file and the order share what is left of the line, the box above where both do not fit. Only the
-       shared sheet has rules for the bar itself, so its end is what gives way. */
-    .toolbar__end:has(> .check) { flex: 1 1 0; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+    /* The box for every file and the order share the line of "Lọc": the order gives way. Only the shared sheet has rules for
+       the bar itself, so its end is what gives way. */
+    .toolbar__end:has(> .check) { flex: 1 1 0; justify-content: flex-end; min-width: 0; }
+    .toolbar__end > .check + select { flex: 0 1 auto; width: auto; min-width: 0; }
 }
 
 @media (max-width: 599.98px) {
