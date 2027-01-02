@@ -30,8 +30,8 @@ internal static class AuditDetail
         => AuditDetailJson.Write(w => w.WriteNumber(AuditDetailKeys.Count, count));
 
     /// <summary>Lists the names (never the values) of the member fields an administrator changed.</summary>
-    public static string MemberFields(IReadOnlyList<string> fieldNames)
-        => AuditDetailJson.Write(w => AuditDetailJson.WriteWords(w, AuditDetailKeys.Fields, fieldNames));
+    public static string MemberFields(IReadOnlyList<AuditFieldName> fields)
+        => AuditDetailJson.Write(w => AuditDetailJson.WriteWords(w, AuditDetailKeys.Fields, AuditFieldName.NamesOf(fields)));
 
     /// <summary>Availability change detail: the new receive status as an integer only.</summary>
     public static string AvailabilityState(int state)

@@ -2181,6 +2181,22 @@ async function staffRecords(browser, base, watch, pg) {
     await staffShots(page, 'list');
     await checkListShape(page);
 
+    // The activity log names the fields of the changes above in the words of the form, never by their stored names.
+    await page.goto(`${base}/audit?action=83`);
+    await page.locator('tr.audit-row').first().waitFor({ timeout: 60000 });
+    const named = [];
+    for (const detail of await page.locator('tr.audit-row button.act-detail').all()) {
+        await detail.click();
+        await page.locator('#audit-entry').waitFor();
+        named.push(await page.innerText('#audit-entry dl.audit-facts'));
+        await page.keyboard.press('Escape');
+        await page.locator('#audit-entry').waitFor({ state: 'detached' });
+    }
+    const fields = named.join('\n');
+    check('the activity log names changed fields in the words of the form',
+        ['Điện thoại', 'Ngày sinh', 'Mã nhân viên', 'Chức danh', 'Tài khoản'].every(word => fields.includes(word))
+        && !/birthDate|employeeCode|\bphone\b|\bposition\b/.test(fields), fields);
+
     // An administrator who holds none of the staff nodes sees the page as it was.
     await page.click('#members-add');
     await page.fill('#pa-name', 'Quản trị Thử');

@@ -384,8 +384,12 @@
     // An erased member keeps the id and loses the name.
     private string PersonName(string name) => name.Length == 0 ? L["ErasedMemberName"].Value : name;
 
+    // An empty old or new value says so with a dash.
     private string Joined(AuditRow row, string key, IReadOnlyList<string> values)
-        => string.Join(", ", values.Select(v => AuditText.ValueKey(row.Entry.Action, key, v) is { } text ? L[text].Value : v));
+    {
+        string joined = string.Join(", ", values.Select(v => AuditText.ValueKey(row.Entry.Action, key, v) is { } text ? L[text].Value : v));
+        return joined.Length == 0 ? "—" : joined;
+    }
 
     private string DayTitle(DateOnly date, DateOnly today)
     {

@@ -55,6 +55,7 @@ description: >-
 | Server change | Portal counterpart |
 |:--|:--|
 | New `AuditAction` | `Audit_Name_<N>` and `Audit_Sentence_<N>` in both resx files, and a row in the table of `AuditText` (its place in the filter, its mark, whether it has a sentence without a name, which then needs `Audit_SentenceUnnamed_<N>`) |
+| New changed field (`AuditFieldName`) | its row in the field table of `AuditText`, with the label the form of the person uses for that field (a new `Audit_Field_<name>` only where no one label fits) |
 | New permission node | a row in `PermissionCatalog`, `Perm_Name_*` and `Perm_Text_*` (and `Perm_Risk_*` when it needs care) in both resx files; a test compares the catalog with the server's |
 | New permission node the portal gates on | `AdminPermissions` as well |
 | New platform | a row in `ChannelPresentationTable` with its text keys |

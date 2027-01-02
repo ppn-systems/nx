@@ -79,7 +79,7 @@ internal sealed class StaffRecordEditor
         return new StaffWriteDecision(
             OpStatus.Ok,
             changed,
-            Audit: StaffRecordAudit.Entry(context, AuditAction.StaffRecordChanged, before.Id, StaffRecordAuditDetail.StaffFieldsChanged([.. fields.Select(static f => f.Name)]), now),
+            Audit: StaffRecordAudit.Entry(context, AuditAction.StaffRecordChanged, before.Id, StaffRecordAuditDetail.StaffFieldsChanged([.. fields.Select(static f => f.Field)]), now),
             KeyCheck: keyCheck);
     }
 
@@ -453,45 +453,45 @@ internal sealed class StaffRecordEditor
     {
         FieldChange?[] all =
         [
-            Text("account", a.MemberId, b.MemberId),
-            Text("name", a.Name, b.Name),
-            Value("gender", a.Gender != b.Gender, b.Gender == MemberGender.Unspecified),
-            Text("birthDate", a.BirthDate, b.BirthDate),
-            Text("nationality", a.Nationality, b.Nationality),
-            Text("residence", a.Residence, b.Residence),
-            Text("phone", a.Phone, b.Phone),
-            Text("emergencyName", a.EmergencyName, b.EmergencyName),
-            Text("emergencyRelation", a.EmergencyRelation, b.EmergencyRelation),
-            Text("emergencyPhone", a.EmergencyPhone, b.EmergencyPhone),
-            Text("email", a.Email, b.Email),
-            Value("paperKind", a.PaperKind != b.PaperKind, b.PaperKind == StaffPaperKind.NotGiven),
-            Value("idNumber", !ReferenceEquals(a.IdNumber, b.IdNumber), b.IdNumber is null),
-            Text("issueDate", a.IssueDate, b.IssueDate),
-            Text("issuePlace", a.IssuePlace, b.IssuePlace),
-            Text("paperExpiry", a.PaperExpiry, b.PaperExpiry),
-            Text("employeeCode", a.EmployeeCode, b.EmployeeCode),
-            Text("position", a.Position, b.Position),
-            Text("department", a.Department, b.Department),
-            Text("startDate", a.StartDate, b.StartDate),
-            Text("qualification", a.Qualification, b.Qualification),
-            Text("skillGrade", a.SkillGrade, b.SkillGrade),
-            Text("manager", a.ManagerRecordId, b.ManagerRecordId),
-            Value("socialInsurance", a.SocialInsurance != b.SocialInsurance, b.SocialInsurance == StaffSocialInsurance.NotAnswered),
-            Text("socialInsuranceSince", a.SocialInsuranceSince, b.SocialInsuranceSince),
-            Value("taxCode", !ReferenceEquals(a.TaxCode, b.TaxCode), b.TaxCode is null),
-            Text("bank", a.Bank, b.Bank),
-            Value("accountNumber", !ReferenceEquals(a.AccountNumber, b.AccountNumber), b.AccountNumber is null),
-            Text("leavingDate", a.LeavingDate, b.LeavingDate),
-            Text("leavingReason", a.LeavingReason, b.LeavingReason),
+            Text(AuditFieldName.StaffAccount, a.MemberId, b.MemberId),
+            Text(AuditFieldName.StaffName, a.Name, b.Name),
+            Value(AuditFieldName.StaffGender, a.Gender != b.Gender, b.Gender == MemberGender.Unspecified),
+            Text(AuditFieldName.StaffBirthDate, a.BirthDate, b.BirthDate),
+            Text(AuditFieldName.StaffNationality, a.Nationality, b.Nationality),
+            Text(AuditFieldName.StaffResidence, a.Residence, b.Residence),
+            Text(AuditFieldName.StaffPhone, a.Phone, b.Phone),
+            Text(AuditFieldName.StaffEmergencyName, a.EmergencyName, b.EmergencyName),
+            Text(AuditFieldName.StaffEmergencyRelation, a.EmergencyRelation, b.EmergencyRelation),
+            Text(AuditFieldName.StaffEmergencyPhone, a.EmergencyPhone, b.EmergencyPhone),
+            Text(AuditFieldName.StaffEmail, a.Email, b.Email),
+            Value(AuditFieldName.StaffPaperKind, a.PaperKind != b.PaperKind, b.PaperKind == StaffPaperKind.NotGiven),
+            Value(AuditFieldName.StaffIdNumber, !ReferenceEquals(a.IdNumber, b.IdNumber), b.IdNumber is null),
+            Text(AuditFieldName.StaffIssueDate, a.IssueDate, b.IssueDate),
+            Text(AuditFieldName.StaffIssuePlace, a.IssuePlace, b.IssuePlace),
+            Text(AuditFieldName.StaffPaperExpiry, a.PaperExpiry, b.PaperExpiry),
+            Text(AuditFieldName.StaffEmployeeCode, a.EmployeeCode, b.EmployeeCode),
+            Text(AuditFieldName.StaffPosition, a.Position, b.Position),
+            Text(AuditFieldName.StaffDepartment, a.Department, b.Department),
+            Text(AuditFieldName.StaffStartDate, a.StartDate, b.StartDate),
+            Text(AuditFieldName.StaffQualification, a.Qualification, b.Qualification),
+            Text(AuditFieldName.StaffSkillGrade, a.SkillGrade, b.SkillGrade),
+            Text(AuditFieldName.StaffManager, a.ManagerRecordId, b.ManagerRecordId),
+            Value(AuditFieldName.StaffSocialInsurance, a.SocialInsurance != b.SocialInsurance, b.SocialInsurance == StaffSocialInsurance.NotAnswered),
+            Text(AuditFieldName.StaffSocialInsuranceSince, a.SocialInsuranceSince, b.SocialInsuranceSince),
+            Value(AuditFieldName.StaffTaxCode, !ReferenceEquals(a.TaxCode, b.TaxCode), b.TaxCode is null),
+            Text(AuditFieldName.StaffBank, a.Bank, b.Bank),
+            Value(AuditFieldName.StaffAccountNumber, !ReferenceEquals(a.AccountNumber, b.AccountNumber), b.AccountNumber is null),
+            Text(AuditFieldName.StaffLeavingDate, a.LeavingDate, b.LeavingDate),
+            Text(AuditFieldName.StaffLeavingReason, a.LeavingReason, b.LeavingReason),
         ];
         return all.OfType<FieldChange>();
     }
 
-    private static FieldChange? Value(string name, bool changed, bool empty)
-        => changed ? new FieldChange(name, empty) : null;
+    private static FieldChange? Value(AuditFieldName field, bool changed, bool empty)
+        => changed ? new FieldChange(field, empty) : null;
 
-    private static FieldChange? Text<T>(string name, T before, T after)
-        => Value(name, !EqualityComparer<T>.Default.Equals(before, after), after is null or "");
+    private static FieldChange? Text<T>(AuditFieldName field, T before, T after)
+        => Value(field, !EqualityComparer<T>.Default.Equals(before, after), after is null or "");
 
     internal static bool TryNormalizeEmail(string email, out string normalized)
     {
@@ -501,5 +501,5 @@ internal sealed class StaffRecordEditor
 
     private readonly record struct ProtectedEdit(OpStatus Status, byte[]? Blob, byte[]? KeyCheck);
 
-    internal sealed record FieldChange(string Name, bool Emptied);
+    internal sealed record FieldChange(AuditFieldName Field, bool Emptied);
 }

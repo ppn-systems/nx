@@ -124,6 +124,46 @@ public static class AuditText
     private static readonly Dictionary<AuditAction, (AuditCategory Category, bool HasUnnamedSentence)> s_byAction =
         s_actions.ToDictionary(static a => a.Action, static a => (a.Category, a.HasUnnamedSentence));
 
+    // The word of each stored field name: the one the form of the person uses for that field.
+    private static readonly Dictionary<(AuditAction Action, string Name), string> s_fields = new (AuditFieldName Field, string Key)[]
+    {
+        (AuditFieldName.MemberDisplayName, "Provision_Name"),
+        (AuditFieldName.MemberEmail, "Provision_Email"),
+        (AuditFieldName.StaffAccount, "Member_AccountTitle"),
+        (AuditFieldName.StaffName, "Staff_Name"),
+        (AuditFieldName.StaffGender, "Staff_Gender"),
+        (AuditFieldName.StaffBirthDate, "Staff_BirthDate"),
+        (AuditFieldName.StaffNationality, "Staff_Nationality"),
+        (AuditFieldName.StaffResidence, "Staff_Residence"),
+        (AuditFieldName.StaffPhone, "Staff_Phone"),
+        (AuditFieldName.StaffEmergencyName, "Staff_EmergencyName"),
+        (AuditFieldName.StaffEmergencyRelation, "Staff_EmergencyRelation"),
+        (AuditFieldName.StaffEmergencyPhone, "Staff_EmergencyPhone"),
+        (AuditFieldName.StaffEmail, "Person_ContactEmail"),
+        (AuditFieldName.StaffPaperKind, "Staff_PaperKind"),
+        (AuditFieldName.StaffIdNumber, "Staff_IdNumber"),
+        (AuditFieldName.StaffIssueDate, "Staff_IssueDate"),
+        (AuditFieldName.StaffIssuePlace, "Staff_IssuePlace"),
+        (AuditFieldName.StaffPaperExpiry, "Staff_PaperExpiry"),
+        (AuditFieldName.StaffEmployeeCode, "Staff_Code"),
+        (AuditFieldName.StaffPosition, "Staff_Position"),
+        (AuditFieldName.StaffDepartment, "Staff_Department"),
+        (AuditFieldName.StaffStartDate, "Staff_StartDate"),
+        (AuditFieldName.StaffQualification, "Staff_Qualification"),
+        (AuditFieldName.StaffSkillGrade, "Staff_SkillGrade"),
+        (AuditFieldName.StaffManager, "Staff_Manager"),
+        (AuditFieldName.StaffSocialInsurance, "Staff_SocialInsurance"),
+        (AuditFieldName.StaffSocialInsuranceSince, "Staff_SocialInsuranceSince"),
+        (AuditFieldName.StaffTaxCode, "Staff_TaxCode"),
+        (AuditFieldName.StaffBank, "Staff_Bank"),
+        (AuditFieldName.StaffAccountNumber, "Staff_AccountNumber"),
+        (AuditFieldName.StaffLeavingDate, "Staff_LeavingDate"),
+        (AuditFieldName.StaffLeavingReason, "Staff_LeavingReason"),
+        (AuditFieldName.FileName, "StaffFile_Edit_Name"),
+        (AuditFieldName.FileKind, "StaffFile_Edit_Kind"),
+        (AuditFieldName.FileLink, "Audit_Field_link"),
+    }.ToDictionary(static f => (f.Field.Action, f.Field.Name), static f => f.Key);
+
     /// <summary>The audit actions offered in the filter dropdown.</summary>
     public static readonly AuditAction[] KnownActions = [.. s_actions.Select(static a => a.Action)];
 
@@ -152,6 +192,8 @@ public static class AuditText
         AuditDetailKeys.Removed when action == AuditAction.ChannelAccountProxyChanged => "Audit_Detail_proxyRemoved",
         // The retention term is stored as two bare numbers of months.
         AuditDetailKeys.After when action == AuditAction.StaffRetentionChanged => "Audit_Detail_termMonths",
+        // The list of changed fields of a file calls this by the form's word, and so do its two values.
+        AuditDetailKeys.FileKind when action == AuditAction.StaffFileChanged => "StaffFile_Edit_Kind",
         _ => "Audit_Detail_" + detailKey,
     };
 
@@ -178,6 +220,7 @@ public static class AuditText
         AuditDetailKeys.PollLimit => value is "paused" or "too_soon" or "group_limit" or "minute_limit" or "daily_limit" ? "Audit_PollLimit_" + value : null,
         AuditDetailKeys.Reason => value switch { "8" => "Audit_SessionReason_8", "moderator_remove" => "Audit_Reason_moderator_remove", _ => null },
         AuditDetailKeys.Via => value == "operatorAddOwner" ? "Audit_Via_operatorAddOwner" : null,
+        AuditDetailKeys.Fields => FieldKey(action, value),
         AuditDetailKeys.Removed => action == AuditAction.ChannelAccountProxyChanged ? TruthKey(value) : null,
         AuditDetailKeys.Row => value is "contract" or "pay" or "event" or "year" ? "Audit_Row_" + value : null,
         AuditDetailKeys.Value => ProtectedValueKey(value),
@@ -203,6 +246,9 @@ public static class AuditText
     /// <summary>The mark an entry carries, or <see cref="AuditCategory.None"/> where none fits (also for an action the portal does not know).</summary>
     public static AuditCategory CategoryOf(AuditAction action)
         => s_byAction.TryGetValue(action, out (AuditCategory Category, bool HasUnnamedSentence) known) ? known.Category : AuditCategory.None;
+
+    // A name without a word (a newer server, say) is shown as stored.
+    private static string? FieldKey(AuditAction action, string name) => s_fields.GetValueOrDefault((action, name));
 
     private static string? FilterKey(string code) => code switch
     {

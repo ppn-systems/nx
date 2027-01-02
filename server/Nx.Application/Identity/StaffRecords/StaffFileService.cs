@@ -221,22 +221,22 @@ public sealed class StaffFileService : IStaffFileService
             .ConfigureAwait(false);
     }
 
-    private static List<string> ChangedFields(StaffRecordFile before, StaffFileDetails after)
+    private static List<AuditFieldName> ChangedFields(StaffRecordFile before, StaffFileDetails after)
     {
-        List<string> fields = [];
+        List<AuditFieldName> fields = [];
         if (before.Name != after.Name)
         {
-            fields.Add("name");
+            fields.Add(AuditFieldName.FileName);
         }
 
         if (before.Kind != after.Kind)
         {
-            fields.Add("kind");
+            fields.Add(AuditFieldName.FileKind);
         }
 
         if (before.ContractRowId != after.ContractRowId || before.EventRowId != after.EventRowId)
         {
-            fields.Add("link");
+            fields.Add(AuditFieldName.FileLink);
         }
 
         return fields;
