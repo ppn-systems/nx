@@ -26,3 +26,41 @@
         }
     };
 })();
+
+// The way back from a person to the list of people opens it on the row that was opened, whether by the link or by the
+// browser's Back. Only the id in the address is held, in memory, and it is dropped as soon as another page is opened.
+(() => {
+    const person = /^members\/(records\/)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/;
+    let opened = null;
+    const here = () => location.href.slice(document.baseURI.length).split(/[?#]/)[0];
+    new MutationObserver(() => {
+        const path = here();
+        const match = person.exec(path);
+        if (match) {
+            opened = match[0];
+            return;
+        }
+
+        if (opened === null) {
+            return;
+        }
+
+        if (path !== 'members') {
+            opened = null;
+            return;
+        }
+
+        const link = document.querySelector(`#people-table a[href="${opened}"], #people-table a[href^="${opened}?"]`);
+        if (link) {
+            opened = null;
+            // A frame later: the frame of the portal first moves the focus to the heading of the new page.
+            requestAnimationFrame(() => {
+                const active = document.activeElement;
+                if (!active || active === document.body || active.tagName === 'H1') {
+                    link.scrollIntoView({ block: 'center' });
+                    link.focus({ preventScroll: true });
+                }
+            });
+        }
+    }).observe(document.documentElement, { childList: true, subtree: true });
+})();
