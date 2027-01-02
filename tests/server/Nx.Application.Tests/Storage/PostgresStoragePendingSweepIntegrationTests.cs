@@ -7,8 +7,6 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles;
@@ -22,52 +20,16 @@ public sealed class PostgresStoragePendingSweepIntegrationTests : IAsyncLifetime
     // NX_TEST_POSTGRES_ADMIN_CONNECTION (existing server instead of a container) is honoured by PostgresTestCluster.
     private readonly PostgresTestDatabase _postgres = new();
 
-    private NpgsqlDataSource? _adminDataSource;
-    private NpgsqlDataSource? _runtimeDataSource;
     private PostgresStorageObjectDeletionQueue? _store;
 
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
 
-        _adminDataSource = PostgresDataSourceFactory.Create(adminConnStr);
-        await SqlMigrationRunner.MigrateAsync(_adminDataSource).ConfigureAwait(false);
-
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-
-        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr)
-        {
-            Username = "nx_runtime",
-            Password = "nx_runtime_test",
-        };
-        _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-        _store = new PostgresStorageObjectDeletionQueue(_runtimeDataSource);
+        _store = new PostgresStorageObjectDeletionQueue(_postgres.Runtime);
     }
 
-    public async Task DisposeAsync()
-    {
-        if (_runtimeDataSource is not null)
-        {
-            await _runtimeDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_adminDataSource is not null)
-        {
-            await _adminDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task ListExpired_ReturnsOnlyOwnOrganizationPendingOlderThanCutoff()
@@ -161,7 +123,7 @@ public sealed class PostgresStoragePendingSweepIntegrationTests : IAsyncLifetime
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
         // As the owner of the tables, whom row-level security does not hold back: only the statements' own predicates do.
-        PostgresStorageObjectDeletionQueue store = new(_adminDataSource!);
+        PostgresStorageObjectDeletionQueue store = new(_postgres.Admin);
         await store.QueueAbandonedStaffUploadsAsync(organizationA, now.AddHours(-1), now, 100).ConfigureAwait(true);
         IReadOnlyList<PendingObjectRef> listed = await store.ListAbandonedStaffDeletionsAsync(organizationA, 100).ConfigureAwait(true);
 
@@ -177,7 +139,7 @@ public sealed class PostgresStoragePendingSweepIntegrationTests : IAsyncLifetime
         (OrganizationId organizationA, _) = await this.SeedOrganizationAsync("ids-a").ConfigureAwait(true);
         (OrganizationId organizationB, _) = await this.SeedOrganizationAsync("ids-b").ConfigureAwait(true);
 
-        IReadOnlyList<OrganizationId> ids = await new PostgresOrganizationDirectory(_runtimeDataSource!).ListOrganizationIdsAsync().ConfigureAwait(true);
+        IReadOnlyList<OrganizationId> ids = await new PostgresOrganizationDirectory(_postgres.Runtime).ListOrganizationIdsAsync().ConfigureAwait(true);
 
         Assert.Contains(organizationA, ids);
         Assert.Contains(organizationB, ids);
@@ -187,7 +149,7 @@ public sealed class PostgresStoragePendingSweepIntegrationTests : IAsyncLifetime
     {
         OrganizationId organization = OrganizationId.NewVersion7();
         MemberId member = MemberId.NewVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);
             INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', '{member.Value}', 'Member', 1, 1);
@@ -198,7 +160,7 @@ public sealed class PostgresStoragePendingSweepIntegrationTests : IAsyncLifetime
     private async Task<Guid> InsertAsync(OrganizationId organization, MemberId member, short status, int ageHours, short purpose = 4)
     {
         Guid id = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at)
             VALUES ('{organization.Value}', '{id}', '{member.Value}', {purpose}, '{organization.Value:N}/attachments/{id:N}', 'f.bin', 'application/octet-stream', 5, {status}, now() - interval '{ageHours} hours');
@@ -208,7 +170,7 @@ public sealed class PostgresStoragePendingSweepIntegrationTests : IAsyncLifetime
 
     private async Task<int> StatusAsync(Guid id)
     {
-        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         await using (conn.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new($"SELECT status::int FROM storage_object WHERE id = '{id}';", conn);
@@ -218,21 +180,11 @@ public sealed class PostgresStoragePendingSweepIntegrationTests : IAsyncLifetime
 
     private async Task<long> CountAsync(OrganizationId organization, Guid id)
     {
-        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         await using (conn.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{id}';", conn);
             return (long)(await cmd.ExecuteScalarAsync().ConfigureAwait(false))!;
-        }
-    }
-
-    private async Task ExecAsync(string sql)
-    {
-        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
         }
     }
 }

@@ -258,9 +258,9 @@ public sealed partial class FileDeletionIntegrationTests
             async release =>
             {
                 Task<AppendOutboundResult?> send = this.SendAsync(organization, place, file, quoted: null);
-                await this.WaitForLocksAsync(1).ConfigureAwait(false);
+                await _db.Database.WaitForLockWaitersAsync(1).ConfigureAwait(false);
                 Task<FileDeletionOutcome> deleting = this.Service(TimeProvider.System).DeleteAsync(Caller(organization), [file], withCopies: false);
-                await this.WaitForLocksAsync(2).ConfigureAwait(false);
+                await _db.Database.WaitForLockWaitersAsync(2).ConfigureAwait(false);
                 await release().ConfigureAwait(false);
                 return (await deleting.WaitAsync(s_bound).ConfigureAwait(false), await send.WaitAsync(s_bound).ConfigureAwait(false));
             }).ConfigureAwait(true);
@@ -285,9 +285,9 @@ public sealed partial class FileDeletionIntegrationTests
             async release =>
             {
                 Task<FileDeletionOutcome> deleting = this.Service(TimeProvider.System).DeleteAsync(Caller(organization), [file], withCopies: false);
-                await this.WaitForLocksAsync(1).ConfigureAwait(false);
+                await _db.Database.WaitForLockWaitersAsync(1).ConfigureAwait(false);
                 Task<AppendOutboundResult?> send = this.SendAsync(organization, place, file, quoted: null);
-                await this.WaitForLocksAsync(2).ConfigureAwait(false);
+                await _db.Database.WaitForLockWaitersAsync(2).ConfigureAwait(false);
                 await release().ConfigureAwait(false);
                 return (await deleting.WaitAsync(s_bound).ConfigureAwait(false), await send.WaitAsync(s_bound).ConfigureAwait(false));
             }).ConfigureAwait(true);
@@ -311,7 +311,7 @@ public sealed partial class FileDeletionIntegrationTests
             async release =>
             {
                 Task<FileDeletionOutcome> deleting = this.Service(TimeProvider.System).DeleteAsync(Caller(organization), [file], withCopies: false);
-                await this.WaitForLocksAsync(1).ConfigureAwait(false);
+                await _db.Database.WaitForLockWaitersAsync(1).ConfigureAwait(false);
                 AppendOutboundResult? quoting = await this.SendAsync(organization, place, attachment: null, quoted: picture)
                     .WaitAsync(TimeSpan.FromSeconds(4)).ConfigureAwait(false);
                 await release().ConfigureAwait(false);
@@ -336,7 +336,7 @@ public sealed partial class FileDeletionIntegrationTests
             async release =>
             {
                 Task<FileDeletionOutcome> deleting = this.Service(TimeProvider.System).DeleteAsync(Caller(organization), [file], withCopies: false);
-                await this.WaitForLocksAsync(1).ConfigureAwait(false);
+                await _db.Database.WaitForLockWaitersAsync(1).ConfigureAwait(false);
                 await release().ConfigureAwait(false);
                 return await deleting.WaitAsync(s_bound).ConfigureAwait(false);
             }).ConfigureAwait(true);
@@ -367,23 +367,6 @@ public sealed partial class FileDeletionIntegrationTests
                 return await body(() => transaction.CommitAsync()).ConfigureAwait(false);
             }
         }
-    }
-
-    // Fails when the writers do not meet: a race that never happened proves nothing.
-    private async Task WaitForLocksAsync(int waiters)
-    {
-        for (int i = 0; i < 250; i++)
-        {
-            if (await _db.AdminScalarAsync<long>(
-                    "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").ConfigureAwait(false) >= waiters)
-            {
-                return;
-            }
-
-            await Task.Delay(TimeSpan.FromMilliseconds(20)).ConfigureAwait(false);
-        }
-
-        Assert.Fail($"Fewer than {waiters} statements are waiting for a lock.");
     }
 
     private Task<AppendOutboundResult?> SendAsync(Organization organization, Conversation place, Guid? attachment, Guid? quoted)

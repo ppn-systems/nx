@@ -24,8 +24,6 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Storage;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity.Audit;
 using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles;
@@ -43,38 +41,9 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
     private readonly PostgresTestDatabase _postgres = new();
     private readonly RecordingLinks _links = new();
 
-    private NpgsqlDataSource _admin = null!;
-    private NpgsqlDataSource _runtime = null!;
+    public Task InitializeAsync() => _postgres.StartAsync();
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnectionString = _postgres.GetConnectionString();
-        _admin = PostgresDataSourceFactory.Create(adminConnectionString);
-        await SqlMigrationRunner.MigrateAsync(_admin).ConfigureAwait(false);
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-        _runtime = PostgresDataSourceFactory.Create(new NpgsqlConnectionStringBuilder(adminConnectionString)
-        {
-            Username = "nx_runtime",
-            Password = "nx_runtime_test",
-        }.ConnectionString);
-    }
-
-    public async Task DisposeAsync()
-    {
-        await _runtime.DisposeAsync().ConfigureAwait(false);
-        await _admin.DisposeAsync().ConfigureAwait(false);
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Theory]
     [InlineData("member")]
@@ -90,7 +59,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Forbidden, (await service.ListAsync(caller, Filter()).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, (await service.GetFiguresAsync(caller).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, (await service.IssueLinksAsync(caller, [a.Public], LibraryLinkIntent.Open).ConfigureAwait(true)).Status);
-        Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM audit_log").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM audit_log").ConfigureAwait(true));
         Assert.Empty(_links.Signed);
     }
 
@@ -100,7 +69,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         Library a = await this.SeedAsync().ConfigureAwait(true);
         Library b = await this.SeedAsync().ConfigureAwait(true);
         // The same stored bytes under another organization are not "also elsewhere" for this one.
-        await this.ExecAsync($"UPDATE storage_object SET object_key = 'shared' WHERE id IN ('{a.Public}', '{b.Public}')").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE storage_object SET object_key = 'shared' WHERE id IN ('{a.Public}', '{b.Public}')").ConfigureAwait(true);
 
         Dictionary<Guid, LibraryFileRow> rows = await this.RowsAsync(this.Service(), Caller(a, "reader")).ConfigureAwait(true);
 
@@ -142,7 +111,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
     public async Task AMessageWhoseFileWasRemoved_DoesNotHoldItInTheList()
     {
         Library a = await this.SeedAsync().ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE message SET attachment_removed_at = now() WHERE attachment_object_id = '{a.Public}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE message SET attachment_removed_at = now() WHERE attachment_object_id = '{a.Public}'").ConfigureAwait(true);
 
         Dictionary<Guid, LibraryFileRow> rows = await this.RowsAsync(this.Service(), Caller(a, "reader")).ConfigureAwait(true);
 
@@ -155,7 +124,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
     {
         Library a = await this.SeedAsync().ConfigureAwait(true);
         // What happened to a closed room is not told either.
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"UPDATE room SET closed_at = now(), archived_at = now() WHERE organization_id = '{a.Id.Value}' AND kind <> {(int)RoomKind.PublicChannel}").ConfigureAwait(true);
         Dictionary<Guid, LibraryFileRow> rows = await this.RowsAsync(this.Service(), Caller(a, "reader")).ConfigureAwait(true);
 
@@ -190,7 +159,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         FileLibraryService service = this.Service();
         RequestContext caller = Caller(a, who);
 
-        await this.ExecAsync($"UPDATE room SET closed_at = now() WHERE id = '{a.PrivateRoom}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE room SET closed_at = now() WHERE id = '{a.PrivateRoom}'").ConfigureAwait(true);
         LibraryFileRow row = (await this.RowsAsync(service, caller).ConfigureAwait(true))[a.Private];
         Assert.False(row.PlaceIsArchived);
         Assert.Equal(named ? "private-channel" : string.Empty, row.PlaceName);
@@ -199,7 +168,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         LibraryFigures figures = (await service.GetFiguresAsync(caller).ConfigureAwait(true)).Figures!;
         Assert.Equal(named, figures.Places.Any(static p => p.Name == "private-channel"));
 
-        await this.ExecAsync($"UPDATE room SET archived_at = now() WHERE id = '{a.PrivateRoom}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE room SET archived_at = now() WHERE id = '{a.PrivateRoom}'").ConfigureAwait(true);
         Assert.Equal(string.Empty, (await this.RowsAsync(service, caller).ConfigureAwait(true))[a.Private].PlaceName);
     }
 
@@ -227,8 +196,8 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         Assert.Empty(_links.Signed);
         Assert.Equal(
             refusals,
-            await this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = {(int)AuditAction.FileLinksGiven} AND detail_json ? 'refusedCount'").ConfigureAwait(true));
-        Assert.Equal(refusals, await this.ScalarAsync<long>("SELECT count(*) FROM audit_log").ConfigureAwait(true));
+            await _postgres.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = {(int)AuditAction.FileLinksGiven} AND detail_json ? 'refusedCount'").ConfigureAwait(true));
+        Assert.Equal(refusals, await _postgres.ScalarAsync<long>("SELECT count(*) FROM audit_log").ConfigureAwait(true));
     }
 
     [Fact]
@@ -239,7 +208,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         RequestContext reader = Caller(a, "reader");
         Assert.Equal(OpStatus.Ok, await LinkAsync(service, reader, a.Public, LibraryLinkIntent.Open).ConfigureAwait(true));
 
-        await this.ExecAsync($"UPDATE room SET kind = {(int)RoomKind.PrivateChannel} WHERE id = '{a.PublicRoom}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE room SET kind = {(int)RoomKind.PrivateChannel} WHERE id = '{a.PublicRoom}'").ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, await LinkAsync(service, reader, a.Public, LibraryLinkIntent.Open).ConfigureAwait(true));
         Assert.Equal(string.Empty, (await this.RowsAsync(service, reader).ConfigureAwait(true))[a.Public].FileName);
@@ -255,22 +224,22 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         LibraryLinksOutcome tiles = await service.IssueLinksAsync(reader, [a.Public, a.Forward, a.Customer], LibraryLinkIntent.Tiles).ConfigureAwait(true);
         Assert.All(tiles.Links, static l => Assert.Equal((OpStatus.Ok, string.Empty, string.Empty), (l.Status, l.FileName, l.SenderName)));
         // One row for each sender of the batch, the member as target.
-        Assert.Equal(2L, await this.ScalarAsync<long>("SELECT count(*) FROM audit_log").ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE target_member_id = '{a.Actor}'").ConfigureAwait(true));
+        Assert.Equal(2L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM audit_log").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE target_member_id = '{a.Actor}'").ConfigureAwait(true));
 
         LibraryLinkResult opened = Assert.Single((await service.IssueLinksAsync(reader, [a.GroupMember], LibraryLinkIntent.Open).ConfigureAwait(true)).Links);
         Assert.Equal(("group-file", "Group Person"), (opened.FileName, opened.SenderName));
         Assert.Equal(OpStatus.Ok, await LinkAsync(service, reader, a.Public, LibraryLinkIntent.Download).ConfigureAwait(true));
         Assert.Equal(
             1L,
-            await this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = {(int)AuditAction.FileDownloaded} AND target_member_id = '{a.Actor}' AND detail_json->>'objectId' = '{a.Public}'").ConfigureAwait(true));
+            await _postgres.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = {(int)AuditAction.FileDownloaded} AND target_member_id = '{a.Actor}' AND detail_json->>'objectId' = '{a.Public}'").ConfigureAwait(true));
 
-        await this.ExecAsync($"UPDATE room SET sharing_blocked = true WHERE id = '{a.PublicRoom}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE room SET sharing_blocked = true WHERE id = '{a.PublicRoom}'").ConfigureAwait(true);
         Assert.Equal(OpStatus.Forbidden, await LinkAsync(service, reader, a.Public, LibraryLinkIntent.Download).ConfigureAwait(true));
         Assert.Equal(OpStatus.Ok, await LinkAsync(service, reader, a.Public, LibraryLinkIntent.Open).ConfigureAwait(true));
 
         _ = await service.ListAsync(reader, Filter()).ConfigureAwait(true);
-        string everything = await this.ScalarAsync<string>("SELECT string_agg(COALESCE(detail_json::text, ''), ' ') FROM audit_log").ConfigureAwait(true);
+        string everything = await _postgres.ScalarAsync<string>("SELECT string_agg(COALESCE(detail_json::text, ''), ' ') FROM audit_log").ConfigureAwait(true);
         foreach (string personal in new[] { "forwarded", "group-file", "public-file", "Group Person", Phone, Secret, "http" })
         {
             Assert.DoesNotContain(personal, everything, StringComparison.Ordinal);
@@ -281,7 +250,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
     public async Task AGroupMembersNameThatIsAPhoneNumber_IsMaskedInTheOpeningReply()
     {
         Library a = await this.SeedAsync().ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE omni_message SET sender_display_name = '{Phone}' WHERE attachment_object_id = '{a.GroupMember}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE omni_message SET sender_display_name = '{Phone}' WHERE attachment_object_id = '{a.GroupMember}'").ConfigureAwait(true);
         FileLibraryService service = this.Service();
         RequestContext reader = Caller(a, "reader");
 
@@ -304,12 +273,12 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         _ = await service.ListAsync(reader, Filter()).ConfigureAwait(true);
         Assert.Equal(
             "12|1",
-            await this.ScalarAsync<string>($"SELECT (detail_json->>'count') || '|' || (detail_json->>'fromDirect') FROM audit_log WHERE action = {(int)AuditAction.FileListViewed}").ConfigureAwait(true));
+            await _postgres.ScalarAsync<string>($"SELECT (detail_json->>'count') || '|' || (detail_json->>'fromDirect') FROM audit_log WHERE action = {(int)AuditAction.FileListViewed}").ConfigureAwait(true));
 
         LibraryFiguresOutcome first = await service.GetFiguresAsync(reader).ConfigureAwait(true);
         LibraryFiguresOutcome second = await service.GetFiguresAsync(reader).ConfigureAwait(true);
         Assert.Equal(first.ReadAt, second.ReadAt);
-        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = {(int)AuditAction.FileFiguresViewed}").ConfigureAwait(true));
+        Assert.Equal(2L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = {(int)AuditAction.FileFiguresViewed}").ConfigureAwait(true));
 
         LibraryFigures figures = first.Figures!;
         // Twelve rows of the list, of which two hold the same bytes.
@@ -328,7 +297,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         Library a = await this.SeedAsync().ConfigureAwait(true);
         FileLibraryService service = this.Service();
         RequestContext reader = Caller(a, "reader");
-        await this.ExecAsync("REVOKE INSERT ON audit_log FROM nx_app").ConfigureAwait(true);
+        await _postgres.ExecAsync("REVOKE INSERT ON audit_log FROM nx_app").ConfigureAwait(true);
 
         _ = await Assert.ThrowsAsync<PostgresException>(() => service.IssueLinksAsync(reader, [a.Public], LibraryLinkIntent.Open)).ConfigureAwait(true);
         _ = await Assert.ThrowsAsync<PostgresException>(() => service.ListAsync(reader, Filter())).ConfigureAwait(true);
@@ -346,7 +315,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         LibraryLinksOutcome outcome = await asked.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Unavailable, Assert.Single(outcome.Links).Status);
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = {(int)AuditAction.FileOpened}").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = {(int)AuditAction.FileOpened}").ConfigureAwait(true));
     }
 
     [Fact]
@@ -365,7 +334,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
     public async Task Paging_OverEqualSizesAndTimesMicrosecondsApart_GivesEveryFileOnce(LibrarySort sort)
     {
         Library a = await this.SeedAsync().ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"UPDATE storage_object SET created_at = timestamptz '2026-12-01 00:00:00+00' + (('x' || substr(md5(id::text), 1, 2))::bit(8)::int % 3) * interval '300 microseconds' WHERE organization_id = '{a.Id.Value}'").ConfigureAwait(true);
         FileLibraryService service = this.Service();
         RequestContext reader = Caller(a, "reader");
@@ -423,7 +392,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         await Expect(all with { Kind = LibraryFileKind.Document }).ConfigureAwait(true);
 
         // A declared type that says something else moves the file to that kind and opens nothing.
-        await this.ExecAsync($"UPDATE storage_object SET content_type = 'application/pdf' WHERE id = '{a.Direct}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE storage_object SET content_type = 'application/pdf' WHERE id = '{a.Direct}'").ConfigureAwait(true);
         await Expect(all with { Kind = LibraryFileKind.Document }, a.Direct).ConfigureAwait(true);
         LibraryFileRow forged = (await this.RowsAsync(service, reader).ConfigureAwait(true))[a.Direct];
         Assert.Equal((false, string.Empty, string.Empty), (forged.MayOpen, forged.FileName, forged.ContentType));
@@ -451,7 +420,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
 
         Assert.Equal((FileLibraryService.HourLimit, 1), (given, limited));
         Assert.Equal(OpStatus.RateLimited, await LinkAsync(service, browser, a.Public, LibraryLinkIntent.Open).ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM audit_log WHERE detail_json ? 'fileLimit'").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM audit_log WHERE detail_json ? 'fileLimit'").ConfigureAwait(true));
     }
 
     [Fact]
@@ -506,7 +475,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         RequestContext reader = Caller(a, "reader");
         _ = await service.ListAsync(reader, Filter() with { SenderId = a.Actor }).ConfigureAwait(true);
         _ = await LinkAsync(service, reader, a.Public, LibraryLinkIntent.Open).ConfigureAwait(true);
-        PostgresAuditLogReader audit = new(_runtime);
+        PostgresAuditLogReader audit = new(_postgres.Runtime);
 
         IReadOnlyList<AuditLogListItem> without = await audit
             .ListAuditEntriesAsync(a.Id, new AuditLogQuery { Limit = 50 }).ConfigureAwait(true);
@@ -535,7 +504,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         Library b = await this.SeedAsync().ConfigureAwait(true);
         (Guid one, Guid contact) = await this.DirectConversationOfAsync(a).ConfigureAwait(true);
         Guid second = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, state, created_by_member_id)
               VALUES ('{a.Id.Value}', '{second}', 2, 'Other page', 1, '{a.Actor}');
@@ -552,7 +521,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         Guid inTheOtherConversation = await this.CustomerFileAsync(a, second, 1, 1, 40).ConfigureAwait(true);
         Guid removed = await this.CustomerFileAsync(a, one, 6, 1, 50).ConfigureAwait(true);
         // The row shows the first message that holds the file, so the other conversation does not list it.
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             SET session_replication_role = replica;
             INSERT INTO omni_message (organization_id, conversation_id, seq, id, direction, attachment_object_id, delivery_state, created_at)
@@ -562,7 +531,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         FileLibraryService service = this.Service();
         RequestContext caller = Caller(a, "reader");
         long before = (await service.GetFiguresAsync(caller).ConfigureAwait(true)).Figures!.Totals.Sum(static t => t.SizeBytes);
-        await this.ExecAsync($"UPDATE omni_message SET attachment_removed_at = now() WHERE attachment_object_id = '{removed}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE omni_message SET attachment_removed_at = now() WHERE attachment_object_id = '{removed}'").ConfigureAwait(true);
 
         LibraryListFilter byConversation = Filter() with { Sort = sort, Limit = 1, ConversationId = one };
         LibraryListFilter byContact = Filter() with { Sort = sort, Limit = 1, SenderContactId = contact };
@@ -596,7 +565,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         LibraryListOutcome outcome = await this.Service().ListAsync(Caller(a, "reader"), filter).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, outcome.Status);
-        Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM audit_log").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM audit_log").ConfigureAwait(true));
 
         static LibraryListFilter With(LibraryListFilter filter, string which, Library library)
             => which switch
@@ -633,14 +602,14 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
     private async Task<(Guid Conversation, Guid Contact)> DirectConversationOfAsync(Library a)
     {
         string where = $"FROM omni_conversation WHERE organization_id = '{a.Id.Value}' AND provider_thread_id = 'one'";
-        return (await this.ScalarAsync<Guid>($"SELECT id {where}").ConfigureAwait(false),
-            await this.ScalarAsync<Guid>($"SELECT contact_id {where}").ConfigureAwait(false));
+        return (await _postgres.ScalarAsync<Guid>($"SELECT id {where}").ConfigureAwait(false),
+            await _postgres.ScalarAsync<Guid>($"SELECT contact_id {where}").ConfigureAwait(false));
     }
 
     private async Task<Guid> CustomerFileAsync(Library a, Guid conversation, int seq, int direction, int size)
     {
         Guid file = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             SET session_replication_role = replica;
             INSERT INTO storage_object (organization_id, id, purpose, object_key, original_file_name, content_type, size_bytes, status)
@@ -699,7 +668,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
     }
 
     private FileLibraryService Service()
-        => new(new PostgresFileLibraryStore(_runtime), _links, TimeProvider.System);
+        => new(new PostgresFileLibraryStore(_postgres.Runtime), _links, TimeProvider.System);
 
     private async Task<Dictionary<Guid, LibraryFileRow>> RowsAsync(FileLibraryService service, RequestContext context)
     {
@@ -711,7 +680,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
     // One file more than the hour's limit, all of them openable.
     private async Task<Guid[]> SeedManyAsync(Library a)
     {
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status)
             SELECT '{a.Id.Value}', md5('{a.Id.Value}' || n)::uuid, '{a.Actor}', {(int)StorageObjectPurpose.UserAvatar}, 'many/' || n, 'x', 'image/png', 1, 2
@@ -811,26 +780,14 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
             UPDATE storage_object SET uploader_id = NULL WHERE id IN ('{l.Customer}', '{l.GroupMember}');
             SET session_replication_role = DEFAULT;
             """);
-        await this.ExecAsync(sql.ToString()).ConfigureAwait(false);
+        await _postgres.ExecAsync(sql.ToString()).ConfigureAwait(false);
         return l;
-    }
-
-    private async Task ExecAsync(string sql)
-    {
-        using NpgsqlCommand command = _admin.CreateCommand(sql);
-        _ = await command.ExecuteNonQueryAsync().ConfigureAwait(false);
-    }
-
-    private async Task<T> ScalarAsync<T>(string sql)
-    {
-        using NpgsqlCommand command = _admin.CreateCommand(sql);
-        return (T)(await command.ExecuteScalarAsync().ConfigureAwait(false))!;
     }
 
     private async Task<Guid[]> IdsAsync(string sql)
     {
         List<Guid> ids = [];
-        using NpgsqlCommand command = _admin.CreateCommand(sql);
+        using NpgsqlCommand command = _postgres.Admin.CreateCommand(sql);
         NpgsqlDataReader reader = await command.ExecuteReaderAsync().ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {

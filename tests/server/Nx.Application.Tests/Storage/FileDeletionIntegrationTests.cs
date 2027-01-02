@@ -293,7 +293,7 @@ public sealed partial class FileDeletionIntegrationTests : IAsyncLifetime
                 _ = await hold.ExecuteNonQueryAsync().ConfigureAwait(true);
 
                 deleting = service.DeleteAsync(Caller(organization), [sent.Object], withCopies: false);
-                await this.WaitForALockAsync().ConfigureAwait(true);
+                await _db.Database.WaitForLockWaitersAsync().ConfigureAwait(true);
                 await transaction.CommitAsync().ConfigureAwait(true);
             }
         }
@@ -497,7 +497,7 @@ public sealed partial class FileDeletionIntegrationTests : IAsyncLifetime
                 _ = await retire.ExecuteNonQueryAsync().ConfigureAwait(true);
 
                 sending = messaging.SendMessageAsync(_db.Context(organization.Id, organization.Members[1]), forward);
-                await this.WaitForALockAsync().ConfigureAwait(true);
+                await _db.Database.WaitForLockWaitersAsync().ConfigureAwait(true);
                 await transaction.CommitAsync().ConfigureAwait(true);
             }
         }
@@ -791,20 +791,6 @@ public sealed partial class FileDeletionIntegrationTests : IAsyncLifetime
             "SELECT actor_member_id, target_member_id, target_id, detail_json::text FROM audit_log WHERE organization_id = $1 AND action = $2",
             organization.Id.Value,
             (short)AuditAction.FileDeleted);
-
-    private async Task WaitForALockAsync()
-    {
-        for (int i = 0; i < 200; i++)
-        {
-            if (await _db.AdminScalarAsync<long>(
-                    "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").ConfigureAwait(false) > 0)
-            {
-                return;
-            }
-
-            await Task.Delay(TimeSpan.FromMilliseconds(20)).ConfigureAwait(false);
-        }
-    }
 
     private sealed record Organization(OrganizationId Id, List<MemberId> Members);
 
