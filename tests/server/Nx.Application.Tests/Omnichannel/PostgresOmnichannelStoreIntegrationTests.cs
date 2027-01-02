@@ -24,6 +24,7 @@ using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Omnichannel.Routing;
 using Nx.Server.TestDoubles;
 using Xunit;
@@ -543,7 +544,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
 
         Assert.Contains(registered, e => e.OrganizationId == organizationA && e.ChannelAccountId == accountA);
         Assert.Contains(registered, e => e.OrganizationId == organizationB && e.ChannelAccountId == accountB);
-        Assert.Contains(organizationA, await _stores.Registry.ListOrganizationIdsAsync().ConfigureAwait(true));
+        Assert.Contains(organizationA, await new PostgresOrganizationDirectory(_runtimeDataSource!).ListOrganizationIdsAsync().ConfigureAwait(true));
 
         string columns = await this.ScalarAsync<string>(
             "SELECT string_agg(column_name, ',' ORDER BY column_name) FROM information_schema.columns WHERE table_name = 'omni_channel_account_registry';")

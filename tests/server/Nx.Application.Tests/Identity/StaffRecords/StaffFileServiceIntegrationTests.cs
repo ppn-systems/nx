@@ -35,8 +35,8 @@ using Nx.Domain.Storage;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.DataSubjects;
-using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Identity.Members;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Identity.Roles;
 using Nx.Infrastructure.Persistence.Identity.StaffRecords;
 using Nx.Infrastructure.Persistence.Storage;
@@ -276,10 +276,10 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
 
         Task<(OpStatus Status, Guid FileId)> pending = this.Service().CompleteUploadAsync(owner, completion);
         await _inspector.Silent.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
-        _time.Advance(StorageService.StaffFileCheckLimit);
+        _time.Advance(StaffFileTransfer.StaffFileCheckLimit);
 
         Assert.Equal(OpStatus.Unavailable, (await pending.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true)).Status);
-        Assert.True(StorageService.StaffFileCheckLimit < TimeSpan.FromSeconds(4));
+        Assert.True(StaffFileTransfer.StaffFileCheckLimit < TimeSpan.FromSeconds(4));
         Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM staff_record_file").ConfigureAwait(true));
         Assert.Equal(0L, await this.AuditCountAsync(AuditAction.StaffFileAdded).ConfigureAwait(true));
         Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE id = '{upload}' AND status = 1").ConfigureAwait(true));
@@ -352,10 +352,10 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         Guid upload = await this.UploadAsync(owner, record).ConfigureAwait(true);
         StaffFileCompletion completion = new(record, upload, StaffFileKind.Cv, "a", default, default);
 
-        StaffFileService noInspector = new(new PostgresStaffFileStore(_runtime), this.Storage(inspector: false), true, _time);
+        StaffFileService noInspector = new(new PostgresStaffFileStore(_runtime), this.Transfer(inspector: false), true, _time);
         Assert.Equal(OpStatus.Unavailable, (await noInspector.CompleteUploadAsync(owner, completion).ConfigureAwait(true)).Status);
 
-        StaffFileService none = new(new PostgresStaffFileStore(_runtime), new UnavailableStorageService(), true, _time);
+        StaffFileService none = new(new PostgresStaffFileStore(_runtime), new UnavailableStaffFileTransfer(), true, _time);
         Assert.Equal(OpStatus.Unavailable, (await none.RequestUploadAsync(owner, record, Pdf, 1).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Unavailable, (await none.CompleteUploadAsync(owner, completion).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Unavailable, (await none.OpenAsync(owner, file).ConfigureAwait(true)).Status);
@@ -581,8 +581,8 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, await this.Service().DeleteAsync(owner, filed).ConfigureAwait(true));
         Guid abandoned = await this.UploadAsync(owner, record).ConfigureAwait(true);
         await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
-        PostgresStorageObjectStore objects = new(_runtime);
-        StoragePendingObjectSweeper sweeper = new(objects, _inspector, _time, TimeSpan.FromMinutes(1), StorageDomainPolicy.PendingUploadRetention, 100, _log);
+        PostgresStorageObjectDeletionQueue objects = new(_runtime);
+        StoragePendingObjectSweeper sweeper = new(objects, new PostgresOrganizationDirectory(_runtime), _inspector, _time, TimeSpan.FromMinutes(1), StorageDomainPolicy.PendingUploadRetention, 100, _log);
         Task<long> Rows() => this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE id = '{abandoned}'");
 
         await sweeper.SweepAsync(CancellationToken.None).ConfigureAwait(true);
@@ -649,7 +649,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         Assert.All(values, static v => Assert.DoesNotContain("SENTINEL", v.ToString(), StringComparison.Ordinal));
     }
 
-    private StorageService Storage(bool inspector = true)
+    private StorageService Storage()
     {
         InMemoryChatStore chat = new(_time, _identity, _identity);
         return new StorageService(
@@ -661,13 +661,16 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
             _time,
             "http://127.0.0.1:8080",
             TestDependencies.MediaAccess(),
-            inspector ? _inspector : null,
+            _inspector,
             new StorageQuota(_usage, _time, ceilingBytes: null),
             _links);
     }
 
+    private StaffFileTransfer Transfer(bool inspector = true)
+        => new(new PostgresStorageObjectStore(_runtime), _identity, _time, inspector ? _inspector : null, new StorageQuota(_usage, _time, ceilingBytes: null), _links);
+
     private StaffFileService Service(bool storeEncrypts = true)
-        => new(new PostgresStaffFileStore(_runtime), this.Storage(), storeEncrypts, _time);
+        => new(new PostgresStaffFileStore(_runtime), this.Transfer(), storeEncrypts, _time);
 
     private StaffRecordService Records()
         => new(new PostgresStaffRecordStore(_runtime), null, new MemberProvisioning(new PostgresMemberDirectory(_runtime), new PostgresOrganizationRoleStore(_runtime), new PostgresOrganizationStore(_runtime), _time), _time, _log.For<StaffRecordService>());

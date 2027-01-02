@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Abstractions.Persistence.Omnichannel.Inbound;
@@ -44,6 +45,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
     private readonly SessionMaterialProtector _protector = new(TestData.NewKey());
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
     private readonly IChannelRegistryStore _channelRegistry = Substitute.For<IChannelRegistryStore>();
+    private readonly IOrganizationDirectory _organizations = Substitute.For<IOrganizationDirectory>();
     private readonly IConnectorCommandStore _commands = Substitute.For<IConnectorCommandStore>();
     private readonly IInboundEventStore _inboundEvents = Substitute.For<IInboundEventStore>();
     private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
@@ -78,6 +80,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         _supervisor = new ZaloConnectorSupervisor(
             _accounts,
             _channelRegistry,
+            _organizations,
             Substitute.For<IPostgresNotificationListener>(),
             _registry,
             commands,
@@ -89,7 +92,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
             null,
             null);
 
-        _ = _channelRegistry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<OrganizationId>());
+        _ = _organizations.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<OrganizationId>());
         _ = _channelRegistry.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, Arg.Any<CancellationToken>())
             .Returns(new List<(OrganizationId, Guid)> { (_organization, _account) });
         _ = _accounts.GetSessionMaterialAsync(_organization, _account, Arg.Any<CancellationToken>())
@@ -179,11 +182,11 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         ZaloOutboundDelivery sender = new(_jobs, _actions, _states, _accounts, _media, _registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
 
         _ = Assert.Throws<ArgumentException>(() => new ZaloConnectorSupervisor(
-            _accounts, _channelRegistry, Substitute.For<IPostgresNotificationListener>(), _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, flusher, null));
+            _accounts, _channelRegistry, _organizations, Substitute.For<IPostgresNotificationListener>(), _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, flusher, null));
         _ = Assert.Throws<ArgumentException>(() => new ZaloConnectorSupervisor(
-            _accounts, _channelRegistry, Substitute.For<IPostgresNotificationListener>(), _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, null, puller));
+            _accounts, _channelRegistry, _organizations, Substitute.For<IPostgresNotificationListener>(), _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, null, puller));
         using ZaloConnectorSupervisor both = new(
-            _accounts, _channelRegistry, Substitute.For<IPostgresNotificationListener>(), _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, flusher, puller);
+            _accounts, _channelRegistry, _organizations, Substitute.For<IPostgresNotificationListener>(), _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, flusher, puller);
         Assert.NotNull(both.MarkerPump);
     }
 
@@ -414,7 +417,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
             .Returns(new List<(OrganizationId, Guid)>());
         ConnectorCommandPump commands = TestCommands.Pump(_accounts, _commands, _states, Substitute.For<IZaloClientFactory>(), _api, _protector, _registry, _time, NullLogger.Instance, new ZaloHistoryCommandHandler(_commands, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance));
         ZaloOutboundDelivery sender = new(_jobs, _actions, _states, _accounts, _media, _registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
-        using ZaloConnectorSupervisor supervisor = new(_accounts, _channelRegistry, listener, _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, null, null);
+        using ZaloConnectorSupervisor supervisor = new(_accounts, _channelRegistry, _organizations, listener, _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, null, null);
         _runCts = new CancellationTokenSource();
         _run = supervisor.RunAsync(_runCts.Token);
         await captured.Task.WaitAsync(s_wait).ConfigureAwait(true);
@@ -448,7 +451,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         IZaloClientFactory factory = Substitute.For<IZaloClientFactory>();
         ConnectorCommandPump commands = TestCommands.Pump(_accounts, _commands, _states, factory, _api, _protector, _registry, _time, NullLogger.Instance, new ZaloHistoryCommandHandler(_commands, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance));
         ZaloOutboundDelivery sender = new(_jobs, _actions, _states, _accounts, _media, _registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
-        ZaloConnectorSupervisor supervisor = new(_accounts, _channelRegistry, listener, _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, flusher, puller);
+        ZaloConnectorSupervisor supervisor = new(_accounts, _channelRegistry, _organizations, listener, _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, flusher, puller);
         _runCts = new CancellationTokenSource();
         _run = supervisor.RunAsync(_runCts.Token);
         await captured.Task.WaitAsync(s_wait).ConfigureAwait(true);
@@ -518,16 +521,17 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
 
         // The first sweep's stamp of the restored account failed, and the sweep still went on.
         _ = _accounts.Received(1).MarkChannelAccountsServedAsync(_organization, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
-        _ = _channelRegistry.Received(1).ListOrganizationIdsAsync(Arg.Any<CancellationToken>());
+        _ = _organizations.Received(1).ListOrganizationIdsAsync(Arg.Any<CancellationToken>());
         _accounts.ClearReceivedCalls();
         _channelRegistry.ClearReceivedCalls();
+        _organizations.ClearReceivedCalls();
         _jobs.ClearReceivedCalls();
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
         await _supervisor.OutboundPump.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
 
         _ = _accounts.Received(1).MarkChannelAccountsServedAsync(_organization, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
-        _ = _channelRegistry.Received(1).ListOrganizationIdsAsync(Arg.Any<CancellationToken>());
+        _ = _organizations.Received(1).ListOrganizationIdsAsync(Arg.Any<CancellationToken>());
         _ = _jobs.Received().ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>());
     }
 

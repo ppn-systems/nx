@@ -13,7 +13,6 @@ using Nx.Abstractions.Identity.Organizations;
 using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Persistence.Identity;
-using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Identity;
@@ -29,8 +28,8 @@ using Nx.Host.Configuration;
 using Nx.Host.Internal;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Identity.Members;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Identity.StaffRecords;
-using Nx.Infrastructure.Persistence.OrganizationUnits;
 using Nx.Infrastructure.Security;
 
 namespace Nx.Host.Composition;
@@ -113,8 +112,8 @@ internal static class IdentityComposition
         return false;
     }
 
-    /// <summary>Creates the staff file service over PostgreSQL and the storage service.</summary>
-    internal static IStaffFileService CreateStaffFileService(NpgsqlDataSource dataSource, IStorageService storage, bool storeEncrypts)
+    /// <summary>Creates the staff file service over PostgreSQL and the staff file transfer.</summary>
+    internal static IStaffFileService CreateStaffFileService(NpgsqlDataSource dataSource, IStaffFileTransfer storage, bool storeEncrypts)
         => new StaffFileService(new PostgresStaffFileStore(dataSource), storage, storeEncrypts, TimeProvider.System);
 
     /// <summary>Creates the staff record service over PostgreSQL.</summary>
@@ -293,7 +292,7 @@ internal static class IdentityComposition
 
     private static async Task WarnWhenNobodyCanSignInAsync(PostgresStores stores, ILogger logger, string missing, CancellationToken ct)
     {
-        IReadOnlyList<OrganizationId> organizations = await stores.StorageObjects.ListOrganizationIdsAsync(ct).ConfigureAwait(false);
+        IReadOnlyList<OrganizationId> organizations = await stores.OrganizationDirectory.ListOrganizationIdsAsync(ct).ConfigureAwait(false);
         if (organizations.Count == 0)
         {
             logger.BootstrapSkippedWithoutOrganization(missing);

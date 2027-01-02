@@ -49,32 +49,4 @@ public interface IStorageService
         RequestContext context,
         StorageObjectId objectId,
         CancellationToken ct = default);
-
-    /// <summary>
-    /// The pending object and upload link of a staff record file. The caller has checked the member's rights and that the
-    /// store encrypts.
-    /// </summary>
-    Task<RequestObjectUploadLinkOutcome> RequestStaffFileUploadLinkAsync(
-        RequestContext context,
-        string contentType,
-        long sizeBytes,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Checks the stored object behind the caller's pending staff upload without committing it. <c>NotFound</c> when there
-    /// is no such upload of theirs, <c>Unavailable</c> when the store cannot be asked in time.
-    /// </summary>
-    Task<OpStatus> VerifyStaffFileUploadAsync(
-        RequestContext context,
-        StorageObjectId objectId,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// The download link of a committed staff record file. The caller has checked the member's rights; no other method
-    /// hands one out.
-    /// </summary>
-    Task<RequestObjectDownloadLinkOutcome> IssueStaffFileLinkAsync(
-        RequestContext context,
-        StorageObjectId objectId,
-        CancellationToken ct = default);
 }

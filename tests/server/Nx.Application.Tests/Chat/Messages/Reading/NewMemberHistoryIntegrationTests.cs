@@ -10,7 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Abstractions.Persistence.Chat.Rooms;
-using Nx.Abstractions.Persistence.OrganizationUnits;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Retention;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat.Rooms;
@@ -22,7 +22,7 @@ using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence.Chat.Rooms;
-using Nx.Infrastructure.Persistence.OrganizationUnits;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Retention;
 using Xunit;
 

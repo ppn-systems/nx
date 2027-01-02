@@ -16,6 +16,7 @@ using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Connector.Zalo.Security;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Omnichannel.Accounts;
 using Nx.Infrastructure.Persistence.Omnichannel.Conversations;
 using Nx.Infrastructure.Persistence.Omnichannel.Friends;
@@ -74,6 +75,7 @@ public static class Program
             }
 
             PostgresChannelRegistryStore channelRegistry = new(dataSource);
+            PostgresOrganizationDirectory organizations = new(dataSource);
             PostgresChannelAccountStore accounts = new(dataSource);
             PostgresChannelAccountAuditStore accountAudit = new(dataSource);
             PostgresConnectorCommandStore connectorCommands = new(dataSource);
@@ -141,7 +143,7 @@ public static class Program
                     markerPuller = new ZaloConversationMarkerPuller(new PostgresConversationMarkerPullStore(dataSource), accounts, registry, markerApi, providerThrottle, TimeProvider.System, options.CallTimeout, logger);
                 }
 
-                using ZaloConnectorSupervisor supervisor = new(accounts, channelRegistry, listener, registry, commands, sender, leases, options.SweepInterval, TimeProvider.System, logger, markers, markerPuller, egressProxies);
+                using ZaloConnectorSupervisor supervisor = new(accounts, channelRegistry, organizations, listener, registry, commands, sender, leases, options.SweepInterval, TimeProvider.System, logger, markers, markerPuller, egressProxies);
 
                 logger.Started(options.Environment);
                 Task avatarTask = avatars?.RunAsync(shutdown.Token) ?? Task.CompletedTask;

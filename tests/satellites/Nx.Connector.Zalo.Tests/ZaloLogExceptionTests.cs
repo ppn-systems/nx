@@ -14,6 +14,7 @@ using Npgsql;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Inbound;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
@@ -139,6 +140,7 @@ public sealed class ZaloLogExceptionTests : IDisposable
         using ZaloConnectorSupervisor supervisor = new(
             _accounts,
             Substitute.For<IChannelRegistryStore>(),
+            Substitute.For<IOrganizationDirectory>(),
             Substitute.For<IPostgresNotificationListener>(),
             registry,
             this.NewProcessor(registry, registry),

@@ -14,6 +14,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Inbound;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
@@ -47,6 +48,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
     private readonly SessionMaterialProtector _protector = new(TestData.NewKey());
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
     private readonly IChannelRegistryStore _channelRegistry = Substitute.For<IChannelRegistryStore>();
+    private readonly IOrganizationDirectory _organizations = Substitute.For<IOrganizationDirectory>();
     private readonly IConnectorCommandStore _commandStore = Substitute.For<IConnectorCommandStore>();
     private readonly IInboundEventStore _inboundEvents = Substitute.For<IInboundEventStore>();
     private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
@@ -72,7 +74,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         _ = _sessions.GetSession(_accountA).Returns(_sessionA);
         _ = _sessions.GetSession(_accountB).Returns(_sessionB);
         _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
-        _ = _channelRegistry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<OrganizationId>());
+        _ = _organizations.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<OrganizationId>());
         _ = _accounts.GetChannelAccountAsync(_organization, _accountA, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _accountA, ChannelAccountState.Active, "uid-1"));
         _ = _accounts.GetChannelAccountAsync(_organization, _accountB, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _accountB, ChannelAccountState.Active, "uid-2"));
         _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>()).Returns(
@@ -325,7 +327,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         OrganizationId organizationA = OrganizationId.NewVersion7();
         OrganizationId organizationB = OrganizationId.NewVersion7();
         Guid loggedOut = Guid.CreateVersion7();
-        _ = _channelRegistry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Organizations(organizationA, organizationB));
+        _ = _organizations.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Organizations(organizationA, organizationB));
         _ = _channelRegistry.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, Arg.Any<CancellationToken>())
             .Returns(new List<(OrganizationId, Guid)> { (_organization, loggedOut) });
         _ = _accounts.GetChannelAccountAsync(_organization, loggedOut, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, loggedOut, ChannelAccountState.NeedsRelogin));
@@ -426,7 +428,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         _registry = new ZaloRuntimeRegistry(services, _leases, 10);
         ConnectorCommandPump commands = TestCommands.Pump(_accounts, _commandStore, _states, factory, _api, _protector, _registry, _time, NullLogger.Instance, new ZaloHistoryCommandHandler(_commandStore, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance));
         ZaloOutboundDelivery sender = new(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, minInterval, NullLogger.Instance);
-        _supervisor = new ZaloConnectorSupervisor(_accounts, _channelRegistry, _listener, _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, null, null);
+        _supervisor = new ZaloConnectorSupervisor(_accounts, _channelRegistry, _organizations, _listener, _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, null, null);
         _ = _channelRegistry.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, Arg.Any<CancellationToken>())
             .Returns(registered.Select(r => (_organization, r.Account)).ToList());
     }

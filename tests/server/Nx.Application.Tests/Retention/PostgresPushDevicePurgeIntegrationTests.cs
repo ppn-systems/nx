@@ -237,7 +237,7 @@ public sealed class PostgresPushDevicePurgeIntegrationTests : IAsyncLifetime
     private RetentionPurgeService Service()
         => new(
             new PostgresRetentionStore(_runtime!),
-            new PostgresStorageObjectStore(_runtime!),
+            new PostgresStorageObjectDeletionQueue(_runtime!),
             new FakeStoredObjectClient(),
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
             _time,
