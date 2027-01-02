@@ -4,12 +4,15 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Npgsql;
+using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Push;
+using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Push;
 using Nx.Infrastructure.Persistence.Push;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Push;
@@ -48,7 +51,7 @@ public sealed class PostgresPushJobExpiryIntegrationTests : IAsyncLifetime
         Assert.Equal(4, await this.StateAsync(a, old).ConfigureAwait(true));
         Assert.Equal(
             "expired",
-            await this.ScalarAsync<string>($"SELECT last_error FROM notification_outbox WHERE organization_id = '{a.Value}' AND id = '{old}';").ConfigureAwait(true));
+            await _postgres.ScalarAsync<string>($"SELECT last_error FROM notification_outbox WHERE organization_id = '{a.Value}' AND id = '{old}';").ConfigureAwait(true));
         Assert.Equal(1, await this.StateAsync(a, fresh).ConfigureAwait(true));
         Assert.Equal(2, await this.StateAsync(a, sending).ConfigureAwait(true));
         Assert.Equal(1, await this.StateAsync(b, otherOrganization).ConfigureAwait(true));
@@ -72,12 +75,12 @@ public sealed class PostgresPushJobExpiryIntegrationTests : IAsyncLifetime
         Assert.Equal(4, await this.StateAsync(a, oldPending).ConfigureAwait(true));
         Assert.Equal(
             "expired",
-            await this.ScalarAsync<string>($"SELECT last_error FROM notification_outbox WHERE organization_id = '{a.Value}' AND id = '{oldPending}';").ConfigureAwait(true));
+            await _postgres.ScalarAsync<string>($"SELECT last_error FROM notification_outbox WHERE organization_id = '{a.Value}' AND id = '{oldPending}';").ConfigureAwait(true));
         Assert.Equal(1, await this.StateAsync(a, released).ConfigureAwait(true));
         Assert.Equal(4, await this.StateAsync(a, exhausted).ConfigureAwait(true));
         Assert.Equal(
             "retries_exhausted",
-            await this.ScalarAsync<string>($"SELECT last_error FROM notification_outbox WHERE organization_id = '{a.Value}' AND id = '{exhausted}';").ConfigureAwait(true));
+            await _postgres.ScalarAsync<string>($"SELECT last_error FROM notification_outbox WHERE organization_id = '{a.Value}' AND id = '{exhausted}';").ConfigureAwait(true));
         Assert.Equal(1, await this.StateAsync(b, otherOrganization).ConfigureAwait(true));
     }
 
@@ -130,13 +133,13 @@ public sealed class PostgresPushJobExpiryIntegrationTests : IAsyncLifetime
         _ = await this.InsertOutboxAsync(a, memberA, roomA, 1, "1 second", 1).ConfigureAwait(true);
 
         await _store.RecordPushOutcomesAsync(b, [InvalidateOnly(device.Id)]).ConfigureAwait(true);
-        Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE id = '{device.Id}' AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(0, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE id = '{device.Id}' AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
 
         await _store.RecordPushOutcomesAsync(a, [InvalidateOnly(device.Id)]).ConfigureAwait(true);
         IReadOnlyList<PushJob> claimed = await _store.ClaimPushJobsAsync(a, 100).ConfigureAwait(true);
 
         Assert.Empty(Assert.Single(claimed).Devices);
-        Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE id = '{device.Id}' AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(1, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE id = '{device.Id}' AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
     }
 
     private static PushDeviceRecord NewDevice(OrganizationId organization, MemberId member, PushProvider provider, PushPlatform platform, string token) => new()
@@ -154,13 +157,10 @@ public sealed class PostgresPushJobExpiryIntegrationTests : IAsyncLifetime
         OrganizationId organization = OrganizationId.NewVersion7();
         MemberId member = MemberId.NewVersion7();
         RoomId room = RoomId.NewVersion7();
-        await _postgres.ExecAsync(
-            $"""
-            INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', '{member.Value}', 'Member', 1, 1);
-            INSERT INTO room (organization_id, id, kind, name, created_by) VALUES ('{organization.Value}', '{room.Value}', 2, 'general', '{member.Value}');
-            INSERT INTO room_member (organization_id, room_id, member_id) VALUES ('{organization.Value}', '{room.Value}', '{member.Value}');
-            """).ConfigureAwait(false);
+        await PostgresSeed.OrganizationAsync(_postgres.Admin, organization.Value, $"{slug}-{organization.Value:N}", $"Organization {slug}").ConfigureAwait(false);
+        await PostgresSeed.MemberAsync(_postgres.Admin, organization.Value, member.Value, "Member", OrganizationRole.Guest, MemberStatus.Invited).ConfigureAwait(false);
+        await PostgresSeed.RoomAsync(_postgres.Admin, organization.Value, room.Value, RoomKind.PublicChannel, "general", member.Value).ConfigureAwait(false);
+        await PostgresSeed.RoomMemberAsync(_postgres.Admin, organization.Value, room.Value, member.Value).ConfigureAwait(false);
         return (organization, member, room);
     }
 
@@ -174,18 +174,7 @@ public sealed class PostgresPushJobExpiryIntegrationTests : IAsyncLifetime
     }
 
     private async Task<short> StateAsync(OrganizationId organization, Guid id)
-        => await this.ScalarAsync<short>($"SELECT state FROM notification_outbox WHERE organization_id = '{organization.Value}' AND id = '{id}';").ConfigureAwait(false);
-
-    private async Task<T> ScalarAsync<T>(string sql)
-    {
-        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            object? value = await cmd.ExecuteScalarAsync().ConfigureAwait(false);
-            return (T)value!;
-        }
-    }
+        => await _postgres.ScalarAsync<short>($"SELECT state FROM notification_outbox WHERE organization_id = '{organization.Value}' AND id = '{id}';").ConfigureAwait(false);
 
     /// <summary>An outcome for no real outbox row that only invalidates <paramref name="deviceId"/> (the batch port has no device-only call).</summary>
     private static PushJobOutcome InvalidateOnly(Guid deviceId)

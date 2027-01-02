@@ -10,13 +10,17 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Abstractions.Persistence.Push;
 using Nx.Application.Tests.Fixtures;
+using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Push;
+using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Push;
+using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Push;
 using Nx.Infrastructure.Persistence.Retention;
-using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Push;
@@ -72,7 +76,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
 
         Assert.Equal(fresh, Assert.Single(claim.Jobs).Entry.Id);
         Assert.Equal(1, claim.Recovery.Expired);
-        Assert.Equal(1, await this.ScalarAsync<long>(
+        Assert.Equal(1, await _postgres.ScalarAsync<long>(
             $"SELECT count(*) FROM notification_outbox WHERE id = '{old}' AND state = {(short)PushDeliveryState.Failed} AND last_error = 'expired';").ConfigureAwait(true));
     }
 
@@ -124,7 +128,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
                 Assert.Equal((provider, platform), (device.Provider, device.Platform));
                 Assert.Equal(
                     $"{(int)provider}/{(int)platform}",
-                    await this.ScalarAsync<string>($"SELECT provider || '/' || platform FROM push_device WHERE id = '{device.Id}';").ConfigureAwait(true));
+                    await _postgres.ScalarAsync<string>($"SELECT provider || '/' || platform FROM push_device WHERE id = '{device.Id}';").ConfigureAwait(true));
             }
         }
     }
@@ -167,7 +171,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(20, first.Count + second.Count);
         Assert.Equal(seeded.Order(), first.Union(second).Order());
         Assert.All(claimed.SelectMany(static c => c), static j => Assert.Equal(1, j.Entry.Attempts));
-        Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organization.Value}' AND state = 1;").ConfigureAwait(true));
+        Assert.Equal(0, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organization.Value}' AND state = 1;").ConfigureAwait(true));
     }
 
     [Fact]
@@ -200,7 +204,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(2, (await _store!.RecoverPushJobsAsync(organization, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(30)).ConfigureAwait(true)).Expired);
         Assert.Equal(
             2,
-            await this.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE id IN ('{ofDeleted}', '{ofLeft}') AND state = 4 AND last_error = 'expired';").ConfigureAwait(true));
+            await _postgres.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE id IN ('{ofDeleted}', '{ofLeft}') AND state = 4 AND last_error = 'expired';").ConfigureAwait(true));
     }
 
     [Fact]
@@ -300,7 +304,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         await _store.RecordPushOutcomesAsync(organizationB, [new PushJobOutcome { OutboxId = jobId, State = PushDeliveryState.Sent, FailureCode = string.Empty, InvalidatedDeviceIds = [device.Id] }]).ConfigureAwait(true);
 
         _ = Assert.Single(await this.ActiveDevicesAsync(organizationA, memberA).ConfigureAwait(true));
-        Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organizationA.Value}' AND id = '{jobId}' AND state = 1;").ConfigureAwait(true));
+        Assert.Equal(1, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organizationA.Value}' AND id = '{jobId}' AND state = 1;").ConfigureAwait(true));
 
         IReadOnlyList<PushJob> claimed = await _store.ClaimPushJobsAsync(organizationA, 100).ConfigureAwait(true);
         PushJob job = Assert.Single(claimed);
@@ -336,7 +340,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         await _store.RecordPushOutcomesAsync(other, outcomes).ConfigureAwait(true);
         Assert.Equal(2, await this.StateAsync(organization, retry).ConfigureAwait(true));
         Assert.Equal(2, await this.StateAsync(organization, sentId).ConfigureAwait(true));
-        Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE id = '{device.Id}' AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(0, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE id = '{device.Id}' AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
 
         await _store.RecordPushOutcomesAsync(organization, outcomes).ConfigureAwait(true);
 
@@ -346,7 +350,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(5, await this.StateAsync(organization, noDevice).ConfigureAwait(true));
         Assert.Equal(1, await this.StateAsync(organization, notSending).ConfigureAwait(true));
         Assert.Equal(2, await this.StateAsync(other, otherRow).ConfigureAwait(true));
-        Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE id = '{device.Id}' AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(1, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE id = '{device.Id}' AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
     }
 
     [Fact]
@@ -369,9 +373,9 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         PushDeviceRecord second = await _store.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Fcm, PushPlatform.Android, "same-token") with { Locale = "en-US" }).ConfigureAwait(true);
 
         Assert.Equal(first.Id, second.Id);
-        Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE id = '{second.Id}' AND invalidated_at IS NULL;").ConfigureAwait(true));
+        Assert.Equal(1, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE id = '{second.Id}' AND invalidated_at IS NULL;").ConfigureAwait(true));
         Assert.Equal("en-US", second.Locale);
-        Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal(1, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
 
         PushDeviceRecord otherProvider = await _store.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Apns, PushPlatform.MacOs, "same-token")).ConfigureAwait(true);
         Assert.NotEqual(first.Id, otherProvider.Id);
@@ -388,7 +392,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         _ = await Assert.ThrowsAsync<ArgumentException>(
             () => _store!.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Wns, PushPlatform.Windows, channel))).ConfigureAwait(true);
 
-        Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal(0, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
 
         PushDeviceRecord ok = await _store!.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Wns, PushPlatform.Windows, "https://db5.notify.windows.com/?token=abc")).ConfigureAwait(true);
         Assert.Equal(PushProvider.Wns, ok.Provider);
@@ -459,7 +463,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(otherOrganization.Id, (await this.ActiveDevicesAsync(organizationB, memberB).ConfigureAwait(true))[0].Id);
 
         // Invalidated, never deleted.
-        Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE organization_id = '{organizationA.Value}' AND id = '{inSession.Id}' AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(1, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE organization_id = '{organizationA.Value}' AND id = '{inSession.Id}' AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
     }
 
     [Fact]
@@ -484,7 +488,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(otherOrganization.Id, Assert.Single(activeB).Id);
 
         // Invalidated, never deleted.
-        Assert.Equal(2, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE organization_id = '{organizationA.Value}' AND id IN ('{listedOne.Id}', '{listedTwo.Id}') AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(2, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE organization_id = '{organizationA.Value}' AND id IN ('{listedOne.Id}', '{listedTwo.Id}') AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
         Assert.Equal(0, await _store.InvalidateDevicesForSessionsAsync(organizationA, []).ConfigureAwait(true));
     }
 
@@ -494,7 +498,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         (OrganizationId organization, MemberId owner, _) = await this.SeedOrganizationAsync("own").ConfigureAwait(true);
         (OrganizationId otherOrganization, _, _) = await this.SeedOrganizationAsync("own2").ConfigureAwait(true);
         MemberId stranger = MemberId.NewVersion7();
-        await _postgres.ExecAsync($"INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', '{stranger.Value}', 'Other', 1, 1);").ConfigureAwait(true);
+        await PostgresSeed.MemberAsync(_postgres.Admin, organization.Value, stranger.Value, "Other", OrganizationRole.Guest, MemberStatus.Invited).ConfigureAwait(true);
         PushDeviceRecord device = await _store!.UpsertDeviceAsync(NewDevice(organization, owner, PushProvider.Fcm, PushPlatform.Android, "own-token")).ConfigureAwait(true);
 
         Assert.False(await _store.InvalidateOwnedDeviceAsync(organization, stranger, device.Id).ConfigureAwait(true));
@@ -637,7 +641,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
 
                 sweep = new PostgresRetentionStore(_postgres.Runtime).PurgeDeviceSessionsAsync(organization, DateTimeOffset.UtcNow.AddDays(-180), 100);
                 using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
-                while (await this.ScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND usename = 'nx_runtime';").ConfigureAwait(true) == 0)
+                while (await _postgres.ScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND usename = 'nx_runtime';").ConfigureAwait(true) == 0)
                 {
                     await Task.Delay(20, timeout.Token).ConfigureAwait(true);
                 }
@@ -677,13 +681,10 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         OrganizationId organization = OrganizationId.NewVersion7();
         MemberId member = MemberId.NewVersion7();
         RoomId room = RoomId.NewVersion7();
-        await _postgres.ExecAsync(
-            $"""
-            INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', '{member.Value}', 'Member', 1, 1);
-            INSERT INTO room (organization_id, id, kind, name, created_by) VALUES ('{organization.Value}', '{room.Value}', 2, 'general', '{member.Value}');
-            INSERT INTO room_member (organization_id, room_id, member_id) VALUES ('{organization.Value}', '{room.Value}', '{member.Value}');
-            """).ConfigureAwait(false);
+        await PostgresSeed.OrganizationAsync(_postgres.Admin, organization.Value, $"{slug}-{organization.Value:N}", $"Organization {slug}").ConfigureAwait(false);
+        await PostgresSeed.MemberAsync(_postgres.Admin, organization.Value, member.Value, "Member", OrganizationRole.Guest, MemberStatus.Invited).ConfigureAwait(false);
+        await PostgresSeed.RoomAsync(_postgres.Admin, organization.Value, room.Value, RoomKind.PublicChannel, "general", member.Value).ConfigureAwait(false);
+        await PostgresSeed.RoomMemberAsync(_postgres.Admin, organization.Value, room.Value, member.Value).ConfigureAwait(false);
         return (organization, member, room);
     }
 
@@ -697,7 +698,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
             .ConfigureAwait(false);
         foreach (MemberId member in members)
         {
-            await _postgres.ExecAsync($"INSERT INTO room_member (organization_id, room_id, member_id) VALUES ('{organization.Value}', '{room.Value}', '{member.Value}');").ConfigureAwait(false);
+            await PostgresSeed.RoomMemberAsync(_postgres.Admin, organization.Value, room.Value, member.Value).ConfigureAwait(false);
         }
 
         return room;
@@ -720,7 +721,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
     private async Task<MemberId> InsertMemberAsync(OrganizationId organization)
     {
         MemberId member = MemberId.NewVersion7();
-        await _postgres.ExecAsync($"INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', '{member.Value}', 'Other', 1, 1);").ConfigureAwait(false);
+        await PostgresSeed.MemberAsync(_postgres.Admin, organization.Value, member.Value, "Other", OrganizationRole.Guest, MemberStatus.Invited).ConfigureAwait(false);
         return member;
     }
 
@@ -767,18 +768,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
     }
 
     private async Task<short> StateAsync(OrganizationId organization, Guid id)
-        => await this.ScalarAsync<short>($"SELECT state FROM notification_outbox WHERE organization_id = '{organization.Value}' AND id = '{id}';").ConfigureAwait(false);
-
-    private async Task<T> ScalarAsync<T>(string sql)
-    {
-        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            object? value = await cmd.ExecuteScalarAsync().ConfigureAwait(false);
-            return (T)value!;
-        }
-    }
+        => await _postgres.ScalarAsync<short>($"SELECT state FROM notification_outbox WHERE organization_id = '{organization.Value}' AND id = '{id}';").ConfigureAwait(false);
 
     /// <summary>An outcome for no real outbox row that only invalidates <paramref name="deviceId"/> (the batch port has no device-only call).</summary>
     private static PushJobOutcome InvalidateOnly(Guid deviceId)

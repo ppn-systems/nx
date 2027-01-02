@@ -3,7 +3,6 @@
 
 using System;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -21,10 +20,10 @@ using Nx.Application.Identity.Sessions;
 using Nx.Application.Push;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Push;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Push;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Storage;
@@ -286,15 +285,5 @@ public sealed class PushDeviceServiceTests
         AppId = "com.nx.chat",
     };
 
-    private static RequestContext Context(MemberId member) => new(
-        s_organization,
-        member,
-        DeviceSessionId.NewVersion7(),
-        Guid.NewGuid(),
-        OrganizationRole.Member,
-        OrganizationCapabilities.None,
-        EffectivePermissionSet.FromDefinitions([]),
-        1,
-        1UL,
-        CancellationToken.None);
+    private static RequestContext Context(MemberId member) => TestRequests.Context(s_organization, member, EffectivePermissionSet.FromDefinitions([]));
 }

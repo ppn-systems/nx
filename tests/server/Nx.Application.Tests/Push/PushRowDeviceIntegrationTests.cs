@@ -9,11 +9,14 @@ using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat.Board;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence.Chat.Board;
 using Nx.Infrastructure.Persistence.Chat.Messages;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Push;
@@ -122,8 +125,7 @@ public sealed class PushRowDeviceIntegrationTests : IAsyncLifetime
         _ = await _db.AddDeviceAsync(organization, seeded.Active).ConfigureAwait(false);
         Guid invalidated = await _db.AddDeviceAsync(organization, seeded.Invalidated).ConfigureAwait(false);
         await _db.ExecAdminAsync($"UPDATE push_device SET invalidated_at = now() WHERE id = '{invalidated}'").ConfigureAwait(false);
-        await _db.ExecAdminAsync(
-            $"INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{other.Value}', '{seeded.Elsewhere.Value}', 'm', 1, 2)").ConfigureAwait(false);
+        await PostgresSeed.MemberAsync(_db.Admin, other.Value, seeded.Elsewhere.Value, "m", OrganizationRole.Guest, MemberStatus.Active).ConfigureAwait(false);
         _ = await _db.AddDeviceAsync(other, seeded.Elsewhere).ConfigureAwait(false);
         RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, seeded.Sender, m).ConfigureAwait(false);
         return seeded with { Room = room };
