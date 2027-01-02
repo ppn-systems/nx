@@ -396,7 +396,7 @@ public sealed class AuditFeedTests
     [InlineData(AuditAction.MemberRolesUpdated, AuditCategory.Access)]
     [InlineData(AuditAction.MemberErased, AuditCategory.Data)]
     [InlineData(AuditAction.ChatOverseeRoomRead, AuditCategory.Data)]
-    [InlineData(AuditAction.PasswordSignInSucceeded, AuditCategory.Security)]
+    [InlineData(AuditAction.PasswordSignInSucceeded, AuditCategory.RoutineSecurity)]
     [InlineData(AuditAction.OrganizationUnitCreated, AuditCategory.Access)]
     [InlineData(AuditAction.FriendRequestStarted, AuditCategory.Data)]
     [InlineData(AuditAction.ChatReceiptsEnabled, AuditCategory.None)]

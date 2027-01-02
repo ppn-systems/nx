@@ -463,6 +463,19 @@
   <data name="Audit_Detail_inherits" xml:space="preserve"><value>Kế thừa</value></data>
   <data name="Audit_Detail_roles" xml:space="preserve"><value>Vai trò</value></data>
   <data name="Audit_Detail_fields" xml:space="preserve"><value>Trường đã sửa</value></data>
+  <data name="Audit_Detail_proxyRemoved" xml:space="preserve"><value>Đã gỡ proxy</value></data>
+  <data name="Audit_Refusal_11" xml:space="preserve"><value>Vừa có một câu trả lời khác của tài khoản này</value></data>
+  <data name="Audit_Refusal_12" xml:space="preserve"><value>Lần trả lời trước còn lưu ý, cần đợi một lúc</value></data>
+  <data name="Audit_Refusal_13" xml:space="preserve"><value>Lời mời này đã được trả lời đủ số lần trong ngày</value></data>
+  <data name="Audit_Reason_moderator_remove" xml:space="preserve"><value>Người điều hành gỡ tin</value></data>
+  <data name="Audit_Via_operatorAddOwner" xml:space="preserve"><value>Người quản lý máy chủ thêm chủ sở hữu</value></data>
+  <data name="Audit_Row_contract" xml:space="preserve"><value>Hợp đồng</value></data>
+  <data name="Audit_Row_pay" xml:space="preserve"><value>Mức lương</value></data>
+  <data name="Audit_Row_event" xml:space="preserve"><value>Mục trong quá trình</value></data>
+  <data name="Audit_Row_year" xml:space="preserve"><value>Số liệu năm</value></data>
+  <data name="Audit_Change_added" xml:space="preserve"><value>Thêm mới</value></data>
+  <data name="Audit_Change_corrected" xml:space="preserve"><value>Sửa lại</value></data>
+  <data name="Audit_Change_deleted" xml:space="preserve"><value>Xóa</value></data>
   <data name="Audit_Detail_via" xml:space="preserve"><value>Cách thêm</value></data>
   <data name="Audit_Detail_proxyId" xml:space="preserve"><value>Mã proxy</value></data>
   <data name="Audit_Detail_before" xml:space="preserve"><value>Trước khi đổi</value></data>

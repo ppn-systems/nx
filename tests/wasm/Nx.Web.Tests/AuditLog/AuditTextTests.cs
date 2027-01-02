@@ -161,6 +161,46 @@ public sealed class AuditTextTests
             [AuditAction.ChatReceiptsEnabled, AuditAction.ChatReceiptsDisabled],
             AuditText.KnownActions.Where(static a => AuditText.CategoryOf(a) == AuditCategory.None));
 
+    // Every word a server stores in a detail, and a code with a text, is shown in the reader's language.
+    [Theory]
+    [InlineData(AuditAction.ChannelAccountProxyChanged, "{\"removed\":false}", "Audit_Detail_proxyRemoved", "Audit_Value_No")]
+    [InlineData(AuditAction.ChannelAccountProxyChanged, "{\"removed\":true}", "Audit_Detail_proxyRemoved", "Audit_Value_Yes")]
+    [InlineData(AuditAction.OrganizationUnitMembersChanged, "{\"removed\":2}", "Audit_Detail_removed", null)]
+    [InlineData(AuditAction.StaffRecordChanged, "{\"row\":\"contract\"}", "Audit_Detail_row", "Audit_Row_contract")]
+    [InlineData(AuditAction.StaffRecordChanged, "{\"row\":\"pay\"}", "Audit_Detail_row", "Audit_Row_pay")]
+    [InlineData(AuditAction.StaffRecordChanged, "{\"row\":\"event\"}", "Audit_Detail_row", "Audit_Row_event")]
+    [InlineData(AuditAction.StaffRecordChanged, "{\"row\":\"year\"}", "Audit_Detail_row", "Audit_Row_year")]
+    [InlineData(AuditAction.StaffRecordChanged, "{\"change\":\"added\"}", "Audit_Detail_change", "Audit_Change_added")]
+    [InlineData(AuditAction.StaffRecordChanged, "{\"change\":\"corrected\"}", "Audit_Detail_change", "Audit_Change_corrected")]
+    [InlineData(AuditAction.StaffRecordChanged, "{\"change\":\"deleted\"}", "Audit_Detail_change", "Audit_Change_deleted")]
+    [InlineData(AuditAction.StaffValueRevealed, "{\"value\":\"idNumber\"}", "Audit_Detail_value", "Staff_IdNumber")]
+    [InlineData(AuditAction.StaffValueRevealed, "{\"value\":\"taxCode\"}", "Audit_Detail_value", "Staff_TaxCode")]
+    [InlineData(AuditAction.StaffValueRevealed, "{\"value\":\"accountNumber\"}", "Audit_Detail_value", "Staff_AccountNumber")]
+    [InlineData(AuditAction.StaffValueRevealed, "{\"value\":\"salary\"}", "Audit_Detail_value", "Staff_Salary")]
+    [InlineData(AuditAction.MemberProvisioned, "{\"via\":\"operatorAddOwner\"}", "Audit_Detail_via", "Audit_Via_operatorAddOwner")]
+    [InlineData(AuditAction.ChatMessageRemovedByModerator, "{\"reason\":\"moderator_remove\"}", "Audit_Detail_reason", "Audit_Reason_moderator_remove")]
+    [InlineData(AuditAction.FriendAttemptRefused, "{\"refusal\":11}", "Audit_Detail_refusal", "Audit_Refusal_11")]
+    [InlineData(AuditAction.FriendAttemptRefused, "{\"refusal\":12}", "Audit_Detail_refusal", "Audit_Refusal_12")]
+    [InlineData(AuditAction.FriendAttemptRefused, "{\"refusal\":13}", "Audit_Detail_refusal", "Audit_Refusal_13")]
+    [InlineData(AuditAction.StaffRetentionChanged, "{\"before\":0,\"after\":12}", "Audit_Detail_termMonths", null)]
+    public void Detail_SaysItsLabelAndValueInWords(AuditAction action, string detail, string label, string? value)
+    {
+        AuditDetailItem item = Assert.Single(AuditDetailReader.Parse(detail));
+
+        Assert.True(item.IsKnown);
+        Assert.Equal(label, AuditText.LabelKey(action, item.Key));
+        Assert.Equal(value, AuditText.ValueKey(action, item.Key, item.Values[0]));
+        Assert.All(["Resources/Strings.resx", "Resources/Strings.en.resx"], file =>
+            Assert.All(new[] { label, value }.OfType<string>(), key => Assert.False(string.IsNullOrWhiteSpace(Texts(file).GetValueOrDefault(key)), key)));
+    }
+
+    [Theory]
+    [InlineData("{\"hiddenUntil\":20270105}", "05/01/2027")]
+    [InlineData("{\"leavingDate\":20261231}", "31/12/2026")]
+    [InlineData("{\"leavingDate\":0}", "0")]
+    public void Detail_ADayStoredAsANumber_ReadsAsADate(string detail, string expected)
+        => Assert.Equal([expected], Assert.Single(AuditDetailReader.Parse(detail)).Values);
+
     private static Dictionary<string, string> Texts(string file)
         => XDocument.Parse(PortalAssets.ReadSource(file)).Root!.Elements("data")
             .ToDictionary(static d => d.Attribute("name")!.Value, static d => d.Element("value")!.Value, StringComparer.Ordinal);

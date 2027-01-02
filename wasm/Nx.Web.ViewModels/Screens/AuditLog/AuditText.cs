@@ -33,7 +33,7 @@ public static class AuditText
         (AuditAction.StaffReminderChanged, AuditCategory.Data, false),
         (AuditAction.SessionRevoked, AuditCategory.Security, false),
         (AuditAction.TokenReuseDetected, AuditCategory.Security, false),
-        (AuditAction.PasswordSignInSucceeded, AuditCategory.Security, false),
+        (AuditAction.PasswordSignInSucceeded, AuditCategory.RoutineSecurity, false),
         (AuditAction.PasswordChanged, AuditCategory.Security, false),
         (AuditAction.MemberProvisioned, AuditCategory.Access, false),
         (AuditAction.CustomRoleUpserted, AuditCategory.Access, false),
@@ -143,12 +143,27 @@ public static class AuditText
     /// <summary>Resource key of the dropdown label of a known action.</summary>
     public static string NameKey(AuditAction action) => $"Audit_Name_{(byte)action}";
 
+    /// <summary>
+    /// Resource key of the label of a known detail key. The same key says something else under some actions.
+    /// </summary>
+    public static string LabelKey(AuditAction action, string detailKey) => detailKey switch
+    {
+        // A count of people for a staff group, yes or no for a proxy.
+        AuditDetailKeys.Removed when action == AuditAction.ChannelAccountProxyChanged => "Audit_Detail_proxyRemoved",
+        // The retention term is stored as two bare numbers of months.
+        AuditDetailKeys.After when action == AuditAction.StaffRetentionChanged => "Audit_Detail_termMonths",
+        _ => "Audit_Detail_" + detailKey,
+    };
+
     /// <summary>Resource key of a friend refusal code stored in the detail, or <see langword="null"/> for a code with no text.</summary>
     public static string? RefusalKey(string code) => code switch
     {
         "4" => "Audit_Refusal_4",
         "5" => "Audit_Refusal_5",
         "6" => "Audit_Refusal_6",
+        "11" => "Audit_Refusal_11",
+        "12" => "Audit_Refusal_12",
+        "13" => "Audit_Refusal_13",
         _ => null,
     };
 
@@ -161,7 +176,11 @@ public static class AuditText
         AuditDetailKeys.ChannelKind => PlatformKey(value),
         AuditDetailKeys.PollAct => value is "vote" or "end" or "create" ? "Audit_PollAct_" + value : null,
         AuditDetailKeys.PollLimit => value is "paused" or "too_soon" or "group_limit" or "minute_limit" or "daily_limit" ? "Audit_PollLimit_" + value : null,
-        AuditDetailKeys.Reason => value == "8" ? "Audit_SessionReason_8" : null,
+        AuditDetailKeys.Reason => value switch { "8" => "Audit_SessionReason_8", "moderator_remove" => "Audit_Reason_moderator_remove", _ => null },
+        AuditDetailKeys.Via => value == "operatorAddOwner" ? "Audit_Via_operatorAddOwner" : null,
+        AuditDetailKeys.Removed => action == AuditAction.ChannelAccountProxyChanged ? TruthKey(value) : null,
+        AuditDetailKeys.Row => value is "contract" or "pay" or "event" or "year" ? "Audit_Row_" + value : null,
+        AuditDetailKeys.Value => ProtectedValueKey(value),
         AuditDetailKeys.MaxDevices => value == "0" ? "SignInRules_Devices_NoLimit" : null,
         AuditDetailKeys.Failure => FailureKey(value),
         AuditDetailKeys.State => AvailabilityKey(value),
@@ -172,7 +191,9 @@ public static class AuditText
         AuditDetailKeys.PlaceKind => value is "1" or "2" or "3" or "4" or "5" or "6" or "7" ? "Audit_LibraryPlace_" + value : null,
         AuditDetailKeys.MediaKind => value is "1" or "2" or "3" or "4" ? "Audit_LibraryKind_" + value : null,
         AuditDetailKeys.Reminder => value is "contract" or "paper" or "retention" ? "Audit_Reminder_" + value : null,
-        AuditDetailKeys.Change => action == AuditAction.StaffReminderChanged && value is "hidden" or "shown" ? "Audit_Reminder_" + value : null,
+        AuditDetailKeys.Change => action == AuditAction.StaffReminderChanged
+            ? value is "hidden" or "shown" ? "Audit_Reminder_" + value : null
+            : value is "added" or "corrected" or "deleted" ? "Audit_Change_" + value : null,
         AuditDetailKeys.Kind => action is AuditAction.OrganizationUnitCreated or AuditAction.OrganizationUnitUpdated or AuditAction.OrganizationUnitDeleted
             ? UnitKindKey(value)
             : RequestKindKey(value),
@@ -207,6 +228,23 @@ public static class AuditText
     private static string? FileKindKey(string code) => code switch
     {
         "1" or "2" or "3" or "4" or "5" or "6" or "7" or "8" => "Audit_FileKind_" + code,
+        _ => null,
+    };
+
+    // A protected value of a staff record is stored by its field name; the record's own word for it is shown.
+    private static string? ProtectedValueKey(string field) => field switch
+    {
+        "idNumber" => "Staff_IdNumber",
+        "taxCode" => "Staff_TaxCode",
+        "accountNumber" => "Staff_AccountNumber",
+        "salary" => "Staff_Salary",
+        _ => null,
+    };
+
+    private static string? TruthKey(string value) => value switch
+    {
+        "false" => "Audit_Value_No",
+        "true" => "Audit_Value_Yes",
         _ => null,
     };
 

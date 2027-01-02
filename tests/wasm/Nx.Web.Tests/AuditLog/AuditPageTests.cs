@@ -117,5 +117,10 @@ public sealed class AuditPageTests
             nodes.Where(static n => n.HasClass("audit-group")).Select(static n => n.Text.Trim()));
         // A sign-in that succeeded is not painted as something to look into.
         Assert.DoesNotContain(nodes, static n => n.HasClass("badge--warning"));
+
+        await page.ClickAsync(nodes.First(static n => n.HasClass("act-detail"))).ConfigureAwait(true);
+
+        string panel = (await page.ByIdAsync("audit-entry").ConfigureAwait(true)).Text;
+        Assert.Contains(texts["Audit_Via_operatorAddOwner"].Value, panel, StringComparison.Ordinal);
     }
 }

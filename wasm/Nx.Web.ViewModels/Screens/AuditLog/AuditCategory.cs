@@ -12,6 +12,9 @@ public enum AuditCategory
     /// <summary>Sign-in and session security.</summary>
     Security,
 
+    /// <summary>The same group for an entry that asks for no second look: a sign-in that succeeded.</summary>
+    RoutineSecurity,
+
     /// <summary>Who may do what.</summary>
     Access,
 

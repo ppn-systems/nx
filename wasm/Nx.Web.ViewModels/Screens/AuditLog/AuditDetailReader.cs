@@ -103,7 +103,8 @@ public static class AuditDetailReader
     {
         if (before.ValueKind != JsonValueKind.Object || after.ValueKind != JsonValueKind.Object)
         {
-            items.Add(new AuditDetailItem(string.Empty, false, Values(after), Values(before)));
+            // The new value stands for the pair: its label names the one line.
+            items.Add(new AuditDetailItem(AuditDetailKeys.After, true, Values(after), Values(before)));
             return;
         }
 
@@ -125,7 +126,7 @@ public static class AuditDetailReader
         }
     }
 
-    // A byte count is read as a size and a time as a date; a byte count of 0 means "none" and stays as written.
+    // A byte count is read as a size, a time or a day as a date; a 0 means "none" and stays as written.
     private static List<string> Readable(string key, List<string> values)
         => key switch
         {
@@ -134,6 +135,10 @@ public static class AuditDetailReader
             AuditDetailKeys.FromUnixMs or AuditDetailKeys.ToUnixMs => values.ConvertAll(static v
                 => long.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out long ms) && ms <= DateTimeOffset.MaxValue.ToUnixTimeMilliseconds()
                     ? DateTimeOffset.FromUnixTimeMilliseconds(ms).ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)
+                    : v),
+            AuditDetailKeys.HiddenUntil or AuditDetailKeys.LeavingDate => values.ConvertAll(static v
+                => DateOnly.TryParseExact(v, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day)
+                    ? day.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)
                     : v),
             _ => values,
         };
