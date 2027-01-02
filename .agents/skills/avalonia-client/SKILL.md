@@ -35,7 +35,7 @@ A dialog with a title row and a close button is a `DialogFrame` (`ui/Nx.UI.Compo
 
 - Add every key to both `ui/Nx.UI.Core/Resources/Strings.resx` (Vietnamese, the default) and `Strings.en.resx`, with the same placeholders. `LocalizationResxTests` checks parity.
 - The build writes a property of `LocalizationService` for every key (`ui/Nx.UI.Core/LocalizationStrings.targets`): bind to it from AXAML and write no property by hand. Only a property that formats is hand-written in `LocalizationService.cs` and removed in the targets file.
-- `Get` and `Format` take the key as a string, and a missing key shows the key. `LocalizationKeyGuardTests` checks literal keys; a key made at run time needs its own check, and its family a rule in `DeadMemberAllowList.AllowsByRule`, or the dead-member guard reports the properties.
+- `Get` and `Format` take the key as a string, and a missing key shows the key. So no key is written as a string under `ui/` and `app/` (`LocalizationKeyGuardTests`): write `nameof(LocalizationService.<Key>)`, in a table of keys too, or read the property where the text is only read. A composed key needs a test that walks every value it can take, and its properties an entry in `DeadMemberAllowList`, or the dead-member guard reports them. Tests may write an expected key as a string.
 - No Vietnamese or English literal in `.axaml` or view-model code.
 - User-facing text contains no technical words (Nalix, WebSocket, TOFU, key algorithm names and the like). A test enforces the word list.
 

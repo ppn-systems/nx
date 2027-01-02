@@ -77,8 +77,8 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
 
     /// <summary>Localized Manage Labels dialog title for the active scope.</summary>
     public string DialogTitle => this.IsOrganizationScoped
-        ? _loc.ManageOrganizationLabelsModalTitle
-        : _loc.ManageLabelsModalTitle;
+        ? _loc.ManageOrganizationLabelsDialogTitle
+        : _loc.ManageLabelsDialogTitle;
 
     /// <summary>Localized Manage Labels dialog subtitle for the active scope.</summary>
     public string DialogSubtitle => this.IsOrganizationScoped
@@ -165,13 +165,13 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
 
     /// <summary>Localized header title for the Add/Edit form.</summary>
     public string EditorTitle => this.IsExistingLabel
-        ? _loc.Get("EditLabelModalTitle")
-        : _loc.Get("AddNewLabelModalTitle");
+        ? _loc.EditLabelDialogTitle
+        : _loc.AddNewLabelDialogTitle;
 
     /// <summary>Localized primary action button label for the Add/Edit form.</summary>
     public string SubmitButtonText => this.IsExistingLabel
-        ? _loc.Get("SaveLabelButton")
-        : _loc.Get("AddLabelButton");
+        ? _loc.SaveLabelButton
+        : _loc.AddLabelButton;
 
     /// <summary>Replaces the current label list from server state.</summary>
     public void ApplyLabels(IReadOnlyList<ConversationLabelItem> labels)
@@ -345,7 +345,7 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
         string trimmed = (this.DraftName ?? string.Empty).Trim();
         if (string.IsNullOrEmpty(trimmed))
         {
-            this.ValidationError = _loc.Get("LabelNameRequiredError");
+            this.ValidationError = _loc.LabelNameRequiredError;
             return;
         }
 
@@ -360,7 +360,7 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
 
         if (!ComposerLimits.SelectionFits(roomIds.Count, ComposerLimits.MaxRoomsPerLabel))
         {
-            this.ValidationError = string.Format(System.Globalization.CultureInfo.CurrentCulture, _loc.Get("LabelRoomLimitExceededFormat"), ComposerLimits.MaxRoomsPerLabel);
+            this.ValidationError = string.Format(System.Globalization.CultureInfo.CurrentCulture, _loc.LabelRoomLimitExceededFormat, ComposerLimits.MaxRoomsPerLabel);
             return;
         }
 
@@ -471,7 +471,7 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
 
         return status is OpStatus.Forbidden or OpStatus.Unauthorized
             ? _loc.OmnichannelErrorNoPermission
-            : _loc.Get("LabelDuplicateOrFailedError");
+            : _loc.LabelDuplicateOrFailedError;
     }
 
     // The change is stored: a list that cannot be read again is not a refused change.

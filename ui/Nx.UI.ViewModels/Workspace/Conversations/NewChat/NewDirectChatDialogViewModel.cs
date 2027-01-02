@@ -151,7 +151,7 @@ public sealed partial class NewDirectChatDialogViewModel : ObservableObject
     {
         this.Search.Close();
         this.SearchQuery = string.Empty;
-        this.Greeting = _loc.Format("ContactsDefaultGreetingFormat", _account().DisplayName);
+        this.Greeting = _loc.Format(nameof(LocalizationService.ContactsDefaultGreetingFormat), _account().DisplayName);
         this.Notice.Clear();
         this.IsOpen = true;
         return this.Search.OpenAsync();

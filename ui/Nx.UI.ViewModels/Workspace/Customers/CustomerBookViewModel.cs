@@ -123,19 +123,19 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
             _loc,
             _time,
             new AssigneeFilterKeys(
-                "BookColumnPerson",
-                "BookAny",
-                "BookMe",
-                "BookNobody",
-                "BookColleague",
-                "AddMembersSearchPlaceholder",
-                "AddMembersSearchPlaceholder"),
+                nameof(LocalizationService.BookColumnPerson),
+                nameof(LocalizationService.BookAny),
+                nameof(LocalizationService.BookMe),
+                nameof(LocalizationService.BookNobody),
+                nameof(LocalizationService.BookColleague),
+                nameof(LocalizationService.AddMembersSearchPlaceholder),
+                nameof(LocalizationService.AddMembersSearchPlaceholder)),
             () => _permissions().CanAssign,
             this.OnAssigneeChosen);
         this.Dates = new DateRangeFilter(
             _loc,
             _time,
-            ["BookAny", "BookToday", "BookWeek", "BookMonth", "BookRange"],
+            [nameof(LocalizationService.BookAny), nameof(LocalizationService.BookToday), nameof(LocalizationService.BookWeek), nameof(LocalizationService.BookMonth), nameof(LocalizationService.BookRange)],
             static select => new CustomerBookChoiceViewModel(select),
             this.OnPeriodChosen);
         this.Dates.DaysPicked += this.OnDaysPicked;
@@ -193,55 +193,55 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     public bool CanAdd => this.IsAvailable && _permissions().CanHandle;
 
     /// <summary>Name of the search box.</summary>
-    public string SearchName => _loc.Get("BookSearchName");
+    public string SearchName => _loc.BookSearchName;
 
     /// <summary>Hint inside the search box.</summary>
-    public string SearchHint => _loc.Get("BookSearchPlaceholder");
+    public string SearchHint => _loc.BookSearchPlaceholder;
 
     /// <summary>Text of the add button.</summary>
-    public string AddText => _loc.Get("BookAdd");
+    public string AddText => _loc.BookAdd;
 
     /// <summary>Text while loading.</summary>
-    public string LoadingText => _loc.Get("BookLoading");
+    public string LoadingText => _loc.BookLoading;
 
     /// <summary>Text with no customer at all.</summary>
-    public string EmptyText => _loc.Get("BookEmpty");
+    public string EmptyText => _loc.BookEmpty;
 
     /// <summary>Text when nothing matches.</summary>
-    public string NothingText => _loc.Get("BookNothing");
+    public string NothingText => _loc.BookNothing;
 
     /// <summary>Text when the server refused.</summary>
-    public string RefusedText => _loc.Get("BookRefused");
+    public string RefusedText => _loc.BookRefused;
 
     /// <summary>Text without an answer.</summary>
-    public string OfflineText => _loc.Get("BookOffline");
+    public string OfflineText => _loc.BookOffline;
 
     /// <summary>Name of the table for a screen reader.</summary>
-    public string TableName => _loc.Get("CustomerViewBook");
+    public string TableName => _loc.CustomerViewBook;
 
     /// <summary>Column heads.</summary>
-    public string CustomerHead => _loc.Get("BookColumnCustomer");
+    public string CustomerHead => _loc.BookColumnCustomer;
 
     /// <summary>Head of the phone column.</summary>
-    public string PhoneHead => _loc.Get("BookColumnPhone");
+    public string PhoneHead => _loc.BookColumnPhone;
 
     /// <summary>Head of the step column.</summary>
-    public string StepHead => _loc.Get("BookColumnStep");
+    public string StepHead => _loc.BookColumnStep;
 
     /// <summary>Head of the tag column.</summary>
-    public string TagsHead => _loc.Get("BookColumnTags");
+    public string TagsHead => _loc.BookColumnTags;
 
     /// <summary>Head of the person column.</summary>
-    public string PersonHead => _loc.Get("BookColumnPerson");
+    public string PersonHead => _loc.BookColumnPerson;
 
     /// <summary>Head of the times-bought column.</summary>
-    public string BoughtHead => _loc.Get("BookColumnBought");
+    public string BoughtHead => _loc.BookColumnBought;
 
     /// <summary>Head of the last-purchase column.</summary>
-    public string LastPurchaseHead => _loc.Get("BookColumnLastPurchase");
+    public string LastPurchaseHead => _loc.BookColumnLastPurchase;
 
     /// <summary>Head of the last-message column.</summary>
-    public string LastMessageHead => _loc.Get("BookColumnLastMessage");
+    public string LastMessageHead => _loc.BookColumnLastMessage;
 
     private bool IsWanted
         => !_disposed && !_locked && !_withheld && this.IsAvailable && _navigation.IsCrmSection && _list.IsBook;
@@ -771,7 +771,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         row.StageColorArgb = stage?.ColorArgb ?? 0;
         row.TagsText = string.Join(", ", data.TagIds.Select(id => _tagNames.GetValueOrDefault(id, string.Empty)).Where(static n => n.Length > 0));
         row.PersonText = this.PersonOf(data.AssigneeIds);
-        row.BoughtText = data.TimesBought > 0 ? _loc.Format("BookBoughtFormat", data.TimesBought) : string.Empty;
+        row.BoughtText = data.TimesBought > 0 ? _loc.Format(nameof(LocalizationService.BookBoughtFormat), data.TimesBought) : string.Empty;
         row.LastPurchaseText = data.LastPurchaseAtUtc is { } bought ? this.Day(bought) : string.Empty;
         row.LastMessageText = data.LastMessageAtUtc is { } said ? this.Moment(said) : string.Empty;
         row.SecondLine = string.Join(" · ", new[] { row.StageCaption, row.PersonText }.Where(static t => t.Length > 0));
@@ -782,7 +782,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
             row.Name,
             channel is null ? string.Empty : _loc.Get(ChannelPresentationTable.For(channel).NameKey),
             row.StageCaption,
-            row.PersonText.Length == 0 ? string.Empty : _loc.Format("CustomerAssignedFormat", row.PersonText),
+            row.PersonText.Length == 0 ? string.Empty : _loc.Format(nameof(LocalizationService.CustomerAssignedFormat), row.PersonText),
             row.LastMessageText,
         }.Where(static t => t.Length > 0));
     }
@@ -796,7 +796,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
 
         Guid me = _session.Account.MemberId;
         Guid first = ids.Contains(me) ? me : ids[0];
-        string name = first == me ? _loc.Get("BookMe") : _names.NameOf(first);
+        string name = first == me ? _loc.BookMe : _names.NameOf(first);
         return name.Length == 0 || ids.Count == 1 ? name : name + " +" + (ids.Count - 1).ToString(CultureInfo.InvariantCulture);
     }
 
@@ -834,7 +834,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         this.IsEmpty = empty && !narrowed;
         this.CountText = !_loaded || held || _total <= 0
             ? string.Empty
-            : _loc.Format("BookCountFormat", _total.ToString("N0", _loc.ActiveCulture) + (_totalIsMore ? "+" : string.Empty));
+            : _loc.Format(nameof(LocalizationService.BookCountFormat), _total.ToString("N0", _loc.ActiveCulture) + (_totalIsMore ? "+" : string.Empty));
     }
 
     private void AskNames()

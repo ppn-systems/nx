@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Capabilities;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 
 namespace Nx.UI.Core.Channels;
@@ -20,7 +21,7 @@ public static class ChannelPresentationTable
     private static readonly ChannelPresentation s_zalo = new(
         ChannelKind.ZaloPersonal,
         "Z",
-        "ChannelNameZaloPersonal",
+        nameof(LocalizationService.ChannelNameZaloPersonal),
         s_zaloReactions,
         "avares://Nx.UI.Components/Assets/zalo.png",
         "Nx.ZaloBadge",
@@ -29,7 +30,7 @@ public static class ChannelPresentationTable
     private static readonly ChannelPresentation s_facebook = new(
         ChannelKind.FacebookPage,
         "M",
-        "ChannelNameFacebookPage",
+        nameof(LocalizationService.ChannelNameFacebookPage),
         null,
         "avares://Nx.UI.Components/Assets/facebook.png",
         "Nx.MessengerBadge",

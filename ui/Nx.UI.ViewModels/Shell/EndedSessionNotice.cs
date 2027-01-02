@@ -79,8 +79,8 @@ internal sealed class EndedSessionNotice
     }
 
     private (string Title, string Subtitle) Word()
-        => (_loc.Get("SessionEndedTitle"),
-            _loc.Format("SessionEndedToastSubtitleFormat", string.Join(", ", _ended.Select(static ended => ended.OrganizationName))));
+        => (_loc.SessionEndedTitle,
+            _loc.Format(nameof(LocalizationService.SessionEndedToastSubtitleFormat), string.Join(", ", _ended.Select(static ended => ended.OrganizationName))));
 
     private static bool IsOf(Ended ended, string scopeKey)
         => string.Equals(ended.Account.ScopeKey, scopeKey, StringComparison.Ordinal);

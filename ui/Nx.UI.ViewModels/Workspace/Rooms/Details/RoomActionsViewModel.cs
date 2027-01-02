@@ -291,7 +291,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         return allowed
             ? new EveryoneClear(
                 direct ? _loc.DangerClearBothChoice : _loc.DangerClearEveryoneChoice,
-                _loc.Format(direct ? "DangerClearBothMessageFormat" : "DangerClearEveryoneMessageFormat", room.Title),
+                _loc.Format(direct ? nameof(LocalizationService.DangerClearBothMessageFormat) : nameof(LocalizationService.DangerClearEveryoneMessageFormat), room.Title),
                 () => _session.ClearRoomHistoryForEveryoneAsync(room.RoomId, room.LastSeq))
             : null;
     }

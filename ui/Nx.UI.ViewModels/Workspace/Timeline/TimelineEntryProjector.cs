@@ -89,7 +89,7 @@ internal static class TimelineEntryProjector
         }
         else if (atStart)
         {
-            string start = loc.Get("HistoryStart");
+            string start = loc.HistoryStart;
             entries.Add(previousRows.GetValueOrDefault(StartKey) is HistoryStartEntryViewModel held && held.Label == start
                 ? held
                 : new HistoryStartEntryViewModel(start) { RowKey = StartKey });
@@ -203,7 +203,7 @@ internal static class TimelineEntryProjector
                 // A customer conversation has no history to ask around, so only a message on screen can be jumped to.
                 bool canJump = onScreen || (room.Section != WorkspaceSection.Omnichannel && room.ExternalChannel is null);
                 // Empty once the quoted message left this member's view: the stored text went with it.
-                string quoteSnippet = quote.Snippet.Length > 0 ? quote.Snippet : loc.Get(canJump ? "QuoteOriginalSnippetFallback" : "QuoteOriginalNotLoaded");
+                string quoteSnippet = quote.Snippet.Length > 0 ? quote.Snippet : loc.Get(canJump ? nameof(LocalizationService.QuoteOriginalSnippetFallback) : nameof(LocalizationService.QuoteOriginalNotLoaded));
                 if (target is not null)
                 {
                     quoteAuthor = target.SenderName;
@@ -375,10 +375,10 @@ internal static class TimelineEntryProjector
         Dictionary<object, TimelineEntryViewModel> previousRows)
     {
         (string, int) key = ("gap", gap.Id);
-        string action = context.Loc.Get("HistoryGapLoad");
+        string action = context.Loc.HistoryGapLoad;
         HistoryGapEntryViewModel entry = previousRows.GetValueOrDefault(key) is HistoryGapEntryViewModel held && held.ActionText == action
             ? held
-            : new HistoryGapEntryViewModel(gap.Id, context.Loc.Get("HistoryGapRowName"), action, context.Loc.HistoryLoading, context.Loc.HistoryFailed, room is { IsOverseeReadOnly: false, ExternalChannel: null }, context.LoadGap) { RowKey = key };
+            : new HistoryGapEntryViewModel(gap.Id, context.Loc.HistoryGapRowName, action, context.Loc.HistoryLoading, context.Loc.HistoryFailed, room is { IsOverseeReadOnly: false, ExternalChannel: null }, context.LoadGap) { RowKey = key };
         entry.MessageAbove = above;
         entry.MessageBelow = below;
         return entry;
@@ -390,7 +390,7 @@ internal static class TimelineEntryProjector
         Dictionary<object, TimelineEntryViewModel> previousRows)
     {
         LocalizationService loc = context.Loc;
-        string invite = loc.Get("WelcomeCardInvitePrompt");
+        string invite = loc.WelcomeCardInvitePrompt;
         if (previousRows.GetValueOrDefault(WelcomeKey) is GroupWelcomeEntryViewModel welcome
             && welcome.Title == room.Title
             && welcome.ColorIndex == room.AvatarColorIndex
@@ -407,8 +407,8 @@ internal static class TimelineEntryProjector
             room.AvatarColorIndex,
             context.RoomAvatarBytes,
             invite,
-            loc.Get("WelcomeCardMentionPrompt"),
-            loc.Get("WelcomeCardReplyPrompt"),
+            loc.WelcomeCardMentionPrompt,
+            loc.WelcomeCardReplyPrompt,
             context.OpenInviteMembers)
         { RowKey = WelcomeKey };
     }

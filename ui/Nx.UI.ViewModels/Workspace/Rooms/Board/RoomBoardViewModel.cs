@@ -214,7 +214,7 @@ public sealed partial class RoomBoardViewModel : ObservableObject
 
         if (title.Length == 0)
         {
-            this.Notice.Show(_loc.Get("BoardTitleRequired"));
+            this.Notice.Show(_loc.BoardTitleRequired);
             return;
         }
 

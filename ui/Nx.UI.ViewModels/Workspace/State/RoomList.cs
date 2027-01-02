@@ -778,9 +778,9 @@ internal sealed class RoomList : IRoomMuteStore
             return room with
             {
                 LastMessageSenderPrefix = last.IsInternalNote
-                    ? loc.Get("PreviewInternalNotePrefix")
+                    ? loc.PreviewInternalNotePrefix
                     : IsFromNoMember(last) ? string.Empty : RoomPreviewText.SenderPrefix(last.IsMine, last.SenderName, loc),
-                LastMessagePreview = last.IsRecalled ? loc.Get("MessageRecalledShort") : MessageBodyDisplay.Resolve(last.Body, room.ExternalChannel, loc),
+                LastMessagePreview = last.IsRecalled ? loc.MessageRecalledShort : MessageBodyDisplay.Resolve(last.Body, room.ExternalChannel, loc),
                 IsLastMessageFileRemoved = false,
                 LastActivityAtUtc = last.CreatedAtUtc,
             };

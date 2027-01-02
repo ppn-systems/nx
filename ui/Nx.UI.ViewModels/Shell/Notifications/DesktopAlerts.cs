@@ -90,8 +90,8 @@ internal sealed class DesktopAlerts
         }
 
         alert.Message = message;
-        string hidden = message.IsFriendInvite ? "DesktopFriendInviteHiddenText"
-            : subject.IsCustomer ? "DesktopCustomerMessageText" : "DesktopNewMessageText";
+        string hidden = message.IsFriendInvite ? nameof(LocalizationService.DesktopFriendInviteHiddenText)
+            : subject.IsCustomer ? nameof(LocalizationService.DesktopCustomerMessageText) : nameof(LocalizationService.DesktopNewMessageText);
         this.Show(alert, title, hasText ? message.Preview : _loc.Get(hidden));
     }
 
@@ -112,7 +112,7 @@ internal sealed class DesktopAlerts
     public void ShowKeepsRunning()
     {
         _keepsRunning ??= _notifier.Create();
-        _keepsRunning.Show(_loc.Get("KeepsRunningTitle"), _loc.Get("KeepsRunningText"));
+        _keepsRunning.Show(_loc.KeepsRunningTitle, _loc.KeepsRunningText);
     }
 
     /// <summary>Raises a sample; a click on it opens nothing.</summary>
@@ -120,7 +120,7 @@ internal sealed class DesktopAlerts
     public void ShowSample(bool showsText)
     {
         _sample ??= _notifier.Create();
-        _sample.Show(_loc.Get("ToastTestSenderName"), _loc.Get(showsText ? "DesktopSampleMessageText" : "DesktopNewMessageText"));
+        _sample.Show(_loc.ToastTestSenderName, _loc.Get(showsText ? nameof(LocalizationService.DesktopSampleMessageText) : nameof(LocalizationService.DesktopNewMessageText)));
     }
 
     /// <summary>
@@ -134,7 +134,7 @@ internal sealed class DesktopAlerts
     {
         if (this.AlertOf(scopeKey, roomId, AlertKind.Reminder) is var (alert, _))
         {
-            this.Show(alert, NameOrBrand(roomTitle), _loc.Get("ToastReminderDueTitle"));
+            this.Show(alert, NameOrBrand(roomTitle), _loc.ToastReminderDueTitle);
         }
     }
 
@@ -150,7 +150,7 @@ internal sealed class DesktopAlerts
         (Guid id, AlertKind of) = roomId == Guid.Empty ? (contactId, AlertKind.RecordTask) : (roomId, AlertKind.Task);
         if (this.AlertOf(scopeKey, id, of) is var (alert, _))
         {
-            this.Show(alert, NameOrBrand(customer), _loc.Format("CareDueTextFormat", _loc.Get("CareDueTitle"), kind));
+            this.Show(alert, NameOrBrand(customer), _loc.Format(nameof(LocalizationService.CareDueTextFormat), _loc.CareDueTitle, kind));
         }
     }
 

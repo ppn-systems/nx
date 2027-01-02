@@ -232,7 +232,7 @@ public sealed partial class MessageActionsViewModel : ObservableObject
         {
             OpStatus.Forbidden or OpStatus.Unauthorized => _loc.OmnichannelErrorNoPermission,
             OpStatus.RateLimited => _loc.RateLimitedNotice,
-            OpStatus.Ok or OpStatus.NotFound or OpStatus.Invalid or OpStatus.Conflict or OpStatus.Unavailable or OpStatus.Fault or OpStatus.Stale or _ => _loc.Get("MessageActionFailed"),
+            OpStatus.Ok or OpStatus.NotFound or OpStatus.Invalid or OpStatus.Conflict or OpStatus.Unavailable or OpStatus.Fault or OpStatus.Stale or _ => _loc.MessageActionFailed,
         };
 
     /// <summary>Shows the not-confirmed notice only while it is still about the latest recall dialog and the same room.</summary>
@@ -242,7 +242,7 @@ public sealed partial class MessageActionsViewModel : ObservableObject
         {
             if (!await confirmed.ConfigureAwait(true) && epoch == _noticeEpoch && _activeRoomId() == roomId)
             {
-                this.Notice = _loc.Get("ChannelRecallNotConfirmed");
+                this.Notice = _loc.ChannelRecallNotConfirmed;
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

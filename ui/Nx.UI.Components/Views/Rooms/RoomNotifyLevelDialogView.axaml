@@ -5,13 +5,13 @@
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.Rooms.RoomNotifyLevelDialogView"
              x:DataType="rooms:RoomNotifyLevelViewModel">
-    <controls:DialogFrame Title="{Binding L.NotifyLevelModalTitle}"
+    <controls:DialogFrame Title="{Binding L.NotifyLevelDialogTitle}"
                           Close="{Binding CloseCommand}"
                           CloseName="{Binding L.CloseButton}"
                           CloseOnTapBeside="True"
                           CardMaxWidth="380">
         <StackPanel Margin="16" Spacing="10">
-            <TextBlock Text="{Binding L.NotifyLevelModalPrompt}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+            <TextBlock Text="{Binding L.NotifyLevelDialogPrompt}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
             <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
             <Button Command="{Binding SelectLevelCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.Surface}">
                 <Button.CommandParameter><nxc:NotifyLevel>Default</nxc:NotifyLevel></Button.CommandParameter>

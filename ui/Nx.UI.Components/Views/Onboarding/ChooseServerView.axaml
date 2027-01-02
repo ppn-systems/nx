@@ -500,7 +500,7 @@
                                       Height="20"
                                       VerticalAlignment="Center"
                                       Foreground="{DynamicResource Nx.Accent}" />
-                            <TextBlock Text="{Binding L.TofuModalTitle}"
+                            <TextBlock Text="{Binding L.TofuDialogTitle}"
                                        FontSize="16"
                                        FontWeight="Bold"
                                        VerticalAlignment="Center"

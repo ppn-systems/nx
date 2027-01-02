@@ -251,7 +251,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     private RoomBoardEntryItem MapBoardItem(RoomBoardItemSnapshot snapshot)
     {
         RoomBoardEntryItem item = WorkspaceModelMapper.MapBoardItem(snapshot);
-        return string.IsNullOrWhiteSpace(item.AuthorName) ? item with { AuthorName = _loc.Get("ErasedMemberName") } : item;
+        return string.IsNullOrWhiteSpace(item.AuthorName) ? item with { AuthorName = _loc.ErasedMemberName } : item;
     }
 
     // A mutation throws for a rate limit; the member is told why, like every other refusal.

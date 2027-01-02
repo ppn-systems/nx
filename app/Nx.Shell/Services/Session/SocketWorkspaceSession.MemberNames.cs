@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Contacts;
 using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text;
@@ -39,7 +40,7 @@ public sealed partial class SocketWorkspaceSession
         if (_channelRoomStore.Contains(message.RoomId))
         {
             return !message.IsMine && _memberDirectory.Find(message.SenderId).IsErased
-                ? message with { SenderName = _loc.Get("ErasedMemberName") }
+                ? message with { SenderName = _loc.ErasedMemberName }
                 : message;
         }
 
@@ -53,7 +54,7 @@ public sealed partial class SocketWorkspaceSession
 
         if (erased)
         {
-            name = _loc.Get("ErasedMemberName");
+            name = _loc.ErasedMemberName;
         }
 
         return name is null || (name == message.SenderName && erased == message.IsSenderErased)
@@ -62,7 +63,7 @@ public sealed partial class SocketWorkspaceSession
             {
                 SenderName = name,
                 IsSenderErased = erased,
-                Body = message.IsHistoryCleared ? _loc.Format("SystemEventHistoryCleared", name) : message.Body,
+                Body = message.IsHistoryCleared ? _loc.Format(nameof(LocalizationService.SystemEventHistoryCleared), name) : message.Body,
             };
     }
 
@@ -90,7 +91,7 @@ public sealed partial class SocketWorkspaceSession
         (string? name, bool erased) = _memberDirectory.Find(sender);
         if (erased || room.IsLastMessageSenderErased)
         {
-            name = _loc.Get("ErasedMemberName");
+            name = _loc.ErasedMemberName;
         }
 
         if (name is null)
@@ -118,7 +119,7 @@ public sealed partial class SocketWorkspaceSession
         (string? name, bool erased) = _memberDirectory.Find(peer);
         if (erased)
         {
-            string label = _loc.Get("ErasedMemberName");
+            string label = _loc.ErasedMemberName;
             return room.Title == label ? room : room with { Title = label };
         }
 
@@ -169,8 +170,8 @@ public sealed partial class SocketWorkspaceSession
 
         // A blank name is what an erasure leaves in the store.
         bool erased = _memberDirectory.Find(member.MemberId).IsErased || string.IsNullOrWhiteSpace(member.DisplayName);
-        return erased && member.DisplayName != _loc.Get("ErasedMemberName")
-            ? member with { DisplayName = _loc.Get("ErasedMemberName") }
+        return erased && member.DisplayName != _loc.ErasedMemberName
+            ? member with { DisplayName = _loc.ErasedMemberName }
             : member;
     }
 
@@ -196,7 +197,7 @@ public sealed partial class SocketWorkspaceSession
         (string? name, bool erased) = _memberDirectory.Find(memberId);
         if (erased)
         {
-            return _loc.Get("ErasedMemberName");
+            return _loc.ErasedMemberName;
         }
 
         if (name is null)

@@ -107,7 +107,7 @@ internal static class ComposerAutocompleteEngine
         if (allowMentionAll && "all".StartsWith(foldedQuery, StringComparison.Ordinal))
         {
             result.Add(new ComposerSuggestionItemViewModel(
-                ComposerSuggestionKind.MentionAll, "@", "@all", loc.Get("ComposerMentionAllHint"), "@all", null));
+                ComposerSuggestionKind.MentionAll, "@", "@all", loc.ComposerMentionAllHint, "@all", null));
         }
 
         for (int i = 0; i < hits.Count && result.Count < MaxMentionSuggestions; i++)

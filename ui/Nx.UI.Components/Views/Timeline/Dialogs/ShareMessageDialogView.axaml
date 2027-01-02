@@ -23,7 +23,7 @@
                       ColumnDefinitions="*,Auto"
                       Margin="16,14,12,10">
                     <TextBlock Grid.Column="0"
-                               Text="{Binding L.ShareModalTitle}"
+                               Text="{Binding L.ShareDialogTitle}"
                                FontSize="16"
                                FontWeight="Bold"
                                VerticalAlignment="Center"

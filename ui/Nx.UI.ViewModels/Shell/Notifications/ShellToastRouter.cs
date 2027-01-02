@@ -83,8 +83,8 @@ public sealed class ShellToastRouter
             _toast.ShowArrival(
                 scopeKey,
                 message.RoomId,
-                _loc.Format(message.IsFriendInvite ? "ToastFriendInviteTitleFormat" : "ToastNewMessageTitleFormat", message.SenderName),
-                _loc.Format("ToastNewMessageSubtitleFormat", message.RoomTitle),
+                _loc.Format(message.IsFriendInvite ? nameof(LocalizationService.ToastFriendInviteTitleFormat) : nameof(LocalizationService.ToastNewMessageTitleFormat), message.SenderName),
+                _loc.Format(nameof(LocalizationService.ToastNewMessageSubtitleFormat), message.RoomTitle),
                 playSound: _settings.EnableNotificationSound);
         }
     }
@@ -106,8 +106,8 @@ public sealed class ShellToastRouter
             _toast.ShowArrival(
                 scopeKey,
                 roomId,
-                _loc.Get("ToastReminderDueTitle"),
-                _loc.Format("ToastNewMessageSubtitleFormat", roomTitle),
+                _loc.ToastReminderDueTitle,
+                _loc.Format(nameof(LocalizationService.ToastNewMessageSubtitleFormat), roomTitle),
                 playSound: _settings.EnableNotificationSound);
         }
     }
@@ -132,8 +132,8 @@ public sealed class ShellToastRouter
             _toast.ShowArrival(
                 scopeKey,
                 roomId,
-                _loc.Get("CareDueTitle"),
-                _loc.Format("CareDueTextFormat", customer, kind),
+                _loc.CareDueTitle,
+                _loc.Format(nameof(LocalizationService.CareDueTextFormat), customer, kind),
                 playSound: _settings.EnableNotificationSound,
                 open: roomId != Guid.Empty ? null : () => _active()?.ShowCustomerRecordAsync(contactId) ?? Task.CompletedTask);
         }
@@ -184,8 +184,8 @@ public sealed class ShellToastRouter
         _toast.Show(
             active?.Account.ScopeKey ?? string.Empty,
             active?.Room.ActiveRoomId ?? Guid.Empty,
-            _loc.Format("ToastNewMessageTitleFormat", _loc.Get("ToastTestSenderName")),
-            _loc.Format("ToastNewMessageSubtitleFormat", roomTitle),
+            _loc.Format(nameof(LocalizationService.ToastNewMessageTitleFormat), _loc.ToastTestSenderName),
+            _loc.Format(nameof(LocalizationService.ToastNewMessageSubtitleFormat), roomTitle),
             playSound: _settings.EnableNotificationSound);
     }
 
@@ -197,15 +197,15 @@ public sealed class ShellToastRouter
         _toast.Show(
             active?.Account.ScopeKey ?? string.Empty,
             active?.Room.ActiveRoomId ?? Guid.Empty,
-            _loc.Get("ToastCaptureSavedTitle"),
-            _loc.Format("ToastCaptureSavedSubtitleFormat", fileName),
+            _loc.ToastCaptureSavedTitle,
+            _loc.Format(nameof(LocalizationService.ToastCaptureSavedSubtitleFormat), fileName),
             playSound: false);
     }
 
     /// <summary>Says that a picked file was rejected.</summary>
     /// <param name="message">The localized reason.</param>
     public void ShowFileRejected(string message)
-        => _toast.Show(_active()?.Account.ScopeKey ?? string.Empty, Guid.Empty, _loc.Get("AttachmentRejectedTitle"), message, playSound: false);
+        => _toast.Show(_active()?.Account.ScopeKey ?? string.Empty, Guid.Empty, _loc.AttachmentRejectedTitle, message, playSound: false);
 
     /// <summary>Says that something failed; clicking the toast does nothing.</summary>
     /// <param name="titleKey">Resource key of the title.</param>

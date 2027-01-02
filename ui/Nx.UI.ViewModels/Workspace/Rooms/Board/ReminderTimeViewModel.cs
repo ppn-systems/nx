@@ -65,7 +65,7 @@ public sealed partial class ReminderTimeViewModel : ObservableObject
         refusal = string.Empty;
         if (this.Date is not { } date || this.Time is not { } time)
         {
-            refusal = _loc.Get("BoardReminderTimeRequired");
+            refusal = _loc.BoardReminderTimeRequired;
             return false;
         }
 
@@ -79,14 +79,14 @@ public sealed partial class ReminderTimeViewModel : ObservableObject
         TimeZoneInfo zone = _clock.LocalTimeZone;
         if (zone.IsInvalidTime(local))
         {
-            refusal = _loc.Get("BoardReminderTimeSkipped");
+            refusal = _loc.BoardReminderTimeSkipped;
             return false;
         }
 
         instant = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(local, zone), TimeSpan.Zero);
         if (instant <= _clock.GetUtcNow())
         {
-            refusal = _loc.Get("BoardReminderTimePast");
+            refusal = _loc.BoardReminderTimePast;
             return false;
         }
 
@@ -95,5 +95,5 @@ public sealed partial class ReminderTimeViewModel : ObservableObject
 
     /// <summary>A reminder's instant as this device's date and time.</summary>
     internal static string Text(DateTimeOffset instant, TimeProvider clock, LocalizationService localization)
-        => localization.Format("BoardDueFormat", TimeZoneInfo.ConvertTime(instant, clock.LocalTimeZone).DateTime);
+        => localization.Format(nameof(LocalizationService.BoardDueFormat), TimeZoneInfo.ConvertTime(instant, clock.LocalTimeZone).DateTime);
 }

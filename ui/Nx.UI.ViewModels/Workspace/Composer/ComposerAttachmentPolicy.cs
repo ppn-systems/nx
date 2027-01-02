@@ -4,6 +4,7 @@
 using System;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Channels;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 
 namespace Nx.UI.ViewModels.Workspace.Composer;
@@ -17,16 +18,16 @@ internal static class ComposerAttachmentPolicy
         ArgumentNullException.ThrowIfNull(file);
         if (isInternalNote)
         {
-            return "ComposerAttachmentNoteNotAllowed";
+            return nameof(LocalizationService.ComposerAttachmentNoteNotAllowed);
         }
 
         ChannelContentVerdict verdict = ChannelContentGate.Evaluate(channel, file.ContentType, file.Data.LongLength, 0);
         if (verdict == ChannelContentVerdict.TypeNotAccepted)
         {
-            return "ComposerAttachmentKindNotAccepted";
+            return nameof(LocalizationService.ComposerAttachmentKindNotAccepted);
         }
 
-        return verdict == ChannelContentVerdict.TooLarge ? "ComposerAttachmentTooLarge" : null;
+        return verdict == ChannelContentVerdict.TooLarge ? nameof(LocalizationService.ComposerAttachmentTooLarge) : null;
     }
 
     /// <summary>Builds the pending-attachment preview shown in the composer before the file is uploaded.</summary>

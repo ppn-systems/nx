@@ -163,7 +163,7 @@ public sealed partial class RoomPresenceViewModel : ObservableObject, IDisposabl
             return string.Empty;
         }
 
-        return _loc.Format("SeenByCount", summary.AnonymousReadSeqs.Count(s => s >= message.RoomSeq));
+        return _loc.Format(nameof(LocalizationService.SeenByCount), summary.AnonymousReadSeqs.Count(s => s >= message.RoomSeq));
     }
 
     /// <summary>Loads the read states of the newly opened active room once.</summary>
@@ -319,9 +319,9 @@ public sealed partial class RoomPresenceViewModel : ObservableObject, IDisposabl
         this.TypingLabel = typers.Count switch
         {
             0 => string.Empty,
-            1 => _loc.Format("TypingOne", this.NameOf(typers[0]) ?? string.Empty),
-            2 => _loc.Format("TypingTwo", this.NameOf(typers[0]) ?? string.Empty, this.NameOf(typers[1]) ?? string.Empty),
-            _ => _loc.Get("TypingMany"),
+            1 => _loc.Format(nameof(LocalizationService.TypingOne), this.NameOf(typers[0]) ?? string.Empty),
+            2 => _loc.Format(nameof(LocalizationService.TypingTwo), this.NameOf(typers[0]) ?? string.Empty, this.NameOf(typers[1]) ?? string.Empty),
+            _ => _loc.TypingMany,
         };
     }
 

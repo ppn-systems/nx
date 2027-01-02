@@ -104,8 +104,8 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
             }
 
             return allImages
-                ? _loc.Format("ComposerPendingPhotosCountFormat", this.PendingAttachments.Count)
-                : _loc.Format("ComposerPendingFilesCountFormat", this.PendingAttachments.Count);
+                ? _loc.Format(nameof(LocalizationService.ComposerPendingPhotosCountFormat), this.PendingAttachments.Count)
+                : _loc.Format(nameof(LocalizationService.ComposerPendingFilesCountFormat), this.PendingAttachments.Count);
         }
     }
 
@@ -371,22 +371,22 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
         List<string> refusals = [];
         if (refused.HasFlag(AttachmentRefusals.TooLarge))
         {
-            refusals.Add(room.Section == WorkspaceSection.Omnichannel ? "ComposerAttachmentTooLarge" : "AttachmentTooLarge");
+            refusals.Add(room.Section == WorkspaceSection.Omnichannel ? nameof(LocalizationService.ComposerAttachmentTooLarge) : nameof(LocalizationService.AttachmentTooLarge));
         }
 
         if (refused.HasFlag(AttachmentRefusals.Folder))
         {
-            refusals.Add("AttachmentFolderNotSupported");
+            refusals.Add(nameof(LocalizationService.AttachmentFolderNotSupported));
         }
 
         if (refused.HasFlag(AttachmentRefusals.Empty))
         {
-            refusals.Add("AttachmentEmpty");
+            refusals.Add(nameof(LocalizationService.AttachmentEmpty));
         }
 
         if (refused.HasFlag(AttachmentRefusals.Unreadable))
         {
-            refusals.Add("AttachmentUnreadable");
+            refusals.Add(nameof(LocalizationService.AttachmentUnreadable));
         }
 
         if (refused.HasFlag(AttachmentRefusals.OverLimit))

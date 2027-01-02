@@ -53,7 +53,7 @@ internal sealed class CustomerListMarks : IDisposable
 
         CustomerDealStage? stage = stageId == Guid.Empty ? null : _stages.Find(stageId);
         row.StageColorArgb = stage?.ColorArgb ?? 0;
-        row.StageText = stage is null ? string.Empty : _loc.Format("CareListStepFormat", stage.Name);
+        row.StageText = stage is null ? string.Empty : _loc.Format(nameof(LocalizationService.CareListStepFormat), stage.Name);
         row.StageName = stage?.Name ?? string.Empty;
         row.HasStage = stage is not null;
 
@@ -62,9 +62,9 @@ internal sealed class CustomerListMarks : IDisposable
         bool overdue = due <= now;
         bool today = due is { } at && this.LocalDate(at) == this.LocalDate(now);
         row.IsTaskOverdue = overdue;
-        row.TaskDueText = overdue ? _loc.Get("CareListTaskOverdue") : today ? _loc.Get("CareListTaskToday") : string.Empty;
+        row.TaskDueText = overdue ? _loc.CareListTaskOverdue : today ? _loc.CareListTaskToday : string.Empty;
         row.TaskDueLine = due is { } time && (overdue || today)
-            ? _loc.Format(overdue ? "CareListDueOverdueFormat" : "CareListDueTodayFormat", this.DueText(time, now))
+            ? _loc.Format(overdue ? nameof(LocalizationService.CareListDueOverdueFormat) : nameof(LocalizationService.CareListDueTodayFormat), this.DueText(time, now))
             : string.Empty;
         row.HasTaskBell = overdue || today;
     }

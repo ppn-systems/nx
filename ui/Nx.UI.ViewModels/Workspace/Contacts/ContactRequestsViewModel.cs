@@ -95,13 +95,13 @@ public sealed partial class ContactRequestsViewModel : ObservableObject
     public bool HasPendingGroupInvitations => this.GroupInvitationsCount > 0;
 
     /// <summary>Localized incoming requests header with count.</summary>
-    public string RequestsReceivedHeaderText => _loc.Format("ContactsRequestsReceivedFormat", this.IncomingRequestsCount);
+    public string RequestsReceivedHeaderText => _loc.Format(nameof(LocalizationService.ContactsRequestsReceivedFormat), this.IncomingRequestsCount);
 
     /// <summary>Localized outgoing requests header with count.</summary>
-    public string RequestsSentHeaderText => _loc.Format("ContactsRequestsSentFormat", this.OutgoingRequestsCount);
+    public string RequestsSentHeaderText => _loc.Format(nameof(LocalizationService.ContactsRequestsSentFormat), this.OutgoingRequestsCount);
 
     /// <summary>Localized group invitations header with count.</summary>
-    public string GroupInvitationsHeaderText => _loc.Format("ContactsGroupInvitesCountFormat", this.GroupInvitationsCount);
+    public string GroupInvitationsHeaderText => _loc.Format(nameof(LocalizationService.ContactsGroupInvitesCountFormat), this.GroupInvitationsCount);
 
     /// <summary>Replaces the pending requests and invitations from <paramref name="snapshot"/> without rebuilding.</summary>
     internal void Apply(ContactsSnapshot snapshot)
@@ -200,7 +200,7 @@ public sealed partial class ContactRequestsViewModel : ObservableObject
         {
             RoomInvitationItem inv = _allInvitations[i];
             string subtitle = _loc.Format(
-                "ContactsInvitedByFormat",
+                nameof(LocalizationService.ContactsInvitedByFormat),
                 inv.InviterDisplayName,
                 RelativeTimeFormatter.FormatShort(inv.CreatedAtUtc, now, _loc));
             items.Add(new RoomInvitationItemViewModel(
@@ -227,9 +227,9 @@ public sealed partial class ContactRequestsViewModel : ObservableObject
         string dateText = RelativeTimeFormatter.FormatShort(request.CreatedAtUtc, nowUtc, _loc);
         string sourceText = request.Source switch
         {
-            "directory" => _loc.Get("ContactsSourceDirectory"),
-            "chat" => _loc.Get("ContactsSourceChat"),
-            "profile" => _loc.Get("ContactsSourceProfile"),
+            "directory" => _loc.ContactsSourceDirectory,
+            "chat" => _loc.ContactsSourceChat,
+            "profile" => _loc.ContactsSourceProfile,
             _ => string.Empty,
         };
 

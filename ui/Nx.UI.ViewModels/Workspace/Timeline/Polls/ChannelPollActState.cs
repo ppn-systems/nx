@@ -93,12 +93,12 @@ internal static class ChannelPollActText
     public static string Of(LocalizationService loc, ChannelPollActResult result, string platform)
         => result switch
         {
-            ChannelPollActResult.Changed => loc.Get("ChannelPollChangedNotice"),
-            ChannelPollActResult.Busy => loc.Get("ChannelPollBusy"),
-            ChannelPollActResult.Limited => loc.Get("ChannelPollLimit"),
-            ChannelPollActResult.Refused => loc.Format("ChannelPollRefused", platform),
-            ChannelPollActResult.Unknown => loc.Format("ChannelPollUnknown", platform),
-            ChannelPollActResult.NotSent => loc.Format("ChannelPollNotSent", platform),
+            ChannelPollActResult.Changed => loc.ChannelPollChangedNotice,
+            ChannelPollActResult.Busy => loc.ChannelPollBusy,
+            ChannelPollActResult.Limited => loc.ChannelPollLimit,
+            ChannelPollActResult.Refused => loc.Format(nameof(LocalizationService.ChannelPollRefused), platform),
+            ChannelPollActResult.Unknown => loc.Format(nameof(LocalizationService.ChannelPollUnknown), platform),
+            ChannelPollActResult.NotSent => loc.Format(nameof(LocalizationService.ChannelPollNotSent), platform),
             ChannelPollActResult.Done => string.Empty,
             _ => string.Empty,
         };

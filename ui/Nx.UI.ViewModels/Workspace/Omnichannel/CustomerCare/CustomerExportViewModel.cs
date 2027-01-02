@@ -60,33 +60,33 @@ public sealed partial class CustomerExportViewModel : ObservableObject, IDisposa
 
     /// <summary>Gets what happened to the request: on its way, accepted, or why it was refused.</summary>
     public string StatusText => this.IsSending
-        ? _loc.Get("CustomerExportSending")
+        ? _loc.CustomerExportSending
         : _answer switch
         {
             null => string.Empty,
-            OpStatus.Ok => _loc.Get("CustomerExportRequested"),
-            OpStatus.Forbidden => _loc.Get("CustomerExportForbidden"),
-            OpStatus.NotFound => _loc.Get("CustomerExportNotFound"),
-            OpStatus.Conflict => _loc.Get("CustomerExportErased"),
+            OpStatus.Ok => _loc.CustomerExportRequested,
+            OpStatus.Forbidden => _loc.CustomerExportForbidden,
+            OpStatus.NotFound => _loc.CustomerExportNotFound,
+            OpStatus.Conflict => _loc.CustomerExportErased,
             OpStatus.RateLimited => _loc.RateLimitedNotice,
-            OpStatus.Unauthorized or OpStatus.Invalid or OpStatus.Unavailable or OpStatus.Fault or OpStatus.Stale => _loc.Get("CustomerExportFailed"),
-            _ => _loc.Get("CustomerExportFailed"),
+            OpStatus.Unauthorized or OpStatus.Invalid or OpStatus.Unavailable or OpStatus.Fault or OpStatus.Stale => _loc.CustomerExportFailed,
+            _ => _loc.CustomerExportFailed,
         };
 
     /// <summary>Gets the text of the menu button.</summary>
-    public string MenuText => _loc.Get("CustomerExportMenu");
+    public string MenuText => _loc.CustomerExportMenu;
 
     /// <summary>Gets the text of the menu entry, which is also the title of the confirmation.</summary>
-    public string EntryText => _loc.Get("CustomerExportEntry");
+    public string EntryText => _loc.CustomerExportEntry;
 
     /// <summary>Gets what the confirmation says will happen.</summary>
-    public string ExplanationText => _loc.Get("CustomerExportExplanation");
+    public string ExplanationText => _loc.CustomerExportExplanation;
 
     /// <summary>Gets the text of the confirm button.</summary>
-    public string ConfirmText => _loc.Get("CustomerExportConfirm");
+    public string ConfirmText => _loc.CustomerExportConfirm;
 
     /// <summary>Gets the text of the button that closes the confirmation.</summary>
-    public string CloseText => _loc.Get("CustomerExportClose");
+    public string CloseText => _loc.CustomerExportClose;
 
     /// <inheritdoc />
     public void Dispose() => _loc.PropertyChanged -= this.OnLocaleChanged;

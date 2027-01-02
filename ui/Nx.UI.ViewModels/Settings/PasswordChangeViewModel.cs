@@ -76,7 +76,7 @@ public sealed partial class PasswordChangeViewModel : ObservableObject
     }
 
     private string MinLengthError(int length)
-        => string.Format(CultureInfo.CurrentCulture, _loc.Get("SettingsPasswordMinLengthError"), length);
+        => string.Format(CultureInfo.CurrentCulture, _loc.SettingsPasswordMinLengthError, length);
 
     /// <summary>Validates and submits a self-service password change for the active account.</summary>
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -87,7 +87,7 @@ public sealed partial class PasswordChangeViewModel : ObservableObject
             || string.IsNullOrWhiteSpace(this.ConfirmNewPasswordInput))
         {
             this.IsPasswordChangeSucceeded = false;
-            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordRequiredError");
+            this.PasswordChangeFeedback = _loc.SettingsPasswordRequiredError;
             return;
         }
 
@@ -102,7 +102,7 @@ public sealed partial class PasswordChangeViewModel : ObservableObject
         if (!string.Equals(this.NewPasswordInput, this.ConfirmNewPasswordInput, StringComparison.Ordinal))
         {
             this.IsPasswordChangeSucceeded = false;
-            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordMismatchError");
+            this.PasswordChangeFeedback = _loc.SettingsPasswordMismatchError;
             return;
         }
 
@@ -110,14 +110,14 @@ public sealed partial class PasswordChangeViewModel : ObservableObject
             && string.Equals(this.NewPasswordInput, this.CurrentPasswordInput, StringComparison.Ordinal))
         {
             this.IsPasswordChangeSucceeded = false;
-            this.PasswordChangeFeedback = _loc.Get("RequiredPasswordSameError");
+            this.PasswordChangeFeedback = _loc.RequiredPasswordSameError;
             return;
         }
 
         if (_onChangePasswordRequested is null)
         {
             this.IsPasswordChangeSucceeded = false;
-            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordChangeFailedError");
+            this.PasswordChangeFeedback = _loc.SettingsPasswordChangeFailedError;
             return;
         }
 
@@ -138,12 +138,12 @@ public sealed partial class PasswordChangeViewModel : ObservableObject
             this.NewPasswordInput = string.Empty;
             this.ConfirmNewPasswordInput = string.Empty;
             this.IsPasswordChangeSucceeded = true;
-            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordChangeSuccess");
+            this.PasswordChangeFeedback = _loc.SettingsPasswordChangeSuccess;
         }
         else if (status == OpStatus.Forbidden)
         {
             this.IsPasswordChangeSucceeded = false;
-            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordWrongCurrentError");
+            this.PasswordChangeFeedback = _loc.SettingsPasswordWrongCurrentError;
         }
         else if (status == OpStatus.Invalid && minPasswordLength > 0)
         {
@@ -153,7 +153,7 @@ public sealed partial class PasswordChangeViewModel : ObservableObject
         else
         {
             this.IsPasswordChangeSucceeded = false;
-            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordChangeFailedError");
+            this.PasswordChangeFeedback = _loc.SettingsPasswordChangeFailedError;
         }
     }
 }

@@ -61,8 +61,8 @@ public sealed partial class PhoneDuplicateViewModel : ObservableObject
     public string Text => _duplicates.Count switch
     {
         0 => string.Empty,
-        1 => _loc.Format("PhoneDuplicateOneFormat", _duplicates[0].Name),
-        _ => _loc.Format("PhoneDuplicateManyFormat", _duplicates.Count),
+        1 => _loc.Format(nameof(LocalizationService.PhoneDuplicateOneFormat), _duplicates[0].Name),
+        _ => _loc.Format(nameof(LocalizationService.PhoneDuplicateManyFormat), _duplicates.Count),
     };
 
     /// <summary>True when the line names one customer, whose conversation a tap opens, or without one their record.</summary>

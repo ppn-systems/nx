@@ -180,10 +180,10 @@
   <data name="PreProvisionedNotice" xml:space="preserve">
     <value>Sign in using the account provided by your organization administrator.</value>
   </data>
-  <data name="TofuModalTitle" xml:space="preserve">
+  <data name="TofuDialogTitle" xml:space="preserve">
     <value>Confirm new server connection</value>
   </data>
-  <data name="TofuModalDescriptionFormat" xml:space="preserve">
+  <data name="TofuDialogDescriptionFormat" xml:space="preserve">
     <value>This is your first time connecting to '{0}' on this device. Please make sure you entered your organization's server name correctly before continuing.</value>
   </data>
   <data name="TofuEndpointLabel" xml:space="preserve">
@@ -282,7 +282,7 @@
   <data name="NewDirectChatTooltip" xml:space="preserve">
     <value>New direct chat</value>
   </data>
-  <data name="NewDirectChatModalTitle" xml:space="preserve">
+  <data name="NewDirectChatDialogTitle" xml:space="preserve">
     <value>New direct chat</value>
   </data>
   <data name="NewDirectChatSearchPlaceholder" xml:space="preserve">
@@ -309,7 +309,7 @@
   <data name="ClearLabelFilterMenuLabel" xml:space="preserve">
     <value>Clear label filter</value>
   </data>
-  <data name="ManageLabelsModalTitle" xml:space="preserve">
+  <data name="ManageLabelsDialogTitle" xml:space="preserve">
     <value>Manage label</value>
   </data>
   <data name="YourLabelsSubtitle" xml:space="preserve">
@@ -318,10 +318,10 @@
   <data name="AddLabelButton" xml:space="preserve">
     <value>Add label</value>
   </data>
-  <data name="AddNewLabelModalTitle" xml:space="preserve">
+  <data name="AddNewLabelDialogTitle" xml:space="preserve">
     <value>Add new label</value>
   </data>
-  <data name="EditLabelModalTitle" xml:space="preserve">
+  <data name="EditLabelDialogTitle" xml:space="preserve">
     <value>Edit label</value>
   </data>
   <data name="LabelNameHeader" xml:space="preserve">
@@ -438,7 +438,7 @@
   <data name="OverseeBannerText" xml:space="preserve">
     <value>Read-only review. Views are recorded.</value>
   </data>
-  <data name="CreateChannelModalTitle" xml:space="preserve">
+  <data name="CreateChannelDialogTitle" xml:space="preserve">
     <value>Create new group</value>
   </data>
   <data name="ChannelNamePlaceholder" xml:space="preserve">
@@ -651,7 +651,7 @@
   <data name="MenuQuitLabel" xml:space="preserve">
     <value>Quit</value>
   </data>
-  <data name="SettingsModalTitle" xml:space="preserve">
+  <data name="SettingsDialogTitle" xml:space="preserve">
     <value>Settings</value>
   </data>
   <data name="SettingsNavGeneral" xml:space="preserve">
@@ -963,7 +963,7 @@
   <data name="ClipboardInsertLinkButton" xml:space="preserve">
     <value>Insert</value>
   </data>
-  <data name="ProfileModalTitle" xml:space="preserve">
+  <data name="ProfileDialogTitle" xml:space="preserve">
     <value>Profile</value>
   </data>
   <data name="ProfileEditPersonalTitle" xml:space="preserve">
@@ -1188,10 +1188,10 @@
   <data name="HideHiddenConversationsMenu" xml:space="preserve">
     <value>Hide hidden conversations</value>
   </data>
-  <data name="MuteModalTitle" xml:space="preserve">
+  <data name="MuteDialogTitle" xml:space="preserve">
     <value>Confirm</value>
   </data>
-  <data name="MuteModalPrompt" xml:space="preserve">
+  <data name="MuteDialogPrompt" xml:space="preserve">
     <value>Do not notify me of incoming messages for this conversation:</value>
   </data>
   <data name="MuteOption1Hour" xml:space="preserve">
@@ -1209,7 +1209,7 @@
   <data name="ConfirmAcceptButton" xml:space="preserve">
     <value>Accept</value>
   </data>
-  <data name="AddMembersModalTitle" xml:space="preserve">
+  <data name="AddMembersDialogTitle" xml:space="preserve">
     <value>Add members</value>
   </data>
   <data name="ManagedRoomMembersNotice" xml:space="preserve">
@@ -1227,7 +1227,7 @@
   <data name="AddMembersConfirmButton" xml:space="preserve">
     <value>Confirm</value>
   </data>
-  <data name="EditGroupModalTitle" xml:space="preserve">
+  <data name="EditGroupDialogTitle" xml:space="preserve">
     <value>Edit group name &amp; photo</value>
   </data>
   <data name="EditGroupNameLabel" xml:space="preserve">
@@ -1311,7 +1311,7 @@
   <data name="MessageActionDeleteForMe" xml:space="preserve">
     <value>Delete for me only</value>
   </data>
-  <data name="MessageDetailsModalTitle" xml:space="preserve">
+  <data name="MessageDetailsDialogTitle" xml:space="preserve">
     <value>Message details</value>
   </data>
   <data name="MessageDetailsSenderLabel" xml:space="preserve">
@@ -1326,7 +1326,7 @@
   <data name="MessageDetailsStatusLabel" xml:space="preserve">
     <value>Status</value>
   </data>
-  <data name="ShareModalTitle" xml:space="preserve">
+  <data name="ShareDialogTitle" xml:space="preserve">
     <value>Share</value>
   </data>
   <data name="ShareSearchPlaceholder" xml:space="preserve">
@@ -1383,7 +1383,7 @@
   <data name="ComposerSendContactTooltip" xml:space="preserve">
     <value>Send contact card</value>
   </data>
-  <data name="ComposerContactModalTitle" xml:space="preserve">
+  <data name="ComposerContactDialogTitle" xml:space="preserve">
     <value>Send contact card</value>
   </data>
   <data name="ComposerScreenshotTooltip" xml:space="preserve">
@@ -1425,7 +1425,7 @@
   <data name="ComposerRemoveAllAttachments" xml:space="preserve">
     <value>Remove all</value>
   </data>
-  <data name="PollModalTitle" xml:space="preserve">
+  <data name="PollDialogTitle" xml:space="preserve">
     <value>Create Poll</value>
   </data>
   <data name="PollQuestionLabel" xml:space="preserve">
@@ -1827,7 +1827,7 @@
   <data name="QuickActionSearchMessagesLabel" xml:space="preserve">
     <value>Search</value>
   </data>
-  <data name="ManageOrganizationLabelsModalTitle" xml:space="preserve">
+  <data name="ManageOrganizationLabelsDialogTitle" xml:space="preserve">
     <value>Manage tags</value>
   </data>
   <data name="OrganizationLabelsSubtitle" xml:space="preserve">
@@ -2274,16 +2274,16 @@
   <data name="SeenByCount" xml:space="preserve">
     <value>Seen by {0}</value>
   </data>
-  <data name="DisappearingModalTitle" xml:space="preserve">
+  <data name="DisappearingDialogTitle" xml:space="preserve">
     <value>Set disappearing message timer</value>
   </data>
   <data name="NotifyLevelRowTitle" xml:space="preserve">
     <value>Notification level</value>
   </data>
-  <data name="NotifyLevelModalTitle" xml:space="preserve">
+  <data name="NotifyLevelDialogTitle" xml:space="preserve">
     <value>Conversation notifications</value>
   </data>
-  <data name="NotifyLevelModalPrompt" xml:space="preserve">
+  <data name="NotifyLevelDialogPrompt" xml:space="preserve">
     <value>Choose when you want to be notified about new messages.</value>
   </data>
   <data name="NotifyLevelOptionDefault" xml:space="preserve">
@@ -2547,7 +2547,7 @@
   <data name="FriendRequestEntryLabel" xml:space="preserve">
     <value>Add friend</value>
   </data>
-  <data name="FriendRequestModalTitle" xml:space="preserve">
+  <data name="FriendRequestDialogTitle" xml:space="preserve">
     <value>Send friend request</value>
   </data>
   <data name="FriendRequestPhoneLabel" xml:space="preserve">

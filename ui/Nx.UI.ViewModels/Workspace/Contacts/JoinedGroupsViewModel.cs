@@ -76,7 +76,7 @@ public sealed partial class JoinedGroupsViewModel : ObservableObject
     public bool IsNothingFound => this.TotalGroupsCount > 0 && this.HasNoFilteredGroups;
 
     /// <summary>Localized groups section header with count.</summary>
-    public string GroupsHeaderText => _loc.Format("ContactsGroupsCountFormat", this.TotalGroupsCount);
+    public string GroupsHeaderText => _loc.Format(nameof(LocalizationService.ContactsGroupsCountFormat), this.TotalGroupsCount);
 
     /// <summary>Localized active groups sort button label.</summary>
     public string GroupsSortLabel => this.IsGroupsSortByName ? _loc.ContactsSortNameAsc : _loc.ContactsSortActivityDesc;

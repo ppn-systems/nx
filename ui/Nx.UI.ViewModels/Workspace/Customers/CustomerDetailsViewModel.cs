@@ -104,25 +104,25 @@ public sealed partial class CustomerDetailsViewModel : ObservableObject, IDispos
     public bool HasMessage => this.Message.Length > 0;
 
     /// <summary>Labels.</summary>
-    public string BirthdayLabel => _loc.Get("DetailsBirthday");
+    public string BirthdayLabel => _loc.DetailsBirthday;
 
     /// <summary>Label of the e-mail.</summary>
-    public string EmailLabel => _loc.Get("DetailsEmail");
+    public string EmailLabel => _loc.DetailsEmail;
 
     /// <summary>Label of the gender.</summary>
-    public string GenderLabel => _loc.Get("DetailsGender");
+    public string GenderLabel => _loc.DetailsGender;
 
     /// <summary>Label of the phone.</summary>
-    public string PhoneLabel => _loc.Get("BookColumnPhone");
+    public string PhoneLabel => _loc.BookColumnPhone;
 
     /// <summary>Text of the edit button.</summary>
-    public string EditText => _loc.Get("DetailsEdit");
+    public string EditText => _loc.DetailsEdit;
 
     /// <summary>Text of the save button.</summary>
-    public string SaveText => _loc.Get("CareSave");
+    public string SaveText => _loc.CareSave;
 
     /// <summary>Text of the cancel button.</summary>
-    public string CancelText => _loc.Get("CareCancel");
+    public string CancelText => _loc.CareCancel;
 
     internal void SetLocked(bool locked)
     {
@@ -219,11 +219,11 @@ public sealed partial class CustomerDetailsViewModel : ObservableObject, IDispos
         {
             this.Say(answer.Status switch
             {
-                OpStatus.Stale or OpStatus.Conflict => "DetailsStale",
-                OpStatus.Invalid => "BookAddInvalid",
-                OpStatus.Forbidden => "CareForbidden",
+                OpStatus.Stale or OpStatus.Conflict => nameof(LocalizationService.DetailsStale),
+                OpStatus.Invalid => nameof(LocalizationService.BookAddInvalid),
+                OpStatus.Forbidden => nameof(LocalizationService.CareForbidden),
                 OpStatus.Ok or OpStatus.Unauthorized or OpStatus.NotFound or OpStatus.RateLimited or OpStatus.Unavailable
-                    or OpStatus.Fault or _ => "DetailsFailed",
+                    or OpStatus.Fault or _ => nameof(LocalizationService.DetailsFailed),
             });
         }
 
@@ -287,7 +287,7 @@ public sealed partial class CustomerDetailsViewModel : ObservableObject, IDispos
         }
         else
         {
-            this.Say("DetailsLoadFailed");
+            this.Say(nameof(LocalizationService.DetailsLoadFailed));
         }
 
         this.ShowValues();
@@ -325,7 +325,7 @@ public sealed partial class CustomerDetailsViewModel : ObservableObject, IDispos
     private void ShowValues()
     {
         this.CanEdit = _details is not null && _permissions().CanHandle;
-        string none = _loc.Get("DetailsNone");
+        string none = _loc.DetailsNone;
         CustomerDetails? d = _details;
         this.BirthdayText = d is not { BirthDay: > 0, BirthMonth: > 0 } ? none
             : d.BirthYear > 0 ? string.Create(CultureInfo.InvariantCulture, $"{d.BirthDay:D2}/{d.BirthMonth:D2}/{d.BirthYear:D4}")

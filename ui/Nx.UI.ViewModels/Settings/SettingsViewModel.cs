@@ -409,7 +409,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             DateTimeOffset timestamp = _lastSyncedAtUtc ?? _time.GetUtcNow();
             string formatted = timestamp.ToLocalTime().ToString("HH:mm - dd/MM/yyyy", CultureInfo.InvariantCulture);
-            return _loc.Format("SettingsLastSyncedFormat", formatted);
+            return _loc.Format(nameof(LocalizationService.SettingsLastSyncedFormat), formatted);
         }
     }
 
