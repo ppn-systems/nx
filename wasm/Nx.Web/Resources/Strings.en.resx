@@ -100,7 +100,7 @@
   <data name="Provision_Submit" xml:space="preserve"><value>Add</value></data>
   <data name="MemberRoles_Title" xml:space="preserve"><value>Roles of {0}</value></data>
   <data name="MemberRoles_Hint" xml:space="preserve"><value>Tick the roles the member is to hold. A time-limited role keeps its end date.</value></data>
-  <data name="Roles_Col_Purpose" xml:space="preserve"><value>What it is for</value></data>
+  <data name="Roles_Col_Purpose" xml:space="preserve"><value>Main permissions</value></data>
   <data name="Roles_Purpose_All" xml:space="preserve"><value>Everything</value></data>
   <data name="Roles_Purpose_None" xml:space="preserve"><value>Only their own account</value></data>
   <data name="Roles_Start" xml:space="preserve"><value>Start from</value></data>
@@ -128,7 +128,7 @@
   <data name="Roles_Priority" xml:space="preserve"><value>Rank (number)</value></data>
   <data name="Roles_Permissions" xml:space="preserve"><value>Permissions</value></data>
   <data name="Roles_Inherits" xml:space="preserve"><value>Inherited roles</value></data>
-  <data name="Roles_System" xml:space="preserve"><value>System</value></data>
+  <data name="Roles_System" xml:space="preserve"><value>Built-in</value></data>
   <data name="Roles_DeleteConfirm" xml:space="preserve"><value>Delete role {0}?</value></data>
   <data name="Roles_Empty" xml:space="preserve"><value>There are no roles.</value></data>
   <data name="Perm_Name_session_manage_own" xml:space="preserve"><value>Use the app (basic right)</value></data>
@@ -234,7 +234,7 @@
   <data name="Roles_Tab_Compare" xml:space="preserve"><value>Compare</value></data>
   <data name="Roles_Copy" xml:space="preserve"><value>Copy as a new role</value></data>
   <data name="Roles_Actions" xml:space="preserve"><value>Actions for role {0}</value></data>
-  <data name="Roles_Members" xml:space="preserve"><value>Members</value></data>
+  <data name="Roles_Members" xml:space="preserve"><value>People</value></data>
   <data name="Roles_CountsFailed" xml:space="preserve"><value>Members could not be counted.</value></data>
   <data name="Roles_CountsPartial" xml:space="preserve"><value>Member counts cover only the first 5000 people.</value></data>
   <data name="Roles_Locked_Priority" xml:space="preserve"><value>This role ranks at or above yours.</value></data>
@@ -244,7 +244,7 @@
   <data name="Roles_CombinedHint" xml:space="preserve"><value>This role uses the combined entry {0}: new permissions of that group are added to it automatically.</value></data>
   <data name="Roles_NoPermissions" xml:space="preserve"><value>This role has no permissions.</value></data>
   <data name="Roles_Columns" xml:space="preserve"><value>Roles to compare</value></data>
-  <data name="Roles_OnlyDifferences" xml:space="preserve"><value>Only differences</value></data>
+  <data name="Roles_OnlyDifferences" xml:space="preserve"><value>Show only the differences</value></data>
   <data name="Roles_Compare_NoColumns" xml:space="preserve"><value>Choose at least one role.</value></data>
   <data name="Roles_Compare_Same" xml:space="preserve"><value>The chosen roles are identical.</value></data>
   <data name="Roles_Cell_Own" xml:space="preserve"><value>Yes</value></data>
@@ -789,11 +789,11 @@
   <data name="Nav_Units" xml:space="preserve"><value>Staff groups</value></data>
   <data name="Units_New" xml:space="preserve"><value>New unit</value></data>
   <data name="Units_NewTitle" xml:space="preserve"><value>New unit</value></data>
-  <data name="Units_EditTitle" xml:space="preserve"><value>Rename unit</value></data>
+  <data name="Units_EditTitle" xml:space="preserve"><value>Rename the group “{0}”</value></data>
   <data name="Units_Name" xml:space="preserve"><value>Unit name</value></data>
   <data name="Units_Kind" xml:space="preserve"><value>Kind</value></data>
   <data name="Units_KindAll" xml:space="preserve"><value>All kinds</value></data>
-  <data name="Units_Members" xml:space="preserve"><value>Members</value></data>
+  <data name="Units_Members" xml:space="preserve"><value>People</value></data>
   <data name="Units_Rename" xml:space="preserve"><value>Rename</value></data>
   <data name="Units_Empty" xml:space="preserve"><value>No units yet.</value></data>
   <data name="Units_DeleteConfirm" xml:space="preserve"><value>Delete the unit "{0}"? Its channel is archived, not deleted.</value></data>
@@ -809,8 +809,7 @@
   <data name="UnitMembers_TitleNamed" xml:space="preserve"><value>Unit members: {0}</value></data>
   <data name="UnitMembers_Back" xml:space="preserve"><value>Back</value></data>
   <data name="UnitMembers_Assigned" xml:space="preserve"><value>Assigned</value></data>
-  <data name="UnitMembers_Add" xml:space="preserve"><value>Add members</value></data>
-  <data name="UnitMembers_AddButton" xml:space="preserve"><value>Add</value></data>
+  <data name="UnitMembers_Add" xml:space="preserve"><value>Add people</value></data>
   <data name="UnitMembers_Remove" xml:space="preserve"><value>Remove</value></data>
   <data name="UnitMembers_Saved" xml:space="preserve"><value>Saved: {0} added, {1} removed.</value></data>
   <data name="UnitMembers_Unnamed" xml:space="preserve"><value>Member whose name could not be read</value></data>
@@ -1174,6 +1173,10 @@
   <data name="Units_NoMatch" xml:space="preserve"><value>No unit of this kind.</value></data>
   <data name="UnitMembers_NoneAssigned" xml:space="preserve"><value>This unit has no members yet.</value></data>
   <data name="UnitMembers_NoCandidates" xml:space="preserve"><value>There is nobody left to add.</value></data>
+  <data name="UnitMembers_Unsaved_New" xml:space="preserve"><value>Not saved</value></data>
+  <data name="UnitMembers_RemoveNamed" xml:space="preserve"><value>Remove {0} from the group</value></data>
+  <data name="UnitMembers_PickerTitle" xml:space="preserve"><value>Add people to “{0}”</value></data>
+  <data name="UnitMembers_AddPicked" xml:space="preserve"><value>Add people ({0})</value></data>
   <data name="Error_Stale" xml:space="preserve"><value>Someone else has just changed this, so nothing was changed.</value></data>
   <data name="Action_LoadPresent" xml:space="preserve"><value>Load the present state</value></data>
   <data name="Action_LoadPresent_Hint" xml:space="preserve"><value>Loading the present state replaces what you changed here.</value></data>
@@ -2146,18 +2149,16 @@
   <data name="Reminders_NoTerm" xml:space="preserve"><value>No period for keeping staff details is set, so Nx cannot remind you about it.</value></data>
   <data name="Reminders_NoTerm_Link" xml:space="preserve"><value>Set the period</value></data>
   <data name="Reminders_LegalHold" xml:space="preserve"><value>Data is on legal hold, so no staff details can be deleted now. These reminders come back afterwards.</value></data>
-  <data name="Reminders_ShowHidden" xml:space="preserve"><value>Show hidden items</value></data>
-  <data name="Reminders_HiddenCount" xml:space="preserve"><value>Hidden for now: {0}</value></data>
   <data name="Reminders_Col_What" xml:space="preserve"><value>What is due</value></data>
-  <data name="Reminders_Contract_Ahead" xml:space="preserve"><value>Contract ends on {0}, days left: {1}</value></data>
-  <data name="Reminders_Contract_Today" xml:space="preserve"><value>Contract ends today ({0})</value></data>
-  <data name="Reminders_Contract_Over" xml:space="preserve"><value>Contract ended on {0}, days since: {1}</value></data>
-  <data name="Reminders_Probation_Ahead" xml:space="preserve"><value>Probation contract ends on {0}, days left: {1}</value></data>
-  <data name="Reminders_Probation_Today" xml:space="preserve"><value>Probation contract ends today ({0})</value></data>
-  <data name="Reminders_Probation_Over" xml:space="preserve"><value>Probation contract ended on {0}, days since: {1}</value></data>
-  <data name="Reminders_Paper_Ahead" xml:space="preserve"><value>Paper expires on {0}, days left: {1}</value></data>
-  <data name="Reminders_Paper_Today" xml:space="preserve"><value>Paper expires today ({0})</value></data>
-  <data name="Reminders_Paper_Over" xml:space="preserve"><value>Paper expired on {0}, days since: {1}</value></data>
+  <data name="Reminders_Contract_Ahead" xml:space="preserve"><value>Contract expires on {0}</value></data>
+  <data name="Reminders_Contract_Today" xml:space="preserve"><value>Contract expires today ({0})</value></data>
+  <data name="Reminders_Contract_Over" xml:space="preserve"><value>Contract expired on {0}</value></data>
+  <data name="Reminders_Probation_Ahead" xml:space="preserve"><value>Probation contract expires on {0}</value></data>
+  <data name="Reminders_Probation_Today" xml:space="preserve"><value>Probation contract expires today ({0})</value></data>
+  <data name="Reminders_Probation_Over" xml:space="preserve"><value>Probation contract expired on {0}</value></data>
+  <data name="Reminders_Paper_Ahead" xml:space="preserve"><value>Document expires on {0}</value></data>
+  <data name="Reminders_Paper_Today" xml:space="preserve"><value>Document expires today ({0})</value></data>
+  <data name="Reminders_Paper_Over" xml:space="preserve"><value>Document expired on {0}</value></data>
   <data name="Reminders_Retention" xml:space="preserve"><value>The period for keeping these staff details has been over since {0}</value></data>
   <data name="Reminders_Retention_Note" xml:space="preserve"><value>Your organization decides whether to delete; Nx deletes nothing by itself.</value></data>
   <data name="Reminders_Retention_NeedsAdmin" xml:space="preserve"><value>An administrator of the organization has to decide.</value></data>
@@ -2168,6 +2169,24 @@
   <data name="Reminders_EmptyHidden" xml:space="preserve"><value>Nothing is hidden.</value></data>
   <data name="Reminders_More" xml:space="preserve"><value>Show more</value></data>
   <data name="Reminders_Error_Stale" xml:space="preserve"><value>This item has just changed; the list was read again.</value></data>
+  <data name="Reminders_View" xml:space="preserve"><value>Showing</value></data>
+  <data name="Reminders_ViewShown" xml:space="preserve"><value>Due</value></data>
+  <data name="Reminders_ViewHidden" xml:space="preserve"><value>Put off</value></data>
+  <data name="Reminders_Col_Due" xml:space="preserve"><value>Deadline</value></data>
+  <data name="Reminders_Due_Ahead" xml:space="preserve"><value>in {0} days</value></data>
+  <data name="Reminders_Due_Today" xml:space="preserve"><value>today</value></data>
+  <data name="Reminders_Due_Over" xml:space="preserve"><value>{0} days overdue</value></data>
+  <data name="Reminders_Group_Over" xml:space="preserve"><value>Overdue</value></data>
+  <data name="Reminders_Group_Week" xml:space="preserve"><value>Within 7 days</value></data>
+  <data name="Reminders_Group_Month" xml:space="preserve"><value>Within 30 days</value></data>
+  <data name="Reminders_Group_Later" xml:space="preserve"><value>After 30 days</value></data>
+  <data name="Reminders_Group_Counted" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="Reminders_Next_Contract" xml:space="preserve"><value>Add contract</value></data>
+  <data name="Reminders_Next_Paper" xml:space="preserve"><value>Update document</value></data>
+  <data name="Reminders_Next_Open" xml:space="preserve"><value>Open details</value></data>
+  <data name="Reminders_Next_Named" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="Reminders_NoHide" xml:space="preserve"><value>Put off</value></data>
+  <data name="Reminders_NoHide_Due" xml:space="preserve"><value>Due today or very soon, so it cannot be put off</value></data>
   <data name="Audit_Name_95" xml:space="preserve"><value>Employee reminder hidden or shown</value></data>
   <data name="Audit_Sentence_95" xml:space="preserve"><value>hid or showed again a reminder about an employee</value></data>
   <data name="Audit_Detail_reminder" xml:space="preserve"><value>Kind of reminder</value></data>
@@ -2473,12 +2492,35 @@
   <data name="Storage_Library" xml:space="preserve"><value>View and clean up files</value></data>
   <data name="Announcements_EndTitle" xml:space="preserve"><value>End the announcement</value></data>
   <data name="Announcements_WithdrawTitle" xml:space="preserve"><value>Withdraw the announcement</value></data>
-  <data name="Units_DeleteTitle" xml:space="preserve"><value>Delete the group</value></data>
+  <data name="Units_DeleteTitle" xml:space="preserve"><value>Delete the group “{0}”?</value></data>
   <data name="Units_Total" xml:space="preserve"><value>Groups: {0}</value></data>
+  <data name="Units_OpenMembers" xml:space="preserve"><value>View and add people</value></data>
+  <data name="Units_DeleteButton" xml:space="preserve"><value>Delete group</value></data>
+  <data name="Units_LeaveTitle" xml:space="preserve"><value>Leave without saving?</value></data>
+  <data name="Units_Leave" xml:space="preserve"><value>The members of this group are not saved.</value></data>
+  <data name="Units_LeaveConfirm" xml:space="preserve"><value>Leave page</value></data>
+  <data name="Units_Unsaved_Label" xml:space="preserve"><value>Unsaved changes to the group</value></data>
+  <data name="Units_Unsaved" xml:space="preserve"><value>Not saved: {0} added, {1} removed</value></data>
+  <data name="Units_Discard" xml:space="preserve"><value>Discard changes</value></data>
   <data name="DealStages_ArchiveTitle" xml:space="preserve"><value>Archive the step</value></data>
   <data name="Pipelines_ArchiveTitle" xml:space="preserve"><value>Archive the pipeline</value></data>
-  <data name="Roles_DeleteTitle" xml:space="preserve"><value>Delete the role</value></data>
+  <data name="Roles_DeleteTitle" xml:space="preserve"><value>Delete the role “{0}”?</value></data>
   <data name="Roles_Total" xml:space="preserve"><value>Roles: {0}</value></data>
+  <data name="Roles_Kind" xml:space="preserve"><value>Kind</value></data>
+  <data name="Roles_KindAll" xml:space="preserve"><value>Every kind</value></data>
+  <data name="Roles_Kind_Custom" xml:space="preserve"><value>Made here</value></data>
+  <data name="Roles_SearchList" xml:space="preserve"><value>Role or permission name</value></data>
+  <data name="Roles_NoneFound" xml:space="preserve"><value>No role matches.</value></data>
+  <data name="Roles_DeleteButton" xml:space="preserve"><value>Delete role</value></data>
+  <data name="Roles_LeaveTitle" xml:space="preserve"><value>Leave without saving?</value></data>
+  <data name="Roles_LeaveConfirm" xml:space="preserve"><value>Leave page</value></data>
+  <data name="Roles_Overview" xml:space="preserve"><value>Summary</value></data>
+  <data name="Roles_Overview_Count" xml:space="preserve"><value>Permissions so far: {0}</value></data>
+  <data name="Roles_Unsaved_Label" xml:space="preserve"><value>Unsaved changes to the role</value></data>
+  <data name="Roles_Unsaved_New" xml:space="preserve"><value>Not saved: a new role</value></data>
+  <data name="Roles_Unsaved_Other" xml:space="preserve"><value>Not saved: details of the role</value></data>
+  <data name="Roles_Unsaved_Permissions" xml:space="preserve"><value>Not saved: permissions added {0}, removed {1}</value></data>
+  <data name="Roles_Discard" xml:space="preserve"><value>Discard changes</value></data>
   <data name="QuickReplies_DeleteTitle" xml:space="preserve"><value>Delete the quick reply</value></data>
   <data name="Channels_Disconnect_Title" xml:space="preserve"><value>Disconnect the channel</value></data>
   <data name="Channels_Total" xml:space="preserve"><value>Accounts: {0}</value></data>

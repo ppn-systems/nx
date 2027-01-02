@@ -37,6 +37,20 @@ public sealed class RolesScreenTests
     }
 
     [Fact]
+    public async Task Comparison_OpensWithThreeRolesAtMost()
+    {
+        IRoleSocketClient client = ClientWith(
+            Role("a", system: false, "chat.message.post"), Role("b", system: false, "chat.message.post"),
+            Role("c", system: false, "chat.message.post"), Role("d", system: false, "chat.message.post"));
+        RolesScreen screen = new(() => client, static _ => true);
+
+        await screen.LoadAsync();
+
+        Assert.Equal(RoleComparison.ColumnsAtFirst, screen.Comparison.Columns.Count);
+        Assert.DoesNotContain(screen.Comparison.Columns, static r => r.Slug == "owner");
+    }
+
+    [Fact]
     public async Task Save_ANameASystemRoleIsShownUnder_IsRefused_AndAStoredOneSavesAfterRenaming()
     {
         OrganizationRoleDefinitionWire stored = new() { Slug = "bgh", DisplayName = "Quản trị viên", Priority = 10, Permissions = ["chat.message.post"] };

@@ -130,7 +130,7 @@ public sealed class ReconnectingPageTests : IAsyncLifetime
         string pending = await HtmlAsync(renderer, root).ConfigureAwait(true);
 
         Assert.Contains("an@x.test", pending, StringComparison.Ordinal);
-        Assert.Contains("binh@x.test", pending, StringComparison.Ordinal);
+        Assert.DoesNotContain("binh@x.test", pending, StringComparison.Ordinal);
         Assert.Contains("<h1>Unit members</h1>", pending, StringComparison.Ordinal);
 
         units.SetResult((OpStatus.Ok, [new OrganizationUnitWire { UnitId = s_unit, Name = "Lớp 10A" }]));
