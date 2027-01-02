@@ -116,8 +116,9 @@ internal static class PhoneRoom
         Func<ConversationRoomItem, ConversationRoomItem>? shape = null,
         FakeTimeProvider? time = null,
         Task<byte[]?>? download = null,
-        ConversationRoomItem? also = null)
-        => OpenOnThisThreadAsync(UIThreadDispatcher(), messages, compact, session, shape, time, download, also);
+        ConversationRoomItem? also = null,
+        bool canCopy = true)
+        => OpenOnThisThreadAsync(UIThreadDispatcher(), messages, compact, session, shape, time, download, also, canCopy);
 
     /// <summary>The dispatcher of the thread this is called on, which must be the UI thread of the test.</summary>
     public static IUIDispatcher UIThreadDispatcher()
@@ -141,7 +142,8 @@ internal static class PhoneRoom
         Func<ConversationRoomItem, ConversationRoomItem>? shape,
         FakeTimeProvider? time,
         Task<byte[]?>? download,
-        ConversationRoomItem? also = null)
+        ConversationRoomItem? also,
+        bool canCopy)
     {
         session ??= Substitute.For<IWorkspaceSession>();
         SessionStub.SignIn(session, s_me);
@@ -166,7 +168,14 @@ internal static class PhoneRoom
                 [.. messages.Where(static m => m.IsKept).Select(static m => new KeptMessage(new OutgoingMessage(s_room, m.ClientMessageId, m.Body), m, 1))]));
         _ = session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(download ?? Task.FromResult<byte[]?>(picture));
         FakeTimeProvider clock = time ?? new FakeTimeProvider(s_now);
-        WorkspaceViewModel vm = new(session, dispatcher, new LocalizationService(), new FakeFilePickerService(), clock);
+        WorkspaceViewModel vm = new(
+            session,
+            dispatcher,
+            new LocalizationService(),
+            new FakeFilePickerService(),
+            clock,
+            // As on every device the app runs on; without a writer a message offers no copy.
+            clipboardTextWriter: canCopy ? static _ => Task.CompletedTask : null);
         await vm.InitializeAsync().ConfigureAwait(true);
         vm.Navigation.IsCompactLayout = compact;
         await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
@@ -186,7 +195,7 @@ internal static class PhoneRoom
 
     // A download that failed brings no bytes, ever.
     private static bool ShowsFailedPicture(this MessageEntryViewModel entry)
-        => entry is { ShowRenderedImagePreview: true, ShowsPhotoAlone: false };
+        => entry.Card is { IsPictureFailed: true } || entry is { ShowRenderedImagePreview: true, ShowsPhotoAlone: false };
 
     /// <summary>Gives a test window the palette and icons the application shell gives the workspace.</summary>
     public static void AddTheme(Window window)

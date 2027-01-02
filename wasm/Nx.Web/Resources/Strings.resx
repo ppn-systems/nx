@@ -6,15 +6,15 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="App_Title" xml:space="preserve"><value>Quản trị Nx</value></data>
   <data name="Nav_Overview" xml:space="preserve"><value>Tổng quan</value></data>
-  <data name="Overview_Attention" xml:space="preserve"><value>Có việc cần bạn xem</value></data>
+  <data name="Overview_Attention" xml:space="preserve"><value>Cần bạn xem</value></data>
   <data name="Overview_Checking" xml:space="preserve"><value>Đang kiểm tra…</value></data>
   <data name="Overview_Incomplete" xml:space="preserve"><value>Chưa kiểm tra được hết</value></data>
-  <data name="Overview_Item_Relogin" xml:space="preserve"><value>{0} tài khoản kênh cần đăng nhập lại</value></data>
-  <data name="Overview_Item_Overdue" xml:space="preserve"><value>{0} yêu cầu dữ liệu cá nhân đã quá hạn</value></data>
-  <data name="Overview_Item_Failed" xml:space="preserve"><value>{0} yêu cầu dữ liệu cá nhân xử lý không thành công</value></data>
-  <data name="Overview_Item_Blocked" xml:space="preserve"><value>{0} yêu cầu dữ liệu cá nhân đang bị chặn</value></data>
-  <data name="Overview_Item_Lockouts" xml:space="preserve"><value>{0} lần đăng nhập bị tạm khóa trong 24 giờ qua</value></data>
-  <data name="Overview_Item_ChannelDown" xml:space="preserve"><value>{0} tài khoản kênh mất kết nối hoặc không có dịch vụ kết nối</value></data>
+  <data name="Overview_Item_Relogin" xml:space="preserve"><value>Tài khoản kênh cần đăng nhập lại</value></data>
+  <data name="Overview_Item_Overdue" xml:space="preserve"><value>Yêu cầu dữ liệu cá nhân đã quá hạn</value></data>
+  <data name="Overview_Item_Failed" xml:space="preserve"><value>Yêu cầu dữ liệu cá nhân xử lý không thành công</value></data>
+  <data name="Overview_Item_Blocked" xml:space="preserve"><value>Yêu cầu dữ liệu cá nhân đang bị chặn</value></data>
+  <data name="Overview_Item_Lockouts" xml:space="preserve"><value>Lần đăng nhập bị tạm khóa trong 24 giờ qua</value></data>
+  <data name="Overview_Item_ChannelDown" xml:space="preserve"><value>Tài khoản kênh mất kết nối hoặc chưa có dịch vụ phục vụ</value></data>
   <data name="Overview_NotYetIn" xml:space="preserve"><value>Chưa đăng nhập hoặc chưa đổi mật khẩu</value></data>
   <data name="Overview_Activity" xml:space="preserve"><value>Thao tác quản trị gần đây</value></data>
   <data name="Overview_NoActivity" xml:space="preserve"><value>Chưa thấy thao tác quản trị nào gần đây.</value></data>
@@ -57,6 +57,11 @@
   <data name="Login_Error_NoAdminAccess" xml:space="preserve"><value>Tài khoản này không có quyền quản trị</value></data>
   <data name="Login_Error_Unreachable" xml:space="preserve"><value>Không kết nối được máy chủ.</value></data>
   <data name="Login_Error_UpdateRequired" xml:space="preserve"><value>Phiên bản ứng dụng đã cũ; đang cập nhật.</value></data>
+  <data name="Login_Error_SignIn" xml:space="preserve"><value>Mã tổ chức, email hoặc mật khẩu chưa đúng.</value></data>
+  <data name="Login_OrganizationHelp" xml:space="preserve"><value>Người quản trị gửi mã này cho bạn.</value></data>
+  <data name="Login_Show" xml:space="preserve"><value>Hiện</value></data>
+  <data name="Login_Hide" xml:space="preserve"><value>Ẩn</value></data>
+  <data name="Login_ShowPassword" xml:space="preserve"><value>Hiện mật khẩu</value></data>
   <data name="ChangePassword_Title" xml:space="preserve"><value>Đổi mật khẩu</value></data>
   <data name="ChangePassword_Hint" xml:space="preserve"><value>Bạn cần đặt mật khẩu mới trước khi tiếp tục.</value></data>
   <data name="ChangePassword_Current" xml:space="preserve"><value>Mật khẩu hiện tại</value></data>
@@ -95,7 +100,7 @@
   <data name="Provision_Submit" xml:space="preserve"><value>Thêm</value></data>
   <data name="MemberRoles_Title" xml:space="preserve"><value>Vai trò của {0}</value></data>
   <data name="MemberRoles_Hint" xml:space="preserve"><value>Đánh dấu các vai trò thành viên được giữ. Vai trò có thời hạn vẫn giữ nguyên thời hạn.</value></data>
-  <data name="Roles_Col_Purpose" xml:space="preserve"><value>Dùng để làm gì</value></data>
+  <data name="Roles_Col_Purpose" xml:space="preserve"><value>Quyền chính</value></data>
   <data name="Roles_Purpose_All" xml:space="preserve"><value>Mọi việc</value></data>
   <data name="Roles_Purpose_None" xml:space="preserve"><value>Chỉ dùng tài khoản của mình</value></data>
   <data name="Roles_Start" xml:space="preserve"><value>Bắt đầu từ</value></data>
@@ -123,7 +128,7 @@
   <data name="Roles_Priority" xml:space="preserve"><value>Cấp bậc (số)</value></data>
   <data name="Roles_Permissions" xml:space="preserve"><value>Quyền</value></data>
   <data name="Roles_Inherits" xml:space="preserve"><value>Kế thừa vai trò</value></data>
-  <data name="Roles_System" xml:space="preserve"><value>Hệ thống</value></data>
+  <data name="Roles_System" xml:space="preserve"><value>Có sẵn</value></data>
   <data name="Roles_DeleteConfirm" xml:space="preserve"><value>Xóa vai trò {0}?</value></data>
   <data name="Roles_Empty" xml:space="preserve"><value>Chưa có vai trò nào.</value></data>
   <data name="Perm_Name_session_manage_own" xml:space="preserve"><value>Sử dụng ứng dụng (quyền cơ bản)</value></data>
@@ -229,7 +234,7 @@
   <data name="Roles_Tab_Compare" xml:space="preserve"><value>So sánh</value></data>
   <data name="Roles_Copy" xml:space="preserve"><value>Sao chép thành vai trò mới</value></data>
   <data name="Roles_Actions" xml:space="preserve"><value>Thao tác với vai trò {0}</value></data>
-  <data name="Roles_Members" xml:space="preserve"><value>Số thành viên</value></data>
+  <data name="Roles_Members" xml:space="preserve"><value>Số người</value></data>
   <data name="Roles_CountsFailed" xml:space="preserve"><value>Chưa đếm được số thành viên.</value></data>
   <data name="Roles_CountsPartial" xml:space="preserve"><value>Số thành viên chỉ tính trong 5000 người đầu tiên.</value></data>
   <data name="Roles_Locked_Priority" xml:space="preserve"><value>Vai trò này ngang hoặc cao hơn vai trò của bạn.</value></data>
@@ -239,7 +244,7 @@
   <data name="Roles_CombinedHint" xml:space="preserve"><value>Vai trò này dùng quyền gộp {0}: quyền mới thuộc nhóm sẽ tự được thêm.</value></data>
   <data name="Roles_NoPermissions" xml:space="preserve"><value>Vai trò này chưa có quyền nào.</value></data>
   <data name="Roles_Columns" xml:space="preserve"><value>Vai trò đem so sánh</value></data>
-  <data name="Roles_OnlyDifferences" xml:space="preserve"><value>Chỉ hiện khác biệt</value></data>
+  <data name="Roles_OnlyDifferences" xml:space="preserve"><value>Chỉ hiện chỗ khác nhau</value></data>
   <data name="Roles_Compare_NoColumns" xml:space="preserve"><value>Hãy chọn ít nhất một vai trò.</value></data>
   <data name="Roles_Compare_Same" xml:space="preserve"><value>Các vai trò đã chọn giống hệt nhau.</value></data>
   <data name="Roles_Cell_Own" xml:space="preserve"><value>Có</value></data>
@@ -486,7 +491,6 @@
   <data name="Audit_FilterByTarget" xml:space="preserve"><value>Chỉ xem việc tác động đến người này</value></data>
   <data name="Audit_Empty_Filtered" xml:space="preserve"><value>Không có hoạt động nào khớp với bộ lọc này.</value></data>
   <data name="Audit_Empty_Month" xml:space="preserve"><value>Xem 30 ngày qua</value></data>
-  <data name="Audit_Partial" xml:space="preserve"><value>Danh sách chưa đầy đủ. Các dòng đang hiện vẫn đúng thứ tự.</value></data>
   <data name="Audit_Today" xml:space="preserve"><value>Hôm nay</value></data>
   <data name="Audit_Yesterday" xml:space="preserve"><value>Hôm qua</value></data>
   <data name="Audit_Mark_Security" xml:space="preserve"><value>Bảo mật</value></data>
@@ -785,11 +789,11 @@
   <data name="Nav_Units" xml:space="preserve"><value>Nhóm nhân viên</value></data>
   <data name="Units_New" xml:space="preserve"><value>Thêm nhóm</value></data>
   <data name="Units_NewTitle" xml:space="preserve"><value>Thêm nhóm</value></data>
-  <data name="Units_EditTitle" xml:space="preserve"><value>Đổi tên nhóm</value></data>
+  <data name="Units_EditTitle" xml:space="preserve"><value>Đổi tên nhóm “{0}”</value></data>
   <data name="Units_Name" xml:space="preserve"><value>Tên nhóm</value></data>
   <data name="Units_Kind" xml:space="preserve"><value>Loại</value></data>
   <data name="Units_KindAll" xml:space="preserve"><value>Tất cả loại</value></data>
-  <data name="Units_Members" xml:space="preserve"><value>Thành viên</value></data>
+  <data name="Units_Members" xml:space="preserve"><value>Số người</value></data>
   <data name="Units_Rename" xml:space="preserve"><value>Đổi tên</value></data>
   <data name="Units_Empty" xml:space="preserve"><value>Chưa có nhóm nào.</value></data>
   <data name="Units_DeleteConfirm" xml:space="preserve"><value>Xóa nhóm "{0}"? Kênh của nhóm sẽ được lưu trữ, không bị xóa.</value></data>
@@ -805,8 +809,7 @@
   <data name="UnitMembers_TitleNamed" xml:space="preserve"><value>Thành viên nhóm: {0}</value></data>
   <data name="UnitMembers_Back" xml:space="preserve"><value>Quay lại</value></data>
   <data name="UnitMembers_Assigned" xml:space="preserve"><value>Đã thêm</value></data>
-  <data name="UnitMembers_Add" xml:space="preserve"><value>Thêm thành viên</value></data>
-  <data name="UnitMembers_AddButton" xml:space="preserve"><value>Thêm</value></data>
+  <data name="UnitMembers_Add" xml:space="preserve"><value>Thêm người</value></data>
   <data name="UnitMembers_Remove" xml:space="preserve"><value>Bỏ</value></data>
   <data name="UnitMembers_Saved" xml:space="preserve"><value>Đã lưu: thêm {0}, bỏ {1}.</value></data>
   <data name="UnitMembers_Unnamed" xml:space="preserve"><value>Thành viên chưa đọc được tên</value></data>
@@ -909,7 +912,6 @@
   <data name="Trust_Forget" xml:space="preserve"><value>Quên máy chủ này</value></data>
   <data name="Trust_ForgetWarning" xml:space="preserve"><value>Chỉ tiếp tục khi quản trị viên đã xác nhận khóa của máy chủ đã được thay đổi có chủ đích.</value></data>
   <data name="Trust_ForgetConfirm" xml:space="preserve"><value>Quên và xác nhận lại</value></data>
-  <data name="Trust_ForgetCancel" xml:space="preserve"><value>Giữ nguyên</value></data>
   <data name="Layout_ServerKeyNotSaved" xml:space="preserve"><value>Trình duyệt này không lưu được khóa máy chủ đã xác nhận. Bạn sẽ phải xác nhận lại ở lần truy cập sau.</value></data>
   <data name="Server_Current_Format" xml:space="preserve"><value>Máy chủ hiện tại: {0}</value></data>
   <data name="Server_Change" xml:space="preserve"><value>Đổi máy chủ</value></data>
@@ -1171,6 +1173,10 @@
   <data name="Units_NoMatch" xml:space="preserve"><value>Không có nhóm nào thuộc loại này.</value></data>
   <data name="UnitMembers_NoneAssigned" xml:space="preserve"><value>Nhóm chưa có thành viên.</value></data>
   <data name="UnitMembers_NoCandidates" xml:space="preserve"><value>Không còn ai để thêm.</value></data>
+  <data name="UnitMembers_Unsaved_New" xml:space="preserve"><value>Chưa lưu</value></data>
+  <data name="UnitMembers_RemoveNamed" xml:space="preserve"><value>Bỏ {0} khỏi nhóm</value></data>
+  <data name="UnitMembers_PickerTitle" xml:space="preserve"><value>Thêm người vào “{0}”</value></data>
+  <data name="UnitMembers_AddPicked" xml:space="preserve"><value>Thêm {0} người</value></data>
   <data name="Error_Stale" xml:space="preserve"><value>Người khác vừa thay đổi dữ liệu này nên chưa có gì được thay đổi.</value></data>
   <data name="Action_LoadPresent" xml:space="preserve"><value>Tải trạng thái hiện tại</value></data>
   <data name="Action_LoadPresent_Hint" xml:space="preserve"><value>Tải bản hiện tại sẽ thay những gì bạn vừa sửa ở đây.</value></data>
@@ -1422,7 +1428,7 @@
   <data name="Storage_Purpose_DataExport" xml:space="preserve"><value>Tệp xuất dữ liệu cá nhân</value></data>
   <data name="Storage_Purpose_OrganizationLogo" xml:space="preserve"><value>Logo tổ chức</value></data>
   <data name="Storage_Purpose_Other" xml:space="preserve"><value>Loại khác</value></data>
-  <data name="Overview_Item_Storage" xml:space="preserve"><value>Đã dùng {0}% giới hạn dung lượng</value></data>
+  <data name="Overview_Item_Storage" xml:space="preserve"><value>Dung lượng đã dùng so với giới hạn</value></data>
   <data name="Audit_Name_68" xml:space="preserve"><value>Đổi giới hạn dung lượng</value></data>
   <data name="Audit_Sentence_68" xml:space="preserve"><value>đã đổi giới hạn dung lượng của tổ chức</value></data>
   <data name="Audit_Detail_storageLimitBytes" xml:space="preserve"><value>Giới hạn dung lượng (0 là không giới hạn)</value></data>
@@ -1774,7 +1780,7 @@
   <data name="Staff_SkillGrade" xml:space="preserve"><value>Bậc tay nghề</value></data>
   <data name="Staff_StartDate" xml:space="preserve"><value>Ngày vào làm</value></data>
   <data name="Staff_Tab_Personal" xml:space="preserve"><value>Thông tin cá nhân</value></data>
-  <data name="Staff_Tab_SignIn" xml:space="preserve"><value>Đăng nhập và thiết bị</value></data>
+  <data name="Staff_Tab_SignIn" xml:space="preserve"><value>Tài khoản</value></data>
   <data name="Staff_Tab_Work" xml:space="preserve"><value>Công việc</value></data>
   <data name="Staff_Unlink" xml:space="preserve"><value>Tài khoản này không phải của người này</value></data>
   <data name="Staff_Unlink_Body" xml:space="preserve"><value>Tách tài khoản này khỏi người này? Cả hai được giữ lại thành hai mục riêng.</value></data>
@@ -1919,6 +1925,14 @@
   <data name="Person_Error_EmailTaken" xml:space="preserve"><value>Email này đã có người dùng.</value></data>
   <data name="Person_Error_MaybeAdded" xml:space="preserve"><value>Lần gửi trước có thể đã thêm người này. Tìm trong danh sách trước khi thêm lại.</value></data>
   <data name="Person_Error_NeedsAdmin" xml:space="preserve"><value>Việc này cần một quản trị viên thực hiện.</value></data>
+  <data name="Person_Email" xml:space="preserve"><value>Email</value></data>
+  <data name="Person_ContractUntil" xml:space="preserve"><value>Hợp đồng đến</value></data>
+  <data name="Person_DaysLeft" xml:space="preserve"><value>Còn {0} ngày</value></data>
+  <data name="Person_ContractOver" xml:space="preserve"><value>Quá hạn</value></data>
+  <data name="Person_Attention" xml:space="preserve"><value>Cần chú ý</value></data>
+  <data name="Person_InUse" xml:space="preserve"><value>Đang dùng</value></data>
+  <data name="Person_SeeAccount" xml:space="preserve"><value>Xem tài khoản và thiết bị</value></data>
+  <data name="Person_EditAccount" xml:space="preserve"><value>Sửa tài khoản</value></data>
   <data name="Merge_Title" xml:space="preserve"><value>Gộp với người khác…</value></data>
   <data name="Merge_Question" xml:space="preserve"><value>Hai mục dưới đây là cùng một người?</value></data>
   <data name="Merge_SignsIn" xml:space="preserve"><value>Có đăng nhập</value></data>
@@ -1946,13 +1960,12 @@
   <data name="Overview_Care_ReadAt" xml:space="preserve"><value>lúc {0}</value></data>
   <data name="Overview_Care_Reload" xml:space="preserve"><value>Tải lại</value></data>
   <data name="Overview_Team" xml:space="preserve"><value>Kênh và nhân viên</value></data>
-  <data name="Overview_Team_Both" xml:space="preserve"><value>{0} kênh và {1} nhân viên đang hoạt động</value></data>
-  <data name="Overview_Team_Channels" xml:space="preserve"><value>{0} kênh đang hoạt động</value></data>
-  <data name="Overview_Team_Members" xml:space="preserve"><value>{0} nhân viên đang hoạt động</value></data>
-  <data name="Overview_Team_Connecting" xml:space="preserve"><value>{0} kênh đang kết nối</value></data>
-  <data name="Overview_Team_Degraded" xml:space="preserve"><value>{0} kênh kết nối chập chờn</value></data>
-  <data name="Overview_Team_Disabled" xml:space="preserve"><value>{0} kênh đang tắt</value></data>
-  <data name="Overview_Team_NotYetIn" xml:space="preserve"><value>{0} người chưa đăng nhập hoặc chưa đổi mật khẩu</value></data>
+  <data name="Overview_Team_Channels" xml:space="preserve"><value>Kênh đang hoạt động</value></data>
+  <data name="Overview_Team_Members" xml:space="preserve"><value>Nhân viên đang hoạt động</value></data>
+  <data name="Overview_Team_Connecting" xml:space="preserve"><value>Kênh đang kết nối</value></data>
+  <data name="Overview_Team_Degraded" xml:space="preserve"><value>Kênh kết nối chập chờn</value></data>
+  <data name="Overview_Team_Disabled" xml:space="preserve"><value>Kênh đang tắt</value></data>
+  <data name="Overview_Team_NotYetIn" xml:space="preserve"><value>{0} người</value></data>
   <data name="Overview_Start" xml:space="preserve"><value>Bắt đầu</value></data>
   <data name="Overview_Start_Channel" xml:space="preserve"><value>Kết nối tài khoản kênh đầu tiên</value></data>
   <data name="Overview_Start_Member" xml:space="preserve"><value>Thêm nhân viên</value></data>
@@ -2001,10 +2014,8 @@
   <data name="Announcements_End_Week" xml:space="preserve"><value>1 tuần</value></data>
   <data name="Announcements_End_Own" xml:space="preserve"><value>Chọn ngày</value></data>
   <data name="Announcements_Ends" xml:space="preserve"><value>Sẽ kết thúc lúc {0}.</value></data>
-  <data name="Staff_Tab_Contracts" xml:space="preserve"><value>Hợp đồng</value></data>
-  <data name="Staff_Tab_Pay" xml:space="preserve"><value>Lương và bảo hiểm</value></data>
   <data name="Staff_Tab_History" xml:space="preserve"><value>Quá trình</value></data>
-  <data name="Staff_Papers" xml:space="preserve"><value>Giấy tờ</value></data>
+  <data name="Staff_Papers" xml:space="preserve"><value>Giấy tờ tùy thân</value></data>
   <data name="Staff_PaperKind" xml:space="preserve"><value>Loại giấy tờ</value></data>
   <data name="Staff_PaperKind_IdCard" xml:space="preserve"><value>Căn cước công dân</value></data>
   <data name="Staff_PaperKind_Passport" xml:space="preserve"><value>Hộ chiếu</value></data>
@@ -2020,9 +2031,9 @@
   <data name="Staff_RevealNote" xml:space="preserve"><value>Mỗi lần xem đều được ghi vào nhật ký hoạt động.</value></data>
   <data name="Staff_Reveal_Nothing" xml:space="preserve"><value>Chưa nhập, hoặc thông tin đã bị xóa.</value></data>
   <data name="Staff_Reveal_Unavailable" xml:space="preserve"><value>Chưa xem được giá trị này.</value></data>
-  <data name="Staff_Secret_Keep" xml:space="preserve"><value>Giữ nguyên</value></data>
-  <data name="Staff_Secret_Change" xml:space="preserve"><value>Đổi</value></data>
-  <data name="Staff_Secret_Clear" xml:space="preserve"><value>Xóa</value></data>
+  <data name="Staff_Secret_Keep" xml:space="preserve"><value>Giữ số đang lưu</value></data>
+  <data name="Staff_Secret_Change" xml:space="preserve"><value>Nhập số mới</value></data>
+  <data name="Staff_Secret_Clear" xml:space="preserve"><value>Xóa số đang lưu</value></data>
   <data name="Staff_Protection_NoKey" xml:space="preserve"><value>Máy chủ chưa bật bảo vệ cho số giấy tờ, tài khoản và lương. Nhờ người vận hành máy chủ thiết lập.</value></data>
   <data name="Staff_Protection_WrongKey" xml:space="preserve"><value>Máy chủ không mở được số giấy tờ, tài khoản và lương đã lưu. Đừng gõ lại các số này; hãy báo người vận hành máy chủ.</value></data>
   <data name="Staff_Protection_Unknown" xml:space="preserve"><value>Chưa xem và chưa nhập được số giấy tờ, tài khoản và lương.</value></data>
@@ -2042,7 +2053,6 @@
   <data name="Staff_ContractExpiry" xml:space="preserve"><value>Ngày hết hạn</value></data>
   <data name="Staff_Contracts_Empty" xml:space="preserve"><value>Chưa có hợp đồng nào.</value></data>
   <data name="Staff_PayRows" xml:space="preserve"><value>Các mức lương</value></data>
-  <data name="Staff_PayRow" xml:space="preserve"><value>Mức lương</value></data>
   <data name="Staff_Pay_Add" xml:space="preserve"><value>Thêm mức lương</value></data>
   <data name="Staff_EffectiveDate" xml:space="preserve"><value>Áp dụng từ</value></data>
   <data name="Staff_Salary" xml:space="preserve"><value>Lương</value></data>
@@ -2069,7 +2079,6 @@
   <data name="Staff_EventText" xml:space="preserve"><value>Nội dung</value></data>
   <data name="Staff_Events_Empty" xml:space="preserve"><value>Chưa có mục nào.</value></data>
   <data name="Staff_Years" xml:space="preserve"><value>Ngày nghỉ và giờ làm thêm</value></data>
-  <data name="Staff_YearRow" xml:space="preserve"><value>Số liệu của một năm</value></data>
   <data name="Staff_Year_Add" xml:space="preserve"><value>Thêm năm</value></data>
   <data name="Staff_Year" xml:space="preserve"><value>Năm</value></data>
   <data name="Staff_DaysOff" xml:space="preserve"><value>Số ngày nghỉ</value></data>
@@ -2115,7 +2124,6 @@
   <data name="Staff_Error_RowRefused" xml:space="preserve"><value>Không lưu được: đã đủ số dòng, đang có lệnh tạm giữ pháp lý, hoặc thông tin vừa thay đổi.</value></data>
   <data name="Staff_Error_HoldDelete" xml:space="preserve"><value>Đang có lệnh tạm giữ pháp lý nên không xóa được.</value></data>
   <data name="Staff_Delete_Title" xml:space="preserve"><value>Xóa thông tin nhân viên</value></data>
-  <data name="Staff_Delete_Button" xml:space="preserve"><value>Xóa thông tin…</value></data>
   <data name="Staff_Delete_Question" xml:space="preserve"><value>Xóa thông tin của {0}, cùng mọi tệp giấy tờ? Không hoàn tác được.</value></data>
   <data name="Staff_Delete_StaysSignIn" xml:space="preserve"><value>Chỉ thông tin bị xóa; người này vẫn ở trong danh sách và vẫn đăng nhập được.</value></data>
   <data name="Staff_Delete_Stays" xml:space="preserve"><value>Chỉ thông tin bị xóa; người này vẫn ở trong danh sách.</value></data>
@@ -2128,6 +2136,8 @@
   <data name="Staff_Delete_NotYet" xml:space="preserve"><value>Chưa xóa được.</value></data>
   <data name="Staff_Delete_Refused" xml:space="preserve"><value>Không xóa được: có thể đang có lệnh tạm giữ pháp lý, hoặc thông tin vừa thay đổi.</value></data>
   <data name="Toast_PersonDetailsDeleted" xml:space="preserve"><value>Đã xóa thông tin.</value></data>
+  <data name="Toast_LeavingSaved" xml:space="preserve"><value>Đã ghi ngày nghỉ việc.</value></data>
+  <data name="Toast_LeavingLocked" xml:space="preserve"><value>Đã ghi ngày nghỉ việc và khóa tài khoản.</value></data>
   <data name="Staff_Retention" xml:space="preserve"><value>Thời hạn lưu thông tin sau khi nghỉ: {0}</value></data>
   <data name="Staff_Retention_NotSet" xml:space="preserve"><value>chưa đặt</value></data>
   <data name="Staff_Retention_Months" xml:space="preserve"><value>{0} tháng</value></data>
@@ -2140,26 +2150,32 @@
   <data name="Nav_StaffReminders" xml:space="preserve"><value>Việc cần nhắc</value></data>
   <data name="Nav_StaffReminders_Badge" xml:space="preserve"><value>Số việc đã quá hạn</value></data>
   <data name="Layout_ReminderNotice" xml:space="preserve"><value>{0} việc nhân sự đã quá hạn</value></data>
-  <data name="Overview_Item_Contracts" xml:space="preserve"><value>Hợp đồng sắp hết hạn hoặc đã hết hạn: {0}</value></data>
-  <data name="Overview_Item_Papers" xml:space="preserve"><value>Giấy tờ sắp hết hạn hoặc đã hết hạn: {0}</value></data>
-  <data name="Overview_Item_Retention" xml:space="preserve"><value>Đã hết thời hạn lưu thông tin nhân viên: {0}</value></data>
+  <data name="Overview_Item_Contracts" xml:space="preserve"><value>Hợp đồng đã hết hạn hoặc sắp hết hạn</value></data>
+  <data name="Overview_Item_Papers" xml:space="preserve"><value>Giấy tờ sắp hết hạn hoặc đã hết hạn</value></data>
+  <data name="Overview_Item_Retention" xml:space="preserve"><value>Thông tin nhân viên đã quá thời hạn lưu</value></data>
   <data name="Overview_Item_NoTerm" xml:space="preserve"><value>Chưa đặt thời hạn lưu thông tin nhân viên</value></data>
+  <data name="Overview_More" xml:space="preserve"><value>Xem thêm {0} mục</value></data>
+  <data name="Overview_Less" xml:space="preserve"><value>Thu gọn</value></data>
+  <data name="Overview_NoChannel" xml:space="preserve"><value>Chưa kết nối kênh nào, nên khách chưa nhắn tới được.</value></data>
+  <data name="Overview_Start_Done" xml:space="preserve"><value>đã xong</value></data>
+  <data name="Overview_Failed_Activity" xml:space="preserve"><value>Chưa tải được thao tác gần đây.</value></data>
+  <data name="Overview_Failed_Care" xml:space="preserve"><value>Chưa tải được số liệu khách hàng.</value></data>
+  <data name="Overview_Failed_Channels" xml:space="preserve"><value>Chưa tải được danh sách kênh.</value></data>
+  <data name="Overview_Failed_Members" xml:space="preserve"><value>Chưa tải được số nhân viên.</value></data>
   <data name="Reminders_OnlyHere" xml:space="preserve"><value>Nx chỉ nhắc trong trang quản trị này, không nhắc trong ứng dụng.</value></data>
   <data name="Reminders_NoTerm" xml:space="preserve"><value>Chưa đặt thời hạn lưu thông tin nhân viên, nên Nx không nhắc được.</value></data>
   <data name="Reminders_NoTerm_Link" xml:space="preserve"><value>Đặt thời hạn lưu</value></data>
   <data name="Reminders_LegalHold" xml:space="preserve"><value>Hiện đang tạm giữ dữ liệu theo yêu cầu pháp lý nên không xóa được thông tin nhân viên nào. Các nhắc này sẽ hiện lại sau đó.</value></data>
-  <data name="Reminders_ShowHidden" xml:space="preserve"><value>Xem mục đang tạm ẩn</value></data>
-  <data name="Reminders_HiddenCount" xml:space="preserve"><value>{0} mục đang tạm ẩn</value></data>
   <data name="Reminders_Col_What" xml:space="preserve"><value>Việc</value></data>
-  <data name="Reminders_Contract_Ahead" xml:space="preserve"><value>Hợp đồng sắp hết hạn: hết hạn ngày {0}, còn {1} ngày</value></data>
+  <data name="Reminders_Contract_Ahead" xml:space="preserve"><value>Hợp đồng hết hạn ngày {0}</value></data>
   <data name="Reminders_Contract_Today" xml:space="preserve"><value>Hợp đồng hết hạn hôm nay ({0})</value></data>
-  <data name="Reminders_Contract_Over" xml:space="preserve"><value>Hợp đồng đã hết hạn ngày {0}, đã qua {1} ngày</value></data>
-  <data name="Reminders_Probation_Ahead" xml:space="preserve"><value>Hợp đồng thử việc sắp hết hạn: hết hạn ngày {0}, còn {1} ngày</value></data>
+  <data name="Reminders_Contract_Over" xml:space="preserve"><value>Hợp đồng đã hết hạn ngày {0}</value></data>
+  <data name="Reminders_Probation_Ahead" xml:space="preserve"><value>Hợp đồng thử việc hết hạn ngày {0}</value></data>
   <data name="Reminders_Probation_Today" xml:space="preserve"><value>Hợp đồng thử việc hết hạn hôm nay ({0})</value></data>
-  <data name="Reminders_Probation_Over" xml:space="preserve"><value>Hợp đồng thử việc đã hết hạn ngày {0}, đã qua {1} ngày</value></data>
-  <data name="Reminders_Paper_Ahead" xml:space="preserve"><value>Giấy tờ sắp hết hạn: hết hạn ngày {0}, còn {1} ngày</value></data>
+  <data name="Reminders_Probation_Over" xml:space="preserve"><value>Hợp đồng thử việc đã hết hạn ngày {0}</value></data>
+  <data name="Reminders_Paper_Ahead" xml:space="preserve"><value>Giấy tờ hết hạn ngày {0}</value></data>
   <data name="Reminders_Paper_Today" xml:space="preserve"><value>Giấy tờ hết hạn hôm nay ({0})</value></data>
-  <data name="Reminders_Paper_Over" xml:space="preserve"><value>Giấy tờ đã hết hạn ngày {0}, đã qua {1} ngày</value></data>
+  <data name="Reminders_Paper_Over" xml:space="preserve"><value>Giấy tờ đã hết hạn ngày {0}</value></data>
   <data name="Reminders_Retention" xml:space="preserve"><value>Đã hết thời hạn lưu thông tin nhân viên từ ngày {0}</value></data>
   <data name="Reminders_Retention_Note" xml:space="preserve"><value>Tổ chức quyết định xóa hay giữ; Nx không tự xóa gì.</value></data>
   <data name="Reminders_Retention_NeedsAdmin" xml:space="preserve"><value>Cần quản trị viên tổ chức quyết định.</value></data>
@@ -2170,6 +2186,24 @@
   <data name="Reminders_EmptyHidden" xml:space="preserve"><value>Không có mục nào đang tạm ẩn.</value></data>
   <data name="Reminders_More" xml:space="preserve"><value>Xem thêm</value></data>
   <data name="Reminders_Error_Stale" xml:space="preserve"><value>Mục này vừa thay đổi; danh sách đã được đọc lại.</value></data>
+  <data name="Reminders_View" xml:space="preserve"><value>Đang xem</value></data>
+  <data name="Reminders_ViewShown" xml:space="preserve"><value>Đang nhắc</value></data>
+  <data name="Reminders_ViewHidden" xml:space="preserve"><value>Tạm ẩn</value></data>
+  <data name="Reminders_Col_Due" xml:space="preserve"><value>Hạn</value></data>
+  <data name="Reminders_Due_Ahead" xml:space="preserve"><value>còn {0} ngày</value></data>
+  <data name="Reminders_Due_Today" xml:space="preserve"><value>hôm nay</value></data>
+  <data name="Reminders_Due_Over" xml:space="preserve"><value>đã qua {0} ngày</value></data>
+  <data name="Reminders_Group_Over" xml:space="preserve"><value>Quá hạn</value></data>
+  <data name="Reminders_Group_Week" xml:space="preserve"><value>Trong 7 ngày</value></data>
+  <data name="Reminders_Group_Month" xml:space="preserve"><value>Trong 30 ngày</value></data>
+  <data name="Reminders_Group_Later" xml:space="preserve"><value>Sau 30 ngày</value></data>
+  <data name="Reminders_Group_Counted" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="Reminders_Next_Contract" xml:space="preserve"><value>Thêm hợp đồng</value></data>
+  <data name="Reminders_Next_Paper" xml:space="preserve"><value>Cập nhật giấy tờ</value></data>
+  <data name="Reminders_Next_Open" xml:space="preserve"><value>Xem thông tin</value></data>
+  <data name="Reminders_Next_Named" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="Reminders_NoHide" xml:space="preserve"><value>Tạm ẩn</value></data>
+  <data name="Reminders_NoHide_Due" xml:space="preserve"><value>Sắp đến hạn hoặc đến hạn hôm nay nên không tạm ẩn được</value></data>
   <data name="Audit_Name_95" xml:space="preserve"><value>Ẩn hoặc hiện lại nhắc việc nhân viên</value></data>
   <data name="Audit_Sentence_95" xml:space="preserve"><value>đã ẩn hoặc hiện lại một nhắc việc của một nhân viên</value></data>
   <data name="Audit_Detail_reminder" xml:space="preserve"><value>Loại nhắc</value></data>
@@ -2179,7 +2213,7 @@
   <data name="Audit_Reminder_retention" xml:space="preserve"><value>Thời hạn lưu</value></data>
   <data name="Audit_Reminder_hidden" xml:space="preserve"><value>Tạm ẩn</value></data>
   <data name="Audit_Reminder_shown" xml:space="preserve"><value>Hiện lại</value></data>
-  <data name="Staff_Tab_Files" xml:space="preserve"><value>Tệp giấy tờ</value></data>
+  <data name="Staff_Tab_Files" xml:space="preserve"><value>Giấy tờ</value></data>
   <data name="StaffFile_Logged" xml:space="preserve"><value>Mỗi lần xem hoặc tải xuống một tệp đều được ghi vào nhật ký.</value></data>
   <data name="StaffFile_NoReveal" xml:space="preserve"><value>Bạn không có quyền mở giấy tờ, nên không xem và không tải xuống được tệp nào.</value></data>
   <data name="StaffFile_NotTaking" xml:space="preserve"><value>Máy chủ này chưa nhận tệp của nhân viên, vì nơi lưu tệp chưa được xác nhận là có mã hóa. Hãy báo người vận hành.</value></data>
@@ -2314,6 +2348,10 @@
   <data name="Audit_Detail_sizeBytes" xml:space="preserve"><value>Dung lượng (byte)</value></data>
   <data name="Audit_Name_108" xml:space="preserve"><value>Xem số liệu thư viện tệp</value></data>
   <data name="Audit_Sentence_108" xml:space="preserve"><value>đã xem số liệu của thư viện tệp</value></data>
+  <data name="Audit_Name_109" xml:space="preserve"><value>Chấp nhận cảnh báo trước khi đăng nhập tài khoản kênh</value></data>
+  <data name="Audit_Sentence_109" xml:space="preserve"><value>đã chấp nhận cảnh báo trước khi đăng nhập một tài khoản kênh</value></data>
+  <data name="Audit_Detail_channelKind" xml:space="preserve"><value>Loại kênh</value></data>
+  <data name="Audit_Detail_warningVersion" xml:space="preserve"><value>Phiên bản cảnh báo</value></data>
   <data name="Audit_Detail_sort" xml:space="preserve"><value>Sắp xếp</value></data>
   <data name="Audit_Detail_placeKind" xml:space="preserve"><value>Nơi để tệp</value></data>
   <data name="Audit_Detail_mediaKind" xml:space="preserve"><value>Loại tệp đã lọc</value></data>
@@ -2341,6 +2379,16 @@
   <data name="Audit_LibraryKind_2" xml:space="preserve"><value>Video</value></data>
   <data name="Audit_LibraryKind_3" xml:space="preserve"><value>Âm thanh</value></data>
   <data name="Audit_LibraryKind_4" xml:space="preserve"><value>Tài liệu</value></data>
+  <data name="Audit_Details" xml:space="preserve"><value>Chi tiết</value></data>
+  <data name="Audit_When" xml:space="preserve"><value>Lúc</value></data>
+  <data name="Audit_Group" xml:space="preserve"><value>Nhóm</value></data>
+  <data name="Audit_Newer" xml:space="preserve"><value>Mới hơn</value></data>
+  <data name="Audit_Older" xml:space="preserve"><value>Cũ hơn</value></data>
+  <data name="Audit_Latest" xml:space="preserve"><value>Về mới nhất</value></data>
+  <data name="Audit_Noun_One" xml:space="preserve"><value>hoạt động</value></data>
+  <data name="Audit_Noun_Many" xml:space="preserve"><value>hoạt động</value></data>
+  <data name="Audit_FilterBy" xml:space="preserve"><value>Lọc theo {0}</value></data>
+  <data name="Audit_OpenRecord" xml:space="preserve"><value>Mở hồ sơ {0}</value></data>
   <data name="Nav_Files" xml:space="preserve"><value>Thư viện tệp</value></data>
   <data name="Files_Recorded" xml:space="preserve"><value>Mỗi lần xem danh sách, mở tệp và tải ảnh nhỏ đều được ghi vào nhật ký.</value></data>
   <data name="Files_Totals" xml:space="preserve"><value>Tổng số đang lưu</value></data>
@@ -2461,12 +2509,35 @@
   <data name="Storage_Library" xml:space="preserve"><value>Xem và dọn tệp</value></data>
   <data name="Announcements_EndTitle" xml:space="preserve"><value>Kết thúc thông báo</value></data>
   <data name="Announcements_WithdrawTitle" xml:space="preserve"><value>Rút thông báo</value></data>
-  <data name="Units_DeleteTitle" xml:space="preserve"><value>Xóa nhóm</value></data>
+  <data name="Units_DeleteTitle" xml:space="preserve"><value>Xóa nhóm “{0}”?</value></data>
   <data name="Units_Total" xml:space="preserve"><value>{0} nhóm</value></data>
+  <data name="Units_OpenMembers" xml:space="preserve"><value>Xem và thêm người</value></data>
+  <data name="Units_DeleteButton" xml:space="preserve"><value>Xóa nhóm</value></data>
+  <data name="Units_LeaveTitle" xml:space="preserve"><value>Rời trang mà không lưu?</value></data>
+  <data name="Units_Leave" xml:space="preserve"><value>Bạn chưa lưu thành viên của nhóm này.</value></data>
+  <data name="Units_LeaveConfirm" xml:space="preserve"><value>Rời trang</value></data>
+  <data name="Units_Unsaved_Label" xml:space="preserve"><value>Thay đổi chưa lưu của nhóm</value></data>
+  <data name="Units_Unsaved" xml:space="preserve"><value>Chưa lưu: thêm {0}, bỏ {1}</value></data>
+  <data name="Units_Discard" xml:space="preserve"><value>Bỏ thay đổi</value></data>
   <data name="DealStages_ArchiveTitle" xml:space="preserve"><value>Lưu trữ bước</value></data>
   <data name="Pipelines_ArchiveTitle" xml:space="preserve"><value>Lưu trữ quy trình</value></data>
-  <data name="Roles_DeleteTitle" xml:space="preserve"><value>Xóa vai trò</value></data>
+  <data name="Roles_DeleteTitle" xml:space="preserve"><value>Xóa vai trò “{0}”?</value></data>
   <data name="Roles_Total" xml:space="preserve"><value>{0} vai trò</value></data>
+  <data name="Roles_Kind" xml:space="preserve"><value>Loại</value></data>
+  <data name="Roles_KindAll" xml:space="preserve"><value>Mọi loại</value></data>
+  <data name="Roles_Kind_Custom" xml:space="preserve"><value>Tự tạo</value></data>
+  <data name="Roles_SearchList" xml:space="preserve"><value>Tên vai trò hoặc quyền</value></data>
+  <data name="Roles_NoneFound" xml:space="preserve"><value>Không có vai trò nào khớp.</value></data>
+  <data name="Roles_DeleteButton" xml:space="preserve"><value>Xóa vai trò</value></data>
+  <data name="Roles_LeaveTitle" xml:space="preserve"><value>Rời trang mà không lưu?</value></data>
+  <data name="Roles_LeaveConfirm" xml:space="preserve"><value>Rời trang</value></data>
+  <data name="Roles_Overview" xml:space="preserve"><value>Tóm tắt</value></data>
+  <data name="Roles_Overview_Count" xml:space="preserve"><value>Đã có {0} quyền</value></data>
+  <data name="Roles_Unsaved_Label" xml:space="preserve"><value>Thay đổi chưa lưu của vai trò</value></data>
+  <data name="Roles_Unsaved_New" xml:space="preserve"><value>Chưa lưu: vai trò mới</value></data>
+  <data name="Roles_Unsaved_Other" xml:space="preserve"><value>Chưa lưu: thông tin vai trò</value></data>
+  <data name="Roles_Unsaved_Permissions" xml:space="preserve"><value>Chưa lưu: thêm {0} quyền, bỏ {1} quyền</value></data>
+  <data name="Roles_Discard" xml:space="preserve"><value>Bỏ thay đổi</value></data>
   <data name="QuickReplies_DeleteTitle" xml:space="preserve"><value>Xóa câu trả lời nhanh</value></data>
   <data name="Channels_Disconnect_Title" xml:space="preserve"><value>Ngắt kết nối kênh</value></data>
   <data name="Channels_Total" xml:space="preserve"><value>{0} tài khoản</value></data>
@@ -2476,6 +2547,19 @@
   <data name="Proxy_DeleteTitle" xml:space="preserve"><value>Xóa proxy</value></data>
   <data name="Proxy_Total" xml:space="preserve"><value>{0} proxy</value></data>
   <data name="Staff_DeleteRow_Title" xml:space="preserve"><value>Xóa mục</value></data>
+  <data name="Staff_Tab_Profile" xml:space="preserve"><value>Hồ sơ</value></data>
+  <data name="Staff_Tab_ContractsPay" xml:space="preserve"><value>Hợp đồng và lương</value></data>
+  <data name="Staff_Contract_Edit" xml:space="preserve"><value>Sửa hợp đồng</value></data>
+  <data name="Staff_Annex_Edit" xml:space="preserve"><value>Sửa phụ lục</value></data>
+  <data name="Staff_Pay_Edit" xml:space="preserve"><value>Sửa lương</value></data>
+  <data name="Staff_Event_Edit" xml:space="preserve"><value>Sửa sự việc</value></data>
+  <data name="Staff_Year_Edit" xml:space="preserve"><value>Sửa số liệu năm</value></data>
+  <data name="Staff_Leaving_Lock" xml:space="preserve"><value>Khóa tài khoản và đăng xuất mọi thiết bị</value></data>
+  <data name="Staff_Leaving_Lock_Help" xml:space="preserve"><value>Khóa có hiệu lực ngay khi lưu, kể cả khi ngày nghỉ ở sau hôm nay.</value></data>
+  <data name="Staff_Leaving_LockFailed" xml:space="preserve"><value>Đã lưu ngày nghỉ việc, nhưng chưa khóa được tài khoản.</value></data>
+  <data name="Staff_Leaving_RetryLock" xml:space="preserve"><value>Khóa lại</value></data>
+  <data name="Staff_Leave_Title" xml:space="preserve"><value>Rời trang?</value></data>
+  <data name="Staff_Leave_Confirm" xml:space="preserve"><value>Rời trang</value></data>
   <data name="StaffFile_Delete_Title" xml:space="preserve"><value>Xóa tệp</value></data>
   <data name="Pager_Of" xml:space="preserve"><value>trong</value></data>
   <data name="Pager_OfMoreThan" xml:space="preserve"><value>trong hơn</value></data>

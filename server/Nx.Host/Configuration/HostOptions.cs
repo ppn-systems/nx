@@ -20,7 +20,22 @@ internal sealed class HostOptions
 
     internal const string AddOwnerVariable = "NX_BOOTSTRAP_ADD_OWNER";
 
+    private const string WebSocketPortVariable = "NX_WS_PORT";
+
+    private const string MaxConnectionsVariable = "NX_MAX_CONNECTIONS";
+
+    private const string AutoMigrateVariable = "NX_AUTO_MIGRATE";
+
+    private const string MigrateOnlyVariable = "NX_MIGRATE_ONLY";
+
+    private const string MaxAutoPrepareVariable = "NX_POSTGRES_MAX_AUTO_PREPARE";
+
+    private const string AutoPrepareMinUsagesVariable = "NX_POSTGRES_AUTO_PREPARE_MIN_USAGES";
+
     public string EnvironmentName { get; init; } = "Production";
+
+    /// <summary>Whether <see cref="EnvironmentName"/> is Development, in any letter case.</summary>
+    public bool IsDevelopment => PostgresRuntimeRoleGuard.IsDevelopment(this.EnvironmentName);
 
     public string WebSocketHost { get; init; } = "*";
 
@@ -125,29 +140,14 @@ internal sealed class HostOptions
 
     public static HostOptions FromEnvironment()
     {
-        ushort port = 57300;
-        if (ushort.TryParse(Environment.GetEnvironmentVariable("NX_WS_PORT"), NumberStyles.Integer, CultureInfo.InvariantCulture, out ushort envPort) && envPort > 0)
-        {
-            port = envPort;
-        }
-
-        int maxConnections = 4096;
-        if (int.TryParse(Environment.GetEnvironmentVariable("NX_MAX_CONNECTIONS"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int envMax) && envMax > 0)
-        {
-            maxConnections = envMax;
-        }
-
-        bool autoMigrate = true;
-        if (bool.TryParse(Environment.GetEnvironmentVariable("NX_AUTO_MIGRATE"), out bool envMigrate))
-        {
-            autoMigrate = envMigrate;
-        }
-
-        bool migrateOnly = false;
-        if (bool.TryParse(Environment.GetEnvironmentVariable("NX_MIGRATE_ONLY"), out bool envMigrateOnly))
-        {
-            migrateOnly = envMigrateOnly;
-        }
+        ushort port = (ushort)HostEnvironmentReader.ReadInt(
+            Environment.GetEnvironmentVariable(WebSocketPortVariable), WebSocketPortVariable, 57300, 1, ushort.MaxValue);
+        int maxConnections = HostEnvironmentReader.ReadInt(
+            Environment.GetEnvironmentVariable(MaxConnectionsVariable), MaxConnectionsVariable, 4096, 1, int.MaxValue);
+        bool autoMigrate = HostEnvironmentReader.ReadBool(
+            Environment.GetEnvironmentVariable(AutoMigrateVariable), AutoMigrateVariable, true);
+        bool migrateOnly = HostEnvironmentReader.ReadBool(
+            Environment.GetEnvironmentVariable(MigrateOnlyVariable), MigrateOnlyVariable, false);
 
         string environmentName = ReadOptional("NX_ENVIRONMENT") ?? "Production";
         string host = ReadOptional("NX_WS_HOST") ?? "*";
@@ -163,8 +163,8 @@ internal sealed class HostOptions
             MaxConnections = maxConnections,
             PostgresConnectionString = ReadOptional("NX_POSTGRES_CONNECTION_STRING"),
             PostgresDataSource = ParsePostgresDataSourceOptions(
-                Environment.GetEnvironmentVariable("NX_POSTGRES_MAX_AUTO_PREPARE"),
-                Environment.GetEnvironmentVariable("NX_POSTGRES_AUTO_PREPARE_MIN_USAGES")),
+                Environment.GetEnvironmentVariable(MaxAutoPrepareVariable),
+                Environment.GetEnvironmentVariable(AutoPrepareMinUsagesVariable)),
             AutoMigrate = autoMigrate,
             MigrateOnly = migrateOnly,
             BootstrapOrganizationSlug = ReadOptional("NX_BOOTSTRAP_ORGANIZATION_SLUG"),
@@ -198,32 +198,15 @@ internal sealed class HostOptions
     /// <exception cref="InvalidOperationException">The value is not a whole number from 0 to 1,000,000,000.</exception>
     internal static long? ParseStorageCeiling(string? raw)
     {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return null;
-        }
-
-        if (!long.TryParse(raw.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out long gigabytes) || gigabytes > 1_000_000_000)
-        {
-            throw new InvalidOperationException($"Invalid {StorageCeilingVariable}: use a whole number of gigabytes, or 0.");
-        }
-
+        // Digits only: a sign was never accepted here.
+        long gigabytes = HostEnvironmentReader.ReadLong(raw, StorageCeilingVariable, 0, 0, 1_000_000_000, NumberStyles.None);
         return gigabytes == 0 ? null : gigabytes * (1L << 30);
     }
 
     /// <summary>Unset or empty is off.</summary>
     /// <exception cref="InvalidOperationException">The value is neither <c>true</c> nor <c>false</c>.</exception>
     internal static bool ParseAddOwner(string? raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return false;
-        }
-
-        return bool.TryParse(raw, out bool value)
-            ? value
-            : throw new InvalidOperationException($"Invalid {AddOwnerVariable}: use true or false.");
-    }
+        => HostEnvironmentReader.ReadBool(raw, AddOwnerVariable, false);
 
     /// <summary>
     /// Validates that the server identity key has a persistent, absolute path outside Development.
@@ -231,7 +214,7 @@ internal sealed class HostOptions
     /// <returns><see langword="null"/> when valid; otherwise a one-line error.</returns>
     internal string? ValidateIdentityKeyPath()
     {
-        if (string.Equals(this.EnvironmentName, "Development", StringComparison.OrdinalIgnoreCase))
+        if (this.IsDevelopment)
         {
             return null;
         }
@@ -242,26 +225,17 @@ internal sealed class HostOptions
     }
 
     /// <summary>
-    /// Parses the Npgsql auto-prepare variables. An unset, unparsable or out-of-range value keeps that property's default.
+    /// Parses the Npgsql auto-prepare variables. An unset or blank value keeps that property's default.
     /// </summary>
+    /// <exception cref="InvalidOperationException">A value is not an integer in its range.</exception>
     internal static PostgresDataSourceOptions ParsePostgresDataSourceOptions(string? maxAutoPrepare, string? autoPrepareMinUsages)
-    {
-        int max = PostgresDataSourceOptions.Default.MaxAutoPrepare;
-        if (int.TryParse(maxAutoPrepare, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedMax)
-            && parsedMax is >= 0 and <= 1024)
+        => new()
         {
-            max = parsedMax;
-        }
-
-        int minUsages = PostgresDataSourceOptions.Default.AutoPrepareMinUsages;
-        if (int.TryParse(autoPrepareMinUsages, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedMin)
-            && parsedMin is >= 2 and <= 1000)
-        {
-            minUsages = parsedMin;
-        }
-
-        return new PostgresDataSourceOptions { MaxAutoPrepare = max, AutoPrepareMinUsages = minUsages };
-    }
+            MaxAutoPrepare = HostEnvironmentReader.ReadInt(
+                maxAutoPrepare, MaxAutoPrepareVariable, PostgresDataSourceOptions.Default.MaxAutoPrepare, 0, 1024),
+            AutoPrepareMinUsages = HostEnvironmentReader.ReadInt(
+                autoPrepareMinUsages, AutoPrepareMinUsagesVariable, PostgresDataSourceOptions.Default.AutoPrepareMinUsages, 2, 1000),
+        };
 
     /// <summary>
     /// Parses a comma-separated list of exact origins. Entries are trimmed, lower-cased, stripped of one

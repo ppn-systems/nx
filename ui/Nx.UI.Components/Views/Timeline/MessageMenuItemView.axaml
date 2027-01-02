@@ -1,0 +1,44 @@
+<Button xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:messageActions="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.MessageActions;assembly=Nx.UI.ViewModels"
+        x:Class="Nx.UI.Components.Views.Timeline.MessageMenuItemView"
+        x:DataType="messageActions:MessageMenuAction"
+        Command="{Binding Command}"
+        AutomationProperties.Name="{Binding Label}">
+    <!-- The sizes of the menu beside a bubble; the phone's sheet gives its rows theirs, under sheet-row. -->
+    <Button.Styles>
+        <Style Selector="Button:not(.sheet-row)">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusSmall}" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button:not(.sheet-row) Grid">
+            <Setter Property="ColumnSpacing" Value="10" />
+        </Style>
+        <Style Selector="Button:not(.sheet-row) PathIcon">
+            <Setter Property="Width" Value="14" />
+            <Setter Property="Height" Value="14" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+        </Style>
+        <Style Selector="Button:not(.sheet-row) TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextPrimary}" />
+        </Style>
+        <Style Selector="Button.danger:not(.sheet-row) PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource Nx.Danger}" />
+        </Style>
+        <Style Selector="Button.danger:not(.sheet-row) TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Nx.Danger}" />
+        </Style>
+        <Style Selector="Button.sheet-row Grid">
+            <Setter Property="ColumnSpacing" Value="16" />
+        </Style>
+    </Button.Styles>
+
+    <Grid ColumnDefinitions="Auto,*">
+        <PathIcon x:Name="ItemIcon" />
+        <TextBlock Grid.Column="1" Text="{Binding Label}" AutomationProperties.AccessibilityView="Raw" />
+    </Grid>
+</Button>

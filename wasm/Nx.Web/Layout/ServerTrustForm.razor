@@ -4,7 +4,7 @@
 <AuthPage>
     <section class="card">
         <p class="auth__product">@L["App_Title"]</p>
-        <h1>@L[Session.Trust.State == ServerTrustState.ConfirmationRequired ? "Trust_FirstTitle" : "Trust_Title"]</h1>
+        <h1 @ref="_heading" tabindex="-1">@L[Session.Trust.State == ServerTrustState.ConfirmationRequired ? "Trust_FirstTitle" : "Trust_Title"]</h1>
         @switch (Session.Trust.State)
         {
             case ServerTrustState.ConfirmationRequired:
@@ -26,16 +26,7 @@
                     <strong>@L["Trust_MismatchTitle"]</strong>
                     <span>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Trust_MismatchMessage"].Value, Session.Trust.DisplayHost)</span>
                 </div>
-                @if (!_confirmForget)
-                {
-                    <button id="trust-forget" type="button" class="btn btn--danger btn--block" disabled="@_busy" @onclick="AskForget">@L["Trust_Forget"]</button>
-                }
-                else
-                {
-                    <p id="trust-forget-warning" class="muted">@L["Trust_ForgetWarning"]</p>
-                    <button id="trust-forget-confirm" type="button" class="btn btn--danger btn--solid btn--block" disabled="@_busy" @onclick="ForgetAsync">@L["Trust_ForgetConfirm"]</button>
-                    <button id="trust-forget-cancel" type="button" class="btn btn--secondary btn--block" disabled="@_busy" @onclick="CancelForget">@L["Trust_ForgetCancel"]</button>
-                }
+                <button id="trust-forget" type="button" class="btn btn--danger btn--block" disabled="@_busy" @onclick="AskForget">@L["Trust_Forget"]</button>
                 break;
         }
         <button id="trust-change-server" type="button" class="btn btn--link btn--block" disabled="@_busy" @onclick="Session.BeginChooseServer">@L["Server_Change"]</button>
@@ -43,9 +34,29 @@
     <LegalLinks />
 </AuthPage>
 
+@if (_confirmForget)
+{
+    <ConfirmDialog Title="@L["Trust_Forget"]" Message="@L["Trust_ForgetWarning"]" MessageId="trust-forget-warning" Danger="true"
+                   ConfirmText="@L["Trust_ForgetConfirm"]" ConfirmId="trust-forget-confirm" OnConfirm="ForgetAsync" OnCancel="CancelForget" />
+}
+
 @code {
     private bool _busy;
     private bool _confirmForget;
+    private ElementReference _heading;
+    private ServerTrustState? _drawn;
+
+    // Each state draws its own buttons: when the state changes, the focus would fall to the page, so the title takes it.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        ServerTrustState state = Session.Trust.State;
+        bool changed = _drawn is not null && _drawn != state;
+        _drawn = state;
+        if (changed)
+        {
+            await _heading.FocusAsync();
+        }
+    }
 
     private async Task ConfirmAsync() => await RunAsync(Session.ConfirmServerKeyAsync);
 

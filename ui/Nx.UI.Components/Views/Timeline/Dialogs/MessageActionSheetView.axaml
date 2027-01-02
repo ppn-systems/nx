@@ -171,67 +171,10 @@
                                 <TextBlock Grid.Column="2" Text="{Binding ShareTooltip}" AutomationProperties.AccessibilityView="Raw" />
                             </Grid>
                         </Button>
-                        <Button x:Name="CopyMessageTextButton" Classes="sheet-row"
-                                Command="{Binding CopyTextCommand}"
-                                IsVisible="{Binding HasCopyableText}"
-                                AutomationProperties.Name="{Binding CopyActionLabel}">
-                            <Grid ColumnDefinitions="Auto,16,*">
-                                <PathIcon Data="{DynamicResource Nx.Icon.Copy}" />
-                                <TextBlock Grid.Column="2" Text="{Binding CopyActionLabel}" AutomationProperties.AccessibilityView="Raw" />
-                            </Grid>
-                        </Button>
-                        <Button x:Name="SheetPinButton" Classes="sheet-row"
-                                Command="{Binding TogglePinCommand}"
-                                IsVisible="{Binding CanPinMessage}"
-                                AutomationProperties.Name="{Binding PinActionLabel}">
-                            <Grid ColumnDefinitions="Auto,16,*">
-                                <PathIcon Data="{DynamicResource Nx.Icon.Pin}" />
-                                <TextBlock Grid.Column="2" Text="{Binding PinActionLabel}" AutomationProperties.AccessibilityView="Raw" />
-                            </Grid>
-                        </Button>
-                        <Button x:Name="SheetEditButton" Classes="sheet-row"
-                                Command="{Binding EditMessageCommand}"
-                                IsVisible="{Binding CanEditMessage}"
-                                AutomationProperties.Name="{Binding EditActionLabel}">
-                            <Grid ColumnDefinitions="Auto,16,*">
-                                <PathIcon Data="{DynamicResource Nx.Icon.Edit}" />
-                                <TextBlock Grid.Column="2" Text="{Binding EditActionLabel}" AutomationProperties.AccessibilityView="Raw" />
-                            </Grid>
-                        </Button>
-                        <Button x:Name="SheetStarButton" Classes="sheet-row"
-                                Command="{Binding ToggleStarCommand}"
-                                AutomationProperties.Name="{Binding StarActionLabel}">
-                            <Grid ColumnDefinitions="Auto,16,*">
-                                <PathIcon Data="{DynamicResource Nx.Icon.Star}" />
-                                <TextBlock Grid.Column="2" Text="{Binding StarActionLabel}" AutomationProperties.AccessibilityView="Raw" />
-                            </Grid>
-                        </Button>
-                        <Button x:Name="SheetDetailsButton" Classes="sheet-row"
-                                Command="{Binding ViewDetailsCommand}"
-                                AutomationProperties.Name="{Binding ViewDetailsActionLabel}">
-                            <Grid ColumnDefinitions="Auto,16,*">
-                                <PathIcon Data="{DynamicResource Nx.Icon.Info}" />
-                                <TextBlock Grid.Column="2" Text="{Binding ViewDetailsActionLabel}" AutomationProperties.AccessibilityView="Raw" />
-                            </Grid>
-                        </Button>
-                        <Button x:Name="SheetRecallButton" Classes="sheet-row"
-                                Command="{Binding RecallMessageCommand}"
-                                IsVisible="{Binding CanRecallMessage}"
-                                AutomationProperties.Name="{Binding RecallActionLabel}">
-                            <Grid ColumnDefinitions="Auto,16,*">
-                                <PathIcon Data="{DynamicResource Nx.Icon.Undo}" />
-                                <TextBlock Grid.Column="2" Text="{Binding RecallActionLabel}" AutomationProperties.AccessibilityView="Raw" />
-                            </Grid>
-                        </Button>
+                        <!-- The rest of the menu, filled when the sheet opens: the menu beside a bubble shows the same list. -->
+                        <StackPanel x:Name="SheetMenuActions" />
                         <Border Classes="sheet-rule" />
-                        <Button x:Name="SheetDeleteForMeButton" Classes="sheet-row danger"
-                                Command="{Binding DeleteForMeCommand}"
-                                AutomationProperties.Name="{Binding DeleteForMeActionLabel}">
-                            <Grid ColumnDefinitions="Auto,16,*">
-                                <PathIcon Data="{DynamicResource Nx.Icon.Trash}" />
-                                <TextBlock Grid.Column="2" Text="{Binding DeleteForMeActionLabel}" AutomationProperties.AccessibilityView="Raw" />
-                            </Grid>
-                        </Button>
+                        <StackPanel x:Name="SheetMenuTakeAway" />
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>

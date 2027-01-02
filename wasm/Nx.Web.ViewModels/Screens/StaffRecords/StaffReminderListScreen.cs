@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -44,6 +45,40 @@ public sealed class StaffReminderListScreen
 
     /// <summary>Gets the server's date as <c>yyyymmdd</c>, of the last page read.</summary>
     public int Today { get; private set; }
+
+    /// <summary>
+    /// The rows under their headings, in the order read. The days are counted from the server's date, the organization's
+    /// day as the server has it, never from the clock of the browser.
+    /// </summary>
+    public IReadOnlyList<StaffReminderGroup> Groups
+    {
+        get
+        {
+            List<StaffReminderGroup> groups = [];
+            foreach (IGrouping<StaffReminderAge, StaffReminder> group in _rows.GroupBy(this.Age).OrderBy(static g => g.Key))
+            {
+                groups.Add(new StaffReminderGroup(group.Key, [.. group]));
+            }
+
+            return groups;
+        }
+    }
+
+    /// <summary>Days from the server's date to the row's date; negative once it has passed.</summary>
+    public int DaysLeft(StaffReminder row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return StaffDates.Read(row.DueDate) is { } due && StaffDates.Read(this.Today) is { } today
+            ? due.DayNumber - today.DayNumber
+            : 0;
+    }
+
+    /// <summary>
+    /// Whether every row of this group is read: the list is ordered by date, so only the last group can go on in the
+    /// next part. A count is said only then.
+    /// </summary>
+    public bool IsWhole(StaffReminderAge age)
+        => !this.HasMore || (_rows.Count > 0 && age < this.Age(_rows[^1]));
 
     /// <summary>Gets a value indicating whether the hidden items are shown.</summary>
     public bool HiddenOnly { get; private set; }
@@ -127,6 +162,16 @@ public sealed class StaffReminderListScreen
         this.Changed?.Invoke();
     }
 
+    // The term of keeping starts on its date, so on that day it is already over.
+    private StaffReminderAge Age(StaffReminder row)
+    {
+        int days = this.DaysLeft(row);
+        return days < 0 || (days == 0 && row.Kind == StaffReminderKind.Retention) ? StaffReminderAge.Over
+            : days <= 7 ? StaffReminderAge.Week
+            : days <= 30 ? StaffReminderAge.Month
+            : StaffReminderAge.Later;
+    }
+
     private async Task ReadAsync(StaffReminder? after, CancellationToken ct)
     {
         IStaffRecordSocketClient? client = _client();
@@ -158,3 +203,22 @@ public sealed class StaffReminderListScreen
         this.Changed?.Invoke();
     }
 }
+
+/// <summary>How soon a reminder is due, the most urgent first.</summary>
+public enum StaffReminderAge
+{
+    /// <summary>The date has passed.</summary>
+    Over,
+
+    /// <summary>Due today or within 7 days.</summary>
+    Week,
+
+    /// <summary>Due within 30 days.</summary>
+    Month,
+
+    /// <summary>Due later than that.</summary>
+    Later,
+}
+
+/// <summary>The reminders of one heading.</summary>
+public sealed record StaffReminderGroup(StaffReminderAge Age, IReadOnlyList<StaffReminder> Rows);

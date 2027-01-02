@@ -3,6 +3,7 @@
 
 using System;
 using System.Threading.Tasks;
+using Nx.UI.Core.Rooms;
 
 namespace Nx.UI.ViewModels.Workspace.SharedMedia;
 
@@ -23,6 +24,12 @@ public sealed class SharedMediaRowActions
 
     /// <summary>Asked each time: true while the room blocks sharing.</summary>
     public Func<bool>? IsSharingBlocked { get; init; }
+
+    /// <summary>Asked each time: the room of the rows, whose rules decide what a row offers beside reading.</summary>
+    public Func<ConversationRoomItem?>? ActiveRoom { get; init; }
+
+    /// <summary>Asked each time: true when this device holds the file of a row (message id, object id).</summary>
+    public Func<Guid, Guid, bool>? IsFileHeld { get; init; }
 
     /// <summary>The entries of the context menu (null when none are wired).</summary>
     public SharedMediaItemActions? Items { get; init; }

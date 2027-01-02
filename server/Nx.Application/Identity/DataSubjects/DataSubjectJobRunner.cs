@@ -242,7 +242,7 @@ public sealed class DataSubjectJobRunner
                 AuditAction.DataSubjectExportGenerated,
                 now,
                 targetMemberId: groupSender || contact ? null : subject,
-                detailJson: AuditDetail.DataSubjectRequestId(request.Id),
+                detailJson: DataSubjectAuditDetail.DataSubjectRequestId(request.Id),
                 targetKind: AuditTargetKind.DataSubjectRequest,
                 targetId: request.Id);
             bool changed = await _requests.CompleteExportAsync(completed, audit, now, ct).ConfigureAwait(false);

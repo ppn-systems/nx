@@ -27,7 +27,6 @@ using Nx.Host.Retention;
 using Nx.Host.Sessions;
 using Nx.Host.Storage;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Omnichannel.Friends;
 using Nx.Infrastructure.Persistence.Retention;
 
 namespace Nx.Host.Composition;
@@ -67,10 +66,7 @@ internal sealed class HostWorkers : IDisposable
     /// <param name="stores">The composed stores.</param>
     /// <param name="storage">The composed storage collaborators.</param>
     /// <param name="runtime">The started host runtime.</param>
-    /// <param name="routing">The routing service captured while the host was built.</param>
-    /// <param name="notifiers">The omnichannel notifiers captured while the host was built.</param>
     /// <param name="dataSubjectSettings">The data-subject settings.</param>
-    /// <param name="announcements">The announcement service captured while the host was built.</param>
     /// <param name="ct">Cancellation token that stops the workers.</param>
     /// <returns>The running workers; every validation that can throw runs before the inbound worker is constructed.</returns>
     internal static HostWorkers Start(
@@ -80,15 +76,14 @@ internal sealed class HostWorkers : IDisposable
         PostgresStores stores,
         StorageServices storage,
         HostRuntime runtime,
-        IRoutingService? routing,
-        OmnichannelNotifiers? notifiers,
         DataSubjectSettings dataSubjectSettings,
-        IAnnouncementService? announcements,
         CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(options.PostgresConnectionString);
+        IRoutingService? routing = runtime.Services.OmnichannelRouting;
+        IAnnouncementService? announcements = runtime.Services.Announcements;
+        OmnichannelNotifiers notifiers = runtime.Notifiers;
         ArgumentNullException.ThrowIfNull(routing);
-        ArgumentNullException.ThrowIfNull(notifiers);
         ArgumentNullException.ThrowIfNull(announcements);
         OmnichannelStores omnichannelStores = stores.Omnichannel;
         Nx.Infrastructure.Persistence.Identity.PostgresIdentityStores identity = stores.Identity;
@@ -116,7 +111,7 @@ internal sealed class HostWorkers : IDisposable
             loggerFactory.CreateLogger<OmnichannelRoutingWorker>());
         ConnectorActionExpiryWorker actionExpiryWorker = new(
             stores.OrganizationDirectory.ListOrganizationIdsAsync,
-            new PostgresChannelFriendRequestStore(dataSource),
+            omnichannelStores.FriendRequests,
             omnichannelStores.PollActions,
             TimeProvider.System,
             TimeSpan.FromSeconds(15),

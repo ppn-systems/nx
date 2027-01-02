@@ -13,7 +13,7 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Realtime;

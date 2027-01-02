@@ -11,8 +11,7 @@
 
 @if (Watch.CanSee)
 {
-    <div class="stack">
-        <p id="reminders-only-here" class="muted">@L["Reminders_OnlyHere"]</p>
+    <div class="stack stack--sm" tabindex="-1" @ref="_top">
         @if (Watch.Summary?.Silence == StaffReminderSilence.NoTerm)
         {
             <p id="reminders-no-term" class="notice notice--info">
@@ -25,16 +24,21 @@
             <p id="reminders-legal-hold" class="notice notice--info">@L["Reminders_LegalHold"]</p>
         }
 
-        <div class="cluster">
-            <label class="check">
-                <input id="reminders-hidden" type="checkbox" checked="@_screen.HiddenOnly" @onchange="e => _screen.ShowHiddenAsync(e.Value is true)" />
-                <span>@L["Reminders_ShowHidden"]</span>
-            </label>
-            @if (Watch.Hidden > 0)
-            {
-                <span id="reminders-hidden-count" class="muted">@Format("Reminders_HiddenCount", Watch.Hidden)</span>
-            }
-        </div>
+        @* Two views of one list, said as two buttons: the ones to work off, and the ones put off. *@
+        <ListToolbar>
+            <Quick Context="place">
+                <div class="segmented" role="group" aria-label="@L["Reminders_View"]">
+                    <button id="@("reminders-shown" + place)" type="button" aria-pressed="@(_screen.HiddenOnly ? "false" : "true")" @onclick="() => Show(false)">@L["Reminders_ViewShown"]</button>
+                    <button id="@("reminders-hidden" + place)" type="button" aria-pressed="@(_screen.HiddenOnly ? "true" : "false")" @onclick="() => Show(true)">
+                        @L["Reminders_ViewHidden"]
+                        @if (Watch.Hidden > 0)
+                        {
+                            <span id="@("reminders-hidden-count" + place)" class="fold__count">@Watch.Hidden</span>
+                        }
+                    </button>
+                </div>
+            </Quick>
+        </ListToolbar>
 
         @if (_screen.ActionErrorKey is not null)
         {
@@ -47,48 +51,71 @@
                     <tr>
                         <th>@L["Staff_Name"]</th>
                         <th>@L["Reminders_Col_What"]</th>
+                        <th>@L["Reminders_Col_Due"]</th>
                         <th><span class="visually-hidden">@L["Common_Actions"]</span></th>
                     </tr>
                 </thead>
-                <tbody>
-                    @foreach (StaffReminder row in _screen.Rows)
-                    {
-                        <tr @key="(row.RecordId, row.Kind)" data-kind="@row.Kind">
-                            <td class="cell-name">
-                                <a class="act-open" href="@Address(row)">@row.Name</a>
-                                @if (row.EmployeeCode.Length > 0)
-                                {
-                                    <span class="cell-sub">@row.EmployeeCode</span>
-                                }
-                            </td>
-                            <td data-label="@L["Reminders_Col_What"]">
-                                <span class="reminder-what">@What(row)</span>
-                                @if (row.Kind == StaffReminderKind.Retention)
-                                {
-                                    <span class="cell-sub">@L["Reminders_Retention_Note"]</span>
-                                    @if (!Watch.CanDecide)
-                                    {
-                                        <span class="cell-sub">@L["Reminders_Retention_NeedsAdmin"]</span>
-                                    }
-                                }
-                                @if (row.HiddenUntil != 0)
-                                {
-                                    <span class="cell-sub">@Format("Reminders_HiddenUntil", StaffDates.Show(row.HiddenUntil))</span>
-                                }
-                            </td>
-                            <td class="actions">
-                                @if (row.HiddenUntil == 0 && row.ReturnsOn != 0)
-                                {
-                                    <button type="button" class="btn btn--secondary btn--sm act-hide" disabled="@_screen.IsBusy" @onclick="() => _screen.SetHiddenAsync(row, true)">@Format("Reminders_Hide", StaffDates.Show(row.ReturnsOn))</button>
-                                }
-                                else if (row.HiddenUntil != 0 && MayShow(row))
-                                {
-                                    <button type="button" class="btn btn--secondary btn--sm act-show" disabled="@_screen.IsBusy" @onclick="() => _screen.SetHiddenAsync(row, false)">@L["Reminders_ShowAgain"]</button>
-                                }
-                            </td>
+                @foreach (StaffReminderGroup group in _screen.Groups)
+                {
+                    <tbody @key="group.Age">
+                        <tr class="reminder-group" data-age="@group.Age">
+                            <th scope="rowgroup" colspan="4">@GroupTitle(group)</th>
                         </tr>
-                    }
-                </tbody>
+                        @foreach (StaffReminder row in group.Rows)
+                        {
+                            <tr @key="(row.RecordId, row.Kind)" data-kind="@row.Kind">
+                                <td class="cell-name">
+                                    <a class="act-open" href="@Address(row)">@row.Name</a>
+                                    @if (row.EmployeeCode.Length > 0)
+                                    {
+                                        <span class="cell-sub">@row.EmployeeCode</span>
+                                    }
+                                </td>
+                                <td data-label="@L["Reminders_Col_What"]">
+                                    <span class="reminder-what">@What(row)</span>
+                                    @if (row.Kind == StaffReminderKind.Retention)
+                                    {
+                                        <span class="cell-sub">@L["Reminders_Retention_Note"]</span>
+                                        @if (!Watch.CanDecide)
+                                        {
+                                            <span class="cell-sub">@L["Reminders_Retention_NeedsAdmin"]</span>
+                                        }
+                                    }
+                                    @if (row.HiddenUntil != 0)
+                                    {
+                                        <span class="cell-sub">@Format("Reminders_HiddenUntil", StaffDates.Show(row.HiddenUntil))</span>
+                                    }
+                                </td>
+                                <td data-label="@L["Reminders_Col_Due"]"><span class="@("reminder-due badge " + DueTone(group.Age, row))">@DueText(row)</span></td>
+                                <td class="actions">
+                                    @if (NextStepKey(row) is { } step)
+                                    {
+                                        <a class="btn btn--secondary btn--sm act-next" href="@Address(row)" aria-label="@string.Format(CultureInfo.CurrentCulture, L["Reminders_Next_Named"].Value, L[step].Value, row.Name)">@L[step]</a>
+                                    }
+                                    @if (MayHide(row) || MayShowAgain(row) || WhyNotHidden(row) is not null)
+                                    {
+                                        <ActionMenu Id="@($"reminder-menu-{row.RecordId:N}-{(int)row.Kind}")" Label="@string.Format(CultureInfo.CurrentCulture, L["Action_More"].Value, row.Name)">
+                                            @if (MayHide(row))
+                                            {
+                                                <button type="button" class="menu__item act-hide" disabled="@_screen.IsBusy" @onclick="() => SetHiddenAsync(row, true)">@Format("Reminders_Hide", StaffDates.Show(row.ReturnsOn))</button>
+                                            }
+                                            else if (MayShowAgain(row))
+                                            {
+                                                <button type="button" class="menu__item act-show" disabled="@_screen.IsBusy" @onclick="() => SetHiddenAsync(row, false)">@L["Reminders_ShowAgain"]</button>
+                                            }
+                                            else if (WhyNotHidden(row) is { } why)
+                                            {
+                                                <button type="button" class="menu__item reminder-why act-no-hide" aria-disabled="true">
+                                                    <span>@L["Reminders_NoHide"]<span class="cell-sub">@L[why]</span></span>
+                                                </button>
+                                            }
+                                        </ActionMenu>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                }
             </table>
             <ListState IsLoading="_screen.IsLoading && _screen.Rows.Count == 0" SkeletonRows="3" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync"
                        IsEmpty="_screen.IsLoaded && _screen.Rows.Count == 0" EmptyText="@L[_screen.HiddenOnly ? "Reminders_EmptyHidden" : "Reminders_Empty"]" />
@@ -97,6 +124,7 @@
         {
             <Pager ButtonId="reminders-more" MoreText="@L["Reminders_More"]" IsLoading="_screen.IsLoading" OnMore="() => _screen.LoadMoreAsync()" />
         }
+        <p id="reminders-only-here" class="field__help">@L["Reminders_OnlyHere"]</p>
     </div>
 }
 
@@ -137,8 +165,48 @@
 
     private void OnDataChanged() => _ = InvokeAsync(StateHasChanged);
 
+    private ElementReference _top;
+    private bool _focusTop;
+
+    private Task Show(bool hidden) => _screen.ShowHiddenAsync(hidden);
+
+    // The row that was worked on leaves the list, and its menu with it: the focus goes to the top of the list.
+    private async Task SetHiddenAsync(StaffReminder row, bool hidden)
+    {
+        await _screen.SetHiddenAsync(row, hidden);
+        _focusTop = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (_focusTop && !_screen.IsBusy)
+        {
+            _focusTop = false;
+            await _top.FocusAsync();
+        }
+    }
+
     private bool MayShow(StaffReminder row)
         => AdminRights.CanManageStaffRecords(Session.Can) && (row.Kind != StaffReminderKind.Retention || Session.IsOrganizationAdmin);
+
+    private static bool MayHide(StaffReminder row) => row.HiddenUntil == 0 && row.ReturnsOn != 0;
+
+    private bool MayShowAgain(StaffReminder row) => row.HiddenUntil != 0 && MayShow(row);
+
+    // The server sends no day of return for a contract or a paper that is too close to its end; who may not put off at
+    // all is told nothing.
+    private string? WhyNotHidden(StaffReminder row)
+        => row.HiddenUntil == 0 && row.ReturnsOn == 0 && row.Kind != StaffReminderKind.Retention && MayShow(row)
+            ? "Reminders_NoHide_Due"
+            : null;
+
+    private string? NextStepKey(StaffReminder row) => (row.Kind, AdminRights.CanManageStaffRecords(Session.Can)) switch
+    {
+        (StaffReminderKind.Contract, true) => "Reminders_Next_Contract",
+        (StaffReminderKind.Paper, true) => "Reminders_Next_Paper",
+        _ => "Reminders_Next_Open",
+    };
 
     private static string Address(StaffReminder row) => StaffRoutes.Record(
         row.RecordId,
@@ -152,12 +220,34 @@
             return Format("Reminders_Retention", date);
         }
 
-        int days = StaffDates.Read(row.DueDate) is { } due && StaffDates.Read(_screen.Today) is { } today
-            ? due.DayNumber - today.DayNumber
-            : 0;
+        int days = _screen.DaysLeft(row);
         string subject = row.Kind == StaffReminderKind.Paper ? "Paper" : row.Probation ? "Probation" : "Contract";
         string state = days > 0 ? "Ahead" : days < 0 ? "Over" : "Today";
-        return string.Format(CultureInfo.CurrentCulture, L["Reminders_" + subject + "_" + state].Value, date, Math.Abs(days));
+        return Format("Reminders_" + subject + "_" + state, date);
+    }
+
+    private string DueText(StaffReminder row)
+    {
+        int days = _screen.DaysLeft(row);
+        return days > 0 ? Format("Reminders_Due_Ahead", days)
+            : days < 0 ? Format("Reminders_Due_Over", -days)
+            : L["Reminders_Due_Today"].Value;
+    }
+
+    private static string DueTone(StaffReminderAge age, StaffReminder row) => age switch
+    {
+        StaffReminderAge.Over => "badge--danger",
+        StaffReminderAge.Week => "badge--warning",
+        _ => "badge--neutral",
+    };
+
+    // A count is said only when the part is here whole: the list comes a part at a time.
+    private string GroupTitle(StaffReminderGroup group)
+    {
+        string title = L["Reminders_Group_" + group.Age].Value;
+        return _screen.IsWhole(group.Age)
+            ? string.Format(CultureInfo.CurrentCulture, L["Reminders_Group_Counted"].Value, title, group.Rows.Count)
+            : title;
     }
 
     private string Format(string key, object value) => string.Format(CultureInfo.CurrentCulture, L[key].Value, value);

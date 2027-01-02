@@ -12,6 +12,7 @@ using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
@@ -57,7 +58,7 @@ public sealed class OmnichannelHistoryHandlers
                 reply.State = state.State;
                 reply.CommandId = state.CommandId;
                 reply.Messages = state.Status == OpStatus.Ok
-                    ? OmnichannelWireMapper.ToWire(state.Messages)
+                    ? ConversationWireMapper.ToWire(state.Messages)
                     : [];
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);

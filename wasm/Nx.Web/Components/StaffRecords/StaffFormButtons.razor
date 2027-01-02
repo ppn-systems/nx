@@ -1,12 +1,12 @@
 @inject IStringLocalizer<Strings> L
 
-@if (Screen.ActionErrorKey is not null)
+@if (StaffErrorText.ForForm(Screen, L) is { } error)
 {
-    <p class="error" role="alert">@L[Screen.ActionErrorKey]</p>
+    <p class="error" role="alert">@error</p>
 }
-<div class="cluster">
-    <button id="staff-save" class="@("btn btn--primary" + (Screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@Screen.IsBusy" aria-busy="@(Screen.IsBusy ? "true" : "false")">@L["Staff_Save"]</button>
+<div class="cluster person-form-buttons">
     <button id="staff-cancel" type="button" class="btn btn--secondary" disabled="@Screen.IsBusy" @onclick="Screen.Cancel">@L["Common_Cancel"]</button>
+    <button id="staff-save" class="@("btn btn--primary" + (Screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@Screen.IsBusy" aria-busy="@(Screen.IsBusy ? "true" : "false")">@L["Staff_Save"]</button>
 </div>
 
 @code {

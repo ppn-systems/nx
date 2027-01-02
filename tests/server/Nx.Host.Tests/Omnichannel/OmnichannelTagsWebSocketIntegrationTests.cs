@@ -8,10 +8,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Codec.DataFrames;
 using Nalix.Codec.Pooling;
 using Nalix.Codec.Security.Hashing;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Identity.Members;
 using Nx.Application.Identity.Roles;
 using Nx.Application.Identity.Sessions;
@@ -34,7 +36,7 @@ using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Conversations;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Host.Tests.Fixtures;
@@ -79,6 +81,12 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             Markers = new InMemoryConversationMarkerStore(x, x),
             GroupParticipants = new InMemoryGroupParticipantStore(x),
             PollActions = new InMemoryChannelPollActionStore(x),
+            FriendRequests = new InMemoryChannelFriendRequestStore(),
+            FriendInvites = Substitute.For<IChannelFriendInviteStore>(),
+            CareReports = Substitute.For<ICareReportStore>(),
+            CustomerList = new InMemoryCustomerListStore(),
+            CustomerBook = new InMemoryCustomerBookStore(),
+            InboxFilters = new InMemoryInboxFilterStore(),
         };
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
@@ -122,27 +130,27 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             MaxConnections = 128,
         };
 
-        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => TestHost.Build(
             Options(port),
             NullLogger.Instance,
             realtime =>
             {
                 TestPbkdf2Config.EnsureFastIterations();
-                MemberPermissionResolver permissionResolver = new(_identityStore, _identityStore, _identityStore, realtime, _time);
-                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _identityStore);
-                OrganizationRbacService rbac = new(_identityStore, _identityStore, permissionResolver, realtime, _time);
+                MemberPermissionResolver permissionResolver = new(_identityStore, _identityStore, _identityStore, realtime.Publisher, _time);
+                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime.Publisher, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _identityStore);
+                OrganizationRbacService rbac = new(_identityStore, _identityStore, permissionResolver, realtime.Publisher, _time);
                 IdentitySessionService service = new(
                     _identityStore,
                     _identityStore,
                     _identityStore,
                     authThrottle,
                     permissionResolver,
-                    realtime,
+                    realtime.Publisher,
                     _time,
                     NullLogger<IdentitySessionService>.Instance,
                     new InMemoryPushDeviceRegistry(),
                     _identityStore);
-                return new IdentityServices
+                IdentityServices identity = new()
                 {
                     Sessions = service,
                     Members = members,
@@ -150,37 +158,42 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
                     PermissionResolver = permissionResolver,
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
-            },
-            omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelServices(
-                AllStores(_omniStore),
-                _identityStore,
-                notifiers.Conversations,
-                _time,
-                NullLogger.Instance,
-                new RoutingStores
+
+                return new HostServices
                 {
-                    Settings = routingStore,
-                    Availability = routingStore,
-                    AutoAssign = routingStore,
-                    Queue = routingStore,
-                },
-                null,
-                new InMemoryOmnichannelStore()),
-            omniTagFactory: notifiers => new TagService(
-                tagStore,
-                new InMemoryInboxStore(_omniStore),
-                _identityStore,
-                notifiers.Conversations,
-                notifiers.Catalogs,
-                _time,
-                NullLogger<TagService>.Instance),
-            omniQuickReplyFactory: notifiers => new QuickReplyService(
-                quickReplyStore,
-                storage,
-                _identityStore,
-                notifiers.Catalogs,
-                _time,
-                NullLogger<QuickReplyService>.Instance))).ConfigureAwait(false);
+                    Identity = identity,
+                    Omnichannel = OmnichannelComposition.CreateOmnichannelServices(
+                        AllStores(_omniStore),
+                        _identityStore,
+                        realtime.Notifiers.Conversations,
+                        _time,
+                        NullLogger.Instance,
+                        new RoutingStores
+                        {
+                            Settings = routingStore,
+                            Availability = routingStore,
+                            AutoAssign = routingStore,
+                            Queue = routingStore,
+                        },
+                        null,
+                        new InMemoryOmnichannelStore()),
+                    OmnichannelTags = new TagService(
+                        tagStore,
+                        new InMemoryInboxStore(_omniStore),
+                        _identityStore,
+                        realtime.Notifiers.Conversations,
+                        realtime.Notifiers.Catalogs,
+                        _time,
+                        NullLogger<TagService>.Instance),
+                    OmnichannelQuickReplies = new QuickReplyService(
+                        quickReplyStore,
+                        storage,
+                        _identityStore,
+                        realtime.Notifiers.Catalogs,
+                        _time,
+                        NullLogger<QuickReplyService>.Instance),
+                };
+            })).ConfigureAwait(false);
 
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }
@@ -335,9 +348,9 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             TagIds = [tagA, tagB],
         };
 
-        Assert.Equal([tagA, tagB], OmnichannelWireMapper.ToWire(summary).TagIds);
-        Assert.Equal([tagA, tagB], OmnichannelWireMapper.ToGroupEventWire(summary).TagIds);
-        Assert.Empty(OmnichannelWireMapper.ToWire(summary with { TagIds = [] }).TagIds);
+        Assert.Equal([tagA, tagB], ConversationWireMapper.ToWire(summary).TagIds);
+        Assert.Equal([tagA, tagB], ConversationWireMapper.ToGroupEventWire(summary).TagIds);
+        Assert.Empty(ConversationWireMapper.ToWire(summary with { TagIds = [] }).TagIds);
     }
 
     private static async Task<TReply> CallAsync<TRequest, TReply>(SocketSession session, Action<TRequest> populate)

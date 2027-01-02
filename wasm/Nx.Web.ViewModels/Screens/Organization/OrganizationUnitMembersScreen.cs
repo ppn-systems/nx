@@ -40,6 +40,8 @@ public sealed class OrganizationUnitMembersScreen : IDisposable
     private string[] _foldedEmails = [];
     private string _query = string.Empty;
     private string _foldedQuery = string.Empty;
+    private string _pickerQuery = string.Empty;
+    private string _foldedPickerQuery = string.Empty;
     private bool _fromDirectory = true;
     private bool _namesRefused;
     private long _loadedTicket;
@@ -80,7 +82,7 @@ public sealed class OrganizationUnitMembersScreen : IDisposable
     /// <summary>Gets the name of the unit, or null while it is not known.</summary>
     public string? UnitName { get; private set; }
 
-    /// <summary>Gets or sets the search text applied to both lists.</summary>
+    /// <summary>Gets or sets the search text of the list of members.</summary>
     public string Query
     {
         get => _query;
@@ -88,7 +90,19 @@ public sealed class OrganizationUnitMembersScreen : IDisposable
         {
             _query = value ?? string.Empty;
             _foldedQuery = VietnameseText.FoldQuery(_query);
-            _search.SetQuery(_query);
+            this.Rebuild();
+        }
+    }
+
+    /// <summary>Gets or sets the search text of the members that can be added.</summary>
+    public string PickerQuery
+    {
+        get => _pickerQuery;
+        set
+        {
+            _pickerQuery = value ?? string.Empty;
+            _foldedPickerQuery = VietnameseText.FoldQuery(_pickerQuery);
+            _search.SetQuery(_pickerQuery);
             this.Rebuild();
         }
     }
@@ -145,17 +159,26 @@ public sealed class OrganizationUnitMembersScreen : IDisposable
     /// <summary>Gets a value indicating whether unsaved edits exist (defers silent updates).</summary>
     public bool HasOpenDialog => this.IsDirty;
 
+    /// <summary>Gets how many members the draft adds, on all pages of the list.</summary>
+    public int AddedCount => _selected.Count(id => !_original.Contains(id));
+
+    /// <summary>Gets how many members the draft takes out, on all pages of the list.</summary>
+    public int RemovedCount => _original.Count(id => !_selected.Contains(id));
+
+    /// <summary>Returns whether the draft adds this member, who is not saved yet.</summary>
+    public bool IsAdded(Guid memberId) => _selected.Contains(memberId) && !_original.Contains(memberId);
+
     /// <summary>Gets the selected members matching <see cref="Query"/>, by name.</summary>
     public IReadOnlyList<MemberRow> Assigned => _assigned;
 
-    /// <summary>Gets the members that can be added and match <see cref="Query"/>.</summary>
+    /// <summary>Gets the members that can be added and match <see cref="PickerQuery"/>.</summary>
     public IReadOnlyList<MemberRow> Candidates => _candidates;
 
     /// <summary>Gets the text of an empty list of selected members.</summary>
     public string AssignedEmptyKey => _foldedQuery.Length > 0 ? "Members_NoMatch" : "UnitMembers_NoneAssigned";
 
     /// <summary>Gets the text of an empty list of members still to add.</summary>
-    public string CandidatesEmptyKey => _foldedQuery.Length > 0 ? "Members_NoMatch" : "UnitMembers_NoCandidates";
+    public string CandidatesEmptyKey => _foldedPickerQuery.Length > 0 ? "Members_NoMatch" : "UnitMembers_NoCandidates";
 
     /// <summary>Loads the current assignment, the members' names and the unit's name.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
@@ -222,7 +245,7 @@ public sealed class OrganizationUnitMembersScreen : IDisposable
         {
             if (_can(AdminPermissions.MemberRead))
             {
-                await _search.OpenAsync(_query).ConfigureAwait(false);
+                await _search.OpenAsync(_pickerQuery).ConfigureAwait(false);
             }
 
             await this.LoadMoreNamesAsync(ct).ConfigureAwait(false);
@@ -324,6 +347,21 @@ public sealed class OrganizationUnitMembersScreen : IDisposable
         }
     }
 
+    /// <summary>Drops the draft: the list shows what is saved. Nothing is sent.</summary>
+    public void Discard()
+    {
+        if (this.IsBusy)
+        {
+            return;
+        }
+
+        this.LastResult = null;
+        this.SaveErrorKey = null;
+        _selected.Clear();
+        _selected.UnionWith(_original);
+        this.Rebuild();
+    }
+
     /// <summary>
     /// Sends who was added and who was removed, never the whole list, then loads the unit again, so that the page shows
     /// what other administrators saved in the meantime.
@@ -369,8 +407,7 @@ public sealed class OrganizationUnitMembersScreen : IDisposable
         _search.Dispose();
     }
 
-    private int ChangeCount
-        => _selected.Count(id => !_original.Contains(id)) + _original.Count(id => !_selected.Contains(id));
+    private int ChangeCount => this.AddedCount + this.RemovedCount;
 
     private IEnumerable<Guid> Unread()
         => _selected.Where(id => !_people.ContainsKey(id) && !_nameless.Contains(id)).Order();
@@ -445,21 +482,15 @@ public sealed class OrganizationUnitMembersScreen : IDisposable
         List<MemberRow> candidates = [];
         for (int i = 0; i < _directory.Count; i++)
         {
-            if (!this.Matches(_foldedNames[i], _foldedEmails[i]))
+            AdminMemberSnapshot m = _directory[i];
+            bool selected = _selected.Contains(m.MemberId);
+            if (!Matches(_foldedNames[i], _foldedEmails[i], selected ? _foldedQuery : _foldedPickerQuery))
             {
                 continue;
             }
 
-            AdminMemberSnapshot m = _directory[i];
             MemberRow row = new(m.MemberId, m.DisplayName, m.Email, m.Status, m.RoleSlugs, m.LastSeenAtUnixMs, m.ActiveSessionCount);
-            if (_selected.Contains(m.MemberId))
-            {
-                assigned.Add(row);
-            }
-            else
-            {
-                candidates.Add(row);
-            }
+            (selected ? assigned : candidates).Add(row);
         }
 
         _assigned = assigned;
@@ -471,7 +502,7 @@ public sealed class OrganizationUnitMembersScreen : IDisposable
     {
         _assigned = [.. _selected
             .Select(id => (Id: id, Person: _people.GetValueOrDefault(id)))
-            .Where(t => this.Matches(t.Person?.FoldedName ?? string.Empty, t.Person?.FoldedEmail ?? string.Empty))
+            .Where(t => Matches(t.Person?.FoldedName ?? string.Empty, t.Person?.FoldedEmail ?? string.Empty, _foldedQuery))
             .OrderBy(static t => t.Person is null)
             .ThenBy(static t => t.Person?.FoldedName, StringComparer.Ordinal)
             .ThenBy(static t => t.Id)
@@ -481,7 +512,7 @@ public sealed class OrganizationUnitMembersScreen : IDisposable
         List<MemberRow> candidates = [.. _original
             .Where(id => !_selected.Contains(id))
             .Select(id => (Id: id, Person: _people.GetValueOrDefault(id)))
-            .Where(t => this.Matches(t.Person?.FoldedName ?? string.Empty, t.Person?.FoldedEmail ?? string.Empty))
+            .Where(t => Matches(t.Person?.FoldedName ?? string.Empty, t.Person?.FoldedEmail ?? string.Empty, _foldedPickerQuery))
             .OrderBy(static t => t.Person?.FoldedName, StringComparer.Ordinal)
             .ThenBy(static t => t.Id)
             .Select(static t => Row(t.Id, t.Person))];
@@ -491,8 +522,8 @@ public sealed class OrganizationUnitMembersScreen : IDisposable
         _candidates = candidates;
     }
 
-    private bool Matches(string foldedName, string foldedEmail)
-        => VietnameseText.ContainsPrefolded(foldedName, _foldedQuery) || VietnameseText.ContainsPrefolded(foldedEmail, _foldedQuery);
+    private static bool Matches(string foldedName, string foldedEmail, string foldedQuery)
+        => VietnameseText.ContainsPrefolded(foldedName, foldedQuery) || VietnameseText.ContainsPrefolded(foldedEmail, foldedQuery);
 
     private static MemberRow Row(Guid memberId, Person? person)
         => new(memberId, person?.Name ?? string.Empty, person?.Email ?? string.Empty, null, [], 0, 0);

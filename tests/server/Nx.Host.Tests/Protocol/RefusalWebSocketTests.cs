@@ -96,33 +96,37 @@ public sealed partial class RefusalWebSocketTests : IAsyncLifetime
         };
 
         ConnectionAuthThrottle authThrottle = new();
-        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => TestHost.Build(
             Options(port),
             _logger,
             realtime =>
             {
-                MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime, _time);
+                MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime.Publisher, _time);
                 IdentitySessionService sessions = new(
                     _store,
                     _store,
                     _store,
                     authThrottle,
                     permissionResolver,
-                    realtime,
+                    realtime.Publisher,
                     _time,
                     NullLogger<IdentitySessionService>.Instance,
                     new InMemoryPushDeviceRegistry(),
                     _store);
-                return new IdentityServices
+
+                return new HostServices
                 {
-                    Sessions = sessions,
-                    Members = new MemberAccountService(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _store),
-                    Rbac = new OrganizationRbacService(_store, _store, permissionResolver, realtime, _time),
-                    PermissionResolver = permissionResolver,
-                    OnConnectionRemoved = authThrottle.ClearConnection,
+                    Identity = new IdentityServices
+                    {
+                        Sessions = sessions,
+                        Members = new MemberAccountService(_store, _store, _store, _store, realtime.Publisher, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _store),
+                        Rbac = new OrganizationRbacService(_store, _store, permissionResolver, realtime.Publisher, _time),
+                        PermissionResolver = permissionResolver,
+                        OnConnectionRemoved = authThrottle.ClearConnection,
+                    },
                 };
             },
-            configureExtraHandlers: b => _ = b.MapHandlers(() => new TestHandlers()))).ConfigureAwait(false);
+            handlers: b => _ = b.MapHandlers(() => new TestHandlers()))).ConfigureAwait(false);
 
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }

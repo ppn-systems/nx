@@ -17,6 +17,7 @@ using Nalix.Codec.Security.Hashing;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Application.Identity.Members;
 using Nx.Application.Identity.Roles;
@@ -42,6 +43,7 @@ using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Conversations;
+using Nx.Handlers.Omnichannel;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Host.Omnichannel;
@@ -88,6 +90,12 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             Markers = new InMemoryConversationMarkerStore(x, x),
             GroupParticipants = new InMemoryGroupParticipantStore(x),
             PollActions = new InMemoryChannelPollActionStore(x),
+            FriendRequests = new InMemoryChannelFriendRequestStore(),
+            FriendInvites = Substitute.For<IChannelFriendInviteStore>(),
+            CareReports = Substitute.For<ICareReportStore>(),
+            CustomerList = new InMemoryCustomerListStore(),
+            CustomerBook = new InMemoryCustomerBookStore(),
+            InboxFilters = new InMemoryInboxFilterStore(),
         };
     private InMemoryRoutingStore? _routingStore;
 
@@ -156,27 +164,27 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
         };
 
         AudienceResolver audience = new(_omniStore, _routingStore);
-        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => TestHost.Build(
             Options(port),
             NullLogger.Instance,
             realtime =>
             {
                 TestPbkdf2Config.EnsureFastIterations();
-                MemberPermissionResolver permissionResolver = new(_identityStore, _identityStore, _identityStore, realtime, _time);
-                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _identityStore);
-                OrganizationRbacService rbac = new(_identityStore, _identityStore, permissionResolver, realtime, _time);
+                MemberPermissionResolver permissionResolver = new(_identityStore, _identityStore, _identityStore, realtime.Publisher, _time);
+                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime.Publisher, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _identityStore);
+                OrganizationRbacService rbac = new(_identityStore, _identityStore, permissionResolver, realtime.Publisher, _time);
                 IdentitySessionService service = new(
                     _identityStore,
                     _identityStore,
                     _identityStore,
                     authThrottle,
                     permissionResolver,
-                    realtime,
+                    realtime.Publisher,
                     _time,
                     NullLogger<IdentitySessionService>.Instance,
                     new InMemoryPushDeviceRegistry(),
                     _identityStore);
-                return new IdentityServices
+                IdentityServices identity = new()
                 {
                     Sessions = service,
                     Members = members,
@@ -184,26 +192,31 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
                     PermissionResolver = permissionResolver,
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
+
+                _notifiers = realtime.Notifiers;
+                return new HostServices
+                {
+                    Identity = identity,
+                    Omnichannel = OmnichannelComposition.CreateOmnichannelServices(
+                        AllStores(_omniStore),
+                        _identityStore,
+                        realtime.Notifiers.Conversations,
+                        _time,
+                        NullLogger.Instance,
+                        AllRoutingStores(_routingStore),
+                        null,
+                        new InMemoryOmnichannelStore()),
+                    OmnichannelRouting = OmnichannelComposition.CreateRoutingService(
+                        AllStores(_omniStore),
+                        AllRoutingStores(_routingStore),
+                        _identityStore,
+                        realtime.Notifiers.Conversations,
+                        realtime.Notifiers.Routing,
+                        new ConnectionRegistryAgentPresence(realtime.Registry),
+                        NullLoggerFactory.Instance),
+                };
             },
-            omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelServices(
-                AllStores(_omniStore),
-                _identityStore,
-                notifiers.Conversations,
-                _time,
-                NullLogger.Instance,
-                AllRoutingStores(_routingStore),
-                null,
-                new InMemoryOmnichannelStore()),
-            omniRoutingFactory: (notifiers, presence) => OmnichannelComposition.CreateRoutingService(
-                AllStores(_omniStore),
-                AllRoutingStores(_routingStore),
-                _identityStore,
-                notifiers.Conversations,
-                notifiers.Routing,
-                presence,
-                NullLoggerFactory.Instance),
-            omniAudienceResolver: audience,
-            omniNotifiersCreated: created => _notifiers = created)).ConfigureAwait(false);
+            audience: audience)).ConfigureAwait(false);
 
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }

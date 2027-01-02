@@ -6,7 +6,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Xunit;
 
 namespace Nx.Host.Tests.Omnichannel;
@@ -20,7 +20,7 @@ public sealed class OmnichannelChannelHealthWireMapperTests
     [Fact]
     public void ToWire_HealthyAccount_HasNoMomentAndIsServed()
     {
-        ChannelAccountWire wire = OmnichannelWireMapper.ToWire(Account(null, null));
+        ChannelAccountWire wire = ChannelAccountWireMapper.ToWire(Account(null, null));
 
         Assert.Equal(0, wire.DownSinceUnixMs);
         Assert.False(wire.IsUnserved);
@@ -29,7 +29,7 @@ public sealed class OmnichannelChannelHealthWireMapperTests
     [Fact]
     public void ToWire_DownAccount_CarriesTheStoredMoment()
     {
-        ChannelAccountWire wire = OmnichannelWireMapper.ToWire(Account(s_down, null));
+        ChannelAccountWire wire = ChannelAccountWireMapper.ToWire(Account(s_down, null));
 
         Assert.Equal(s_down.ToUnixTimeMilliseconds(), wire.DownSinceUnixMs);
         Assert.False(wire.IsUnserved);
@@ -38,7 +38,7 @@ public sealed class OmnichannelChannelHealthWireMapperTests
     [Fact]
     public void ToWire_UnservedAccount_CarriesTheUnservedMoment()
     {
-        ChannelAccountWire wire = OmnichannelWireMapper.ToWire(Account(null, s_unserved));
+        ChannelAccountWire wire = ChannelAccountWireMapper.ToWire(Account(null, s_unserved));
 
         Assert.Equal(s_unserved.ToUnixTimeMilliseconds(), wire.DownSinceUnixMs);
         Assert.True(wire.IsUnserved);

@@ -28,7 +28,7 @@ internal sealed class AnnouncementSocketClient : IAnnouncementSocketClient
             static _ => { },
             static reply => (reply.Status, CopyMine(reply)),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <inheritdoc />
     public Task<OpStatus> DismissAnnouncementAsync(Guid announcementId, CancellationToken ct = default)
@@ -42,7 +42,7 @@ internal sealed class AnnouncementSocketClient : IAnnouncementSocketClient
             req => PopulatePage(req, after),
             static reply => (reply.Status, CopyManaged(reply), reply.HasMore),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <inheritdoc />
     public Task<OpStatus> CreateAnnouncementAsync(AnnouncementText text, CancellationToken ct = default)

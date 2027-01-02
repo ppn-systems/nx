@@ -159,8 +159,10 @@ public sealed partial class CustomerListViewModelTests
         this.Ship(Warranty());
         vm.ApplyPreferences(new UserPreferences
         {
-            CustomerPipelineChoices = new Dictionary<string, Guid> { [vm.Account.ScopeKey] = s_warranty },
-            CustomerListOnePipelineChoices = new Dictionary<string, bool> { [vm.Account.ScopeKey] = true },
+            CustomerViewChoices = new Dictionary<string, CustomerViewChoice>
+            {
+                [vm.Account.ScopeKey] = new() { PipelineId = s_warranty, OnePipelineList = true },
+            },
         });
         this.Board(("Lan", ChannelVmFixture.Contact, s_received));
         Enter(vm);

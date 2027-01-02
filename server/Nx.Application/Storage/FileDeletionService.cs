@@ -18,7 +18,6 @@ using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Access;
-using Nx.Application.Identity;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -296,7 +295,7 @@ public sealed class FileDeletionService : IFileDeletionService
                 new FileRemoval(objectId, roomId, allowed, context.MemberId, now),
                 (messageId, senderId, sizeBytes) => Audit(
                     context,
-                    AuditDetail.FileDeleted(objectId, messageId, roomId.Value, sizeBytes),
+                    FileAuditDetail.FileDeleted(objectId, messageId, roomId.Value, sizeBytes),
                     now,
                     new MemberId(senderId),
                     messageId),
@@ -337,7 +336,7 @@ public sealed class FileDeletionService : IFileDeletionService
                 new CustomerFileRemoval(objectId, allowed, context.MemberId, now),
                 (holder, sizeBytes) => Audit(
                     context,
-                    AuditDetail.FileDeleted(objectId, holder.MessageId, holder.ConversationId, sizeBytes),
+                    FileAuditDetail.FileDeleted(objectId, holder.MessageId, holder.ConversationId, sizeBytes),
                     now,
                     holder.SenderMemberId == Guid.Empty ? null : new MemberId(holder.SenderMemberId),
                     holder.MessageId),
@@ -424,7 +423,7 @@ public sealed class FileDeletionService : IFileDeletionService
         try
         {
             await _audit
-                .RecordAsync(context.OrganizationId, Audit(context, AuditDetail.FileLimitReached(HourLimit), _time.GetUtcNow()), ct)
+                .RecordAsync(context.OrganizationId, Audit(context, FileAuditDetail.FileLimitReached(HourLimit), _time.GetUtcNow()), ct)
                 .ConfigureAwait(false);
             written = true;
         }

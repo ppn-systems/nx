@@ -11,41 +11,64 @@ using Xunit;
 namespace Nx.Architecture.Tests.Client;
 
 /// <summary>
-/// Every request of the socket clients that waits for a reply takes a side: it is repeated
-/// (<c>RequestRetryMode.Idempotent</c>: after a timeout or a retryable rejection, on the same connection), or it is a read
-/// that is sent once for a stated reason, or it writes. A mutation (<c>SendMutationAsync</c>) has no retry mode and is
-/// always sent once. A read may be repeated only if it writes nothing: no audit row, no counter that locks somebody out,
-/// no default row. The tree is scanned because the mode is an argument at the call, which reflection cannot see.
+/// Every request of the socket clients that waits for a reply takes one of three sides. A pure read
+/// (<c>RequestRetryMode.PureRead</c>) is repeated after a timeout or a retryable rejection and, when its connection is
+/// lost, once more on the next one. A request repeated only on the same connection
+/// (<c>RequestRetryMode.Idempotent</c>) is a write that ends the same when sent twice, or a read whose screen reads it
+/// again by itself. Every other request is never repeated: a read with a stated reason, or a write. A mutation
+/// (<c>SendMutationAsync</c>) has no retry mode and is always sent once. A read may be repeated only if it writes
+/// nothing: no audit row, no counter that locks somebody out, no default row. The tree is scanned because the mode is an
+/// argument at the call, which reflection cannot see.
 /// </summary>
 public sealed partial class SocketRequestRetryTests
 {
-    // Reads, and the writes that end the same when sent twice or that the server recognises by an id of the client.
-    private static readonly HashSet<string> s_repeated = new(StringComparer.Ordinal)
+    private static readonly HashSet<string> s_pureReads = new(StringComparer.Ordinal)
     {
-        // Writes.
-        "CreatePoll", "ImportCustomers", "MarkConversationRead", "MarkRoomRead", "SendMessage",
-
         // Reads of chat.
-        "GetPolls", "GetRoomHistory", "GetRoomReadStates", "ListAdministeredRooms", "ListMutualGroups", "ListPollVoters",
-        "ListPublicChannels", "ListRoomBoardItems", "ListRoomMembers", "SearchRoomMessages", "SyncContacts",
-        "SyncConversationLabels", "SyncRoom", "SyncRooms",
+        "GetPolls", "GetRoomHistory", "GetRoomReadStates", "ListAdministeredRooms", "ListMutualGroups",
+        "ListPollVoters", "ListPublicChannels", "ListRoomBoardItems", "ListRoomMembers", "SearchRoomMessages",
+        "SyncRooms",
 
         // Reads of identity and of the organization.
         "CountStaffReminders", "GetMemberPictures", "GetMemberProfile", "GetOrganizationChatSettings",
-        "GetOrganizationSignInRules", "GetPrivacyNoticeStatus", "GetStaffRecord", "GetStaffRetention", "ListAnnouncements",
-        "ListAuditLog", "ListDataSubjectRequests", "ListMemberDeviceSessions", "ListMembersForAdmin", "ListMyAnnouncements",
-        "ListOrganizationUnitMembers", "ListOrganizationUnits", "ListPeople", "ListStaffFiles", "ListStaffReminders",
-        "SearchOrganizationMembers",
+        "GetOrganizationSignInRules", "GetPrivacyNoticeStatus", "GetStaffRecord", "GetStaffRetention",
+        "ListAnnouncements", "ListAuditLog", "ListDataSubjectRequests", "ListMemberDeviceSessions",
+        "ListMembersForAdmin", "ListMyAnnouncements", "ListOrganizationUnitMembers", "ListOrganizationUnits",
+        "ListPeople", "ListStaffFiles", "ListStaffReminders", "SearchOrganizationMembers",
 
         // Reads of the inbox and of customers.
-        "GetCareReport", "GetContact", "GetContactDeals", "GetConversation", "GetCustomerDetails", "GetCustomerTotals",
-        "GetFollowUps", "GetGroupParticipants", "GetInboxCounts", "GetRoutingSettings", "ListAgentAvailability",
-        "ListChannelAccounts", "ListClosedDeals", "ListCustomerBook", "ListCustomers", "ListEgressProxies",
-        "ListInboxConversations", "ListPhoneDuplicates", "ListQuickReplies", "ListTags", "SyncConversation",
-        "SyncConversations",
+        "GetCareReport", "GetConversation", "GetCustomerTotals", "GetInboxCounts", "GetRoutingSettings",
+        "ListAgentAvailability", "ListClosedDeals", "ListCustomerBook", "ListCustomers", "ListEgressProxies",
+        "ListPhoneDuplicates", "SyncConversations",
 
         // Reads of storage.
         "RequestObjectDownload", "RequestStorageLevel", "RequestStorageUsage",
+    };
+
+    // Never sent on a second connection.
+    private static readonly Dictionary<string, string> s_repeatedOnSameConnection = new(StringComparer.Ordinal)
+    {
+        // Writes that end the same when sent twice, or that the server recognises by an id of the client.
+        ["CreatePoll"] = "a write, recognised by the id of the client",
+        ["ImportCustomers"] = "a write that ends the same",
+        ["MarkConversationRead"] = "a write that ends the same",
+        ["MarkRoomRead"] = "a write that ends the same",
+        ["SendMessage"] = "a write, recognised by the id of the client",
+
+        // Reads that their screen sends again by itself: a second send on the next connection would load it twice.
+        ["ListInboxConversations"] = "the inbox reads again once the read under way ends",
+        ["GetGroupParticipants"] = "the panel reads again once the read under way ends",
+        ["GetContactDeals"] = "the care card reads again after a reconnect and would apply both answers",
+        ["GetFollowUps"] = "the care card reads again after a reconnect and would apply both answers",
+        ["GetCustomerDetails"] = "the record details read again after a reconnect and would apply both answers",
+        ["GetContact"] = "the record details read again after a reconnect and would apply both answers",
+        ["ListQuickReplies"] = "the workspace loads it again after a reconnect",
+        ["SyncConversationLabels"] = "the workspace loads it again after a reconnect",
+        ["ListTags"] = "the workspace loads it again after a reconnect",
+        ["ListChannelAccounts"] = "the workspace loads it again after a reconnect",
+        ["SyncContacts"] = "the workspace loads it again after a reconnect",
+        ["SyncRoom"] = "the open conversation is refreshed after a reconnect",
+        ["SyncConversation"] = "the open conversation is refreshed after a reconnect",
     };
 
     private static readonly Dictionary<string, string> s_readsSentOnce = new(StringComparer.Ordinal)
@@ -68,6 +91,7 @@ public sealed partial class SocketRequestRetryTests
         ["GetChannelFriendRequest"] = "ends requests that waited too long",
         ["GetChannelPollAction"] = "ends an action that waited too long",
         ["RequestObjectDownloadLink"] = "has the Sidecar sign a link",
+        ["WireHello"] = "negotiates the connection it is sent on",
     };
 
     private static readonly HashSet<string> s_writes = new(StringComparer.Ordinal)
@@ -93,7 +117,7 @@ public sealed partial class SocketRequestRetryTests
     };
 
     [Fact]
-    public void EveryRequest_IsRepeatedOrSentOnceForAReason()
+    public void EveryRequest_TakesOneOfTheThreeSides()
     {
         List<string> violations = [];
         HashSet<string> seen = new(StringComparer.Ordinal);
@@ -101,13 +125,7 @@ public sealed partial class SocketRequestRetryTests
         foreach (string file in RepositoryLayout.SourceFiles("socket/Nx.Socket").Order(StringComparer.Ordinal))
         {
             string relative = RepositoryLayout.Relative(file);
-            if (relative.EndsWith("/SocketSession.cs", StringComparison.Ordinal)
-                || relative.EndsWith("/ISocketRequestChannel.cs", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            foreach ((string packet, bool repeated) in Requests(File.ReadAllText(file)))
+            foreach ((string packet, string mode) in Requests(File.ReadAllText(file)))
             {
                 if (packet is "TRequest" or "")
                 {
@@ -116,11 +134,11 @@ public sealed partial class SocketRequestRetryTests
                 }
 
                 _ = seen.Add(packet);
-                violations.AddRange(Check(relative, packet, repeated));
+                violations.AddRange(Check(relative, packet, mode));
             }
         }
 
-        string[] listed = [.. s_repeated, .. s_readsSentOnce.Keys, .. s_writes];
+        string[] listed = [.. s_pureReads, .. s_repeatedOnSameConnection.Keys, .. s_readsSentOnce.Keys, .. s_writes];
         violations.AddRange(listed.GroupBy(static name => name).Where(static g => g.Count() > 1).Select(static g => $"{g.Key} is on two lists"));
         violations.AddRange(listed.Distinct().Where(name => !seen.Contains(name)).Select(static name => $"{name} is listed and no client sends it"));
 
@@ -136,31 +154,39 @@ public sealed partial class SocketRequestRetryTests
             _channel.RequestPooledAsync<VotePoll, VotePollReply, OpStatus>(p => p.Id = Of(id), static r => r.Status, ct, RequestRetryMode.Idempotent);
             await _channel.RequestAsync<ProvisionMemberReply>(lease.Value, RequestTimeouts.Default, ct);
             this.WriteAsync<OpenDeal>(populate, ct);
+            await this.SendAsync<ListRoomMembersReply>(lease.Value, RequestTimeouts.Default, RequestRetryMode.PureRead, ct);
             """;
 
-        (string Packet, bool Repeated)[] requests = [.. Requests(source)];
+        (string Packet, string Mode)[] requests = [.. Requests(source)];
 
-        Assert.Equal([("ListNewThings", false), ("VotePoll", true), ("ProvisionMember", false), ("OpenDeal", false)], requests);
-        _ = Assert.Single(Check("x.cs", "ListNewThings", repeated: false));
-        _ = Assert.Single(Check("x.cs", "VotePoll", repeated: true));
-        _ = Assert.Single(Check("x.cs", "ListRoomMembers", repeated: false));
+        Assert.Equal(
+            [("ListNewThings", ""), ("VotePoll", "Idempotent"), ("ProvisionMember", ""), ("OpenDeal", ""), ("ListRoomMembers", "PureRead")],
+            requests);
+        _ = Assert.Single(Check("x.cs", "ListNewThings", string.Empty));
+        _ = Assert.Single(Check("x.cs", "VotePoll", "Idempotent"));
+        _ = Assert.Single(Check("x.cs", "ListRoomMembers", "Idempotent"));
+        _ = Assert.Single(Check("x.cs", "SendMessage", "PureRead"));
     }
 
-    private static IEnumerable<string> Check(string file, string packet, bool repeated)
+    private static IEnumerable<string> Check(string file, string packet, string mode)
     {
-        if (!s_repeated.Contains(packet) && !s_readsSentOnce.ContainsKey(packet) && !s_writes.Contains(packet))
+        string? listed = s_pureReads.Contains(packet) ? "PureRead"
+            : s_repeatedOnSameConnection.ContainsKey(packet) ? "Idempotent"
+            : s_readsSentOnce.ContainsKey(packet) || s_writes.Contains(packet) ? string.Empty
+            : null;
+        if (listed is null)
         {
-            yield return $"{file}: {packet} is new. List it as repeated (a read that writes nothing), as a read sent once with its reason, or as a write.";
+            yield return $"{file}: {packet} is new. List it as a pure read, as repeated on the same connection only with its reason, as a read sent once with its reason, or as a write.";
         }
-        else if (repeated != s_repeated.Contains(packet))
+        else if (mode != listed)
         {
-            yield return $"{file}: {packet} is {(repeated ? "sent with" : "sent without")} RequestRetryMode.Idempotent, against its list.";
+            yield return $"{file}: {packet} is sent with the retry mode '{mode}' and its list asks for '{listed}'.";
         }
     }
 
-    // The packet of each request in the text, and whether the call names the mode that repeats it. A request that names a
-    // type parameter, or no type at all, is a helper sending for its caller.
-    private static IEnumerable<(string Packet, bool Repeated)> Requests(string source)
+    // The packet of each request in the text, and the retry mode that the call names, if any. A request that names a type
+    // parameter, or no type at all, is a helper sending for its caller.
+    private static IEnumerable<(string Packet, string Mode)> Requests(string source)
     {
         foreach (Match match in RequestRegex().Matches(source))
         {
@@ -169,7 +195,7 @@ public sealed partial class SocketRequestRetryTests
                 : match.Index + match.Length;
             string arguments = source[open..After(source, source.IndexOf('(', open), '(', ')')];
             string packet = match.Groups["reply"].Success ? match.Groups["reply"].Value : match.Groups["packet"].Value;
-            yield return (packet, arguments.Contains("RequestRetryMode.Idempotent", StringComparison.Ordinal));
+            yield return (packet, ModeRegex().Match(arguments).Groups["mode"].Value);
         }
     }
 
@@ -193,6 +219,9 @@ public sealed partial class SocketRequestRetryTests
     }
 
     // The declaration of a helper is not a call: it follows a return type, never a dot.
-    [GeneratedRegex(@"\.(?:(?:RequestPooledAsync|RequestPasswordWriteAsync|WriteAsync)(?:(?<generic><)\s*(?<packet>\w+))?(?(generic)|(?=\())|RequestAsync<(?<reply>\w+?)Reply>)")]
+    [GeneratedRegex(@"\.(?:(?:RequestPooledAsync|RequestPasswordWriteAsync|WriteAsync)(?:(?<generic><)\s*(?<packet>\w+))?(?(generic)|(?=\())|(?:RequestAsync|SendAsync)<(?!TReply>)(?<reply>\w+?)Reply>)")]
     private static partial Regex RequestRegex();
+
+    [GeneratedRegex(@"RequestRetryMode\.(?<mode>Idempotent|PureRead)\b")]
+    private static partial Regex ModeRegex();
 }

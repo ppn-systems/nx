@@ -79,8 +79,8 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
 
         if (message.IsKept && message.DeliveryState != MessageDeliveryState.Sending)
         {
-            // A refusal that cannot pass leaves only removing: the text stays until the member does that.
-            if (message.DeliveryState == MessageDeliveryState.NotConfirmed || message.IsRefusalTransient)
+            // A refusal that cannot pass, and a room that is only read, leave only removing: the text stays until the member does that.
+            if (!model.Rights.IsReadOnly && (message.DeliveryState == MessageDeliveryState.NotConfirmed || message.IsRefusalTransient))
             {
                 this.SendAgainCommand = new AsyncRelayCommand(() => actions.SendAgainAsync(this));
             }
@@ -297,8 +297,8 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
     /// <summary>True when the bubble shows the reaction picker instead of the single quick-like button.</summary>
     public bool HasReactionPicker => this.Model.Rights.HasReactionPicker;
 
-    /// <summary>True when the single quick-like button shows (no picker, message not recalled).</summary>
-    public bool ShowQuickReact => !this.HasReactionPicker && this.HasMessageActions;
+    /// <summary>True when the single quick-like button shows (no picker, a room that takes reactions, message not recalled).</summary>
+    public bool ShowQuickReact => !this.HasReactionPicker && this.HasMessageActions && !this.Model.Rights.IsReadOnly;
 
     /// <summary>True when the picker can be used (the channel account can send).</summary>
     public bool IsReactionPickerEnabled => this.Model.Rights.IsReactionPickerEnabled;
@@ -404,27 +404,6 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
     /// <summary>Localized more options button tooltip.</summary>
     public string MoreOptionsTooltip => this.Model.Labels.MoreActionsTooltip;
 
-    /// <summary>Localized copy text menu label.</summary>
-    public string CopyActionLabel => this.Model.Labels.CopyText;
-
-    /// <summary>Localized pin/unpin menu label.</summary>
-    public string PinActionLabel => this.IsPinned ? this.Model.Labels.Unpin : this.Model.Labels.Pin;
-
-    /// <summary>Localized star/unstar menu label.</summary>
-    public string StarActionLabel => this.IsStarred ? this.Model.Labels.Unstar : this.Model.Labels.Star;
-
-    /// <summary>Localized view details menu label.</summary>
-    public string ViewDetailsActionLabel => this.Model.Labels.ViewDetails;
-
-    /// <summary>Localized delete for me menu label.</summary>
-    public string DeleteForMeActionLabel => this.Model.Labels.DeleteForMe;
-
-    /// <summary>Localized edit menu label.</summary>
-    public string EditActionLabel => this.Model.Labels.EditAction;
-
-    /// <summary>Localized recall menu label.</summary>
-    public string RecallActionLabel => this.Model.Labels.RecallAction;
-
     /// <summary>Localized tooltip for clicking the image preview.</summary>
     public string OpenImagePreviewTooltip => this.Model.Labels.PhotoViewerOpenTooltip;
 
@@ -446,11 +425,51 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
     /// <summary>True when the message has non-empty copyable body text.</summary>
     public bool HasCopyableText => !this.IsSharingBlocked && !this.IsPlaceholderBody && !this.IsRecalled && !string.IsNullOrWhiteSpace(this.Model.Content.ShownBody);
 
-    /// <summary>True when the pin/unpin menu item should be visible.</summary>
-    public bool CanPinMessage => !this.IsRecalled;
+    /// <summary>
+    /// The lines of the menu of this message, in their one order: the hover menu and the phone's sheet show the same.
+    /// Made on each call, when a menu opens: a row that only scrolls by holds no list. A new action is added here and
+    /// to <see cref="MessageMenuActionKind"/>, before the details unless it takes something away.
+    /// </summary>
+    public MessageMenuAction[] BuildMenuActions()
+    {
+        this.MenuListsBuilt++;
+        TimelineLabels labels = this.Model.Labels;
+        List<MessageMenuAction> actions = [];
+        if (this.HasCopyableText && this.CopyTextCommand is not null)
+        {
+            actions.Add(new(MessageMenuActionKind.Copy, labels.CopyText, this.CopyTextCommand));
+        }
+
+        if (!this.IsRecalled && !this.Model.Rights.IsReadOnly)
+        {
+            actions.Add(new(MessageMenuActionKind.Pin, this.IsPinned ? labels.Unpin : labels.Pin, this.TogglePinCommand));
+        }
+
+        if (this.CanEditMessage)
+        {
+            actions.Add(new(MessageMenuActionKind.Edit, labels.EditAction, this.EditMessageCommand));
+        }
+
+        actions.Add(new(MessageMenuActionKind.Star, this.IsStarred ? labels.Unstar : labels.Star, this.ToggleStarCommand));
+        actions.Add(new(MessageMenuActionKind.Details, labels.ViewDetails, this.ViewDetailsCommand));
+        if (this.CanRecallMessage)
+        {
+            actions.Add(new(MessageMenuActionKind.Recall, labels.RecallAction, this.RecallMessageCommand, IsDanger: true));
+        }
+
+        // Hiding is the server's, and it keeps that for members.
+        if (!this.Model.Rights.IsReadOnly)
+        {
+            actions.Add(new(MessageMenuActionKind.Delete, labels.DeleteForMe, this.DeleteForMeCommand, IsDanger: true));
+        }
+        return [.. actions];
+    }
+
+    /// <summary>How often <see cref="BuildMenuActions"/> ran on this row; a test sees through it that scrolling builds no list.</summary>
+    public int MenuListsBuilt { get; private set; }
 
     /// <summary>True when the Forward/Share button should be shown.</summary>
-    public bool CanShare => MessageForwarder.IsOffered(this.Message, this.IsSharingBlocked, this.IsPlaceholderBody);
+    public bool CanShare => this.Model.Rights.CanForward && MessageForwarder.IsOffered(this.Message, this.IsSharingBlocked, this.IsPlaceholderBody);
 
     /// <summary>True when the sender's avatar opens something; otherwise it only shows who wrote.</summary>
     public bool HasSenderProfileAction => this.OpenSenderProfileCommand is not null;
@@ -504,10 +523,14 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
     public IRelayCommand? OpenImagePreviewCommand { get; }
 
     /// <summary>True when the Download action button should be shown.</summary>
-    public bool HasDownloadAttachmentAction => !this.IsSharingBlocked && this.DownloadAttachmentCommand is not null;
+    public bool HasDownloadAttachmentAction => !this.IsSharingBlocked && this.OffersFile && this.DownloadAttachmentCommand is not null;
+
+    private bool OffersFile => MessageActionPolicy.OffersFile(
+        this.Model.Rights.IsReadOnly,
+        this.Card is { IsAttachmentSavedLocally: true } or { IsAttachmentCachedOnDevice: true });
 
     /// <summary>True when the Open Folder action button should be shown.</summary>
-    public bool HasOpenAttachmentFolderAction => this.OpenAttachmentFolderCommand is not null;
+    public bool HasOpenAttachmentFolderAction => this.OffersFile && this.OpenAttachmentFolderCommand is not null;
 
     /// <summary>True when this message carries an image or file attachment.</summary>
     public bool HasAttachment => this.Attachment is not null;
@@ -611,12 +634,12 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
             return;
         }
 
-        if (this.IsVideoAttachment && card.CanOpenVideo && await card.TryOpenVideoAsync(_isHandoffBlocked).ConfigureAwait(true))
+        if (this.IsVideoAttachment && this.OffersFile && card.CanOpenVideo && await card.TryOpenVideoAsync(_isHandoffBlocked).ConfigureAwait(true))
         {
             return;
         }
 
-        ((this.IsImageUndecodable ? null : this.OpenImagePreviewCommand) ?? this.OpenAttachmentCommand)?.Execute(null);
+        ((this.IsImageUndecodable ? null : this.OpenImagePreviewCommand) ?? (this.OffersFile ? this.OpenAttachmentCommand : null))?.Execute(null);
     }
 
     /// <summary>Called by the preview when the image bytes could not be decoded.</summary>
@@ -642,6 +665,13 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
         if (e.PropertyName is nameof(this.IsAttachmentPreviewLoaded) or nameof(AttachmentCardViewModel.IsPictureFailed))
         {
             this.OnPropertyChanged(nameof(this.ShowsPhotoAlone));
+        }
+
+        // A file that arrives on the device can be saved and opened also where the room is only read.
+        if (e.PropertyName is nameof(AttachmentCardViewModel.IsAttachmentCachedOnDevice) or nameof(AttachmentCardViewModel.IsAttachmentSavedLocally))
+        {
+            this.OnPropertyChanged(nameof(this.HasDownloadAttachmentAction));
+            this.OnPropertyChanged(nameof(this.HasOpenAttachmentFolderAction));
         }
     }
 }

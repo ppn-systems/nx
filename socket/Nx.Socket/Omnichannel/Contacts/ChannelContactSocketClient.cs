@@ -41,7 +41,7 @@ internal sealed class ChannelContactSocketClient : IChannelContactSocketClient
                 reply.Status,
                 reply.Status == OpStatus.Ok ? CopyPhoneDuplicates(reply.Duplicates) : []),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <inheritdoc />
     public Task<OpStatus> UpdateChannelContactAsync(Guid contactId, string displayName, string phone, CancellationToken ct = default)

@@ -10,11 +10,16 @@ using Nalix.Abstractions.Security;
 using Nalix.Codec.Extensions;
 using Nalix.Codec.Pooling;
 using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Contracts.Chat.Oversee.C2S;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.C2S;
 using Nx.Contracts.Chat.Rooms.S2C;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Sessions;
+using Nx.Contracts.Identity.Sessions.C2S;
+using Nx.Contracts.Identity.Sessions.S2C;
 using Nx.Host.Configuration;
 using Nx.Host.Tests.Fixtures;
 using Nx.Socket.Chat.Rooms;
@@ -25,14 +30,15 @@ namespace Nx.Host.Tests.Protocol;
 
 /// <summary>
 /// What a server sees of a read whose first answer does not come in time: one that writes nothing is sent again and its
-/// caller gets the answer, one that the server audits is sent once and its caller gets the error.
+/// caller gets the answer, one that the server audits is sent once and its caller gets the error. The same holds when the
+/// connection closes instead: only a pure read comes once more, on the next one, for the same member.
 /// </summary>
 [Collection("NxHostWebSocket")]
-public sealed class RepeatedReadWebSocketTests : IAsyncLifetime
+public sealed partial class RepeatedReadWebSocketTests : IAsyncLifetime
 {
     private static readonly Guid s_memberId = Guid.CreateVersion7();
 
-    private readonly SilentOnceHandlers _handlers = new();
+    private readonly ScriptedHandlers _handlers = new();
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
     private Uri _wsUri = new("ws://127.0.0.1/ws/");
@@ -51,10 +57,10 @@ public sealed class RepeatedReadWebSocketTests : IAsyncLifetime
             MaxConnections = 16,
         };
 
-        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => TestHost.Build(
             Options(port),
             new CapturingLogger(),
-            configureExtraHandlers: b => _ = b.MapHandlers(() => _handlers))).ConfigureAwait(false);
+            handlers: b => _ = b.MapHandlers(() => _handlers))).ConfigureAwait(false);
     }
 
     public async Task DisposeAsync()
@@ -113,14 +119,62 @@ public sealed class RepeatedReadWebSocketTests : IAsyncLifetime
     }
 
     [PacketHandler("Nx.Tests.RepeatedRead")]
-    public sealed class SilentOnceHandlers
+    public sealed class ScriptedHandlers
     {
         private int _memberRequests;
         private int _historyRequests;
+        private int _sends;
 
-        public int MemberRequests => Volatile.Read(ref _memberRequests);
+        public Guid Organization { get; set; } = Guid.CreateVersion7();
+
+        public Guid Member { get; set; } = s_memberId;
+
+        public OpStatus ResumeStatus { get; set; } = OpStatus.Ok;
+
+        public bool MustChangePassword { get; set; }
+
+        /// <summary>Whether the server says that it ended the session before it closes on a member list.</summary>
+        public bool Revokes { get; set; }
+
+        /// <summary>
+        /// How many member lists the server closes the connection on. With none, the first one gets no answer.
+        /// </summary>
+        public int? MemberRequestsToClose { get; set; }
+
+        public int MemberRequests
+        {
+            get => Volatile.Read(ref _memberRequests);
+            set => Volatile.Write(ref _memberRequests, value);
+        }
 
         public int HistoryRequests => Volatile.Read(ref _historyRequests);
+
+        public int Sends => Volatile.Read(ref _sends);
+
+        [PacketOpcode(IdentityOpCode.AuthenticateSession)]
+        [PacketPermission(PermissionLevel.NONE)]
+        [PacketEncryption(true)]
+        public ValueTask HandleAuthenticateSessionAsync(IPacketContext<AuthenticateSession> context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            PacketScope<AuthenticateSessionReply> lease = PacketFactory<AuthenticateSessionReply>.Acquire();
+            lease.Value.Status = this.ResumeStatus;
+            lease.Value.MustChangePassword = this.MustChangePassword;
+            lease.Value.Principal = this.Principal();
+            return context.Sender.ReplyAsync(lease.Value).DisposeOnCompletionAsync(lease);
+        }
+
+        [PacketOpcode(IdentityOpCode.SignInWithPassword)]
+        [PacketPermission(PermissionLevel.NONE)]
+        [PacketEncryption(true)]
+        public ValueTask HandleSignInWithPasswordAsync(IPacketContext<SignInWithPassword> context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            PacketScope<SignInWithPasswordReply> lease = PacketFactory<SignInWithPasswordReply>.Acquire();
+            lease.Value.Status = OpStatus.Ok;
+            lease.Value.Principal = this.Principal();
+            return context.Sender.ReplyAsync(lease.Value).DisposeOnCompletionAsync(lease);
+        }
 
         [PacketOpcode(ChatOpCode.ListRoomMembers)]
         [PacketPermission(PermissionLevel.NONE)]
@@ -128,12 +182,27 @@ public sealed class RepeatedReadWebSocketTests : IAsyncLifetime
         public ValueTask HandleListRoomMembersAsync(IPacketContext<ListRoomMembers> context)
         {
             ArgumentNullException.ThrowIfNull(context);
-            if (Interlocked.Increment(ref _memberRequests) == 1)
+            int request = Interlocked.Increment(ref _memberRequests);
+            if (this.MemberRequestsToClose is { } toClose && request <= toClose)
+            {
+                if (this.Revokes)
+                {
+                    return RevokeAndCloseAsync(context);
+                }
+
+                context.Connection.Disconnect("test: closed before the answer");
+                return ValueTask.CompletedTask;
+            }
+
+            if (this.MemberRequestsToClose is null && request == 1)
             {
                 return ValueTask.CompletedTask;
             }
 
-            return AnswerAsync(context);
+            PacketScope<ListRoomMembersReply> lease = PacketFactory<ListRoomMembersReply>.Acquire();
+            lease.Value.Status = OpStatus.Ok;
+            lease.Value.Members = MembersOf(this.Member);
+            return context.Sender.ReplyAsync(lease.Value).DisposeOnCompletionAsync(lease);
         }
 
         [PacketOpcode(ChatOpCode.ReadOverseeRoomHistory)]
@@ -143,15 +212,44 @@ public sealed class RepeatedReadWebSocketTests : IAsyncLifetime
         {
             ArgumentNullException.ThrowIfNull(context);
             _ = Interlocked.Increment(ref _historyRequests);
+            if (this.MemberRequestsToClose is not null)
+            {
+                context.Connection.Disconnect("test: closed before the answer");
+            }
+
             return ValueTask.CompletedTask;
         }
 
-        private static ValueTask AnswerAsync(IPacketContext<ListRoomMembers> context)
+        [PacketOpcode(ChatOpCode.SendMessage)]
+        [PacketPermission(PermissionLevel.NONE)]
+        [PacketEncryption(true)]
+        public ValueTask HandleSendMessageAsync(IPacketContext<SendMessage> context)
         {
-            PacketScope<ListRoomMembersReply> lease = PacketFactory<ListRoomMembersReply>.Acquire();
-            lease.Value.Status = OpStatus.Ok;
-            lease.Value.Members = [new RoomMemberWire { MemberId = s_memberId }];
-            return context.Sender.ReplyAsync(lease.Value).DisposeOnCompletionAsync(lease);
+            ArgumentNullException.ThrowIfNull(context);
+            _ = Interlocked.Increment(ref _sends);
+            context.Connection.Disconnect("test: closed before the answer");
+            return ValueTask.CompletedTask;
+        }
+
+        private static async ValueTask RevokeAndCloseAsync(IPacketContext<ListRoomMembers> context)
+        {
+            using (PacketScope<SessionRevokedEvent> lease = PacketFactory<SessionRevokedEvent>.Acquire())
+            {
+                lease.Value.Reason = SessionRevokeReason.AdminRevoked;
+                await context.Sender.SendAsync(lease.Value).ConfigureAwait(false);
+            }
+
+            context.Connection.Disconnect("test: session revoked");
+        }
+
+        private static RoomMemberWire[] MembersOf(Guid member) => [new RoomMemberWire { MemberId = member }];
+
+        private SessionPrincipalWire Principal()
+        {
+            SessionPrincipalWire principal = SessionPrincipalWire.Create();
+            principal.OrganizationId = this.Organization;
+            principal.MemberId = this.Member;
+            return principal;
         }
     }
 }

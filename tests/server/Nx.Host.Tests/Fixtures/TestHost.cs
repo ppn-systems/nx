@@ -7,7 +7,10 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Nalix.Hosting;
+using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Socket.Connection;
@@ -21,6 +24,18 @@ namespace Nx.Host.Tests.Fixtures;
 internal static class TestHost
 {
     private const int Attempts = 10;
+
+    /// <summary>
+    /// Builds a host. Every test builds its host here, so that a change of <see cref="Startup.BuildHost"/> touches this
+    /// file only.
+    /// </summary>
+    public static HostRuntime Build(
+        HostOptions options,
+        ILogger logger,
+        Func<HostRealtime, HostServices>? services = null,
+        Action<INetworkApplicationBuilder>? handlers = null,
+        IAudienceResolver? audience = null)
+        => Startup.BuildHost(options, logger, services ?? (static _ => new HostServices()), handlers, audience);
 
     /// <summary>Builds a host for a free port with <paramref name="build"/> and starts it.</summary>
     public static async Task<(HostRuntime Runtime, Uri WebSocket)> StartAsync(Func<ushort, HostRuntime> build)
@@ -64,7 +79,7 @@ internal static class TestHost
             // PostgresHost.RunAsync connects to the database before it builds the host, and nobody may read the server key
             // until a host has set up Nalix's object pool: read earlier, it fails for the rest of the process. A host
             // built and dropped sets the pool up.
-            await using (Startup.BuildHost(chosen, NullLogger.Instance).ConfigureAwait(false))
+            await using (Build(chosen, NullLogger.Instance).ConfigureAwait(false))
             {
             }
 

@@ -149,7 +149,7 @@ public sealed class PostgresOrganizationUnitStore : IOrganizationUnitStore
                     actorId,
                     AuditAction.OrganizationUnitCreated,
                     nowUtc,
-                    detailJson: string.Create(CultureInfo.InvariantCulture, $"{{\"kind\":{(int)kind}}}"),
+                    detailJson: StoreAuditDetail.OrganizationUnitCreated(kind),
                     targetKind: AuditTargetKind.OrganizationUnit,
                     targetId: unitId),
                 ct).ConfigureAwait(false);
@@ -363,7 +363,7 @@ public sealed class PostgresOrganizationUnitStore : IOrganizationUnitStore
                         actorId,
                         AuditAction.OrganizationUnitMembersChanged,
                         nowUtc,
-                        detailJson: string.Create(CultureInfo.InvariantCulture, $"{{\"added\":{added},\"removed\":{removed},\"roomAdded\":{roomAdded.Count},\"roomRemoved\":{roomRemoved.Count}}}"),
+                        detailJson: StoreAuditDetail.OrganizationUnitMembersChanged(added, removed, roomAdded.Count, roomRemoved.Count),
                         targetKind: AuditTargetKind.OrganizationUnit,
                         targetId: unitId),
                     ct).ConfigureAwait(false);

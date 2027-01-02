@@ -54,7 +54,7 @@ public sealed class WorkspaceFactoryTests
             (scopeKey, board) => chosen.Add((scopeKey, board)),
             (scopeKey, pipeline, listsOne) => pipelines.Add((scopeKey, pipeline, listsOne)));
         FakeWorkspaceSession session = new(_time);
-        UserPreferences preferences = new() { CustomerBoardChoices = new Dictionary<string, bool> { [session.Account.ScopeKey] = true } };
+        UserPreferences preferences = new() { CustomerViewChoices = new Dictionary<string, CustomerViewChoice> { [session.Account.ScopeKey] = new() { Board = true } } };
         WorkspaceViewModel workspace = factory.Create(session, preferences, isCompactLayout: true);
         await using (workspace.ConfigureAwait(true))
         {
@@ -80,7 +80,7 @@ public sealed class WorkspaceFactoryTests
             Assert.Equal((session.Account.ScopeKey, null), chosen[^1]);
         }
 
-        preferences = preferences with { CustomerBookChoices = new Dictionary<string, bool> { [session.Account.ScopeKey] = true } };
+        preferences = preferences with { CustomerViewChoices = new Dictionary<string, CustomerViewChoice> { [session.Account.ScopeKey] = new() { Book = true } } };
         WorkspaceViewModel again = factory.Create(new FakeWorkspaceSession(_time), preferences, isCompactLayout: false);
         await using (again.ConfigureAwait(true))
         {

@@ -8,6 +8,7 @@ using Nalix.Network.Connections;
 using Nalix.Runtime.Groups;
 using Nx.Abstractions.Realtime;
 using Nx.Handlers.Session;
+using Nx.Host.Composition;
 
 namespace Nx.Host;
 
@@ -25,6 +26,12 @@ internal sealed class HostRuntime : IAsyncDisposable
     public required ConnectionRegistry ConnectionRegistry { get; init; }
 
     public required IRealtimePublisher RealtimePublisher { get; init; }
+
+    /// <summary>Gets the services the host was built around.</summary>
+    public required HostServices Services { get; init; }
+
+    /// <summary>Gets the omnichannel notifiers of this host.</summary>
+    public required OmnichannelNotifiers Notifiers { get; init; }
 
     public async ValueTask DisposeAsync()
     {

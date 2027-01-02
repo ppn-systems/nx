@@ -166,7 +166,7 @@ public sealed class StorageUsageTests : IDisposable
     private static SettingsViewModel Settings(IStorageUsageService storage)
         => new(
             new LocalizationService(),
-            new FakeUserPreferencesStore(),
+            new PreferencesKeeper(new FakeUserPreferencesStore(), startsWithSystemByDefault: false),
             storage,
             TimeProvider.System,
             static () => Task.CompletedTask,
