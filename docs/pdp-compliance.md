@@ -76,6 +76,7 @@ Decided on 2026-12-31. The admin portal lists, opens and deletes the files as wr
 - **Purpose:** a connector command asks a channel connector to act for an agent or an administrator, and carries the answer back. A find-by-phone or a friend request holds the phone digits or the greeting until it is carried out; a finished lookup then holds the display name found, who may never have written to the organization. A sign-in holds the QR image while it waits and then the linked account's display name; seen, recall and history loading hold provider thread and message ids.
 - **Who reads it:** the connector that carries it out, and the server while it answers the member who asked. The name of a lookup is shown to that agent only.
 - **Retention:** a command is deleted 24 hours after it expires, whatever its state, by the retention purge. A legal hold keeps it.
+- **Accepted warning:** starting a sign-in by code of a channel account is recorded in the audit log: who, when, the kind of channel, the version of the warning shown and, for a known account, its id. It is kept as long as other administrative audit entries and is part of the member's export. Sign-ins made before this record have none. The version is the one the server expects the portal to show: the portal sends none, so a portal left over from an earlier release is recorded under the new version.
 
 ## Other short-lived rows
 

@@ -307,4 +307,7 @@ public enum AuditAction : byte
 
     /// <summary>The figures of the file library were shown.</summary>
     FileFiguresViewed = 108,
+
+    /// <summary>The warning shown before a sign-in of a channel account was accepted (the row carries the platform, the version of the text and the id of a known account).</summary>
+    ChannelAccountWarningAccepted = 109,
 }

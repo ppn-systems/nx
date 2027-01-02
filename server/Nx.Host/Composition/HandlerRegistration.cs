@@ -182,9 +182,9 @@ internal static class HandlerRegistration
             _ = builder.MapHandlers(() => new OmnichannelTagHandlers(omniTagService, registry));
         }
 
-        if (services.OmnichannelDeals is { } omniDealService)
+        if (services is { OmnichannelDeals: { } omniDealService, OmnichannelDealPipelines: { } omniDealPipelineService })
         {
-            _ = builder.MapHandlers(() => new OmnichannelDealHandlers(omniDealService, registry));
+            _ = builder.MapHandlers(() => new OmnichannelDealHandlers(omniDealService, omniDealPipelineService, registry));
         }
 
         if (services.OmnichannelQuickReplies is { } omniQuickReplyService)

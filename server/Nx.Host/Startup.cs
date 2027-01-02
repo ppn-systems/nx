@@ -69,6 +69,7 @@ internal static class Startup
         Func<IAnnouncementRealtimeNotifier, IAnnouncementService>? announcementFactory = null,
         ILocalDataKeyShareService? localDataKeyShareService = null,
         Func<OmnichannelNotifiers, IDealService>? omniDealFactory = null,
+        Func<OmnichannelNotifiers, IDealPipelineService>? omniDealPipelineFactory = null,
         Func<OmnichannelNotifiers, IMemberPermissionResolver, IFollowUpService>? omniFollowUpFactory = null,
         IStaffRecordService? staffRecordService = null,
         IStaffFileService? staffFileService = null,
@@ -130,6 +131,7 @@ internal static class Startup
             : null;
         ITagService? omniTagService = omniTagFactory is not null ? omniTagFactory(notifiers) : null;
         IDealService? omniDealService = omniDealFactory is not null ? omniDealFactory(notifiers) : null;
+        IDealPipelineService? omniDealPipelineService = omniDealPipelineFactory?.Invoke(notifiers);
         IQuickReplyService? omniQuickReplyService = omniQuickReplyFactory is not null ? omniQuickReplyFactory(notifiers) : null;
         IContactService? contactService = omniInboxFactory is not null ? omniInboxFactory(notifiers) : null;
         IFollowUpService? omniFollowUpService = omniFollowUpFactory is not null && identityServices is not null
@@ -159,6 +161,7 @@ internal static class Startup
             OmnichannelRouting = omniRoutingService,
             OmnichannelTags = omniTagService,
             OmnichannelDeals = omniDealService,
+            OmnichannelDealPipelines = omniDealPipelineService,
             OmnichannelQuickReplies = omniQuickReplyService,
             OmnichannelContacts = contactService,
             OmnichannelFollowUps = omniFollowUpService,
