@@ -9,7 +9,7 @@ namespace Nx.Releases.Branding;
 /// Runtime brand metadata stamped into a Windows executable's <c>NXBRAND</c> Win32 <c>RT_RCDATA</c> resource so one
 /// compiled desktop shell can be packaged for any brand without recompiling.
 /// </summary>
-internal sealed class EmbeddedBrandPayload
+internal sealed class EmbeddedBrand
 {
     public string? Slug { get; set; }
 
@@ -53,7 +53,7 @@ internal sealed class EmbeddedBrandPayload
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     PropertyNameCaseInsensitive = true)]
-[JsonSerializable(typeof(EmbeddedBrandPayload))]
+[JsonSerializable(typeof(EmbeddedBrand))]
 internal sealed partial class EmbeddedBrandJsonContext : JsonSerializerContext
 {
 }

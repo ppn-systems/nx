@@ -101,7 +101,7 @@ public sealed class ClientBrandTests
             }
             """);
 
-        EmbeddedBrandPayload? parsed = EmbeddedBrandResources.ParsePayload(json);
+        EmbeddedBrand? parsed = EmbeddedBrandResources.Parse(json);
 
         Assert.NotNull(parsed);
         Assert.Equal("sto", parsed.Slug);
@@ -112,7 +112,7 @@ public sealed class ClientBrandTests
         Assert.Equal("api.sto.asia", parsed.DefaultServerHost);
         Assert.Equal("1.2.3", parsed.BuildVersion);
 
-        Assert.Null(EmbeddedBrandResources.ParsePayload([]));
-        Assert.Null(EmbeddedBrandResources.ParsePayload(Encoding.UTF8.GetBytes("{not-json")));
+        Assert.Null(EmbeddedBrandResources.Parse([]));
+        Assert.Null(EmbeddedBrandResources.Parse(Encoding.UTF8.GetBytes("{not-json")));
     }
 }

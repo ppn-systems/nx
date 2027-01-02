@@ -11,7 +11,7 @@ namespace Nx.Releases.Branding;
 /// </summary>
 public static class ClientBrand
 {
-    private static readonly EmbeddedBrandPayload? s_embedded = EmbeddedBrandResources.LoadPayload();
+    private static readonly EmbeddedBrand? s_embedded = EmbeddedBrandResources.Load();
 
     /// <summary>Normalized brand slug (for example <c>nx</c> or <c>sto</c>).</summary>
     public static string Slug => s_embedded?.Slug ?? ClientBrandValues.Slug;

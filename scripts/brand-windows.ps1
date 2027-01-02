@@ -120,7 +120,7 @@ $brandJsonBytes = [System.Text.Encoding]::UTF8.GetBytes(($payload | ConvertTo-Js
 $icoBytes = [System.IO.File]::ReadAllBytes($icoPath)
 $pngBytes = [System.IO.File]::ReadAllBytes($pngPath)
 
-if (-not ('NxBrandStamper.PeResourceStamper' -as [type])) {
+if (-not ('Nx.Branding.WindowsResourceStamper' -as [type])) {
     Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
@@ -129,9 +129,9 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace NxBrandStamper
+namespace Nx.Branding
 {
-    public static class PeResourceStamper
+    public static class WindowsResourceStamper
     {
         private const uint LOAD_LIBRARY_AS_DATAFILE = 0x00000002;
         private const uint LOAD_LIBRARY_AS_IMAGE_RESOURCE = 0x00000020;
@@ -478,7 +478,7 @@ namespace NxBrandStamper
 '@
 }
 
-[NxBrandStamper.PeResourceStamper]::Stamp(
+[Nx.Branding.WindowsResourceStamper]::Stamp(
     $targetPath,
     $brandJsonBytes,
     $icoBytes,
@@ -490,14 +490,14 @@ namespace NxBrandStamper
 )
 
 # Verify what was written using Windows' own PE resource & VersionInfo readers.
-$readBackJson = [NxBrandStamper.PeResourceStamper]::ReadRcData($targetPath, 'NXBRAND')
+$readBackJson = [Nx.Branding.WindowsResourceStamper]::ReadRcData($targetPath, 'NXBRAND')
 if ($null -eq $readBackJson) { throw "Verification failed: NXBRAND resource missing from $targetPath" }
 $parsed = [System.Text.Encoding]::UTF8.GetString($readBackJson) | ConvertFrom-Json
 if ($parsed.slug -ne $slug -or $parsed.buildVersion -ne $cleanVersion -or $parsed.executableFileName -ne $executableFileName) {
     throw "Verification failed: NXBRAND content mismatch in $targetPath"
 }
-$readBackIco = [NxBrandStamper.PeResourceStamper]::ReadRcData($targetPath, 'NXLOGO_ICO')
-$readBackPng = [NxBrandStamper.PeResourceStamper]::ReadRcData($targetPath, 'NXLOGO_PNG')
+$readBackIco = [Nx.Branding.WindowsResourceStamper]::ReadRcData($targetPath, 'NXLOGO_ICO')
+$readBackPng = [Nx.Branding.WindowsResourceStamper]::ReadRcData($targetPath, 'NXLOGO_PNG')
 if ($null -eq $readBackIco -or $readBackIco.Length -ne $icoBytes.Length) {
     throw "Verification failed: NXLOGO_ICO length mismatch in $targetPath"
 }

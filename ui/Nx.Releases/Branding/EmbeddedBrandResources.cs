@@ -21,13 +21,13 @@ internal static partial class EmbeddedBrandResources
     private const nint RtRcData = 10;
     private const uint MaxResourceBytes = 16 * 1024 * 1024;
 
-    internal static EmbeddedBrandPayload? LoadPayload()
+    internal static EmbeddedBrand? Load()
     {
         byte[]? bytes = ReadResource(BrandJsonResourceName);
-        return bytes is null ? null : ParsePayload(bytes);
+        return bytes is null ? null : Parse(bytes);
     }
 
-    internal static EmbeddedBrandPayload? ParsePayload(ReadOnlySpan<byte> utf8Json)
+    internal static EmbeddedBrand? Parse(ReadOnlySpan<byte> utf8Json)
     {
         if (utf8Json.IsEmpty)
         {
@@ -36,7 +36,7 @@ internal static partial class EmbeddedBrandResources
 
         try
         {
-            return JsonSerializer.Deserialize(utf8Json, EmbeddedBrandJsonContext.Default.EmbeddedBrandPayload);
+            return JsonSerializer.Deserialize(utf8Json, EmbeddedBrandJsonContext.Default.EmbeddedBrand);
         }
         catch (JsonException)
         {
