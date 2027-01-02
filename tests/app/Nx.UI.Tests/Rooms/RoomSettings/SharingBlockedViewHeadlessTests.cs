@@ -143,8 +143,8 @@ public sealed class SharingBlockedViewHeadlessTests
                 if (stranger)
                 {
                     IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
-                    _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot { AllowStrangerMessages = true }));
-                    _ = session.SetStrangerMessagingPrivacyAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+                    _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot { AllowStrangerMessages = true }));
+                    _ = session.Contacts.SetStrangerMessagingPrivacyAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
                         .Returns(Task.FromException<OpStatus>(new ObjectDisposedException("session")));
                     shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false);
                     _ = shell.AttachSessionAsync(session);
@@ -154,7 +154,7 @@ public sealed class SharingBlockedViewHeadlessTests
                 else
                 {
                     IWorkspaceSession session = TestSessions.Substitute();
-                    _ = session.UpdateRoomManagementAsync(Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+                    _ = session.RoomManagement.UpdateRoomManagementAsync(Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                         .Returns(Task.FromException<OpStatus>(new ObjectDisposedException("session")));
                     FakeActiveRoomContext context = new() { ActiveRoomId = Guid.CreateVersion7() };
                     context.ActiveRoom = new ConversationRoomItem
@@ -165,7 +165,7 @@ public sealed class SharingBlockedViewHeadlessTests
                         Title = "Team",
                         MemberPermissions = RoomMemberPermissions.SendMessages,
                     };
-                    RoomManagementViewModel management = new(session, context, context.Find, static () => true, static _ => { }, new LocalizationService());
+                    RoomManagementViewModel management = new(session.RoomManagement, context, context.Find, static () => true, static _ => { }, new LocalizationService());
                     management.Load(context.ActiveRoom);
                     (vm, property, saved) = (management, nameof(RoomManagementViewModel.AllowPinMessages), false);
                 }
@@ -205,7 +205,7 @@ public sealed class SharingBlockedViewHeadlessTests
                     {
                         IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
                         Guid room = rooms.First(static r => r.Section == WorkspaceSection.InternalChat).RoomId;
-                        _ = await session.SetRoomSharingBlockedAsync(room, blockRoom).ConfigureAwait(true);
+                        _ = await session.RoomManagement.SetRoomSharingBlockedAsync(room, blockRoom).ConfigureAwait(true);
                         await shell.AttachSessionAsync(session).ConfigureAwait(true);
                         WorkspaceViewModel vm = shell.ActiveWorkspace!;
                         await vm.SelectRoomAsync(room).ConfigureAwait(true);

@@ -52,7 +52,7 @@ internal sealed class FakeHistoryServer
         _ = this.Session.LoadMessagesAsync(OtherRoom, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Message(OtherRoom, 7)]));
         _ = this.Session.SyncedChanges(Arg.Any<Guid>()).Returns([]);
-        _ = this.Session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
+        _ = this.Session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
         _ = this.Session.LoadRoomHistoryAsync(default, default, default, default)
             .ReturnsForAnyArgs(call => this.Answer((Guid)call[0], (long)call[1], (int)call[2]));
         _ = this.Session.LoadRoomHistoryAroundAsync(default, default, default, default)

@@ -56,7 +56,7 @@ public sealed class RoomManagementViewModelTests
         public TaskCompletionSource<OpStatus> HoldFirstCall()
         {
             TaskCompletionSource<OpStatus> first = new();
-            _ = this.Session.UpdateRoomManagementAsync(
+            _ = this.Session.RoomManagement.UpdateRoomManagementAsync(
                     Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(_ => first.Task, _ => Task.FromResult(OpStatus.Ok));
             return first;
@@ -82,10 +82,10 @@ public sealed class RoomManagementViewModelTests
                 this.Context.ActiveRoom = NewRoom();
             }
 
-            _ = this.Session.UpdateRoomManagementAsync(
+            _ = this.Session.RoomManagement.UpdateRoomManagementAsync(
                     Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(status);
-            this.Vm = new RoomManagementViewModel(this.Session, this.Context, this.Context.Find, () => this.CanManage, room =>
+            this.Vm = new RoomManagementViewModel(this.Session.RoomManagement, this.Context, this.Context.Find, () => this.CanManage, room =>
             {
                 this.Applied.Add(room);
                 this.Hold(room);
@@ -118,7 +118,7 @@ public sealed class RoomManagementViewModelTests
         Assert.True(h.Vm.AllowSendMessages);
         Assert.False(h.Vm.HighlightAdminMessages);
         Assert.False(h.Vm.AllowNewMemberHistory);
-        _ = await h.Session.DidNotReceiveWithAnyArgs().UpdateRoomManagementAsync(default, default, default, default, default, default).ConfigureAwait(true);
+        _ = await h.Session.RoomManagement.DidNotReceiveWithAnyArgs().UpdateRoomManagementAsync(default, default, default, default, default, default).ConfigureAwait(true);
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public sealed class RoomManagementViewModelTests
 
         h.Vm.AllowPinMessages = true;
 
-        _ = await h.Session.Received(1).UpdateRoomManagementAsync(
+        _ = await h.Session.RoomManagement.Received(1).UpdateRoomManagementAsync(
             s_roomId, RoomMemberPermissions.SendMessages | RoomMemberPermissions.PinMessagesAndNotes, false, false, 86400, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         ConversationRoomItem applied = Assert.Single(h.Applied);
         Assert.Equal(RoomMemberPermissions.SendMessages | RoomMemberPermissions.PinMessagesAndNotes, applied.MemberPermissions);
@@ -156,7 +156,7 @@ public sealed class RoomManagementViewModelTests
             default: h.Vm.AllowSendMessages = true; break;
         }
 
-        _ = await h.Session.Received(1).UpdateRoomManagementAsync(
+        _ = await h.Session.RoomManagement.Received(1).UpdateRoomManagementAsync(
             s_roomId, bit, false, false, 86400, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
@@ -168,7 +168,7 @@ public sealed class RoomManagementViewModelTests
 
         h.Vm.AllowPinMessages = true;
 
-        _ = await h.Session.DidNotReceiveWithAnyArgs().UpdateRoomManagementAsync(default, default, default, default, default, default).ConfigureAwait(true);
+        _ = await h.Session.RoomManagement.DidNotReceiveWithAnyArgs().UpdateRoomManagementAsync(default, default, default, default, default, default).ConfigureAwait(true);
         Assert.Empty(h.Applied);
     }
 
@@ -179,7 +179,7 @@ public sealed class RoomManagementViewModelTests
 
         h.Vm.AllowPinMessages = true;
 
-        _ = await h.Session.DidNotReceiveWithAnyArgs().UpdateRoomManagementAsync(default, default, default, default, default, default).ConfigureAwait(true);
+        _ = await h.Session.RoomManagement.DidNotReceiveWithAnyArgs().UpdateRoomManagementAsync(default, default, default, default, default, default).ConfigureAwait(true);
     }
 
     [Fact]
@@ -191,7 +191,7 @@ public sealed class RoomManagementViewModelTests
 
         h.Vm.HighlightAdminMessages = true;
 
-        _ = await h.Session.Received(1).UpdateRoomManagementAsync(
+        _ = await h.Session.RoomManagement.Received(1).UpdateRoomManagementAsync(
             Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
@@ -201,10 +201,10 @@ public sealed class RoomManagementViewModelTests
         Harness h = new();
         TaskCompletionSource<OpStatus> first = new();
         TaskCompletionSource<ConversationRoomItem> applied = new();
-        _ = h.Session.UpdateRoomManagementAsync(
+        _ = h.Session.RoomManagement.UpdateRoomManagementAsync(
                 Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(_ => first.Task, _ => Task.FromResult(OpStatus.Ok));
-        RoomManagementViewModel vm = new(h.Session, h.Context, h.Context.Find, () => true, room =>
+        RoomManagementViewModel vm = new(h.Session.RoomManagement, h.Context, h.Context.Find, () => true, room =>
         {
             h.Hold(room);
             if (room.AllowNewMemberHistory && (room.MemberPermissions & RoomMemberPermissions.PinMessagesAndNotes) != 0)
@@ -225,7 +225,7 @@ public sealed class RoomManagementViewModelTests
         Assert.Equal(s_roomId, saved.RoomId);
         Assert.Equal("Tên mới", saved.Title);
         Assert.Equal(604800, saved.DisappearingSeconds);
-        _ = await h.Session.Received(1).UpdateRoomManagementAsync(
+        _ = await h.Session.RoomManagement.Received(1).UpdateRoomManagementAsync(
             s_roomId, RoomMemberPermissions.SendMessages | RoomMemberPermissions.PinMessagesAndNotes, false, true, 604800, Arg.Any<CancellationToken>());
     }
 
@@ -239,11 +239,11 @@ public sealed class RoomManagementViewModelTests
     }
 
     private static Task<OpStatus> Sent(Harness h, int calls, RoomMemberPermissions permissions, bool highlight, bool history)
-        => h.Session.Received(calls).UpdateRoomManagementAsync(
+        => h.Session.RoomManagement.Received(calls).UpdateRoomManagementAsync(
             s_roomId, permissions, highlight, history, 86400, Arg.Any<CancellationToken>());
 
     private static void AssertCalls(Harness h, int expected)
-        => Assert.Equal(expected, h.Session.ReceivedCalls().Count());
+        => Assert.Equal(expected, h.Session.RoomManagement.ReceivedCalls().Count());
 
     [SingleThreadFact]
     public async Task Save_SomebodyElseChangedAnotherSwitch_TheNextCallAndTheScreenKeepIt()

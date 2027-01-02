@@ -64,7 +64,7 @@ public sealed class AuditLogScreenTests
             Assert.NotEmpty(texts[AuditText.SentenceKey(action)]);
         }
 
-        AuditDetailItem refusal = Assert.Single(AuditDetail.Parse("{\"channelAccountId\":\"0b8f3f0e-1111-2222-3333-444455556666\",\"refusal\":5}"));
+        AuditDetailItem refusal = Assert.Single(AuditDetailReader.Parse("{\"channelAccountId\":\"0b8f3f0e-1111-2222-3333-444455556666\",\"refusal\":5}"));
         Assert.True(refusal.IsKnown);
         Assert.NotEmpty(texts["Audit_Detail_" + refusal.Key]);
         foreach (string code in new[] { "4", "5", "6" })
@@ -76,7 +76,7 @@ public sealed class AuditLogScreenTests
         Assert.Equal("Audit_Refusal_5", AuditText.ValueKey(AuditAction.FriendAttemptRefused, refusal.Key, Assert.Single(refusal.Values)));
         Assert.Null(AuditText.ValueKey(AuditAction.CustomRoleUpserted, "priority", "5"));
 
-        AuditDetailItem request = Assert.Single(AuditDetail.Parse("{\"requestId\":\"0b8f3f0e-1111-2222-3333-444455556666\"}"));
+        AuditDetailItem request = Assert.Single(AuditDetailReader.Parse("{\"requestId\":\"0b8f3f0e-1111-2222-3333-444455556666\"}"));
         Assert.True(request.IsKnown);
         Assert.NotEmpty(texts["Audit_Detail_" + request.Key]);
     }
@@ -175,7 +175,7 @@ public sealed class AuditLogScreenTests
     [Fact]
     public void Detail_UnknownKey_IsShownAsEscapedText()
     {
-        AuditDetailItem[] items = AuditDetail.Parse("{\"slug\":\"support-lead\",\"permissions\":[\"a.b\",\"c.d\"],\"x\":\"<img src=x onerror=alert(1)>\"}");
+        AuditDetailItem[] items = AuditDetailReader.Parse("{\"slug\":\"support-lead\",\"permissions\":[\"a.b\",\"c.d\"],\"x\":\"<img src=x onerror=alert(1)>\"}");
 
         Assert.Equal(3, items.Length);
         Assert.True(items[0].IsKnown);
@@ -186,10 +186,10 @@ public sealed class AuditLogScreenTests
         Assert.Equal("x", unknown.Key);
         Assert.Equal("<img src=x onerror=alert(1)>", Assert.Single(unknown.Values));
 
-        AuditDetailItem notJson = Assert.Single(AuditDetail.Parse("<b>not json</b>"));
+        AuditDetailItem notJson = Assert.Single(AuditDetailReader.Parse("<b>not json</b>"));
         Assert.False(notJson.IsKnown);
         Assert.Equal("<b>not json</b>", Assert.Single(notJson.Values));
-        Assert.Empty(AuditDetail.Parse(""));
+        Assert.Empty(AuditDetailReader.Parse(""));
     }
 
     [Fact]
@@ -240,10 +240,10 @@ public sealed class AuditLogScreenTests
     [Fact]
     public void AuditDetail_ChannelAccountIdKey_IsNotRendered()
     {
-        AuditDetailItem[] items = AuditDetail.Parse("{\"channelAccountId\":\"0b8f3f0e-1111-2222-3333-444455556666\",\"slug\":\"x\"}");
+        AuditDetailItem[] items = AuditDetailReader.Parse("{\"channelAccountId\":\"0b8f3f0e-1111-2222-3333-444455556666\",\"slug\":\"x\"}");
 
         AuditDetailItem only = Assert.Single(items);
         Assert.Equal("slug", only.Key);
-        Assert.Empty(AuditDetail.Parse("{\"channelAccountId\":\"0b8f3f0e-1111-2222-3333-444455556666\"}"));
+        Assert.Empty(AuditDetailReader.Parse("{\"channelAccountId\":\"0b8f3f0e-1111-2222-3333-444455556666\"}"));
     }
 }

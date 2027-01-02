@@ -795,7 +795,7 @@ public sealed partial class UnansweredSendTests
                 .Returns(call => disk.SaveKeptMessageAsync(call.Arg<KeptMessage>()));
             _ = this.Session.RemoveKeptMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(call => disk.RemoveKeptMessageAsync(call.ArgAt<Guid>(0), call.ArgAt<Guid>(1)));
-            _ = this.Session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
+            _ = this.Session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
             IRoomPresenceSource presence = Substitute.For<IRoomPresenceSource>();
             _ = this.Session.Presence.Returns(presence);
 

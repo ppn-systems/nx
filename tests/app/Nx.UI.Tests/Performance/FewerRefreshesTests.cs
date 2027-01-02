@@ -410,7 +410,7 @@ public sealed class FewerRefreshesTests
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await scene.Workspace.InitializeAsync().ConfigureAwait(true);
         TaskCompletionSource<ContactsSnapshot> contacts = new();
-        _ = scene.Session.LoadContactsAsync(Arg.Any<CancellationToken>())
+        _ = scene.Session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>())
             .Returns(fails ? Task.FromException<ContactsSnapshot>(new TimeoutException()) : contacts.Task);
         _ = scene.Session.Labels.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([Label()]));
 

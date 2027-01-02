@@ -22,7 +22,7 @@
                     <StackPanel>
                         <Border Padding="16,12" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,0,0,1">
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Text="{TemplateBinding Title}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <ContentPresenter Content="{TemplateBinding Title}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 <Button Grid.Column="1"
                                         AutomationProperties.Name="{TemplateBinding CloseName}"
                                         Command="{TemplateBinding Close}"

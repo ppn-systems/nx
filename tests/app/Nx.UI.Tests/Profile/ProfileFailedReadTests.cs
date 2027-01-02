@@ -35,11 +35,11 @@ public sealed class ProfileFailedReadTests
         IWorkspaceSession session = TestSessions.Substitute();
         ServerAccountDescriptor account = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions).Account;
         TaskCompletionSource<(OpStatus, MemberProfileModel?)> second = new();
-        _ = session.GetMemberProfileAsync(s_first).Returns(Task.FromResult((
+        _ = session.Profile.GetMemberProfileAsync(s_first).Returns(Task.FromResult((
             OpStatus.Ok,
             (MemberProfileModel?)new MemberProfileModel { MemberId = s_first, DisplayName = "First", Email = "first@example.test", PhoneNumber = "000" })));
-        _ = session.GetMemberProfileAsync(s_second).Returns(second.Task);
-        ProfileDialogViewModel vm = new(new LocalizationService(), new FakeFilePickerService(), () => session, () => account);
+        _ = session.Profile.GetMemberProfileAsync(s_second).Returns(second.Task);
+        ProfileDialogViewModel vm = new(new LocalizationService(), new FakeFilePickerService(), () => session.Profile, () => account);
         await vm.OpenMemberProfileAsync(s_first).ConfigureAwait(true);
         vm.CloseCommand.Execute(null);
 

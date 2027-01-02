@@ -49,7 +49,7 @@ internal sealed class CatalogSessionEvents : IDisposable
         _session.ChannelAccountNoticesChanged += this.OnSessionChannelAccountNoticesChanged;
         _session.QuickReplies.QuickRepliesChanged += this.OnSessionQuickRepliesChanged;
         _session.OmnichannelPermissionsChanged += this.OnSessionOmnichannelPermissionsChanged;
-        _session.ContactsChanged += this.OnSessionContactsChanged;
+        _session.Contacts.ContactsChanged += this.OnSessionContactsChanged;
     }
 
     public void Dispose()
@@ -60,7 +60,7 @@ internal sealed class CatalogSessionEvents : IDisposable
         _session.ChannelAccountNoticesChanged -= this.OnSessionChannelAccountNoticesChanged;
         _session.QuickReplies.QuickRepliesChanged -= this.OnSessionQuickRepliesChanged;
         _session.OmnichannelPermissionsChanged -= this.OnSessionOmnichannelPermissionsChanged;
-        _session.ContactsChanged -= this.OnSessionContactsChanged;
+        _session.Contacts.ContactsChanged -= this.OnSessionContactsChanged;
     }
 
     private void OnSessionLabelsChanged(IReadOnlyList<ConversationLabelItem> labels)

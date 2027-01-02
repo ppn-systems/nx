@@ -163,12 +163,13 @@ public sealed class ReminderClientTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Session.ClearReceivedCalls();
+            h.Session.RoomBoard.ClearReceivedCalls();
 
             h.Vm.Room.DetailsDrawer.OpenBoardCommand.Execute(null);
-            _ = await h.Session.Received(1).LoadRoomBoardItemsAsync(s_active, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Session.RoomBoard.Received(1).LoadRoomBoardItemsAsync(s_active, Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
             h.Push(DueLine(s_active, 2, mine: false));
-            _ = await h.Session.Received(2).LoadRoomBoardItemsAsync(s_active, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Session.RoomBoard.Received(2).LoadRoomBoardItemsAsync(s_active, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -190,7 +191,7 @@ public sealed class ReminderClientTests
             await board.CreateCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Equal("2026-12-19 20:00", shown.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
-            _ = await h.Session.Received(1).UpsertRoomBoardItemAsync(
+            _ = await h.Session.RoomBoard.Received(1).UpsertRoomBoardItemAsync(
                 Guid.Empty,
                 s_active,
                 RoomBoardItemKind.Reminder,
@@ -219,7 +220,7 @@ public sealed class ReminderClientTests
             await board.CreateCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Equal(h.Vm.L.Get(message), board.Notice.Text);
-            _ = await h.Session.DidNotReceiveWithAnyArgs()
+            _ = await h.Session.RoomBoard.DidNotReceiveWithAnyArgs()
                 .UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default, default).ConfigureAwait(true);
         }
     }
@@ -242,7 +243,7 @@ public sealed class ReminderClientTests
             board.NewItemTitle = "Đổi tên";
             await board.CreateCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await h.Session.Received(1).UpsertRoomBoardItemAsync(
+            _ = await h.Session.RoomBoard.Received(1).UpsertRoomBoardItemAsync(
                 itemId, s_active, RoomBoardItemKind.Reminder, "Đổi tên", "Nội dung", due, isPinned: true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             Assert.False(board.IsEditing);
             Assert.False(board.NewItemIsReminder);
@@ -271,7 +272,7 @@ public sealed class ReminderClientTests
             board.NewItemTitle = "Mới";
             await board.CreateCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await h.Session.Received(1).UpsertRoomBoardItemAsync(
+            _ = await h.Session.RoomBoard.Received(1).UpsertRoomBoardItemAsync(
                 Guid.Empty, s_other, RoomBoardItemKind.Note, "Mới", string.Empty, null, isPinned: true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
@@ -365,7 +366,7 @@ public sealed class ReminderClientTests
     private static async Task<NotifyLevelWorkspaceHarness> StartAsync(ConversationRoomItem other)
     {
         NotifyLevelWorkspaceHarness h = new([NotifyLevelWorkspaceHarness.Room(s_active, ConversationKind.PublicChannel, NotifyLevel.Default), other]);
-        _ = h.Session.LoadRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = h.Session.RoomBoard.LoadRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<RoomBoardEntryItem>>([]));
         await h.Vm.InitializeAsync().ConfigureAwait(true);
         return h;
@@ -376,9 +377,9 @@ public sealed class ReminderClientTests
         NotifyLevelWorkspaceHarness h = await StartAsync(NotifyLevelWorkspaceHarness.Room(s_other, ConversationKind.PublicChannel, NotifyLevel.All))
             .ConfigureAwait(true);
         h.Time.SetLocalTimeZone(s_zone);
-        _ = h.Session.LoadRoomBoardItemsAsync(s_active, Arg.Any<CancellationToken>())
+        _ = h.Session.RoomBoard.LoadRoomBoardItemsAsync(s_active, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<RoomBoardEntryItem>>(items));
-        _ = h.Session.UpsertRoomBoardItemAsync(
+        _ = h.Session.RoomBoard.UpsertRoomBoardItemAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<RoomBoardItemKind>(), Arg.Any<string>(), Arg.Any<string>(),
                 Arg.Any<DateTimeOffset?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus, RoomBoardEntryItem?)>((OpStatus.Ok, Stored(Guid.NewGuid(), s_now.AddDays(1)))));

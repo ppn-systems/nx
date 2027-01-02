@@ -237,7 +237,7 @@ public sealed class ContactsLoadStateTests
     }
 
     private void Answers(Func<Task<ContactsSnapshot>> answer)
-        => _ = _server.Session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+        => _ = _server.Session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(_ =>
         {
             _asked++;
             return answer();

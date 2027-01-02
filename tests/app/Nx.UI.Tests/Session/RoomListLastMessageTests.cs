@@ -80,7 +80,7 @@ public sealed class RoomListLastMessageTests
                 _ = harness.Socket.Rooms.ClearRoomHistoryAsync(s_older, 90, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
                 _ = await harness.Session.LoadRoomsAsync().ConfigureAwait(true);
                 int reloads = 0;
-                harness.Session.ContactsChanged += () => reloads++;
+                harness.Session.Contacts.ContactsChanged += () => reloads++;
 
                 Assert.Equal(OpStatus.Ok, await harness.Session.ClearRoomHistoryAsync(s_older, 90).ConfigureAwait(true));
 

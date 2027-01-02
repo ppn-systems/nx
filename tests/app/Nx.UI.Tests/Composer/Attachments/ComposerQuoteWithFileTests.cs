@@ -232,7 +232,7 @@ public sealed class ComposerQuoteWithFileTests
             IReadOnlyList<ConversationRoomItem> rooms = [internalRoom, change(customerRoom)];
             _ = this.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
             _ = this.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
-            _ = this.Session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
+            _ = this.Session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
             _ = this.Session.Presence.Returns(Substitute.For<IRoomPresenceSource>());
             this.Vm = new WorkspaceViewModel(
                 this.Session,

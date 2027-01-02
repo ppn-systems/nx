@@ -239,7 +239,7 @@ public sealed class ContentProtectionTests
             List<ConversationRoomItem> internalRooms = [.. rooms.Where(static r => r.Section == WorkspaceSection.InternalChat)];
             Guid blocked = internalRooms[0].RoomId;
             Guid open = internalRooms[1].RoomId;
-            _ = await session.SetRoomSharingBlockedAsync(blocked, true).ConfigureAwait(true);
+            _ = await session.RoomManagement.SetRoomSharingBlockedAsync(blocked, true).ConfigureAwait(true);
             await shell.AttachSessionAsync(session).ConfigureAwait(true);
             Fixture f = new(shell, session, blocked, open);
             _ = new ContentProtectionBinder(shell, (p, c) => f.Calls.Add((p, c)));

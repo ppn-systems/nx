@@ -110,8 +110,8 @@ public sealed class CustomerChannelsCardTests
             Assert.Equal(2, vm.CustomerInfo.CustomerChannels.Rows.Count);
 
             // The fixture's LoadRoomsAsync returns only the open room: the linked one is no longer visible.
-            _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
-            session.ContactsChanged += Raise.Event<Action>();
+            _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
+            session.Contacts.ContactsChanged += Raise.Event<Action>();
 
             Assert.Equal(ChannelVmFixture.Room, Assert.Single(vm.CustomerInfo.CustomerChannels.Rows).RoomId);
         }

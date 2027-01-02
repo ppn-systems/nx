@@ -53,13 +53,13 @@ public sealed class RoomPeerRelationshipViewModelTests
     public async Task AnsweringARequest_SendsTheAnswer_AndReloadsContacts(bool accept)
     {
         _relationship = ContactRelationshipKind.PendingIncoming;
-        _ = _session.RespondFriendRequestAsync(s_request, accept, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        _ = _session.Contacts.RespondFriendRequestAsync(s_request, accept, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         RoomPeerRelationshipViewModel relationship = this.Create();
         relationship.Refresh();
 
         await (accept ? relationship.AcceptStrangerRequestCommand : relationship.RejectStrangerRequestCommand).ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = _session.Received(1).RespondFriendRequestAsync(s_request, accept, Arg.Any<CancellationToken>());
+        _ = _session.Contacts.Received(1).RespondFriendRequestAsync(s_request, accept, Arg.Any<CancellationToken>());
         Assert.Equal(1, _refreshes);
     }
 
@@ -67,13 +67,13 @@ public sealed class RoomPeerRelationshipViewModelTests
     public async Task CancelingARefusedRequest_KeepsTheContacts()
     {
         _relationship = ContactRelationshipKind.PendingOutgoing;
-        _ = _session.CancelFriendRequestAsync(s_request, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Forbidden));
+        _ = _session.Contacts.CancelFriendRequestAsync(s_request, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Forbidden));
         RoomPeerRelationshipViewModel relationship = this.Create();
         relationship.Refresh();
 
         await relationship.CancelStrangerRequestCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = _session.Received(1).CancelFriendRequestAsync(s_request, Arg.Any<CancellationToken>());
+        _ = _session.Contacts.Received(1).CancelFriendRequestAsync(s_request, Arg.Any<CancellationToken>());
         Assert.Equal(0, _refreshes);
     }
 

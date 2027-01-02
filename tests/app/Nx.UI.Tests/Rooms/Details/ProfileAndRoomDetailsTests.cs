@@ -52,7 +52,7 @@ public sealed class ProfileAndRoomDetailsTests
             ProfileDialogViewModel vm = new(
                 loc,
                 picker,
-                () => session,
+                () => session.Profile,
                 () => session.Account,
                 p => lastUpdated = p);
 

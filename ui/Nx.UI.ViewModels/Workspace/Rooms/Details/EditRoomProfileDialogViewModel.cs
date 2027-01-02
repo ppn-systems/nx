@@ -10,14 +10,14 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Core.Rooms.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace.Rooms.Details;
 
 /// <summary>Edit Group Profile dialog (name, topic, avatar) of the group or channel it was opened for.</summary>
 public sealed partial class EditRoomProfileDialogViewModel : ObservableObject
 {
-    private readonly IWorkspaceSession _session;
+    private readonly IRoomManagementWorkspaceSession _session;
     private readonly LocalizationService _loc;
     private readonly Func<Guid, ConversationRoomItem?> _findRoom;
     private readonly Func<CancellationToken, Task<PickedMediaFile?>> _pickImage;
@@ -30,7 +30,7 @@ public sealed partial class EditRoomProfileDialogViewModel : ObservableObject
     /// <param name="pickImage">Opens the platform image picker.</param>
     /// <param name="applySaved">Invoked with the updated room and avatar preview after a successful save; a null preview means the shown one stays.</param>
     public EditRoomProfileDialogViewModel(
-        IWorkspaceSession session,
+        IRoomManagementWorkspaceSession session,
         LocalizationService localization,
         Func<Guid, ConversationRoomItem?> findRoom,
         Func<CancellationToken, Task<PickedMediaFile?>> pickImage,

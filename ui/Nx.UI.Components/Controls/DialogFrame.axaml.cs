@@ -16,8 +16,8 @@ namespace Nx.UI.Components.Controls;
 public sealed partial class DialogFrame : ContentControl
 {
     /// <summary>Defines the <see cref="Title"/> property.</summary>
-    public static readonly StyledProperty<string?> TitleProperty =
-        AvaloniaProperty.Register<DialogFrame, string?>(nameof(Title));
+    public static readonly StyledProperty<object?> TitleProperty =
+        AvaloniaProperty.Register<DialogFrame, object?>(nameof(Title));
 
     /// <summary>Defines the <see cref="Close"/> property.</summary>
     public static readonly StyledProperty<ICommand?> CloseProperty =
@@ -42,8 +42,8 @@ public sealed partial class DialogFrame : ContentControl
     /// <summary>Initializes a new <see cref="DialogFrame"/>.</summary>
     public DialogFrame() => this.InitializeComponent();
 
-    /// <summary>The heading of the card.</summary>
-    public string? Title
+    /// <summary>The heading of the card: its words, or a control that shows them, such as with an icon before them.</summary>
+    public object? Title
     {
         get => this.GetValue(TitleProperty);
         set => this.SetValue(TitleProperty, value);

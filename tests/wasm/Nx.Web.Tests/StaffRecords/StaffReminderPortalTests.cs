@@ -397,7 +397,7 @@ public sealed class StaffReminderPortalTests : CrmHarness
         Assert.Equal("Audit_Sentence_95", AuditText.SentenceKey(AuditAction.StaffReminderChanged));
         Assert.Equal("Audit_Reminder_contract", AuditText.ValueKey(AuditAction.StaffReminderChanged, "reminder", "contract"));
         Assert.Equal("Audit_Reminder_hidden", AuditText.ValueKey(AuditAction.StaffReminderChanged, "change", "hidden"));
-        Assert.All(AuditDetail.Parse("""{"reminder":"paper","change":"hidden","hiddenUntil":20270101}"""), static item => Assert.True(item.IsKnown));
+        Assert.All(AuditDetailReader.Parse("""{"reminder":"paper","change":"hidden","hiddenUntil":20270101}"""), static item => Assert.True(item.IsKnown));
     }
 
     private static StaffReminderSummary Summary()

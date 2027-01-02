@@ -275,7 +275,7 @@ public sealed class WorkspaceReloadTests
             await vm.SelectRoomAsync(s_first).ConfigureAwait(true);
             _rooms = [Second()];
 
-            _session.ContactsChanged += Raise.Event<Action>();
+            _session.Contacts.ContactsChanged += Raise.Event<Action>();
             this.Reconnect();
 
             Assert.Equal(s_first, vm.Room.ActiveRoomId);

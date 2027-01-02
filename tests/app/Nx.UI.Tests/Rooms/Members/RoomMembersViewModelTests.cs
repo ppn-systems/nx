@@ -145,7 +145,7 @@ public sealed class RoomMembersViewModelTests
     {
         Harness h = new() { CanManage = true };
         h.Vm.ShowRows(h.Context.ActiveRoomId, [Member(s_other, "Other", RoomMemberRole.Member)], callerIsAdmin: true);
-        _ = h.Session.SetRoomMemberRoleAsync(s_roomId, s_other, RoomMemberRole.Moderator, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = h.Session.RoomManagement.SetRoomMemberRoleAsync(s_roomId, s_other, RoomMemberRole.Moderator, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         h.ReplyMembers(Member(s_other, "Other", RoomMemberRole.Moderator));
 
         await h.Vm.Entries[0].PromoteAdminCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -162,7 +162,7 @@ public sealed class RoomMembersViewModelTests
 
         await h.Vm.Entries[0].PromoteAdminCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.DidNotReceiveWithAnyArgs().SetRoomMemberRoleAsync(default, default, default, default).ConfigureAwait(true);
+        _ = await h.Session.RoomManagement.DidNotReceiveWithAnyArgs().SetRoomMemberRoleAsync(default, default, default, default).ConfigureAwait(true);
     }
 
     [Fact]
@@ -170,7 +170,7 @@ public sealed class RoomMembersViewModelTests
     {
         Harness h = new();
         h.Vm.ShowRows(h.Context.ActiveRoomId, [Member(s_other, "Other", RoomMemberRole.Member), Member(s_owner, "Owner", RoomMemberRole.Owner)], callerIsAdmin: true);
-        _ = h.Session.RemoveRoomMemberAsync(s_roomId, s_other, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = h.Session.RoomManagement.RemoveRoomMemberAsync(s_roomId, s_other, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         h.ReplyMembers(Member(s_owner, "Owner", RoomMemberRole.Owner));
 
         await h.Vm.Entries[0].RemoveFromRoomCommand.ExecuteAsync(null).ConfigureAwait(true);

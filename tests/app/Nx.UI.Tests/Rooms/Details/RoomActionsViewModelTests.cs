@@ -53,14 +53,14 @@ public sealed class RoomActionsViewModelTests
         {
             this.Context.ActiveRoomId = s_roomId;
             this.Context.ActiveRoom = NewRoom(kind);
-            _ = this.Session.UpdateRoomManagementAsync(
+            _ = this.Session.RoomManagement.UpdateRoomManagementAsync(
                     Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(status);
             _ = this.Session.SetRoomPreferenceAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
                 .Returns(status);
             _ = this.Session.ClearRoomHistoryAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(status);
             _ = this.Session.LeaveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(status);
-            _ = this.Session.DeleteRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(status);
+            _ = this.Session.RoomManagement.DeleteRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(status);
             this.Vm = new RoomActionsViewModel(
                 this.Session,
                 this.Loc,

@@ -36,9 +36,9 @@ internal sealed class ProfileServer
             BirthMonth = birthday.Month,
             BirthYear = birthday.Year,
         };
-        _ = _session.GetMemberProfileAsync(default).ReturnsForAnyArgs(_ => Task.FromResult((OpStatus.Ok, (MemberProfileModel?)this.Stored)));
-        _ = _session.ReadOwnProfileAsync().ReturnsForAnyArgs(_ => Task.FromResult((OpStatus.Ok, (MemberProfileModel?)this.Stored)));
-        _ = _session.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
+        _ = _session.Profile.GetMemberProfileAsync(default).ReturnsForAnyArgs(_ => Task.FromResult((OpStatus.Ok, (MemberProfileModel?)this.Stored)));
+        _ = _session.Profile.ReadOwnProfileAsync().ReturnsForAnyArgs(_ => Task.FromResult((OpStatus.Ok, (MemberProfileModel?)this.Stored)));
+        _ = _session.Profile.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
             .ReturnsForAnyArgs(call =>
             {
                 this.Updates++;
@@ -63,7 +63,7 @@ internal sealed class ProfileServer
 
     public async Task<ProfileDialogViewModel> OpenOwnAsync()
     {
-        ProfileDialogViewModel vm = new(new LocalizationService(), new FakeFilePickerService(), () => _session, () => _account, time: this.Time);
+        ProfileDialogViewModel vm = new(new LocalizationService(), new FakeFilePickerService(), () => _session.Profile, () => _account, time: this.Time);
         await vm.OpenOwnProfileAsync().ConfigureAwait(true);
         return vm;
     }

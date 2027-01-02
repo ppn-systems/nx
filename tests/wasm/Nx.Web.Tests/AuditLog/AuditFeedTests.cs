@@ -96,7 +96,7 @@ public sealed class AuditFeedTests
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("vi-VN");
         try
         {
-            AuditDetailItem item = Assert.Single(AuditDetail.Parse("{\"before\":{\"storageLimitBytes\":0},\"after\":{\"storageLimitBytes\":1610612736}}"));
+            AuditDetailItem item = Assert.Single(AuditDetailReader.Parse("{\"before\":{\"storageLimitBytes\":0},\"after\":{\"storageLimitBytes\":1610612736}}"));
 
             Assert.True(item.IsKnown);
             // 0 is "no limit" and stays as written.
@@ -396,7 +396,10 @@ public sealed class AuditFeedTests
     [InlineData(AuditAction.MemberRolesUpdated, AuditCategory.Access)]
     [InlineData(AuditAction.MemberErased, AuditCategory.Data)]
     [InlineData(AuditAction.ChatOverseeRoomRead, AuditCategory.Data)]
-    [InlineData(AuditAction.PasswordSignInSucceeded, AuditCategory.None)]
+    [InlineData(AuditAction.PasswordSignInSucceeded, AuditCategory.RoutineSecurity)]
+    [InlineData(AuditAction.OrganizationUnitCreated, AuditCategory.Access)]
+    [InlineData(AuditAction.FriendRequestStarted, AuditCategory.Data)]
+    [InlineData(AuditAction.ChatReceiptsEnabled, AuditCategory.None)]
     [InlineData((AuditAction)200, AuditCategory.None)]
     public void Category_MarksSecurityAccessAndData(AuditAction action, AuditCategory category)
         => Assert.Equal(category, AuditText.CategoryOf(action));
@@ -404,7 +407,7 @@ public sealed class AuditFeedTests
     [Fact]
     public void Detail_BeforeAndAfter_ArePaired()
     {
-        AuditDetailItem[] items = AuditDetail.Parse("{\"before\":{\"priority\":1,\"slug\":\"a\"},\"after\":{\"priority\":5,\"roles\":[\"b\"]}}");
+        AuditDetailItem[] items = AuditDetailReader.Parse("{\"before\":{\"priority\":1,\"slug\":\"a\"},\"after\":{\"priority\":5,\"roles\":[\"b\"]}}");
 
         Assert.Equal(["priority", "roles", "slug"], items.Select(static i => i.Key));
         Assert.Equal(["1"], items[0].Before!);
@@ -412,10 +415,10 @@ public sealed class AuditFeedTests
         Assert.Empty(items[1].Before!);
         Assert.Empty(items[2].Values);
 
-        AuditDetailItem single = Assert.Single(AuditDetail.Parse("{\"before\":1,\"after\":2}"));
+        AuditDetailItem single = Assert.Single(AuditDetailReader.Parse("{\"before\":1,\"after\":2}"));
         Assert.Equal(["1"], single.Before!);
         Assert.Equal(["2"], single.Values);
-        Assert.Null(Assert.Single(AuditDetail.Parse("{\"after\":2}")).Before);
+        Assert.Null(Assert.Single(AuditDetailReader.Parse("{\"after\":2}")).Before);
     }
 
     [Theory]

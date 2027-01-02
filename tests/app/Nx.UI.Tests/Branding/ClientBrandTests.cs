@@ -3,6 +3,7 @@
 
 using System;
 using System.IO;
+using System.Text;
 using System.Threading.Tasks;
 using Nx.Releases.Branding;
 using Nx.UI.Core.Localization;
@@ -71,5 +72,47 @@ public sealed class ClientBrandTests
         Assert.Equal("remembered.example.com", shell.ChooseServer.ServerUrlInput);
         Assert.Equal("acme", shell.ChooseServer.OrganizationSlugInput);
         Assert.Equal("user@acme.test", shell.ChooseServer.EmailInput);
+    }
+
+    [Fact]
+    public void EmbeddedBrandResources_ParsesValidPayloadAndRejectsMalformedJson()
+    {
+        byte[] json = Encoding.UTF8.GetBytes("""
+            {
+              "slug": "sto",
+              "displayName": "STO",
+              "workspaceTitle": "STO",
+              "assemblyName": "STO",
+              "executableFileName": "STO.exe",
+              "installerExecutableFileName": "STO-Install.exe",
+              "applicationId": "asia.sto.chat",
+              "storageCompany": "STO",
+              "storageProduct": "Chat",
+              "startupWindowsFile": "STO.STO.cmd",
+              "startupMacLabel": "asia.sto.chat",
+              "startupLinuxFile": "asia.sto.chat.desktop",
+              "themeColorHex": "#255d52",
+              "tileColorHex": "#ffffff",
+              "defaultServerHost": "api.sto.asia",
+              "defaultOrganizationSlug": "",
+              "releaseBaseUrl": "https://github.com/ppn-systems/nx/releases/latest/download",
+              "releasePublicKeySpkiBase64": "",
+              "buildVersion": "1.2.3"
+            }
+            """);
+
+        EmbeddedBrand? parsed = EmbeddedBrandResources.Parse(json);
+
+        Assert.NotNull(parsed);
+        Assert.Equal("sto", parsed.Slug);
+        Assert.Equal("STO", parsed.DisplayName);
+        Assert.Equal("STO.exe", parsed.ExecutableFileName);
+        Assert.Equal("STO-Install.exe", parsed.InstallerExecutableFileName);
+        Assert.Equal("asia.sto.chat", parsed.ApplicationId);
+        Assert.Equal("api.sto.asia", parsed.DefaultServerHost);
+        Assert.Equal("1.2.3", parsed.BuildVersion);
+
+        Assert.Null(EmbeddedBrandResources.Parse([]));
+        Assert.Null(EmbeddedBrandResources.Parse(Encoding.UTF8.GetBytes("{not-json")));
     }
 }

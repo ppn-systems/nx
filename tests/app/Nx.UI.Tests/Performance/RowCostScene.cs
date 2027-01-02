@@ -181,7 +181,7 @@ internal static class RowCostScene
             Email = $"u{i}@example.test",
             AvatarColorIndex = i % 6,
         })];
-        _ = scene.Session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot { Friends = friends }));
+        _ = scene.Session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot { Friends = friends }));
         FakeCustomerBook book = new();
         for (int i = 0; i < 200; i++)
         {

@@ -57,9 +57,9 @@ public sealed class ProfileReplacedPictureTests
                 Elsewhere.Untouched or _ => s_old,
             };
             MemberProfileModel stored = opened with { AvatarObjectId = now, CoverObjectId = now, AvatarBytes = null, CoverBytes = null };
-            _ = account.Probe.Session.GetMemberProfileAsync(default).ReturnsForAnyArgs((OpStatus.Ok, opened));
-            _ = account.Probe.Session.ReadOwnProfileAsync().ReturnsForAnyArgs((OpStatus.Ok, stored));
-            _ = account.Probe.Session.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
+            _ = account.Probe.Session.Profile.GetMemberProfileAsync(default).ReturnsForAnyArgs((OpStatus.Ok, opened));
+            _ = account.Probe.Session.Profile.ReadOwnProfileAsync().ReturnsForAnyArgs((OpStatus.Ok, stored));
+            _ = account.Probe.Session.Profile.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
                 .ReturnsForAnyArgs((OpStatus.Ok, stored));
             await shell.AttachSessionAsync(account.Probe.Session).ConfigureAwait(true);
             ProfileDialogViewModel vm = shell.Profile;

@@ -116,7 +116,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _onOpenMemberProfile = onOpenMemberProfile;
         this.RemovedRoomNotice = new(_time);
         this.RateLimit = new(_time);
-        this.StrangerMessages = new StrangerMessagesSetting(_session);
+        this.StrangerMessages = new StrangerMessagesSetting(_session.Contacts);
         _muteCoordinator = new RoomMuteCoordinator(_session, _cache.RoomList, _time, _dispatcher.Post, () => _refresher!.OnRoomPreferencesApplied());
 
         _cache.Held += kept => _ = _session.SaveKeptMessageAsync(kept, CancellationToken.None);
@@ -143,7 +143,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             saveFailureText: this.OmnichannelTagErrorFor);
         _avatars = new AvatarBytesHydrator(_session, _dispatcher);
         this.Contacts = new ContactsViewModel(
-            _session,
+            _session.Contacts,
             _loc,
             _time,
             _dispatcher.Post,
@@ -848,7 +848,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Updates whether non-friend colleagues may send direct messages to the signed-in user.</summary>
     public Task<OpStatus> SetAllowStrangerMessagesPreferenceAsync(bool allowStrangerMessages, CancellationToken ct = default)
-        => _session.SetStrangerMessagingPrivacyAsync(allowStrangerMessages, ct);
+        => _session.Contacts.SetStrangerMessagingPrivacyAsync(allowStrangerMessages, ct);
 
     private void OnContactsSnapshotApplied()
     {
