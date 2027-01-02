@@ -137,4 +137,43 @@ public interface IDataSubjectExportReader
 
     /// <summary>Reads the friend request cards of direct conversations after one position.</summary>
     Task<IReadOnlyList<DataSubjectExportContactFriendRequest>> ListExportContactFriendRequestsAsync(OrganizationId organizationId, Guid[] conversationIds, Guid afterConversationId, long afterSeq, int limit, CancellationToken ct = default);
+
+    /// <summary>Lists the members the member has as contacts.</summary>
+    Task<IReadOnlyList<DataSubjectExportFriendship>> ListExportFriendshipsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Lists the room invitations the member sent or received.</summary>
+    Task<IReadOnlyList<DataSubjectExportRoomInvitation>> ListExportRoomInvitationsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Lists the member's push registrations (no token).</summary>
+    Task<IReadOnlyList<DataSubjectExportDevice>> ListExportDevicesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Lists the organization units the member is in.</summary>
+    Task<IReadOnlyList<DataSubjectExportOrganizationUnit>> ListExportOrganizationUnitsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Lists the pipelines of deals the member is listed on.</summary>
+    Task<IReadOnlyList<DataSubjectExportPipelineMembership>> ListExportPipelineMembershipsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Lists the member's availability as an agent.</summary>
+    Task<IReadOnlyList<DataSubjectExportAgentAvailability>> ListExportAgentAvailabilityAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Lists the member's places in distribution.</summary>
+    Task<IReadOnlyList<DataSubjectExportAgentPlace>> ListExportAgentPlacesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Keyset page of the member's mentions, ordered by <c>(created_at, room_id, seq)</c>.</summary>
+    Task<IReadOnlyList<DataSubjectExportMention>> ListExportMentionsAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset afterCreatedAt, Guid afterRoomId, long afterSeq, int limit, CancellationToken ct = default);
+
+    /// <summary>Keyset page of the messages the member hid, ordered by message id.</summary>
+    Task<IReadOnlyList<DataSubjectExportHiddenMessage>> ListExportHiddenMessagesAsync(OrganizationId organizationId, MemberId memberId, Guid afterMessageId, int limit, CancellationToken ct = default);
+
+    /// <summary>Keyset page of how far the member read customer conversations, ordered by conversation id.</summary>
+    Task<IReadOnlyList<DataSubjectExportConversationRead>> ListExportConversationReadsAsync(OrganizationId organizationId, MemberId memberId, Guid afterConversationId, int limit, CancellationToken ct = default);
+
+    /// <summary>Keyset page of the steps of the deals of the contacts, ordered by <c>(deal_id, id)</c>.</summary>
+    Task<IReadOnlyList<DataSubjectExportContactDealStep>> ListExportContactDealStepsAsync(OrganizationId organizationId, Guid[] contactIds, Guid afterDealId, Guid afterStepId, int limit, CancellationToken ct = default);
+
+    /// <summary>Lists the merges into the contacts.</summary>
+    Task<IReadOnlyList<DataSubjectExportContactMerge>> ListExportContactMergesAsync(OrganizationId organizationId, Guid[] contactIds, CancellationToken ct = default);
+
+    /// <summary>Lists the data-subject requests about the contacts, without the one being built.</summary>
+    Task<IReadOnlyList<DataSubjectExportContactRequest>> ListExportContactRequestsAsync(OrganizationId organizationId, Guid[] contactIds, Guid currentRequestId, CancellationToken ct = default);
 }

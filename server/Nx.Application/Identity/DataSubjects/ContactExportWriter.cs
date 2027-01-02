@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.DataSubjects;
+using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
@@ -23,8 +24,8 @@ namespace Nx.Application.Identity.DataSubjects;
 /// <summary>
 /// Writes <c>customer-export-&lt;requestId&gt;.zip</c> for one customer contact and those merged into it: <c>contacts.json</c>,
 /// <c>identities.json</c>, <c>conversations.json</c>, <c>messages-NNNN.json</c>, <c>internal-notes-NNNN.json</c>,
-/// <c>attachments.json</c>, <c>tags.json</c>, <c>deals.json</c>, <c>follow-ups.json</c>, <c>friend-requests.json</c> and
-/// <c>manifest.json</c>.
+/// <c>attachments.json</c>, <c>tags.json</c>, <c>deals.json</c>, <c>follow-ups.json</c>, <c>friend-requests.json</c>,
+/// <c>deal-steps.json</c>, <c>merges.json</c>, <c>requests.json</c> and <c>manifest.json</c>.
 /// Members are never named: who wrote for the organization is "agent". Never writes file bytes.
 /// </summary>
 internal sealed class ContactExportWriter
@@ -172,6 +173,23 @@ internal sealed class ContactExportWriter
                 WriteFriendRequest,
                 ct).ConfigureAwait(false);
 
+            await archive.WritePagedAsync(
+                "deal-steps.json",
+                "deal-steps",
+                (Deal: Guid.Empty, Step: Guid.Empty),
+                after => _reader.ListExportContactDealStepsAsync(organization, contactIds, after.Deal, after.Step, ReadBatch, ct),
+                static s => (s.DealId, s.StepId),
+                include: null,
+                WriteDealStep,
+                ct).ConfigureAwait(false);
+
+            IReadOnlyList<DataSubjectExportContactMerge> merges = await _reader
+                .ListExportContactMergesAsync(organization, contactIds, ct).ConfigureAwait(false);
+            await archive.WriteListAsync("merges.json", "merges", merges, WriteMerge, note: null, ct).ConfigureAwait(false);
+            IReadOnlyList<DataSubjectExportContactRequest> requests = await _reader
+                .ListExportContactRequestsAsync(organization, contactIds, request.Id, ct).ConfigureAwait(false);
+            await archive.WriteListAsync("requests.json", "requests", requests, WriteRequest, note: null, ct).ConfigureAwait(false);
+
             await archive.WriteManifestAsync(
                 request.Id,
                 w => w.WriteString("contactId", contacts.Count > 0 ? contacts[0].ContactId : subject),
@@ -307,6 +325,34 @@ internal sealed class ContactExportWriter
         w.WriteString("state", ((ChannelFriendInviteState)f.State).ToString());
         w.WriteString("requestedAt", Iso(f.RequestedAt));
         WriteNullableDate(w, "closedAt", f.ClosedAt);
+        w.WriteEndObject();
+    }
+
+    private static void WriteDealStep(Utf8JsonWriter w, DataSubjectExportContactDealStep s)
+    {
+        w.WriteStartObject();
+        w.WriteString("dealId", s.DealId);
+        w.WriteString("step", s.Step);
+        w.WriteString("changedAt", Iso(s.ChangedAt));
+        w.WriteEndObject();
+    }
+
+    private static void WriteMerge(Utf8JsonWriter w, DataSubjectExportContactMerge m)
+    {
+        w.WriteStartObject();
+        w.WriteString("contactId", m.SurvivorContactId);
+        w.WriteString("mergedContactId", m.MergedContactId);
+        w.WriteString("mergedAt", Iso(m.MergedAt));
+        w.WriteEndObject();
+    }
+
+    private static void WriteRequest(Utf8JsonWriter w, DataSubjectExportContactRequest r)
+    {
+        w.WriteStartObject();
+        w.WriteString("kind", ((DataSubjectRequestKind)r.Kind).ToString());
+        w.WriteString("state", ((DataSubjectRequestStatus)r.Status).ToString());
+        w.WriteString("requestedAt", Iso(r.RequestedAt));
+        WriteNullableDate(w, "completedAt", r.CompletedAt);
         w.WriteEndObject();
     }
 

@@ -571,6 +571,7 @@ public sealed class ChannelFriendRequestServiceTests
     [InlineData("failed")]
     [InlineData("blocked")]
     [InlineData("withdrawn")]
+    [InlineData("forgotten")]
     [InlineData("lookup")]
     [InlineData("undo")]
     [InlineData("unknown")]
@@ -587,6 +588,8 @@ public sealed class ChannelFriendRequestServiceTests
             "withdrawn" => this.SeedRow(ChannelFriendRequestKind.Send, ChannelFriendRequestStatus.Withdrawn, "uid-x", now),
             "lookup" => this.SeedRow(ChannelFriendRequestKind.Lookup, ChannelFriendRequestStatus.Found, "uid-x", now),
             "undo" => this.SeedRow(ChannelFriendRequestKind.Undo, ChannelFriendRequestStatus.Pending, "uid-x", now),
+            // Sent, with the person's id emptied by retention.
+            "forgotten" => this.SeedRow(ChannelFriendRequestKind.Send, ChannelFriendRequestStatus.Sent, null, now - TimeSpan.FromDays(91)),
             "empty" => Guid.Empty,
             _ => Guid.NewGuid(),
         };
@@ -794,7 +797,7 @@ public sealed class ChannelFriendRequestServiceTests
         return id;
     }
 
-    private Guid SeedRow(ChannelFriendRequestKind kind, ChannelFriendRequestStatus status, string providerUserId, DateTimeOffset at)
+    private Guid SeedRow(ChannelFriendRequestKind kind, ChannelFriendRequestStatus status, string? providerUserId, DateTimeOffset at)
     {
         Guid id = Guid.CreateVersion7();
         _friends.Seed(new ChannelFriendRequestRecord
