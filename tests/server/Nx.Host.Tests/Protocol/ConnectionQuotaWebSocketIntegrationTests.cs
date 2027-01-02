@@ -107,7 +107,7 @@ public sealed class ConnectionQuotaWebSocketIntegrationTests
 
         // The connection guard is a process-wide Nalix singleton built once with the quota options; drop any guard left by an earlier host.
         RemoveGuard();
-        (HostRuntime runtime, Uri uri) = await TestHost.StartAsync(port => Startup.BuildHost(Options(port), NullLogger.Instance)).ConfigureAwait(false);
+        (HostRuntime runtime, Uri uri) = await TestHost.StartAsync(port => TestHost.Build(Options(port), NullLogger.Instance)).ConfigureAwait(false);
         List<ClientWebSocket> sockets = [];
         try
         {

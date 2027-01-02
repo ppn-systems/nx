@@ -1,26 +1,16 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using Nalix.Hosting;
-using Nx.Handlers.Identity;
-using Nx.Handlers.Push;
-using Nx.Handlers.Realtime;
-using Nx.Handlers.Session;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Npgsql;
-using Nx.Abstractions.Identity;
+using Nalix.Hosting;
 using Nx.Abstractions.Identity.Organizations;
-using Nx.Abstractions.Identity.People;
 using Nx.Abstractions.Identity.StaffRecords;
-using Nx.Abstractions.Persistence.Chat.Rooms;
-using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Realtime;
-using Nx.Abstractions.Storage;
 using Nx.Application.Identity;
 using Nx.Application.Identity.DataSubjects;
 using Nx.Application.Identity.Members;
@@ -29,36 +19,24 @@ using Nx.Application.Identity.Roles;
 using Nx.Application.Identity.Sessions;
 using Nx.Application.Identity.People;
 using Nx.Application.Identity.StaffRecords;
+using Nx.Application.Push;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.DataSubjects;
+using Nx.Handlers.Identity;
+using Nx.Handlers.Push;
+using Nx.Handlers.Realtime;
+using Nx.Handlers.Session;
 using Nx.Host.Configuration;
 using Nx.Host.Internal;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Identity.Members;
-using Nx.Infrastructure.Persistence.Identity.Organizations;
-using Nx.Infrastructure.Persistence.Identity.StaffRecords;
 using Nx.Infrastructure.Security;
 
 namespace Nx.Host.Composition;
 
-/// <summary>Composes the identity services, organization-unit (class, campus, team) store and service, and the first-organization bootstrap.</summary>
+/// <summary>Composes the services of identity and administration, maps their handlers, and bootstraps the first organization.</summary>
 internal static class IdentityComposition
 {
-    /// <summary>Creates the PostgreSQL-backed organization-unit store.</summary>
-    internal static IOrganizationUnitStore CreateOrganizationUnitStore(NpgsqlDataSource dataSource) => new PostgresOrganizationUnitStore(dataSource);
-
-    /// <summary>Creates the organization-unit service over <paramref name="realtime"/> (notifier and room-group binder).</summary>
-    internal static IOrganizationUnitService CreateOrganizationUnitService(
-        IOrganizationUnitStore store,
-        IRealtimePublisher realtime,
-        TimeProvider time,
-        ILogger logger,
-        IRoomStore rooms)
-    {
-        ArgumentNullException.ThrowIfNull(realtime);
-        return new OrganizationUnitService(store, realtime, realtime, time, logger, rooms);
-    }
-
     private static readonly Action<ILogger, Exception?> s_staffRecordKeyUnusable = LoggerMessage.Define(
         LogLevel.Warning,
         new EventId(3422, "StaffRecordKeyUnusable"),
@@ -119,57 +97,6 @@ internal static class IdentityComposition
         return false;
     }
 
-    /// <summary>Creates the staff file service over PostgreSQL and the staff file transfer.</summary>
-    internal static IStaffFileService CreateStaffFileService(NpgsqlDataSource dataSource, IStaffFileTransfer storage, bool storeEncrypts)
-        => new StaffFileService(new PostgresStaffFileStore(dataSource), storage, storeEncrypts, TimeProvider.System);
-
-    /// <summary>Creates the staff record service over PostgreSQL.</summary>
-    internal static IStaffRecordService CreateStaffRecordService(
-        NpgsqlDataSource dataSource,
-        IStaffValueProtector? protector,
-        MemberProvisioning provisioning,
-        ILoggerFactory loggerFactory)
-    {
-        ArgumentNullException.ThrowIfNull(loggerFactory);
-        return new StaffRecordService(
-            new PostgresStaffRecordStore(dataSource),
-            protector,
-            provisioning,
-            TimeProvider.System,
-            loggerFactory.CreateLogger<StaffRecordService>());
-    }
-
-    /// <summary>Creates the service of the list of people over PostgreSQL.</summary>
-    internal static IPeopleService CreatePeopleService(
-        NpgsqlDataSource dataSource,
-        IStaffValueProtector? protector,
-        ILoggerFactory loggerFactory)
-    {
-        ArgumentNullException.ThrowIfNull(loggerFactory);
-        return new PeopleService(
-            new PostgresPeopleStore(dataSource),
-            protector,
-            TimeProvider.System,
-            loggerFactory.CreateLogger<PeopleService>());
-    }
-
-    /// <summary>Creates the staff reminder service over PostgreSQL.</summary>
-    internal static IStaffReminderService CreateStaffReminderService(NpgsqlDataSource dataSource)
-        => new StaffReminderService(new PostgresStaffReminderStore(dataSource), TimeProvider.System);
-
-    /// <summary>Creates the organization chat privacy settings service.</summary>
-    internal static IOrganizationSettingsService CreateOrganizationSettingsService(
-        IOrganizationStore store,
-        IOrganizationRealtimeNotifier realtime,
-        TimeProvider time,
-        IDeviceSessionStore sessions,
-        IOpenSessionConnections connections)
-        => new OrganizationSettingsService(store, realtime, time, sessions, connections);
-
-    /// <summary>Creates the announcement service.</summary>
-    internal static IAnnouncementService CreateAnnouncementService(IAnnouncementStore store, IAnnouncementRealtimeNotifier realtime, TimeProvider time)
-        => new AnnouncementService(store, realtime, time);
-
     /// <summary>Creates the sign-in, member account and RBAC services over the identity stores.</summary>
     /// <param name="stores">The composed stores.</param>
     /// <param name="authThrottle">The connection authentication throttle.</param>
@@ -225,8 +152,7 @@ internal static class IdentityComposition
         };
     }
 
-    /// <summary>Creates the member administration service.</summary>
-    internal static MemberAdminService CreateMemberAdminService(PostgresStores stores, IRealtimePublisher realtime)
+    private static MemberAdminService CreateMemberAdminService(PostgresStores stores, IRealtimePublisher realtime)
     {
         PostgresIdentityStores identity = stores.Identity;
         PostgresMemberDirectory store = stores.Members;
@@ -242,8 +168,7 @@ internal static class IdentityComposition
             dataSubjects: identity.DataSubjects.State);
     }
 
-    /// <summary>Creates the data-subject request service.</summary>
-    internal static DataSubjectService CreateDataSubjectService(
+    private static DataSubjectService CreateDataSubjectService(
         PostgresStores stores,
         StorageServices storage,
         IRealtimePublisher realtime,
@@ -261,6 +186,143 @@ internal static class IdentityComposition
             identity.AuditWriter,
             TimeProvider.System,
             settings);
+    }
+
+    /// <summary>
+    /// Adds the services of identity and administration to <paramref name="services"/>, next to the sign-in services that
+    /// it already holds.
+    /// </summary>
+    internal static HostServices Compose(
+        HostServices services,
+        HostRealtime realtime,
+        HostOptions options,
+        PostgresStores stores,
+        StorageServices storage,
+        IStaffValueProtector? staffProtector,
+        DataSubjectSettings dataSubjectSettings,
+        IOpenSessionConnections openSessions,
+        ILoggerFactory loggerFactory,
+        ILogger logger)
+        => services with
+        {
+            PushDevices = new PushDeviceService(stores.Push),
+            AuditLog = new AuditLogService(stores.Identity.Audit),
+            StaffRecords = new StaffRecordService(
+                stores.StaffRecords,
+                staffProtector,
+                new MemberProvisioning(stores.Members, stores.Identity.Roles, stores.Identity.Organizations, TimeProvider.System),
+                TimeProvider.System,
+                loggerFactory.CreateLogger<StaffRecordService>()),
+            People = new PeopleService(stores.People, staffProtector, TimeProvider.System, loggerFactory.CreateLogger<PeopleService>()),
+            StaffReminders = new StaffReminderService(stores.StaffReminders, TimeProvider.System),
+            StaffFiles = new StaffFileService(
+                stores.StaffFiles,
+                storage.StaffFiles,
+                ResolveStorageEncryptedAtRest(options.StorageEncryptedAtRest, logger),
+                TimeProvider.System),
+            PrivacyNotices = new PrivacyNoticeService(stores.Identity.PrivacyNotices, TimeProvider.System),
+            LocalDataKeyShares = new LocalDataKeyShareService(stores.Identity.LocalDataKeyShares, TimeProvider.System),
+            MemberAdmin = CreateMemberAdminService(stores, realtime.Publisher),
+            DataSubjects = CreateDataSubjectService(stores, storage, realtime.Publisher, dataSubjectSettings),
+            OrganizationUnits = new OrganizationUnitService(
+                stores.OrganizationUnits,
+                realtime.Publisher,
+                realtime.Publisher,
+                TimeProvider.System,
+                logger,
+                stores.Chat.Rooms),
+            OrganizationSettings = new OrganizationSettingsService(
+                stores.Identity.Organizations,
+                realtime.Organization,
+                TimeProvider.System,
+                stores.Identity.Sessions,
+                openSessions),
+            Announcements = new AnnouncementService(stores.Identity.Announcements, realtime.Announcements, TimeProvider.System),
+        };
+
+    /// <summary>Maps the handlers of this area; a null member of <paramref name="services"/> maps nothing.</summary>
+    internal static void MapHandlers(
+        INetworkApplicationBuilder builder,
+        ConnectionRegistry registry,
+        HostServices services,
+        RealtimePublisher? realtimePublisher)
+    {
+        MapIdentityHandlers(builder, registry, services, realtimePublisher);
+        MapAdministrationHandlers(builder, registry, services);
+    }
+
+    private static void MapIdentityHandlers(INetworkApplicationBuilder builder, ConnectionRegistry registry, HostServices services, RealtimePublisher? realtimePublisher)
+    {
+        IdentityServices? identityServices = services.Identity;
+        if (identityServices is not null && realtimePublisher is not null)
+        {
+            _ = builder.MapHandlers(() => new IdentityHandlers(identityServices.Sessions, registry, realtimePublisher, services.Chat?.RoomBinder));
+            _ = builder.MapHandlers(() => new MemberAccountHandlers(identityServices.Members, registry, realtimePublisher, services.Chat?.RoomBinder));
+        }
+
+        if (services.PushDevices is { } pushDeviceService)
+        {
+            _ = builder.MapHandlers(() => new PushDeviceHandlers(pushDeviceService, registry));
+        }
+
+        if (identityServices is not null)
+        {
+            _ = builder.MapHandlers(() => new OrganizationRbacHandlers(identityServices.Rbac, registry));
+        }
+    }
+
+    private static void MapAdministrationHandlers(INetworkApplicationBuilder builder, ConnectionRegistry registry, HostServices services)
+    {
+        if (services.AuditLog is { } auditLogService)
+        {
+            _ = builder.MapHandlers(() => new AuditLogHandlers(auditLogService, registry));
+        }
+
+        if (services.PrivacyNotices is { } privacyNoticeService)
+        {
+            _ = builder.MapHandlers(() => new PrivacyNoticeHandlers(privacyNoticeService, registry));
+        }
+
+        if (services.LocalDataKeyShares is { } localDataKeyShareService)
+        {
+            _ = builder.MapHandlers(() => new LocalDataKeyShareHandlers(localDataKeyShareService, registry));
+        }
+
+        if (services.DataSubjects is { } dataSubjectService)
+        {
+            _ = builder.MapHandlers(() => new DataSubjectHandlers(dataSubjectService, registry));
+        }
+
+        if (services.OrganizationUnits is { } organizationUnitService)
+        {
+            _ = builder.MapHandlers(() => new OrganizationUnitHandlers(organizationUnitService, registry));
+        }
+
+        if (services.OrganizationSettings is { } organizationSettingsService)
+        {
+            _ = builder.MapHandlers(() => new OrganizationSettingsHandlers(organizationSettingsService, registry));
+        }
+
+        if (services.Announcements is { } announcementService)
+        {
+            _ = builder.MapHandlers(() => new AnnouncementHandlers(announcementService, registry));
+        }
+
+        if (services.StaffRecords is { } staffRecordService && services.People is { } peopleService
+            && services.StaffReminders is { } staffReminderService)
+        {
+            _ = builder.MapHandlers(() => new StaffRecordHandlers(staffRecordService, peopleService, staffReminderService, registry));
+        }
+
+        if (services.StaffFiles is { } staffFileService)
+        {
+            _ = builder.MapHandlers(() => new StaffFileHandlers(staffFileService, registry));
+        }
+
+        if (services.MemberAdmin is { } memberAdminService)
+        {
+            _ = builder.MapHandlers(() => new MemberAdminHandlers(memberAdminService, registry));
+        }
     }
 
     /// <summary>
@@ -355,90 +417,5 @@ internal static class IdentityComposition
             ("NX_BOOTSTRAP_OWNER_PASSWORD", options.BootstrapOwnerPassword),
         ];
         return string.Join(", ", required.Where(v => string.IsNullOrWhiteSpace(v.Value)).Select(v => v.Name));
-    }
-
-    /// <summary>Maps the handlers of this area; a null member of <paramref name="services"/> maps nothing.</summary>
-    internal static void MapHandlers(
-        INetworkApplicationBuilder builder,
-        ConnectionRegistry registry,
-        HostServices services,
-        RealtimePublisher? realtimePublisher)
-    {
-        MapIdentityHandlers(builder, registry, services, realtimePublisher);
-        MapAdministrationHandlers(builder, registry, services);
-    }
-
-    private static void MapIdentityHandlers(INetworkApplicationBuilder builder, ConnectionRegistry registry, HostServices services, RealtimePublisher? realtimePublisher)
-    {
-        IdentityServices? identityServices = services.Identity;
-        if (identityServices is not null && realtimePublisher is not null)
-        {
-            _ = builder.MapHandlers(() => new IdentityHandlers(identityServices.Sessions, registry, realtimePublisher, services.Chat?.RoomBinder));
-            _ = builder.MapHandlers(() => new MemberAccountHandlers(identityServices.Members, registry, realtimePublisher, services.Chat?.RoomBinder));
-        }
-
-        if (services.PushDevices is { } pushDeviceService)
-        {
-            _ = builder.MapHandlers(() => new PushDeviceHandlers(pushDeviceService, registry));
-        }
-
-        if (identityServices is not null)
-        {
-            _ = builder.MapHandlers(() => new OrganizationRbacHandlers(identityServices.Rbac, registry));
-        }
-    }
-
-    private static void MapAdministrationHandlers(INetworkApplicationBuilder builder, ConnectionRegistry registry, HostServices services)
-    {
-        if (services.AuditLog is { } auditLogService)
-        {
-            _ = builder.MapHandlers(() => new AuditLogHandlers(auditLogService, registry));
-        }
-
-        if (services.PrivacyNotices is { } privacyNoticeService)
-        {
-            _ = builder.MapHandlers(() => new PrivacyNoticeHandlers(privacyNoticeService, registry));
-        }
-
-        if (services.LocalDataKeyShares is { } localDataKeyShareService)
-        {
-            _ = builder.MapHandlers(() => new LocalDataKeyShareHandlers(localDataKeyShareService, registry));
-        }
-
-        if (services.DataSubjects is { } dataSubjectService)
-        {
-            _ = builder.MapHandlers(() => new DataSubjectHandlers(dataSubjectService, registry));
-        }
-
-        if (services.OrganizationUnits is { } organizationUnitService)
-        {
-            _ = builder.MapHandlers(() => new OrganizationUnitHandlers(organizationUnitService, registry));
-        }
-
-        if (services.OrganizationSettings is { } organizationSettingsService)
-        {
-            _ = builder.MapHandlers(() => new OrganizationSettingsHandlers(organizationSettingsService, registry));
-        }
-
-        if (services.Announcements is { } announcementService)
-        {
-            _ = builder.MapHandlers(() => new AnnouncementHandlers(announcementService, registry));
-        }
-
-        if (services.StaffRecords is { } staffRecordService && services.People is { } peopleService
-            && services.StaffReminders is { } staffReminderService)
-        {
-            _ = builder.MapHandlers(() => new StaffRecordHandlers(staffRecordService, peopleService, staffReminderService, registry));
-        }
-
-        if (services.StaffFiles is { } staffFileService)
-        {
-            _ = builder.MapHandlers(() => new StaffFileHandlers(staffFileService, registry));
-        }
-
-        if (services.MemberAdmin is { } memberAdminService)
-        {
-            _ = builder.MapHandlers(() => new MemberAdminHandlers(memberAdminService, registry));
-        }
     }
 }

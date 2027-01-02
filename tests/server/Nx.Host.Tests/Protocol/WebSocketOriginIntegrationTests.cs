@@ -57,7 +57,7 @@ public sealed class WebSocketOriginIntegrationTests
         };
 
         ILogger logger = NullLogger.Instance;
-        (HostRuntime runtime, Uri uri) = await TestHost.StartAsync(port => Startup.BuildHost(Options(port), logger)).ConfigureAwait(false);
+        (HostRuntime runtime, Uri uri) = await TestHost.StartAsync(port => TestHost.Build(Options(port), logger)).ConfigureAwait(false);
         try
         {
 

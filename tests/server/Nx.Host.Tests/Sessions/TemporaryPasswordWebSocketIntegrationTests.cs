@@ -97,60 +97,65 @@ public sealed class TemporaryPasswordWebSocketIntegrationTests : IAsyncLifetime
             MaxConnections = 128,
         };
 
-        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => TestHost.Build(
             Options(port),
             NullLogger.Instance,
             realtime =>
             {
-                MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime, _time);
-                return new IdentityServices
+                MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime.Publisher, _time);
+                IdentityServices identity = new()
                 {
                     Sessions = new IdentitySessionService(
-                        _store, _store, _store, authThrottle, permissionResolver, realtime, _time,
+                        _store, _store, _store, authThrottle, permissionResolver, realtime.Publisher, _time,
                         NullLogger<IdentitySessionService>.Instance, _devices, _store),
-                    Members = new MemberAccountService(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), FailingPushInvalidation(), _store),
-                    Rbac = new OrganizationRbacService(_store, _store, permissionResolver, realtime, _time),
+                    Members = new MemberAccountService(_store, _store, _store, _store, realtime.Publisher, _time, new InMemoryStorageObjectStore(), FailingPushInvalidation(), _store),
+                    Rbac = new OrganizationRbacService(_store, _store, permissionResolver, realtime.Publisher, _time),
                     PermissionResolver = permissionResolver,
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
-            },
-            chatFactory: (realtime, presence) => ChatComposition.CreateChatServices(
-                new ChatStores
+
+                return new HostServices
                 {
-                    Rooms = _chatStore,
-                    Timeline = _chatStore,
-                    Labels = _chatStore,
-                    Moderation = _chatStore,
-                    Preferences = _chatStore,
-                    Pins = _chatStore,
-                    Mutations = _chatStore,
-                    Reactions = _chatStore,
-                    Administration = _chatStore,
-                    Search = _chatStore,
-                    Board = _chatStore,
-                    DirectMessagePolicy = _chatStore,
-                    SendPrecheck = new InMemorySendPrecheckStore(_chatStore, _chatStore, _store),
-                    Friendships = _chatStore,
-                    Invitations = _chatStore,
-                    Oversee = _chatStore,
-                },
-                _store,
-                realtime,
-                _time,
-                NullLogger.Instance,
-                new InMemoryStorageObjectStore(),
-                presence),
-            memberAdminFactory: realtime => new MemberAdminService(
-                _store,
-                _store,
-                _store,
-                new MemberPermissionResolver(_store, _store, _store, realtime, _time),
-                realtime,
-                _time,
-                _devices,
-                new InMemoryDataSubjectStore(), _store),
-            privacyNoticeService: new PrivacyNoticeService(_store, _time),
-            pushDeviceService: new PushDeviceService(_devices))).ConfigureAwait(false);
+                    Identity = identity,
+                    Chat = ChatComposition.CreateChatServices(
+                        new ChatStores
+                        {
+                            Rooms = _chatStore,
+                            Timeline = _chatStore,
+                            Labels = _chatStore,
+                            Moderation = _chatStore,
+                            Preferences = _chatStore,
+                            Pins = _chatStore,
+                            Mutations = _chatStore,
+                            Reactions = _chatStore,
+                            Administration = _chatStore,
+                            Search = _chatStore,
+                            Board = _chatStore,
+                            DirectMessagePolicy = _chatStore,
+                            SendPrecheck = new InMemorySendPrecheckStore(_chatStore, _chatStore, _store),
+                            Friendships = _chatStore,
+                            Invitations = _chatStore,
+                            Oversee = _chatStore,
+                        },
+                        _store,
+                        realtime.Publisher,
+                        _time,
+                        NullLogger.Instance,
+                        new InMemoryStorageObjectStore(),
+                        realtime.Presence),
+                    MemberAdmin = new MemberAdminService(
+                        _store,
+                        _store,
+                        _store,
+                        new MemberPermissionResolver(_store, _store, _store, realtime.Publisher, _time),
+                        realtime.Publisher,
+                        _time,
+                        _devices,
+                        new InMemoryDataSubjectStore(), _store),
+                    PrivacyNotices = new PrivacyNoticeService(_store, _time),
+                    PushDevices = new PushDeviceService(_devices),
+                };
+            })).ConfigureAwait(false);
 
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }

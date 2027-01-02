@@ -1,11 +1,9 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using Nalix.Hosting;
-using Nx.Handlers.Chat;
-using Nx.Handlers.Session;
 using System;
 using Microsoft.Extensions.Logging;
+using Nalix.Hosting;
 using Npgsql;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Storage;
@@ -14,6 +12,8 @@ using Nx.Application.Chat;
 using Nx.Application.Chat.Board;
 using Nx.Application.Chat.Messages;
 using Nx.Application.Chat.Rooms;
+using Nx.Handlers.Chat;
+using Nx.Handlers.Session;
 using Nx.Infrastructure.Persistence.Chat.Board;
 using Nx.Infrastructure.Persistence.Chat.Contacts;
 using Nx.Infrastructure.Persistence.Chat.Messages;
@@ -99,6 +99,20 @@ internal static class ChatComposition
             Polls = polls,
         };
     }
+
+    /// <summary>Adds the chat services to <paramref name="services"/>.</summary>
+    internal static HostServices Compose(HostServices services, HostRealtime realtime, PostgresStores stores, ILoggerFactory loggerFactory)
+        => services with
+        {
+            Chat = CreateChatServices(
+                stores.Chat,
+                stores.Members,
+                realtime.Publisher,
+                TimeProvider.System,
+                loggerFactory.CreateLogger("Nx.Application.Chat"),
+                stores.StorageObjects,
+                realtime.Presence),
+        };
 
     /// <summary>Maps the handlers of this area; a null member of <paramref name="services"/> maps nothing.</summary>
     internal static void MapHandlers(INetworkApplicationBuilder builder, ConnectionRegistry registry, HostServices services)
