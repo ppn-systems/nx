@@ -74,7 +74,7 @@ public sealed class SettingsViewModelTests
         {
             SettingsViewModel settings = new(
                 new LocalizationService(),
-                new FakeUserPreferencesStore(),
+                new PreferencesKeeper(new FakeUserPreferencesStore(), startsWithSystemByDefault: false),
                 new FakeStorageUsageService(time),
                 time,
                 static () => Task.CompletedTask,
@@ -199,6 +199,27 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
+    public async Task ASignInThatIsNotToBeRemembered_LeavesNothingOnTheSignInScreen()
+    {
+        FakeTimeProvider time = new();
+        AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: false);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.Settings.LoadAsync().ConfigureAwait(true);
+            shell.Settings.RememberLastSignIn = false;
+            shell.ChooseServer.EmailInput = "an@example.com";
+
+            FakeWorkspaceSession session = new(time);
+            await using (session.ConfigureAwait(true))
+            {
+                await shell.AttachSessionAsync(session).ConfigureAwait(true);
+
+                Assert.Equal(string.Empty, shell.ChooseServer.EmailInput);
+            }
+        }
+    }
+
+    [Fact]
     public async Task APreferencesFileWrittenBeforeTheCustomersSection_Loads()
     {
         string tempPath = Path.Combine(Path.GetTempPath(), $"nx-prefs-{Guid.NewGuid():N}.json");
@@ -208,18 +229,18 @@ public sealed class SettingsViewModelTests
             await store.SaveAsync(new UserPreferences { Theme = ThemePreference.Dark }).ConfigureAwait(true);
             System.Text.Json.Nodes.JsonObject written = System.Text.Json.Nodes.JsonNode.Parse(
                 await File.ReadAllTextAsync(tempPath).ConfigureAwait(true))!.AsObject();
-            string property = written.Single(static p => p.Key.Equals("customerBoardChoices", StringComparison.OrdinalIgnoreCase)).Key;
+            string property = written.Single(static p => p.Key.Equals("customerViewChoices", StringComparison.OrdinalIgnoreCase)).Key;
             _ = written.Remove(property);
             await File.WriteAllTextAsync(tempPath, written.ToJsonString()).ConfigureAwait(true);
 
-            Assert.Empty((await store.LoadAsync().ConfigureAwait(true)).CustomerBoardChoices);
+            Assert.Empty((await store.LoadAsync().ConfigureAwait(true)).CustomerViewChoices);
             AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), preferencesStore: store);
             await using (shell.ConfigureAwait(true))
             {
                 await shell.Settings.LoadAsync().ConfigureAwait(true);
 
                 Assert.Equal(ThemePreference.Dark, shell.Settings.ToPreferences().Theme);
-                Assert.Empty(shell.Settings.ToPreferences().CustomerBoardChoices);
+                Assert.Empty(shell.Settings.ToPreferences().CustomerViewChoices);
             }
         }
         finally
@@ -245,25 +266,17 @@ public sealed class SettingsViewModelTests
                 QuickSearchKey = "F",
                 RememberLastSignIn = false,
                 LastShownScopeKey = "0123456789abcdef",
-                CustomerBoardChoices = new Dictionary<string, bool> { ["0123456789abcdef"] = true },
-                CustomerBookChoices = new Dictionary<string, bool> { ["fedcba9876543210"] = true },
-                CustomerPipelineChoices = new Dictionary<string, Guid> { ["0123456789abcdef"] = Guid.Parse("01930000-0000-7000-8000-00000000d101") },
-                CustomerListOnePipelineChoices = new Dictionary<string, bool> { ["0123456789abcdef"] = true },
+                CustomerViewChoices = new Dictionary<string, CustomerViewChoice>
+                {
+                    ["0123456789abcdef"] = new() { Board = true, PipelineId = Guid.Parse("01930000-0000-7000-8000-00000000d101"), OnePipelineList = true },
+                    ["fedcba9876543210"] = new() { Book = true },
+                },
             };
 
             await store.SaveAsync(expected).ConfigureAwait(true);
             UserPreferences loaded = await store.LoadAsync().ConfigureAwait(true);
-            Assert.Equal(expected.CustomerBoardChoices, loaded.CustomerBoardChoices);
-            Assert.Equal(expected.CustomerBookChoices, loaded.CustomerBookChoices);
-            Assert.Equal(expected.CustomerPipelineChoices, loaded.CustomerPipelineChoices);
-            Assert.Equal(expected.CustomerListOnePipelineChoices, loaded.CustomerListOnePipelineChoices);
-            Assert.Equal(expected, loaded with
-            {
-                CustomerBoardChoices = expected.CustomerBoardChoices,
-                CustomerBookChoices = expected.CustomerBookChoices,
-                CustomerPipelineChoices = expected.CustomerPipelineChoices,
-                CustomerListOnePipelineChoices = expected.CustomerListOnePipelineChoices,
-            });
+            Assert.Equal(expected.CustomerViewChoices, loaded.CustomerViewChoices);
+            Assert.Equal(expected, loaded with { CustomerViewChoices = expected.CustomerViewChoices });
         }
         finally
         {
@@ -317,7 +330,7 @@ public sealed class SettingsViewModelTests
         FakeTimeProvider time = new();
         SettingsViewModel settings = new(
             new LocalizationService(),
-            store,
+            new PreferencesKeeper(store, onByDefault),
             new FakeStorageUsageService(time),
             time,
             static () => Task.CompletedTask,

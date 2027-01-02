@@ -11,7 +11,6 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel.Accounts;
 using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
-using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel;
@@ -153,7 +152,7 @@ public sealed class ChannelAccountService : IChannelAccountService
             context.MemberId,
             AuditAction.ChannelAccountWarningAccepted,
             now,
-            detailJson: AuditDetail.ChannelAccountWarning(kind, QrLoginWarningVersion, account),
+            detailJson: ChannelAuditDetail.ChannelAccountWarning(kind, QrLoginWarningVersion, account),
             targetKind: account is null ? AuditTargetKind.None : AuditTargetKind.ChannelAccount,
             targetId: account);
     }

@@ -32,7 +32,9 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore
         _store = new AtomicJsonFileStore<UserPreferences>(
             _filePath,
             UserPreferencesJsonContext.Default.UserPreferences,
-            static () => new UserPreferences());
+            static () => new UserPreferences(),
+            // A file that is there but says nothing must not open what the member may have closed.
+            unreadableFactory: static () => new UserPreferences { LockOnIdle = true, HideMessageInNotification = true });
     }
 
     /// <inheritdoc />

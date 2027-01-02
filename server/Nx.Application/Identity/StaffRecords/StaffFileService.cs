@@ -153,7 +153,7 @@ public sealed class StaffFileService : IStaffFileService
             .AddAsync(
                 context.OrganizationId,
                 file,
-                Audit(context, AuditAction.StaffFileAdded, file.RecordId, AuditDetail.StaffFile(file.Id, file.Kind), now),
+                Audit(context, AuditAction.StaffFileAdded, file.RecordId, StaffRecordAuditDetail.StaffFile(file.Id, file.Kind), now),
                 ct)
             .ConfigureAwait(false);
     }
@@ -196,7 +196,7 @@ public sealed class StaffFileService : IStaffFileService
                     context,
                     AuditAction.StaffFileChanged,
                     before.RecordId,
-                    AuditDetail.StaffFileChanged(before.Id, ChangedFields(before, details), before.Kind, details.Kind),
+                    StaffRecordAuditDetail.StaffFileChanged(before.Id, ChangedFields(before, details), before.Kind, details.Kind),
                     now),
                 ct)
             .ConfigureAwait(false);
@@ -215,7 +215,7 @@ public sealed class StaffFileService : IStaffFileService
             .DeleteAsync(
                 context.OrganizationId,
                 fileId,
-                file => Audit(context, AuditAction.StaffFileDeleted, file.RecordId, AuditDetail.StaffFile(file.Id, file.Kind), now),
+                file => Audit(context, AuditAction.StaffFileDeleted, file.RecordId, StaffRecordAuditDetail.StaffFile(file.Id, file.Kind), now),
                 now,
                 ct)
             .ConfigureAwait(false);
@@ -300,7 +300,7 @@ public sealed class StaffFileService : IStaffFileService
             .RecordAccessAsync(
                 context.OrganizationId,
                 fileId,
-                Audit(context, action, file.RecordId, AuditDetail.StaffFile(file.Id, file.Kind), _time.GetUtcNow()),
+                Audit(context, action, file.RecordId, StaffRecordAuditDetail.StaffFile(file.Id, file.Kind), _time.GetUtcNow()),
                 ct)
             .ConfigureAwait(false);
 

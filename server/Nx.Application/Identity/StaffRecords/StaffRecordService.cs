@@ -154,7 +154,7 @@ public sealed class StaffRecordService : IStaffRecordService
                 member,
                 assignments,
                 audit,
-                StaffRecordAudit.Entry(context, AuditAction.StaffRecordChanged, recordId, AuditDetail.StaffFieldsChanged(["account"]), member.CreatedAt),
+                StaffRecordAudit.Entry(context, AuditAction.StaffRecordChanged, recordId, StaffRecordAuditDetail.StaffFieldsChanged(["account"]), member.CreatedAt),
                 stamp,
                 ct),
             ct).ConfigureAwait(false);
@@ -259,7 +259,7 @@ public sealed class StaffRecordService : IStaffRecordService
                     return entered
                         ? new StaffAuditDecision(
                             OpStatus.Ok,
-                            StaffRecordAudit.Entry(context, AuditAction.StaffValueRevealed, recordId, AuditDetail.StaffValueRevealed(FieldName(field)), now))
+                            StaffRecordAudit.Entry(context, AuditAction.StaffValueRevealed, recordId, StaffRecordAuditDetail.StaffValueRevealed(FieldName(field)), now))
                         : new StaffAuditDecision(OpStatus.NotFound);
                 },
                 ct)
@@ -338,7 +338,7 @@ public sealed class StaffRecordService : IStaffRecordService
                                 context,
                                 AuditAction.StaffRecordDeleted,
                                 recordId,
-                                AuditDetail.StaffRecordDeleted(StaffRecordPolicy.ToWireDate(record.LeavingDate), current.RetentionMonths, files),
+                                StaffRecordAuditDetail.StaffRecordDeleted(StaffRecordPolicy.ToWireDate(record.LeavingDate), current.RetentionMonths, files),
                                 now));
                 },
                 now,
@@ -375,7 +375,7 @@ public sealed class StaffRecordService : IStaffRecordService
                     context.MemberId,
                     AuditAction.StaffRetentionChanged,
                     now,
-                    detailJson: AuditDetail.StaffRetentionChanged(before, months)),
+                    detailJson: StaffRecordAuditDetail.StaffRetentionChanged(before, months)),
                 ct)
             .ConfigureAwait(false);
         return OpStatus.Ok;

@@ -222,18 +222,12 @@ public sealed class PostgresEgressProxyStore : IEgressProxyStore
                 return EgressProxyChange.NotFound;
             }
 
-            string detail = string.Concat(
-                "{\"channelAccountId\":\"",
-                channelAccountId.ToString("D"),
-                "\",\"proxyId\":\"",
-                (proxyId ?? previous!.Value).ToString("D"),
-                proxyId is null ? "\",\"removed\":true}" : "\",\"removed\":false}");
             AuditLogEntry entry = AuditLogEntry.Create(
                 organizationId,
                 actorMemberId,
                 AuditAction.ChannelAccountProxyChanged,
                 nowUtc,
-                detailJson: detail,
+                detailJson: StoreAuditDetail.ChannelAccountProxy(channelAccountId, proxyId ?? previous!.Value, removed: proxyId is null),
                 targetKind: AuditTargetKind.ChannelAccount,
                 targetId: channelAccountId);
             await AuditLogWriter.InsertAuditLogAsync(session, organizationId, entry, ct).ConfigureAwait(false);
@@ -350,7 +344,7 @@ public sealed class PostgresEgressProxyStore : IEgressProxyStore
             actorMemberId,
             action,
             nowUtc,
-            detailJson: string.Concat("{\"proxyId\":\"", proxyId.ToString("D"), "\"}"),
+            detailJson: StoreAuditDetail.EgressProxy(proxyId),
             targetKind: AuditTargetKind.EgressProxy,
             targetId: proxyId);
         return AuditLogWriter.InsertAuditLogAsync(session, organizationId, entry, ct);
