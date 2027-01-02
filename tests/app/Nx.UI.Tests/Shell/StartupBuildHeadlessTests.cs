@@ -45,11 +45,13 @@ public sealed class StartupBuildHeadlessTests
     public Task NoDialog_IsBuiltWhileItIsClosed(int width)
         => RunAsync(width, (view, _) =>
         {
-            Control[] built = [.. view.GetLogicalDescendants().OfType<Control>()];
+            Control[] built = [.. Tree.Below(view)];
             Assert.True(view.TryFindResource("Nx.BackdropScrim", TopLevel.GetTopLevel(view)!.ActualThemeVariant, out object? scrim));
 
             // A dialog, or a scrim that would cover something: whatever is added later is found here too.
+            // A dialog frame that is hidden has no scrim yet, and is a dialog all the same.
             Assert.DoesNotContain(built, control => (DialogBehavior.GetIsDialog(control)
+                    || control is DialogFrame
                     || (control is Border border && ReferenceEquals(border.Background, scrim) && border.IsHitTestVisible))
                 && !control.IsEffectivelyVisible);
         });
@@ -64,9 +66,11 @@ public sealed class StartupBuildHeadlessTests
             {
                 Assert.True(view.TryFindResource("Nx.BackdropScrim", TopLevel.GetTopLevel(view)!.ActualThemeVariant, out object? scrim));
                 Assert.NotEmpty(view.GetLogicalDescendants().OfType<ChooseServerView>());
-                Assert.DoesNotContain(view.GetLogicalDescendants().OfType<Border>(), border =>
-                    (DialogBehavior.GetIsDialog(border) || (ReferenceEquals(border.Background, scrim) && border.IsHitTestVisible))
-                    && !border.IsEffectivelyVisible);
+                Assert.DoesNotContain(Tree.Below(view), control =>
+                    (DialogBehavior.GetIsDialog(control)
+                        || control is DialogFrame
+                        || (control is Border border && ReferenceEquals(border.Background, scrim) && border.IsHitTestVisible))
+                    && !control.IsEffectivelyVisible);
             },
             signedIn: false);
 
