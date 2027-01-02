@@ -28,7 +28,7 @@ public sealed partial class FakeWorkspaceSession
     [MemberNotNull(nameof(_customerCare))]
     private void SeedCustomerCare(DateTimeOffset now)
     {
-        _customerCare = new FakeWorkspaceCustomerCareClient(_time, _meId, _rooms, room => this.OmnichannelConversationChanged?.Invoke(room));
+        _customerCare = new FakeWorkspaceCustomerCareClient(_time, _meId, _rooms, this.Conversations.RaiseChanged);
         _customerCare.Seed(now);
     }
 

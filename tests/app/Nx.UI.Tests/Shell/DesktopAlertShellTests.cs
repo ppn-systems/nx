@@ -431,7 +431,7 @@ public sealed class DesktopAlertShellTests
             else
             {
                 // Read on another device.
-                _first.Session.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(room.RoomId, 6L, 0);
+                _first.Session.RoomPreferences.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(room.RoomId, 6L, 0);
             }
 
             Assert.False(shell.HasUnread);

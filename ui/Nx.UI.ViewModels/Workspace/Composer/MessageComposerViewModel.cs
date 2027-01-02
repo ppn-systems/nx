@@ -151,7 +151,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             roomId => _room.Board.ReloadAsync(roomId),
             () => this.BindDialogSend(tellRefusal: false));
         this.SendContactDialog = new SendContactDialogViewModel(
-            _session,
+            _session.MemberDirectory,
             _loc,
             () => this.IsComposerVisible && this.OffersContactCard,
             () => this.Panels.IsMobileToolsOpen = false,
@@ -789,7 +789,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         QuickReplyValues values = new(
             customer ? room!.ContactName : null,
             _session.Account.DisplayName,
-            customer ? _session.FindChannelAccountName(room!.ChannelAccountId) : null);
+            customer ? _session.ChannelAccounts.FindChannelAccountName(room!.ChannelAccountId) : null);
         return QuickReplyPlaceholders.Fill(template, values);
     }
 

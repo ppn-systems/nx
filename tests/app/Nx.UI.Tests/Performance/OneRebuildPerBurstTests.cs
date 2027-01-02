@@ -138,7 +138,7 @@ public sealed class OneRebuildPerBurstTests
         ui.RunAll();
 
         Assert.Equal(arriving.MessageId, Assert.IsType<MessageEntryViewModel>(Assert.Single(scrolledTo)).MessageId);
-        _ = await scene.Session.DidNotReceive().LoadRoomHistoryAroundAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await scene.Session.Search.DidNotReceive().LoadRoomHistoryAroundAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -168,7 +168,7 @@ public sealed class OneRebuildPerBurstTests
         _ = scene.Session.LoadCachedMessagesAsync(open, Arg.Any<CancellationToken>()).Returns(Task.FromResult(held));
         _ = scene.Session.LoadMessagesAsync(open, Arg.Any<CancellationToken>()).Returns(Task.FromResult(held));
         int asked = 0;
-        _ = scene.Session.LoadRoomHistoryAsync(open, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = scene.Session.Search.LoadRoomHistoryAsync(open, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 asked++;
@@ -198,7 +198,7 @@ public sealed class OneRebuildPerBurstTests
         _ = scene.Session.LoadMessagesAsync(open, Arg.Any<CancellationToken>()).Returns(Task.FromResult(held));
         ChatMessageItem older = Message(open, 999, "tin cũ hơn");
         int asked = 0;
-        _ = scene.Session.LoadRoomHistoryAsync(open, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = scene.Session.Search.LoadRoomHistoryAsync(open, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new RoomHistoryPage(OpStatus.Ok, true, ++asked == 1 ? [older] : [])));
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         WorkspaceViewModel workspace = await OpenAsync(scene, ui).ConfigureAwait(true);
@@ -289,7 +289,7 @@ public sealed class OneRebuildPerBurstTests
         }
 
         scene.Rooms.Clear();
-        scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(open, false);
+        scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(open, false);
         ui.RunAll();
         // The substitute keeps what it was asked about, each message it was asked to name too.
         scene.Session.ClearReceivedCalls();
@@ -322,7 +322,7 @@ public sealed class OneRebuildPerBurstTests
         for (int i = 0; i < 100; i++)
         {
             ConversationRoomItem pushed = scene.Rooms[1 + i] with { LastActivityAtUtc = SectionScene.Now.AddSeconds(i) };
-            scene.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(pushed);
+            scene.Session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(pushed);
         }
 
         ui.RunAll();
@@ -441,11 +441,11 @@ public sealed class OneRebuildPerBurstTests
         WorkspaceViewModel workspace = await OpenAsync(scene, ui).ConfigureAwait(true);
 
         scene.Rooms.Clear();
-        scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(empty, false);
+        scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(empty, false);
         ui.RunAll();
         Assert.Empty(workspace.MessageTimeline.TimelineEntries);
         IReadOnlyList<ConversationRoomItem> given = [room];
-        scene.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(given);
+        scene.Session.RoomPreferences.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(given);
         ui.RunAll();
         await workspace.SelectRoomAsync(empty).ConfigureAwait(true);
 

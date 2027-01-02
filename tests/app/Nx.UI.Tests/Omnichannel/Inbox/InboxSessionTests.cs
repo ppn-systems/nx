@@ -56,7 +56,7 @@ public sealed class InboxSessionTests
                         new InboxPageKey(s_found, 9)));
                 });
             List<ConversationRoomItem> raised = [];
-            h.Session.OmnichannelConversationChanged += raised.Add;
+            h.Session.CustomerConversations.OmnichannelConversationChanged += raised.Add;
             InboxFilter filter = new()
             {
                 NotAnswered = true,
@@ -183,7 +183,7 @@ public sealed class InboxSessionTests
         {
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_listed)).ConfigureAwait(true);
             List<Guid> gone = [];
-            h.Session.OmnichannelConversationGone += gone.Add;
+            h.Session.CustomerConversations.OmnichannelConversationGone += gone.Add;
 
             h.PushConversationRemoved(s_found);
             h.PushConversationRemoved(s_found);
@@ -205,7 +205,7 @@ public sealed class InboxSessionTests
                 .Returns(Task.FromResult(OpStatus.Ok));
 
             OpStatus pin = await h.Session.SetRoomPreferenceAsync(s_found, isPinned: true, 0, isHidden: false).ConfigureAwait(true);
-            OpStatus unread = await h.Session.SetOmnichannelManualUnreadAsync(s_found, unread: true).ConfigureAwait(true);
+            OpStatus unread = await h.Session.CustomerConversations.SetOmnichannelManualUnreadAsync(s_found, unread: true).ConfigureAwait(true);
 
             Assert.Equal((OpStatus.Ok, OpStatus.Ok), (pin, unread));
             _ = await h.Socket.Conversations.Received(1)
@@ -333,7 +333,7 @@ public sealed class InboxSessionTests
             _ = await ListUnheldAsync(h).ConfigureAwait(true);
             InboxSessionService inbox = (InboxSessionService)h.Session.InboxClient!;
             List<Guid> gone = [];
-            h.Session.OmnichannelConversationGone += gone.Add;
+            h.Session.CustomerConversations.OmnichannelConversationGone += gone.Add;
 
             h.PushConversationRemoved(s_found);
             Assert.False(inbox.TryGetListed(s_found, out _));
@@ -396,7 +396,7 @@ public sealed class InboxSessionTests
         List<ConversationRoomItem> changed = [];
         List<ConversationRoomItem> pushed = [];
         h.Session.InboxClient.RowChanged += changed.Add;
-        h.Session.OmnichannelConversationChanged += pushed.Add;
+        h.Session.CustomerConversations.OmnichannelConversationChanged += pushed.Add;
         return (changed, pushed);
     }
 

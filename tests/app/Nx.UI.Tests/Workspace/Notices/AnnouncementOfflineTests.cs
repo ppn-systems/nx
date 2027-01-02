@@ -33,11 +33,11 @@ public sealed class AnnouncementOfflineTests
         SocketWorkspaceSession session = new(Account(), socket);
         await using (session.ConfigureAwait(true))
         {
-            (OpStatus status, IReadOnlyList<AnnouncementItem> rows) = await session.ListAnnouncementsAsync().ConfigureAwait(true);
+            (OpStatus status, IReadOnlyList<AnnouncementItem> rows) = await session.Announcements.ListAnnouncementsAsync().ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Unavailable, status);
             Assert.Empty(rows);
-            Assert.Equal(OpStatus.Unavailable, await session.DismissAnnouncementAsync(Guid.CreateVersion7()).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Unavailable, await session.Announcements.DismissAnnouncementAsync(Guid.CreateVersion7()).ConfigureAwait(true));
         }
     }
 

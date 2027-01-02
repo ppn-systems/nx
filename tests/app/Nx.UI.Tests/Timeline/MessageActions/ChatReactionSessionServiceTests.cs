@@ -144,8 +144,8 @@ public sealed class ChatReactionSessionServiceTests
         _ = rooms.Restore(new ConversationRoomItem { RoomId = omniRoom, Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.Direct, Title = "omni" });
         ReactionSessionService router = new(new ChannelReactionSessionService(omniSocket, rooms, store, 50), new ChatReactionSessionService(chatSocket, store, 50), rooms);
 
-        IReadOnlyList<ReactionSummaryItem> internalChips = (await router.ToggleAsync(s_room, s_message, Like, CancellationToken.None).ConfigureAwait(true)).Reactions;
-        IReadOnlyList<ReactionSummaryItem> omniChips = (await router.ToggleAsync(omniRoom, s_message, Like, CancellationToken.None).ConfigureAwait(true)).Reactions;
+        IReadOnlyList<ReactionSummaryItem> internalChips = (await router.ToggleReactionAsync(s_room, s_message, Like, CancellationToken.None).ConfigureAwait(true)).Reactions;
+        IReadOnlyList<ReactionSummaryItem> omniChips = (await router.ToggleReactionAsync(omniRoom, s_message, Like, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
         Assert.Equal(Like, Assert.Single(internalChips).Emoji);
         Assert.Empty(omniChips);

@@ -97,7 +97,7 @@ public sealed class ChannelFriendRequestDialogViewModelTests
     public void FromList_OneAccount_IsUsedAndNamed_NeverByItsId(string? known, string expected)
     {
         using Fixture f = new() { ConversationShown = false };
-        _ = f.Session.FindChannelAccountName(s_account).Returns(known);
+        _ = f.Accounts.FindChannelAccountName(s_account).Returns(known);
         _ = f.Hold(s_account);
         _ = f.Hold(s_account);
 
@@ -916,6 +916,7 @@ public sealed class ChannelFriendRequestDialogViewModelTests
         {
             this.Client = Substitute.For<IChannelFriendRequestClient>();
             this.Session = Substitute.For<IOmnichannelWorkspaceSession>();
+            this.Accounts = Substitute.For<IChannelAccountWorkspaceSession>();
             _ = this.Session.FriendRequestClient.Returns(this.Client);
             this.Time = new SignalingTimeProvider(new DateTimeOffset(2026, 12, 18, 13, 15, 0, TimeSpan.Zero));
             this.Loc = new LocalizationService();
@@ -932,13 +933,15 @@ public sealed class ChannelFriendRequestDialogViewModelTests
                     Title = "Khách",
                 },
             };
-            this.Vm = new ChannelFriendRequestDialogViewModel(this.Session, this.Loc, this.Time, this.Room, this.FindRoom, () => this.Permissions, () => this.Held, () => this.ConversationShown);
+            this.Vm = new ChannelFriendRequestDialogViewModel(this.Session, this.Accounts, this.Loc, this.Time, this.Room, this.FindRoom, () => this.Permissions, () => this.Held, () => this.ConversationShown);
             this.Opened = this.Room.ActiveRoom;
         }
 
         public IChannelFriendRequestClient Client { get; }
 
         public IOmnichannelWorkspaceSession Session { get; }
+
+        public IChannelAccountWorkspaceSession Accounts { get; }
 
         public SignalingTimeProvider Time { get; }
 

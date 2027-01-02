@@ -61,10 +61,10 @@ public sealed class MemberNameTests
             .ReturnsForAnyArgs(new OverseeHistoryOutcome(OpStatus.Ok, false, [sent]));
 
         // Search does not follow later renames, so it waits for the names; after it they are known.
-        Assert.Equal("Lan", Assert.Single((await h.Session.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true)).Messages).SenderName);
+        Assert.Equal("Lan", Assert.Single((await h.Session.Search.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true)).Messages).SenderName);
         Assert.Equal("Lan", Assert.Single(await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true)).SenderName);
-        Assert.Equal("Lan", Assert.Single((await h.Session.LoadRoomHistoryAsync(s_room, 21, 40).ConfigureAwait(true)).Messages).SenderName);
-        Assert.Equal("Lan", Assert.Single((await h.Session.ReadOverseeRoomHistoryAsync(s_room, 0).ConfigureAwait(true)).Messages).SenderName);
+        Assert.Equal("Lan", Assert.Single((await h.Session.Search.LoadRoomHistoryAsync(s_room, 21, 40).ConfigureAwait(true)).Messages).SenderName);
+        Assert.Equal("Lan", Assert.Single((await h.Session.Oversee.ReadHistoryAsync(s_room, 0).ConfigureAwait(true)).Messages).SenderName);
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public sealed class MemberNameTests
         ChatMessageSnapshot line = Snapshot(1, s_lan) with { Kind = MessageKind.System, Body = RoomSystemEventCodes.HistoryCleared };
         _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(new SyncRoomOutcome(OpStatus.Ok, false, [line]));
-        _ = await h.Session.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
+        _ = await h.Session.MemberDirectory.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
 
         ChatMessageItem shown = Assert.Single(await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true));
 
@@ -122,7 +122,7 @@ public sealed class MemberNameTests
         await using (earlier.ConfigureAwait(true))
         {
             Directory(earlier);
-            _ = await earlier.Session.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
+            _ = await earlier.Session.MemberDirectory.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
         }
 
         // The next run: the member has left and the server cannot be reached.
@@ -193,7 +193,7 @@ public sealed class MemberNameTests
         WorkspaceViewModel vm = ViewModel(h.Session, ui, notified);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await vm.InitializeAsync().ConfigureAwait(true);
-        _ = await h.Session.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
+        _ = await h.Session.MemberDirectory.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
 
         ui.RunAll();
         h.PushTimeline(Push(Snapshot(5, s_lan) with { MentionAll = true }));
@@ -267,12 +267,12 @@ public sealed class MemberNameTests
             .ReturnsForAnyArgs((OpStatus.Ok, (IReadOnlyList<ChatMessageSnapshot>)[sent]));
 
         // The search waits for the request, so the failure is known afterwards.
-        _ = await h.Session.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true);
+        _ = await h.Session.Search.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true);
         _ = await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
         _ = await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
         h.PushTimeline(Push(Snapshot(2, s_minh)));
         h.PushTimeline(Push(Snapshot(3, s_stranger)));
-        _ = await h.Session.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true);
+        _ = await h.Session.Search.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true);
         _ = await h.Socket.Members.Received(1).DirectoryPageAsync().ConfigureAwait(true);
 
         Directory(h);
@@ -348,7 +348,7 @@ public sealed class MemberNameTests
         SessionHarness h = new([]);
         await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
         Directory(h);
-        _ = await h.Session.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
+        _ = await h.Session.MemberDirectory.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
         ConversationRoomItem withdrawn = Previewing(s_lan) with { LastMessageSenderId = Guid.Empty, LastMessageSenderPrefix = string.Empty, LastMessagePreview = string.Empty };
         string erased = new LocalizationService().Get("ErasedMemberName") + ": ";
 

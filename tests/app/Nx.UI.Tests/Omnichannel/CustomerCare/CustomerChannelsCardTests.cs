@@ -228,5 +228,5 @@ public sealed class CustomerChannelsCardTests
     };
 
     private static void Push(IWorkspaceSession session, ConversationRoomItem room)
-        => session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room);
+        => session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room);
 }

@@ -53,9 +53,9 @@ internal sealed class FakeHistoryServer
             .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Message(OtherRoom, 7)]));
         _ = this.Session.SyncedChanges(Arg.Any<Guid>()).Returns([]);
         _ = this.Session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
-        _ = this.Session.LoadRoomHistoryAsync(default, default, default, default)
+        _ = this.Session.Search.LoadRoomHistoryAsync(default, default, default, default)
             .ReturnsForAnyArgs(call => this.Answer((Guid)call[0], (long)call[1], (int)call[2]));
-        _ = this.Session.LoadRoomHistoryAroundAsync(default, default, default, default)
+        _ = this.Session.Search.LoadRoomHistoryAroundAsync(default, default, default, default)
             .ReturnsForAnyArgs(call => this.AnswerAround((Guid)call[0], (Guid)call[1], (int)call[2]));
     }
 
@@ -154,7 +154,7 @@ internal sealed class FakeHistoryServer
     /// <summary>Finds the message of <paramref name="index"/> by search and jumps to it; the result completes when it is shown.</summary>
     public async Task<Task> JumpAsync(WorkspaceViewModel vm, int index)
     {
-        _ = this.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+        _ = this.Session.Search.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
             .ReturnsForAnyArgs(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [this.All[index]])));
         vm.MessageTimeline.InChatSearch.Query = "older";
         await vm.MessageTimeline.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);

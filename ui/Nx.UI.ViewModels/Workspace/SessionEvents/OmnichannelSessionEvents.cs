@@ -53,18 +53,18 @@ internal sealed class OmnichannelSessionEvents : IDisposable
         _pushed = pushed;
         _gone = gone;
 
-        _session.OmnichannelConversationChanged += this.OnSessionOmnichannelConversationChanged;
-        _session.OmnichannelMessagesCaughtUp += this.OnSessionOmnichannelMessagesCaughtUp;
-        _session.OmnichannelConversationGone += this.OnSessionOmnichannelConversationGone;
+        _session.CustomerConversations.OmnichannelConversationChanged += this.OnSessionOmnichannelConversationChanged;
+        _session.CustomerConversations.OmnichannelMessagesCaughtUp += this.OnSessionOmnichannelMessagesCaughtUp;
+        _session.CustomerConversations.OmnichannelConversationGone += this.OnSessionOmnichannelConversationGone;
         _session.MemberNamesChanged += this.OnSessionMemberNamesChanged;
     }
 
     public void Dispose()
     {
         _disposed = true;
-        _session.OmnichannelConversationChanged -= this.OnSessionOmnichannelConversationChanged;
-        _session.OmnichannelMessagesCaughtUp -= this.OnSessionOmnichannelMessagesCaughtUp;
-        _session.OmnichannelConversationGone -= this.OnSessionOmnichannelConversationGone;
+        _session.CustomerConversations.OmnichannelConversationChanged -= this.OnSessionOmnichannelConversationChanged;
+        _session.CustomerConversations.OmnichannelMessagesCaughtUp -= this.OnSessionOmnichannelMessagesCaughtUp;
+        _session.CustomerConversations.OmnichannelConversationGone -= this.OnSessionOmnichannelConversationGone;
         _session.MemberNamesChanged -= this.OnSessionMemberNamesChanged;
     }
 

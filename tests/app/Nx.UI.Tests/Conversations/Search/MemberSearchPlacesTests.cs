@@ -83,7 +83,7 @@ public sealed class MemberSearchPlacesTests
                         static (_, _) => Task.CompletedTask,
                         static _ => Task.CompletedTask,
                         _time);
-                    _ = this.Session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
+                    _ = this.Session.RoomDirectory.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
                         .Returns(call =>
                         {
                             this.Used.AddRange(call.Arg<IReadOnlyList<Guid>?>() ?? []);
@@ -136,7 +136,7 @@ public sealed class MemberSearchPlacesTests
                     break;
                 case PlaceKind.SendContact:
                     SendContactDialogViewModel contact = new(
-                        this.Session,
+                        this.Session.MemberDirectory,
                         loc,
                         static () => true,
                         static () => { },
@@ -179,7 +179,7 @@ public sealed class MemberSearchPlacesTests
                         static _ => { },
                         static (_, _) => { },
                         time: _time);
-                    _ = this.Session.SetOmnichannelAssigneesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+                    _ = this.Session.CustomerConversations.SetOmnichannelAssigneesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
                         .Returns(call =>
                         {
                             this.Used.AddRange(call.Arg<IReadOnlyList<Guid>>());

@@ -136,7 +136,7 @@ public sealed class WorkspaceMuteExpiryTests
                 Active(s_now.AddHours(1)) with { IsPinned = true },
                 NotifyLevelWorkspaceHarness.Room(s_other, ConversationKind.Direct, NotifyLevel.None) with { IsHidden = true, UnreadCount = 0 },
             ];
-            h.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(fresh);
+            h.Session.RoomPreferences.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(fresh);
 
             Assert.True(h.Vm.Room.IsActiveRoomMuted);
             Assert.True(raised >= 1);

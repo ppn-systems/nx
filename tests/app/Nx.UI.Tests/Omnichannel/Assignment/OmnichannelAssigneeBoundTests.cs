@@ -50,7 +50,7 @@ public sealed class OmnichannelAssigneeBoundTests
         };
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
-        _ = session.SetOmnichannelAssigneesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        _ = session.CustomerConversations.SetOmnichannelAssigneesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult((OpStatus.Ok, call.Arg<IReadOnlyList<Guid>>(), "Tôi")));
         return session;
     }
@@ -64,7 +64,7 @@ public sealed class OmnichannelAssigneeBoundTests
         {
             await vm.CustomerInfo.OmnichannelAssignment.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = session.DidNotReceiveWithAnyArgs().SetOmnichannelAssigneesAsync(default, default!, default);
+            _ = session.CustomerConversations.DidNotReceiveWithAnyArgs().SetOmnichannelAssigneesAsync(default, default!, default);
         }
     }
 
@@ -77,7 +77,7 @@ public sealed class OmnichannelAssigneeBoundTests
         {
             await vm.CustomerInfo.OmnichannelAssignment.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = session.Received(1).SetOmnichannelAssigneesAsync(
+            _ = session.CustomerConversations.Received(1).SetOmnichannelAssigneesAsync(
                 ChannelVmFixture.Room,
                 Arg.Is<IReadOnlyList<Guid>>(ids => ids.Count == ComposerLimits.MaxAssignees),
                 Arg.Any<CancellationToken>());

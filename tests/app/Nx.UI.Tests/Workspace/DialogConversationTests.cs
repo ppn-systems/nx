@@ -95,7 +95,7 @@ public sealed class DialogConversationTests
         ];
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
-        _ = session.LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]));
+        _ = session.ChannelAccounts.LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]));
         _ = session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>(
         [
             new ConversationMemberItem { MemberId = ChannelSessionFixture.Me, DisplayName = "Tôi", Role = RoomMemberRole.Owner },
@@ -166,7 +166,7 @@ public sealed class DialogConversationTests
             await merge.ConfirmMergeCustomersCommand.ExecuteAsync(null).ConfigureAwait(true);
             await merge.ConfirmMergeCustomersCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.DidNotReceiveWithAnyArgs().MergeOmnichannelCustomersAsync(default, default!).ConfigureAwait(true);
+            _ = await session.CustomerContacts.DidNotReceiveWithAnyArgs().MergeOmnichannelCustomersAsync(default, default!).ConfigureAwait(true);
         });
 
     [Fact]
@@ -183,7 +183,7 @@ public sealed class DialogConversationTests
             await candidate.SelectCommand.ExecuteAsync(null).ConfigureAwait(true);
             await agent.RemoveCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.DidNotReceiveWithAnyArgs().SetOmnichannelAssigneesAsync(default, default!).ConfigureAwait(true);
+            _ = await session.CustomerConversations.DidNotReceiveWithAnyArgs().SetOmnichannelAssigneesAsync(default, default!).ConfigureAwait(true);
         });
 
     [Fact]
@@ -250,7 +250,7 @@ public sealed class DialogConversationTests
         {
             CreatePollDialogViewModel poll = FilledPoll(vm);
             await vm.SelectRoomAsync(s_groupB).ConfigureAwait(true);
-            session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_groupA, false);
+            session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_groupA, false);
 
             await poll.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
 
@@ -465,7 +465,7 @@ public sealed class DialogConversationTests
             await vm.MessageComposer.SendContactDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
             DirectoryMemberItemViewModel card = vm.MessageComposer.SendContactDialog.Candidates.Single();
             await vm.SelectRoomAsync(s_groupB).ConfigureAwait(true);
-            session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_groupA, false);
+            session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_groupA, false);
 
             await card.StartChatCommand.ExecuteAsync(null).ConfigureAwait(true);
 

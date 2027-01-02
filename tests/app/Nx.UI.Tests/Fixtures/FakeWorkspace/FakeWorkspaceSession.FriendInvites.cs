@@ -6,22 +6,31 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Omnichannel.Abstractions;
 
 namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
 public sealed partial class FakeWorkspaceSession
 {
+    private FakeFriendInvites? _friendInvitesCalls;
+
     /// <inheritdoc />
-    public event Action<Guid, Guid, ChannelFriendInviteItem>? ChannelFriendInviteChanged
+    public IChannelFriendInviteWorkspaceSession FriendInvites => _friendInvitesCalls ??= new FakeFriendInvites();
+
+    private sealed class FakeFriendInvites : IChannelFriendInviteWorkspaceSession
     {
-        add { }
-        remove { }
+        /// <inheritdoc />
+        public event Action<Guid, Guid, ChannelFriendInviteItem>? ChannelFriendInviteChanged
+        {
+            add { }
+            remove { }
+        }
+
+        /// <inheritdoc />
+        public bool? CanAnswerChannelFriendInvites => true;
+
+        /// <inheritdoc />
+        public Task<ChannelFriendInviteReply> AnswerChannelFriendInviteAsync(Guid roomId, Guid messageId, ChannelFriendInviteAnswer answer, CancellationToken ct = default)
+            => throw new NotSupportedException();
     }
-
-    /// <inheritdoc />
-    public bool? CanAnswerChannelFriendInvites => true;
-
-    /// <inheritdoc />
-    public Task<ChannelFriendInviteReply> AnswerChannelFriendInviteAsync(Guid roomId, Guid messageId, ChannelFriendInviteAnswer answer, CancellationToken ct = default)
-        => throw new NotSupportedException();
 }

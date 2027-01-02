@@ -72,7 +72,7 @@ public sealed class ConversationListReconcileTests
 
             // RoomPreferencesChanged (IWorkspaceSession) -> RoomMuteCoordinator.OnPreferencesChanged -> RefreshConversationList.
             IReadOnlyList<ConversationRoomItem> fresh = [Make(s_middle, 2) with { IsPinned = true }];
-            h.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(fresh);
+            h.Session.RoomPreferences.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(fresh);
 
             ConversationListItemViewModel middle = h.Vm.ConversationList.Conversations.Single(c => c.RoomId == s_middle);
             Assert.NotSame(before[s_middle], middle);

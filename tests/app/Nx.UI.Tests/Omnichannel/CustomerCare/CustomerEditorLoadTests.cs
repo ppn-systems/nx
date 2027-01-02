@@ -532,9 +532,9 @@ public sealed class CustomerEditorLoadTests
             _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([first, second]));
             // Without it a sync stops before it reaches the open conversation.
             _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
-            _ = session.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            _ = session.CustomerContacts.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(call => h.LoadAsync(call.Arg<Guid>()));
-            _ = session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            _ = session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(call =>
                 {
                     h.Saved.Add((call.ArgAt<Guid>(0), call.ArgAt<string>(1), call.ArgAt<string>(2)));
@@ -566,12 +566,12 @@ public sealed class CustomerEditorLoadTests
 
         // What a changed contact does: the session raises the conversation with its new values.
         public void Push(Guid roomId, string name, string phone)
-            => this.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(
+            => this.Session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(
                 _rooms.Single(r => r.RoomId == roomId) with { Title = name, ContactName = name, CustomerHandle = phone });
 
         // The conversation the server pushes once its customer was merged into another contact.
         public void Merge(Guid roomId)
-            => this.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Merged(_rooms.Single(r => r.RoomId == roomId)));
+            => this.Session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Merged(_rooms.Single(r => r.RoomId == roomId)));
 
         // The same seen only by a reload of the list, which opens nothing again.
         public void ListMerged(Guid roomId)

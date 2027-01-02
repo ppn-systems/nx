@@ -112,12 +112,13 @@ public sealed class BrowseGroupsHeadlessTests
         await workspace.BrowseGroupsDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
         workspace.BrowseGroupsDialog.SearchQuery = "club";
         session.ClearReceivedCalls();
+        session.RoomDirectory.ClearReceivedCalls();
 
         await workspace.DisposeAsync().ConfigureAwait(true);
         time.Advance(MemberSearch.Debounce);
         await workspace.BrowseGroupsDialog.Settled.ConfigureAwait(true);
 
-        _ = await session.DidNotReceive().ListPublicChannelsAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        _ = await session.RoomDirectory.DidNotReceive().ListPublicChannelsAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

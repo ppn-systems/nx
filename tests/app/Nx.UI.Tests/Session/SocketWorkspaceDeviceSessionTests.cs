@@ -40,7 +40,7 @@ public sealed class SocketWorkspaceDeviceSessionTests
         SocketWorkspaceSession session = new(Account(), _socket);
         await using (session.ConfigureAwait(true))
         {
-            (OpStatus status, IReadOnlyList<DeviceSessionItem> rows) = await session.ListOwnDeviceSessionsAsync(caller.Token).ConfigureAwait(true);
+            (OpStatus status, IReadOnlyList<DeviceSessionItem> rows) = await session.DeviceSessions.ListOwnDeviceSessionsAsync(caller.Token).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
             Assert.Equal(
@@ -49,7 +49,7 @@ public sealed class SocketWorkspaceDeviceSessionTests
                     new DeviceSessionItem(other, "Điện thoại", DateTimeOffset.FromUnixTimeMilliseconds(3_000), DateTimeOffset.FromUnixTimeMilliseconds(4_000), false),
                 ],
                 rows);
-            Assert.Equal(OpStatus.NotFound, await session.RevokeOwnDeviceSessionAsync(other, caller.Token).ConfigureAwait(true));
+            Assert.Equal(OpStatus.NotFound, await session.DeviceSessions.RevokeOwnDeviceSessionAsync(other, caller.Token).ConfigureAwait(true));
         }
     }
 
@@ -66,11 +66,11 @@ public sealed class SocketWorkspaceDeviceSessionTests
         SocketWorkspaceSession session = new(Account(), _socket);
         await using (session.ConfigureAwait(true))
         {
-            (OpStatus status, IReadOnlyList<DeviceSessionItem> rows) = await session.ListOwnDeviceSessionsAsync().ConfigureAwait(true);
+            (OpStatus status, IReadOnlyList<DeviceSessionItem> rows) = await session.DeviceSessions.ListOwnDeviceSessionsAsync().ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Unavailable, status);
             Assert.Empty(rows);
-            Assert.Equal(OpStatus.Unavailable, await session.RevokeOwnDeviceSessionAsync(Guid.CreateVersion7()).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Unavailable, await session.DeviceSessions.RevokeOwnDeviceSessionAsync(Guid.CreateVersion7()).ConfigureAwait(true));
         }
     }
 
@@ -87,11 +87,11 @@ public sealed class SocketWorkspaceDeviceSessionTests
         SocketWorkspaceSession session = new(Account(), _socket);
         await using (session.ConfigureAwait(true))
         {
-            (OpStatus status, IReadOnlyList<DeviceSessionItem> rows) = await session.ListOwnDeviceSessionsAsync().ConfigureAwait(true);
+            (OpStatus status, IReadOnlyList<DeviceSessionItem> rows) = await session.DeviceSessions.ListOwnDeviceSessionsAsync().ConfigureAwait(true);
 
             Assert.Equal(expected, status);
             Assert.Empty(rows);
-            Assert.Equal(expected, await session.RevokeOwnDeviceSessionAsync(Guid.CreateVersion7()).ConfigureAwait(true));
+            Assert.Equal(expected, await session.DeviceSessions.RevokeOwnDeviceSessionAsync(Guid.CreateVersion7()).ConfigureAwait(true));
         }
     }
 

@@ -73,7 +73,7 @@ public sealed class SaveFailureTests
         _ = session.RoomManagement.SetRoomSharingBlockedAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(_ => Answer(timesOut));
         _ = session.SetRoomPreferenceAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(_ => Answer(timesOut));
-        _ = session.SetRoomNotifyLevelAsync(Arg.Any<Guid>(), Arg.Any<NotifyLevel>(), Arg.Any<CancellationToken>()).Returns(_ => Answer(timesOut));
+        _ = session.RoomPreferences.SetRoomNotifyLevelAsync(Arg.Any<Guid>(), Arg.Any<NotifyLevel>(), Arg.Any<CancellationToken>()).Returns(_ => Answer(timesOut));
         _ = session.RoomManagement.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => Answer(timesOut));
         return session;
@@ -285,7 +285,7 @@ public sealed class SaveFailureTests
     public async Task NewGroup_ThatIsRefusedWithoutAnException_KeepsTheDialogOpen()
     {
         GroupHarness h = new();
-        _ = h.Session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
+        _ = h.Session.RoomDirectory.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult<ConversationRoomItem?>(NewRoom() with { RoomId = Guid.Empty }));
         await h.FillAsync().ConfigureAwait(true);
 
@@ -351,7 +351,7 @@ public sealed class SaveFailureTests
         public GroupHarness()
         {
             DirectoryStub.Answers(this.Session, []);
-            _ = this.Session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
+            _ = this.Session.RoomDirectory.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult<ConversationRoomItem?>(NewRoom()));
             _ = this.Session.Account.Returns(new FakeWorkspaceSession().Account);
             this.Vm = new CreateGroupDialogViewModel(
@@ -401,14 +401,14 @@ public sealed class SaveFailureTests
         Assert.False(h.Vm.IsOpen);
         Assert.True(h.Vm.IsAvatarNotSetNoticeVisible);
         Assert.Equal(s_roomId, Assert.Single(h.Opened).RoomId);
-        _ = h.Session.ReceivedWithAnyArgs(1).CreateChannelAsync(default!, default!, default, default, default);
+        _ = h.Session.RoomDirectory.ReceivedWithAnyArgs(1).CreateChannelAsync(default!, default!, default, default, default);
     }
 
     [Fact]
     public async Task NewGroup_ThatGetsNoAnswer_SaysItMayExistAndReloadsTheList()
     {
         GroupHarness h = new();
-        _ = h.Session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
+        _ = h.Session.RoomDirectory.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<ConversationRoomItem?>(new TimeoutException()));
         await h.FillAsync().ConfigureAwait(true);
 
@@ -428,7 +428,7 @@ public sealed class SaveFailureTests
     {
         IWorkspaceSession session = LateFailureSession.Create(s_roomId);
         TaskCompletionSource<ConversationRoomItem?> answer = new();
-        _ = session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
+        _ = session.RoomDirectory.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
             .Returns(answer.Task);
         WorkspaceViewModel vm = await OpenWorkspaceAsync(session).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
@@ -474,7 +474,7 @@ public sealed class SaveFailureTests
         IWorkspaceSession session = LateFailureSession.Create(s_roomId);
         _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(
             new ContactsSnapshot { Friends = [new FriendContactItem { MemberId = s_self, DisplayName = "Anna", Email = "a@example.test" }] }));
-        _ = session.OpenDirectConversationAsync(default).ReturnsForAnyArgs(Task.FromResult<ConversationRoomItem?>(null));
+        _ = session.RoomDirectory.OpenDirectConversationAsync(default).ReturnsForAnyArgs(Task.FromResult<ConversationRoomItem?>(null));
         WorkspaceViewModel vm = await OpenWorkspaceAsync(session).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {

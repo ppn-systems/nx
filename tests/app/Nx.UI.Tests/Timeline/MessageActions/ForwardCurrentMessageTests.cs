@@ -631,14 +631,14 @@ public sealed class ForwardCurrentMessageTests
 
         public Task ConfirmAsync(CancellationToken ct) => this.Dialog.ConfirmShareCommand.ExecuteAsync(null).WaitAsync(ct);
 
-        public void Remove(Guid roomId) => _session.RoomRemoved += Raise.Event<Action<Guid, bool>>(roomId, false);
+        public void Remove(Guid roomId) => _session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(roomId, false);
 
         public void Push(ChatMessageItem message) => _session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(message);
 
         public void BlockSharing()
         {
             IReadOnlyList<ConversationRoomItem> blocked = [Room(s_source, "source") with { IsSharingBlocked = true }];
-            _session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(blocked);
+            _session.RoomPreferences.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(blocked);
         }
 
         public static async Task<Harness> CreateAsync(
@@ -680,7 +680,7 @@ public sealed class ForwardCurrentMessageTests
             _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
             _ = session.LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(call => Task.FromResult<IReadOnlyList<ChatMessageItem>>(call.ArgAt<Guid>(0) == s_source ? [source] : []));
-            _ = session.HideMessageForMeAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+            _ = session.MessageActions.HideMessageForMeAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
             FakeTimeProvider time = new(s_now);
             LocalizationService loc = new();
             IUIDispatcher dispatcher = SingleThreadContext.OfCurrentThread is null ? new FakeSynchronousUIDispatcher() : new SingleThreadUIDispatcher();

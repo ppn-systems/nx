@@ -76,7 +76,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         _clearError = clearError;
         _reportFailure = reportFailure;
         _reportThrown = reportThrown;
-        this.Search = new MemberSearch(session, localization, time ?? TimeProvider.System, this.OnSearchResults);
+        this.Search = new MemberSearch(session.MemberDirectory, localization, time ?? TimeProvider.System, this.OnSearchResults);
     }
 
     /// <summary>The colleague search behind the assignee picker.</summary>
@@ -114,7 +114,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
 
             ConversationRoomItem? room = _room.ActiveRoom;
             return room is not null
-                && (_canAssign() || _session.IsChannelAccountManager(room.ChannelAccountId));
+                && (_canAssign() || _session.ChannelAccounts.IsChannelAccountManager(room.ChannelAccountId));
         }
     }
 
@@ -239,7 +239,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
     {
         IReadOnlyDictionary<Guid, string> names = await SessionCallGuard
             .RunAsync(
-                () => _session.ResolveMemberNamesAsync(memberIds),
+                () => _session.MemberDirectory.ResolveMemberNamesAsync(memberIds),
                 new Dictionary<Guid, string>())
             .ConfigureAwait(true);
         if (names.Count == 0)
@@ -424,7 +424,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         try
         {
             (status, resolvedIds, summary) = await _session
-                .SetOmnichannelAssigneesAsync(room.RoomId, nextIds)
+                .CustomerConversations.SetOmnichannelAssigneesAsync(room.RoomId, nextIds)
                 .ConfigureAwait(true);
         }
         catch (Exception ex) when (SessionCallGuard.IsFailure(ex))

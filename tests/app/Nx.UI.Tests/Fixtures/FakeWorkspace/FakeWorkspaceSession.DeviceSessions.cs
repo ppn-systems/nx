@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 
 namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
@@ -14,15 +15,7 @@ public sealed partial class FakeWorkspaceSession
 {
     private List<DeviceSessionItem>? _deviceSessions;
 
-    /// <inheritdoc />
-    public Task<(OpStatus Status, IReadOnlyList<DeviceSessionItem> Sessions)> ListOwnDeviceSessionsAsync(CancellationToken ct = default)
-        => Task.FromResult((OpStatus.Ok, (IReadOnlyList<DeviceSessionItem>)[.. this.DeviceSessions()]));
-
-    /// <inheritdoc />
-    public Task<OpStatus> RevokeOwnDeviceSessionAsync(Guid deviceSessionId, CancellationToken ct = default)
-        => Task.FromResult(this.DeviceSessions().RemoveAll(s => s.DeviceSessionId == deviceSessionId) > 0 ? OpStatus.Ok : OpStatus.NotFound);
-
-    private List<DeviceSessionItem> DeviceSessions()
+    private List<DeviceSessionItem> SeededDeviceSessions()
     {
         if (_deviceSessions is null)
         {
@@ -36,5 +29,21 @@ public sealed partial class FakeWorkspaceSession
         }
 
         return _deviceSessions;
+    }
+
+    private FakeDeviceSessions? _deviceSessionsCalls;
+
+    /// <inheritdoc />
+    public IDeviceSessionWorkspaceSession DeviceSessions => _deviceSessionsCalls ??= new FakeDeviceSessions(this);
+
+    private sealed class FakeDeviceSessions(FakeWorkspaceSession session) : IDeviceSessionWorkspaceSession
+    {
+        /// <inheritdoc />
+        public Task<(OpStatus Status, IReadOnlyList<DeviceSessionItem> Sessions)> ListOwnDeviceSessionsAsync(CancellationToken ct = default)
+            => Task.FromResult((OpStatus.Ok, (IReadOnlyList<DeviceSessionItem>)[.. session.SeededDeviceSessions()]));
+
+        /// <inheritdoc />
+        public Task<OpStatus> RevokeOwnDeviceSessionAsync(Guid deviceSessionId, CancellationToken ct = default)
+            => Task.FromResult(session.SeededDeviceSessions().RemoveAll(s => s.DeviceSessionId == deviceSessionId) > 0 ? OpStatus.Ok : OpStatus.NotFound);
     }
 }

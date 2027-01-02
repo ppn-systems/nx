@@ -109,7 +109,7 @@ public sealed class SearchFailureTests
             .ThrowsAsyncForAnyArgs(new OperationCanceledException());
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => h.Session.SearchRoomMessagesAsync(SessionHarness.Room, "xin", ct: cts.Token)).ConfigureAwait(true);
+            () => h.Session.Search.SearchRoomMessagesAsync(SessionHarness.Room, "xin", ct: cts.Token)).ConfigureAwait(true);
     }
 
     [Fact]
@@ -425,7 +425,7 @@ public sealed class SearchFailureTests
         public Double()
         {
             this.Session = TestSessions.Substitute();
-            _ = this.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+            _ = this.Session.Search.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
                 .ReturnsForAnyArgs(call =>
                 {
                     this.Calls++;

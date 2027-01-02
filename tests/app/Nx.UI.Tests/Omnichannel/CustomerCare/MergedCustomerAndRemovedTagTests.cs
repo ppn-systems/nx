@@ -346,10 +346,10 @@ public sealed class MergedCustomerAndRemovedTagTests
         {
             h.PushConversation(s_old);
             h.Hold = true;
-            Task<(OpStatus Status, string Phone)> load = h.Session.LoadCustomerPhoneAsync(s_room);
+            Task<(OpStatus Status, string Phone)> load = h.Session.CustomerContacts.LoadCustomerPhoneAsync(s_room);
             TaskCompletionSource<OpStatus> saved = new();
             h.UpdateAnswer = saved.Task;
-            Task<OpStatus> save = h.Session.UpdateOmnichannelCustomerInfoAsync(s_room, "Lan Anh", OldPhone);
+            Task<OpStatus> save = h.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(s_room, "Lan Anh", OldPhone);
             h.PushConversation(s_new);
 
             h.Answer(s_old, OldPhone);

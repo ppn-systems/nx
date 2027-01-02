@@ -46,7 +46,7 @@ internal sealed class CatalogSessionEvents : IDisposable
 
         _session.Labels.LabelsChanged += this.OnSessionLabelsChanged;
         _session.Tags.LabelsChanged += this.OnSessionOmnichannelLabelsChanged;
-        _session.ChannelAccountNoticesChanged += this.OnSessionChannelAccountNoticesChanged;
+        _session.ChannelAccounts.ChannelAccountNoticesChanged += this.OnSessionChannelAccountNoticesChanged;
         _session.QuickReplies.QuickRepliesChanged += this.OnSessionQuickRepliesChanged;
         _session.OmnichannelPermissionsChanged += this.OnSessionOmnichannelPermissionsChanged;
         _session.Contacts.ContactsChanged += this.OnSessionContactsChanged;
@@ -57,7 +57,7 @@ internal sealed class CatalogSessionEvents : IDisposable
         _disposed = true;
         _session.Labels.LabelsChanged -= this.OnSessionLabelsChanged;
         _session.Tags.LabelsChanged -= this.OnSessionOmnichannelLabelsChanged;
-        _session.ChannelAccountNoticesChanged -= this.OnSessionChannelAccountNoticesChanged;
+        _session.ChannelAccounts.ChannelAccountNoticesChanged -= this.OnSessionChannelAccountNoticesChanged;
         _session.QuickReplies.QuickRepliesChanged -= this.OnSessionQuickRepliesChanged;
         _session.OmnichannelPermissionsChanged -= this.OnSessionOmnichannelPermissionsChanged;
         _session.Contacts.ContactsChanged -= this.OnSessionContactsChanged;

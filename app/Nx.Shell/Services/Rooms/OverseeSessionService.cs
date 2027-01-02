@@ -16,6 +16,7 @@ using Nx.Socket.Chat.Oversee;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Text;
 using Nx.UI.Core.Workspace;
@@ -26,7 +27,7 @@ namespace Nx.Shell.Services.Rooms;
 /// Read-only audited oversee reads. Rooms and messages live in memory only: nothing here touches the local store, so an
 /// auditor's device never accumulates other people's private conversations.
 /// </summary>
-internal sealed class OverseeSessionService
+internal sealed class OverseeSessionService : IOverseeWorkspaceSession
 {
     private const int DefaultPageLimit = 200;
 
@@ -34,6 +35,7 @@ internal sealed class OverseeSessionService
     private readonly IWorkspaceSessionState _state;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
+    private readonly Func<IReadOnlyList<ChatMessageItem>, bool, CancellationToken, Task<IReadOnlyList<ChatMessageItem>>> _named;
     private readonly Lock _lock = new();
     private readonly Dictionary<Guid, List<ChatMessageItem>> _messages = [];
     private readonly ConcurrentDictionary<Guid, bool> _failedLoads = new();
@@ -45,12 +47,19 @@ internal sealed class OverseeSessionService
     // How often the listing was closed: an answer asked for before a close is not kept.
     private int _closings;
 
-    public OverseeSessionService(IOverseeSocketClient socket, IWorkspaceSessionState state, LocalizationService loc, TimeProvider time)
+    public OverseeSessionService(
+        IOverseeSocketClient socket,
+        IWorkspaceSessionState state,
+        LocalizationService loc,
+        TimeProvider time,
+        Func<IReadOnlyList<ChatMessageItem>, bool, CancellationToken, Task<IReadOnlyList<ChatMessageItem>>> named)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(loc);
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(named);
+        _named = named;
         _socket = socket;
         _state = state;
         _loc = loc;
@@ -81,7 +90,15 @@ internal sealed class OverseeSessionService
     }
 
     /// <summary>Lists reviewable rooms (audited) and remembers their ids so later loads are routed here.</summary>
-    public async Task<(OpStatus Status, bool HasMore, IReadOnlyList<ConversationRoomItem> Rooms)> ListRoomsAsync(
+    public Task<(OpStatus Status, bool HasMore, IReadOnlyList<ConversationRoomItem> Rooms)> ListRoomsAsync(
+        Guid afterRoomId,
+        int limit = 50,
+        CancellationToken ct = default)
+        => SocketCallGuard.RefusableAsync(
+            () => this.ListAsync(afterRoomId, limit, ct),
+            static status => (status, false, (IReadOnlyList<ConversationRoomItem>)[]));
+
+    private async Task<(OpStatus Status, bool HasMore, IReadOnlyList<ConversationRoomItem> Rooms)> ListAsync(
         Guid afterRoomId,
         int limit,
         CancellationToken ct)
@@ -132,8 +149,18 @@ internal sealed class OverseeSessionService
         return (OpStatus.Ok, outcome.HasMore, rooms);
     }
 
-    /// <summary>Reads one audited page and merges it into the in-memory copy; a non-Ok status leaves memory untouched.</summary>
     public async Task<(OpStatus Status, bool HasMore, IReadOnlyList<ChatMessageItem> Messages)> ReadHistoryAsync(
+        Guid roomId,
+        long beforeRoomSeq,
+        int limit = 50,
+        CancellationToken ct = default)
+    {
+        (OpStatus status, bool hasMore, IReadOnlyList<ChatMessageItem> messages) = await this.ReadAsync(roomId, beforeRoomSeq, limit, ct).ConfigureAwait(false);
+        return (status, hasMore, await _named(messages, true, ct).ConfigureAwait(false));
+    }
+
+    // Reads one audited page and merges it into the in-memory copy; a non-Ok status leaves memory untouched.
+    private async Task<(OpStatus Status, bool HasMore, IReadOnlyList<ChatMessageItem> Messages)> ReadAsync(
         Guid roomId,
         long beforeRoomSeq,
         int limit,
@@ -173,7 +200,7 @@ internal sealed class OverseeSessionService
     /// <summary>Loads the newest page for an oversee room (one audited read); failures yield an empty list.</summary>
     public async Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct)
     {
-        (OpStatus status, _, IReadOnlyList<ChatMessageItem> messages) = await this.ReadHistoryAsync(roomId, 0, DefaultPageLimit, ct).ConfigureAwait(false);
+        (OpStatus status, _, IReadOnlyList<ChatMessageItem> messages) = await this.ReadAsync(roomId, 0, DefaultPageLimit, ct).ConfigureAwait(false);
         _failedLoads[roomId] = status != OpStatus.Ok;
         return status == OpStatus.Ok ? messages : [];
     }

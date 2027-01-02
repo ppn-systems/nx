@@ -107,8 +107,8 @@ public sealed class ContactAndManagementBehaviourTests
             _ = h.Socket.Rooms.ClearRoomHistoryForEveryoneAsync(SessionHarness.Room, 2, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
             OpStatus status = forEveryone
-                ? await h.Session.ClearRoomHistoryForEveryoneAsync(SessionHarness.Room, 2).ConfigureAwait(true)
-                : await h.Session.ClearRoomHistoryAsync(SessionHarness.Room, 2).ConfigureAwait(true);
+                ? await h.Session.RoomPreferences.ClearRoomHistoryForEveryoneAsync(SessionHarness.Room, 2).ConfigureAwait(true)
+                : await h.Session.RoomPreferences.ClearRoomHistoryAsync(SessionHarness.Room, 2).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
             Assert.Equal((1, 0), (raised, removed));
@@ -201,7 +201,7 @@ public sealed class ContactAndManagementBehaviourTests
                     Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Ok, (IReadOnlyList<ChatMessageSnapshot>)[]));
 
-            MessageSearchPage found = await h.Session.SearchRoomMessagesAsync(SessionHarness.Room, "xin").ConfigureAwait(true);
+            MessageSearchPage found = await h.Session.Search.SearchRoomMessagesAsync(SessionHarness.Room, "xin").ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, found.Status);
             Assert.Empty(found.Messages);
@@ -221,7 +221,7 @@ public sealed class ContactAndManagementBehaviourTests
                     Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(new ObjectUploadTicketOutcome(OpStatus.Fault, Guid.Empty, string.Empty, string.Empty));
 
-            ChatMessageItem sent = await h.Session.SendAttachmentMessageAsync(
+            ChatMessageItem sent = await h.Session.Attachments.SendAttachmentMessageAsync(
                 SessionHarness.Room, Guid.CreateVersion7(), File("note.txt", "text/plain"), "cap", null, [], false).ConfigureAwait(true);
 
             Assert.Equal(MessageDeliveryState.Failed, sent.DeliveryState);
@@ -253,7 +253,7 @@ public sealed class ContactAndManagementBehaviourTests
                 .Returns(new SendMessageOutcome(OpStatus.Ok, Guid.CreateVersion7(), 7, 1_700_000_000_000));
 
             ChatMessageItem sent = await h.Session
-                .SendAttachmentMessageAsync(SessionHarness.Room, clientId, File("note.txt", "text/plain"), "  cap  ", null, [], false)
+                .Attachments.SendAttachmentMessageAsync(SessionHarness.Room, clientId, File("note.txt", "text/plain"), "  cap  ", null, [], false)
                 .ConfigureAwait(true);
 
             Assert.Equal("cap", sent.Body);

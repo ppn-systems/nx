@@ -59,7 +59,7 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
         _tell = tell;
         _offers = new CustomerAmountOffers(localization);
         this.TaskForm = new CustomerTaskFormViewModel(
-            session, localization, time, this.SaveReminderAsync, at => _remind is { } held && isReplyClosedAt(held.ConversationId, at));
+            session.MemberDirectory, localization, time, this.SaveReminderAsync, at => _remind is { } held && isReplyClosedAt(held.ConversationId, at));
         this.TaskForm.PropertyChanged += (_, e) =>
         {
             // The form was answered or dismissed: the dialog is done.

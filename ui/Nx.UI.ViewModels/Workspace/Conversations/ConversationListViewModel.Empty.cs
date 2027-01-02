@@ -89,7 +89,7 @@ public sealed partial class ConversationListViewModel
     internal void RefreshEmptyState()
     {
         this.EmptyState = this.TimePlaceholder(this.ComputeEmptyState());
-        this.IsChannelAccountMissing = this.EmptyState == ConversationListEmptyState.NoCustomerMessages && _session.HasNoChannelAccount;
+        this.IsChannelAccountMissing = this.EmptyState == ConversationListEmptyState.NoCustomerMessages && _session.ChannelAccounts.HasNoChannelAccount;
     }
 
     // A row to show ends the placeholder at once. Its minimum time holds only in front of an empty text.

@@ -153,7 +153,7 @@ public sealed class AttachmentMentionSendTests
         FakeWorkspaceSession fake = new();
         IReadOnlyList<ConversationRoomItem> rooms = await fake.LoadRoomsAsync().ConfigureAwait(true);
 
-        ChatMessageItem sent = await fake.SendAttachmentMessageAsync(
+        ChatMessageItem sent = await fake.Attachments.SendAttachmentMessageAsync(
             rooms[0].RoomId, Guid.CreateVersion7(), ContactAndManagementBehaviourTests.File("a.pdf", "application/pdf"), "@Lan @all", null, [s_lan], true).ConfigureAwait(true);
 
         Assert.Equal([s_lan], sent.MentionedMemberIds);
@@ -235,12 +235,12 @@ public sealed class AttachmentMentionSendTests
             _ = session.IsRoomKindKnown(Arg.Any<Guid>()).Returns(true);
             _ = session.Presence.Returns(Substitute.For<IRoomPresenceSource>());
 
-            _ = session.SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ReturnsForAnyArgs(async call =>
-                this.Keep(await real.Session.SendAttachmentMessageAsync(
+            _ = session.Attachments.SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ReturnsForAnyArgs(async call =>
+                this.Keep(await real.Session.Attachments.SendAttachmentMessageAsync(
                     call.ArgAt<Guid>(0), call.ArgAt<Guid>(1), call.ArgAt<PickedMediaFile>(2), call.ArgAt<string>(3),
                     call.ArgAt<QuoteReplyPreview?>(4), call.ArgAt<IReadOnlyList<Guid>>(5), call.ArgAt<bool>(6)).ConfigureAwait(true)));
-            _ = session.RepeatAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ReturnsForAnyArgs(async call =>
-                this.Keep(await real.Session.RepeatAttachmentMessageAsync(
+            _ = session.Attachments.RepeatAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ReturnsForAnyArgs(async call =>
+                this.Keep(await real.Session.Attachments.RepeatAttachmentMessageAsync(
                     call.ArgAt<Guid>(0), call.ArgAt<Guid>(1), call.ArgAt<PickedMediaFile>(2), call.ArgAt<string>(3),
                     call.ArgAt<QuoteReplyPreview?>(4), call.ArgAt<IReadOnlyList<Guid>>(5), call.ArgAt<bool>(6)).ConfigureAwait(true)));
 

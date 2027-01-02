@@ -87,7 +87,7 @@ public sealed class MentionBadgeTests
             h.Raise(Msg(OtherRoom, 7, mentionsMe: true));
             Assert.Equal(2, Other(h).MentionCount);
 
-            h.Session.RoomReadStateUpdated += NSubstitute.Raise.Event<Action<Guid, long, int>>(OtherRoom, 7L, 0);
+            h.Session.RoomPreferences.RoomReadStateUpdated += NSubstitute.Raise.Event<Action<Guid, long, int>>(OtherRoom, 7L, 0);
 
             Assert.Equal(0, Other(h).MentionCount);
         }

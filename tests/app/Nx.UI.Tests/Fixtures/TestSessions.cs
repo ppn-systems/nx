@@ -45,7 +45,7 @@ internal static class TestSessions
         _ = session.ReloadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(async call => (true, await session.LoadMembersAsync(call.Arg<Guid>(), call.Arg<CancellationToken>()).ConfigureAwait(false)));
 
-        _ = session.CanAnswerChannelFriendInvites.Returns((bool?)null);
+        _ = session.FriendInvites.CanAnswerChannelFriendInvites.Returns((bool?)null);
         return session;
     }
 }

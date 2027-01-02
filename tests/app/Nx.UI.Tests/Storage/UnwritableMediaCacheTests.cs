@@ -153,7 +153,7 @@ public sealed class UnwritableMediaCacheTests
 
         ChatMessageItem sent = await attachments.SendAttachmentMessageAsync(
             room, Guid.CreateVersion7(), new PickedMediaFile { FileName = "a.txt", ContentType = "text/plain", Data = s_file }, string.Empty, null, [], false).ConfigureAwait(true);
-        byte[]? downloaded = await transfer.DownloadBytesAsync(objectId).ConfigureAwait(true);
+        byte[]? downloaded = await transfer.DownloadObjectBytesAsync(objectId).ConfigureAwait(true);
 
         Assert.Equal(MessageDeliveryState.Sent, sent.DeliveryState);
         _ = await socket.Storage.Received(1).CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).ConfigureAwait(true);

@@ -36,9 +36,9 @@ internal sealed class PagedDirectory
                 Email = string.Create(CultureInfo.InvariantCulture, $"u{i:D3}@example.test"),
             }),
         ];
-        _ = session.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<MemberSearchCursor?>(), Arg.Any<CancellationToken>())
+        _ = session.MemberDirectory.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<MemberSearchCursor?>(), Arg.Any<CancellationToken>())
             .Returns(call => this.SearchAsync(call.Arg<string>(), call.Arg<MemberSearchCursor?>()));
-        _ = session.ResolveMemberNamesAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        _ = session.MemberDirectory.ResolveMemberNamesAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult<IReadOnlyDictionary<Guid, string>>(this.Members
                 .Where(m => call.Arg<IReadOnlyList<Guid>>().Contains(m.MemberId))
                 .ToDictionary(static m => m.MemberId, static m => m.DisplayName)));

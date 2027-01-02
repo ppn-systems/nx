@@ -12,6 +12,7 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
@@ -43,9 +44,9 @@ public sealed class BrowseGroupsDialogViewModelTests
         public Harness()
         {
             this.Answers(string.Empty, Page(Row(s_news, "news"), Row(s_club, "club", joined: true)));
-            _ = this.Session.JoinPublicChannelAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = this.Session.RoomDirectory.JoinPublicChannelAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
             this.Vm = new BrowseGroupsDialogViewModel(
-                this.Session,
+                this.Session.RoomDirectory,
                 this.Loc,
                 _ =>
                 {
@@ -61,7 +62,7 @@ public sealed class BrowseGroupsDialogViewModelTests
         }
 
         public void Answers(string query, PublicChannelPage page)
-            => _ = this.Session.ListPublicChannelsAsync(query, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(page);
+            => _ = this.Session.RoomDirectory.ListPublicChannelsAsync(query, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(page);
 
         public Task OpenAsync() => this.Vm.OpenCommand.ExecuteAsync(null);
 
@@ -79,8 +80,8 @@ public sealed class BrowseGroupsDialogViewModelTests
     private static PublicChannelPage Page(params PublicChannelItem[] rows) => new(OpStatus.Ok, rows, false);
 
     private static IEnumerable<string> Asked(IWorkspaceSession session)
-        => session.ReceivedCalls()
-            .Where(static c => c.GetMethodInfo().Name == nameof(IWorkspaceSession.ListPublicChannelsAsync))
+        => session.RoomDirectory.ReceivedCalls()
+            .Where(static c => c.GetMethodInfo().Name == nameof(IRoomDirectoryWorkspaceSession.ListPublicChannelsAsync))
             .Select(static c => (string)c.GetArguments()[0]!);
 
     [Fact]
@@ -106,7 +107,7 @@ public sealed class BrowseGroupsDialogViewModelTests
     {
         Harness h = new();
         TaskCompletionSource<PublicChannelPage> slow = new();
-        _ = h.Session.ListPublicChannelsAsync("old", Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(slow.Task);
+        _ = h.Session.RoomDirectory.ListPublicChannelsAsync("old", Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(slow.Task);
         h.Answers("new", Page(Row(s_news, "news")));
         await h.OpenAsync().ConfigureAwait(true);
         h.Vm.SearchQuery = "old";
@@ -126,9 +127,9 @@ public sealed class BrowseGroupsDialogViewModelTests
     public async Task LoadMore_AsksAfterTheLastRow_UntilTheServerSaysThereIsNoMore()
     {
         Harness h = new();
-        _ = h.Session.ListPublicChannelsAsync(string.Empty, Guid.Empty, Arg.Any<CancellationToken>())
+        _ = h.Session.RoomDirectory.ListPublicChannelsAsync(string.Empty, Guid.Empty, Arg.Any<CancellationToken>())
             .Returns(new PublicChannelPage(OpStatus.Ok, [Row(s_news, "news")], true));
-        _ = h.Session.ListPublicChannelsAsync(string.Empty, s_news, Arg.Any<CancellationToken>())
+        _ = h.Session.RoomDirectory.ListPublicChannelsAsync(string.Empty, s_news, Arg.Any<CancellationToken>())
             .Returns(Page(Row(s_club, "club")));
         await h.OpenAsync().ConfigureAwait(true);
 
@@ -162,7 +163,7 @@ public sealed class BrowseGroupsDialogViewModelTests
 
         await h.SelectAsync(s_news).ConfigureAwait(true);
 
-        _ = await h.Session.Received(1).JoinPublicChannelAsync(s_news, Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomDirectory.Received(1).JoinPublicChannelAsync(s_news, Arg.Any<CancellationToken>());
         Assert.Equal(["reload", $"open {s_news}"], h.Events);
         Assert.False(h.Vm.IsOpen);
     }
@@ -175,7 +176,7 @@ public sealed class BrowseGroupsDialogViewModelTests
 
         await h.SelectAsync(s_club).ConfigureAwait(true);
 
-        _ = await h.Session.DidNotReceive().JoinPublicChannelAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomDirectory.DidNotReceive().JoinPublicChannelAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         Assert.Equal([$"open {s_club}"], h.Events);
         Assert.False(h.Vm.IsOpen);
     }
@@ -184,7 +185,7 @@ public sealed class BrowseGroupsDialogViewModelTests
     public async Task RefusedJoin_KeepsTheDialogOpen_SaysSoAndListsAgain()
     {
         Harness h = new();
-        _ = h.Session.JoinPublicChannelAsync(s_news, Arg.Any<CancellationToken>()).Returns(OpStatus.Forbidden);
+        _ = h.Session.RoomDirectory.JoinPublicChannelAsync(s_news, Arg.Any<CancellationToken>()).Returns(OpStatus.Forbidden);
         await h.OpenAsync().ConfigureAwait(true);
 
         await h.SelectAsync(s_news).ConfigureAwait(true);
@@ -200,7 +201,7 @@ public sealed class BrowseGroupsDialogViewModelTests
     public async Task JoinWithoutAnswer_SaysThatItIsNotKnown()
     {
         Harness h = new();
-        _ = h.Session.JoinPublicChannelAsync(s_news, Arg.Any<CancellationToken>())
+        _ = h.Session.RoomDirectory.JoinPublicChannelAsync(s_news, Arg.Any<CancellationToken>())
             .Returns(Task.FromException<OpStatus>(new TimeoutException()));
         await h.OpenAsync().ConfigureAwait(true);
 
@@ -216,7 +217,7 @@ public sealed class BrowseGroupsDialogViewModelTests
     {
         Harness h = new();
         TaskCompletionSource<OpStatus> join = new();
-        _ = h.Session.JoinPublicChannelAsync(s_news, Arg.Any<CancellationToken>()).Returns(join.Task);
+        _ = h.Session.RoomDirectory.JoinPublicChannelAsync(s_news, Arg.Any<CancellationToken>()).Returns(join.Task);
         await h.OpenAsync().ConfigureAwait(true);
         Task joining = h.SelectAsync(s_news);
 
@@ -232,7 +233,7 @@ public sealed class BrowseGroupsDialogViewModelTests
     {
         Harness h = new();
         TaskCompletionSource<OpStatus> join = new();
-        _ = h.Session.JoinPublicChannelAsync(s_news, Arg.Any<CancellationToken>()).Returns(join.Task);
+        _ = h.Session.RoomDirectory.JoinPublicChannelAsync(s_news, Arg.Any<CancellationToken>()).Returns(join.Task);
         h.Answers("new", Page(Row(s_news, "news")));
         await h.OpenAsync().ConfigureAwait(true);
         Task joining = h.SelectAsync(s_news);
@@ -251,7 +252,7 @@ public sealed class BrowseGroupsDialogViewModelTests
     {
         Harness h = new();
         TaskCompletionSource<OpStatus> join = new();
-        _ = h.Session.JoinPublicChannelAsync(s_news, Arg.Any<CancellationToken>()).Returns(join.Task);
+        _ = h.Session.RoomDirectory.JoinPublicChannelAsync(s_news, Arg.Any<CancellationToken>()).Returns(join.Task);
         h.Answers("new", Page(Row(s_news, "news")));
         await h.OpenAsync().ConfigureAwait(true);
         Task joining = h.SelectAsync(s_news);

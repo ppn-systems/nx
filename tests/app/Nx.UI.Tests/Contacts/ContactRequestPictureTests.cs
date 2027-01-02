@@ -39,7 +39,7 @@ public sealed class ContactRequestPictureTests
     {
         Guid with = Guid.CreateVersion7();
         EmptyListSession list = new();
-        _ = list.Session.DownloadObjectBytesAsync(with, Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(s_png));
+        _ = list.Session.Objects.DownloadObjectBytesAsync(with, Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(s_png));
         _ = list.Session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot
         {
             IncomingRequests = [Request("Vương Bảo", with), Request("Đỗ Tới", Guid.Empty)],

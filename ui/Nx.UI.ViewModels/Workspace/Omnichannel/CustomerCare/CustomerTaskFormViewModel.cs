@@ -8,10 +8,10 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Omnichannel.FollowUps;
+using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 using Nx.UI.ViewModels.Workspace.Rooms.Board;
@@ -35,7 +35,7 @@ public sealed partial class CustomerTaskFormViewModel : ObservableObject
     private bool _hasDraft;
 
     internal CustomerTaskFormViewModel(
-        IWorkspaceSession session,
+        IMemberDirectoryWorkspaceSession directory,
         LocalizationService localization,
         TimeProvider time,
         Func<CustomerTaskDraft, Task> save,
@@ -47,7 +47,7 @@ public sealed partial class CustomerTaskFormViewModel : ObservableObject
         _isReplyClosedAt = isReplyClosedAt;
         this.Own = new ReminderTimeViewModel(time, localization);
         this.Own.PropertyChanged += (_, _) => this.NotifyWindow();
-        this.Search = new MemberSearch(session, localization, time, this.ShowMembers);
+        this.Search = new MemberSearch(directory, localization, time, this.ShowMembers);
     }
 
     /// <summary>True while the form is on screen.</summary>

@@ -71,7 +71,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
         _insertRoom = insertRoom;
         _openCreatedRoom = openCreatedRoom;
         _members = new MemberCandidates(localization, this.UpdateSelectedCount);
-        this.Search = new MemberSearch(session, localization, time ?? TimeProvider.System, this.ShowCandidates);
+        this.Search = new MemberSearch(session.MemberDirectory, localization, time ?? TimeProvider.System, this.ShowCandidates);
     }
 
     /// <summary>The colleague search behind the checklist.</summary>
@@ -182,7 +182,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
         {
             IReadOnlyDictionary<Guid, string> names = await SessionCallGuard
                 .RunAsync(
-                    () => _session.ResolveMemberNamesAsync([selected], ct),
+                    () => _session.MemberDirectory.ResolveMemberNamesAsync([selected], ct),
                     new Dictionary<Guid, string>())
                 .ConfigureAwait(true);
             if (dialog == _dialog && names.TryGetValue(selected, out string? name))
@@ -242,7 +242,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
         MemberSearchPage? page = await SessionCallGuard
             .RunAsync<MemberSearchPage?>(
                 async () => await _session
-                    .SearchOrganizationMembersAsync(profile.Email[..Math.Min(profile.Email.Length, MemberSearch.MaxQueryLength)], null, ct)
+                    .MemberDirectory.SearchOrganizationMembersAsync(profile.Email[..Math.Min(profile.Email.Length, MemberSearch.MaxQueryLength)], null, ct)
                     .ConfigureAwait(true),
                 null)
             .ConfigureAwait(true);
@@ -314,7 +314,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
         try
         {
             created = await _session
-                .CreateChannelAsync(trimmedName, trimmedTopic, isPrivate: !(this.IsPublic && this.CanCreatePublic), initialMemberIds, ct)
+                .RoomDirectory.CreateChannelAsync(trimmedName, trimmedTopic, isPrivate: !(this.IsPublic && this.CanCreatePublic), initialMemberIds, ct)
                 .ConfigureAwait(true);
         }
         catch (Exception ex) when (SessionCallGuard.IsFailure(ex))

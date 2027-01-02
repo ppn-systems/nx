@@ -46,7 +46,7 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        this.CanManageOrganizationProfile = _session.CanManageOrganizationProfile;
+        this.CanManageOrganizationProfile = _session.OrganizationProfile.CanManageOrganizationProfile;
 
         // The permissions arrive with the sign-in, which raises the same event.
         this.CanBrowseGroups = this.Account.EffectivePermissions.Contains(BrowseGroupsDialogViewModel.Permission);

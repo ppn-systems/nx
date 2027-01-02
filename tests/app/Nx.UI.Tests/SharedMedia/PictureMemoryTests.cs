@@ -313,7 +313,7 @@ public sealed class PictureMemoryTests
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await scene.ArrivedAsync(() => a.All(m => scene.Row(m) is { AttachmentImageBytes: null, AttachmentImageWidth: 40 })).ConfigureAwait(true);
         List<int> threads = [];
-        _ = scene.Session.TryReadCachedObjectBytesAsync(a[0].Attachment!.ObjectId, Arg.Any<CancellationToken>()).Returns(_ =>
+        _ = scene.Session.Objects.TryReadCachedObjectBytesAsync(a[0].Attachment!.ObjectId, Arg.Any<CancellationToken>()).Returns(_ =>
         {
             threads.Add(Environment.CurrentManagedThreadId);
             return Task.FromResult<byte[]?>([4, 2]);

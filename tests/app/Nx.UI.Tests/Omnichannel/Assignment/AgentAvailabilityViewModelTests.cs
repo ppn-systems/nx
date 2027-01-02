@@ -264,7 +264,7 @@ public sealed class AgentAvailabilityViewModelTests
         Assert.False(h.Vm.CanViewTeam);
         Assert.Empty(h.Vm.Team);
         Assert.Equal(AgentAvailability.Available, h.Vm.OwnAvailability);
-        _ = await h.Session.DidNotReceive().ResolveMemberNamesAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Session.MemberDirectory.DidNotReceive().ResolveMemberNamesAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]

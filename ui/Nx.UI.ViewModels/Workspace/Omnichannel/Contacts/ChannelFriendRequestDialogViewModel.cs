@@ -61,6 +61,7 @@ public sealed partial class ChannelFriendRequestDialogViewModel : ObservableObje
     private const int MaxSentRequests = 20;
 
     private readonly IOmnichannelWorkspaceSession _session;
+    private readonly IChannelAccountWorkspaceSession _accounts;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly IActiveRoomContext _room;
@@ -77,6 +78,7 @@ public sealed partial class ChannelFriendRequestDialogViewModel : ObservableObje
 
     /// <summary>Initializes a new <see cref="ChannelFriendRequestDialogViewModel"/>.</summary>
     /// <param name="session">Workspace session; its friend request client is read at use time.</param>
+    /// <param name="accounts">Names the channel account.</param>
     /// <param name="loc">Localized resource accessor.</param>
     /// <param name="time">Clock used by the poll.</param>
     /// <param name="room">Read-only view of the active room.</param>
@@ -86,6 +88,7 @@ public sealed partial class ChannelFriendRequestDialogViewModel : ObservableObje
     /// <param name="isConversationShown">Reads whether the active room is on screen.</param>
     public ChannelFriendRequestDialogViewModel(
         IOmnichannelWorkspaceSession session,
+        IChannelAccountWorkspaceSession accounts,
         LocalizationService loc,
         TimeProvider time,
         IActiveRoomContext room,
@@ -95,6 +98,7 @@ public sealed partial class ChannelFriendRequestDialogViewModel : ObservableObje
         Func<bool> isConversationShown)
     {
         ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(loc);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(room);
@@ -103,6 +107,7 @@ public sealed partial class ChannelFriendRequestDialogViewModel : ObservableObje
         ArgumentNullException.ThrowIfNull(rooms);
         ArgumentNullException.ThrowIfNull(isConversationShown);
         _session = session;
+        _accounts = accounts;
         _loc = loc;
         _time = time;
         _room = room;
@@ -496,7 +501,7 @@ public sealed partial class ChannelFriendRequestDialogViewModel : ObservableObje
             if (this.Accounts.All(option => option.AccountId != accountId))
             {
                 _numbered++;
-                string? name = _session.FindChannelAccountName(accountId);
+                string? name = _accounts.FindChannelAccountName(accountId);
                 this.Accounts.Add(new FriendRequestAccountOption(
                     accountId,
                     string.IsNullOrWhiteSpace(name) ? _loc.Format(nameof(LocalizationService.FriendRequestAccountNumbered), _numbered) : name));

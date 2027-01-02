@@ -78,7 +78,7 @@ internal sealed class PostingRestrictionScene
     };
 
     public void Push(params ConversationRoomItem[] rooms)
-        => this.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(new List<ConversationRoomItem>(rooms));
+        => this.Session.RoomPreferences.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(new List<ConversationRoomItem>(rooms));
 
     public static async Task<PostingRestrictionScene> CreateAsync(bool maySend = true, AppLocale locale = AppLocale.Vietnamese)
     {

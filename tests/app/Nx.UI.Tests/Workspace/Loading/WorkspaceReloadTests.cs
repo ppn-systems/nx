@@ -71,7 +71,7 @@ public sealed class WorkspaceReloadTests
         await using (vm.ConfigureAwait(true))
         {
             _rooms = [Second()];
-            _session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_first, false);
+            _session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_first, false);
             _session.ClearReceivedCalls();
 
             this.Reconnect();
@@ -324,7 +324,7 @@ public sealed class WorkspaceReloadTests
     public async Task ARoomOpenedWhileAReloadRuns_IsNotDroppedByTheOlderList()
     {
         Guid direct = Guid.Parse("01930000-0000-7000-8000-00000000e004");
-        _ = _session.OpenDirectConversationAsync(s_peer, Arg.Any<CancellationToken>())
+        _ = _session.RoomDirectory.OpenDirectConversationAsync(s_peer, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<ConversationRoomItem?>(Room(direct, "riêng", s_now) with { Kind = ConversationKind.Direct, PeerMemberId = s_peer }));
         _messages[direct] = [];
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
@@ -354,7 +354,7 @@ public sealed class WorkspaceReloadTests
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
             Assert.Equal(s_first, vm.Room.ActiveRoomId);
 
-            _session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(s_first);
+            _session.CustomerConversations.OmnichannelConversationGone += Raise.Event<Action<Guid>>(s_first);
 
             Assert.Equal(Guid.Empty, vm.Room.ActiveRoomId);
             Assert.Empty(vm.ConversationList.Conversations);
@@ -419,7 +419,7 @@ public sealed class WorkspaceReloadTests
             _session.ClearReceivedCalls();
             this.Cache(s_first, Message(s_first, 1) with { IsRecalled = true, Body = string.Empty, ModSeq = 9 }, Message(s_first, 2));
 
-            _session.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_first);
+            _session.CustomerConversations.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_first);
 
             Assert.True(Rows(vm)[0].IsRecalled);
             Assert.Equal(0, scrolls);
@@ -437,7 +437,7 @@ public sealed class WorkspaceReloadTests
             await vm.SelectRoomAsync(s_first).ConfigureAwait(true);
             _messages[s_second] = [Message(s_second, 1) with { IsRecalled = true, Body = string.Empty, ModSeq = 9 }];
 
-            _session.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_second);
+            _session.CustomerConversations.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_second);
             Assert.Equal(s_first, vm.Room.ActiveRoomId);
             await vm.SelectRoomAsync(s_second).ConfigureAwait(true);
 

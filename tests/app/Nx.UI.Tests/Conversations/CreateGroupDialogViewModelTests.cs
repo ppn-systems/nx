@@ -58,7 +58,7 @@ public sealed class CreateGroupDialogViewModelTests
                     new ConversationMemberItem { MemberId = s_anna, DisplayName = "Anna" },
                     new ConversationMemberItem { MemberId = s_tung, DisplayName = "Nguyễn Văn Tùng" },
                 ], s_self);
-            _ = this.Session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
+            _ = this.Session.RoomDirectory.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult<ConversationRoomItem?>(NewCreated()));
             _ = this.Session.RoomManagement.UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Ok, s_avatar));
@@ -112,7 +112,7 @@ public sealed class CreateGroupDialogViewModelTests
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null);
 
-        _ = await h.Session.Received(1).CreateChannelAsync(
+        _ = await h.Session.RoomDirectory.Received(1).CreateChannelAsync(
             "Team",
             string.Empty,
             expectedPrivate,
@@ -132,7 +132,7 @@ public sealed class CreateGroupDialogViewModelTests
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null);
 
-        _ = await h.Session.Received(1).CreateChannelAsync(
+        _ = await h.Session.RoomDirectory.Received(1).CreateChannelAsync(
             "Team",
             string.Empty,
             true,
@@ -244,7 +244,7 @@ public sealed class CreateGroupDialogViewModelTests
 
         Assert.True(h.Vm.IsOpen);
         Assert.Empty(h.Events);
-        _ = await h.Session.DidNotReceive().CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomDirectory.DidNotReceive().CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -258,7 +258,7 @@ public sealed class CreateGroupDialogViewModelTests
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null);
 
-        _ = await h.Session.Received(1).CreateChannelAsync(
+        _ = await h.Session.RoomDirectory.Received(1).CreateChannelAsync(
             "Dự án",
             "Q1",
             true,

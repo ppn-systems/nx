@@ -50,7 +50,7 @@ public sealed partial class AssigneeFilterViewModel : ObservableObject
             new(() => this.Choose(Assignee.Nobody)),
         ];
         _member = new(this.OpenPicker);
-        this.Search = new MemberSearch(session, localization, time, this.ShowMembers);
+        this.Search = new MemberSearch(session.MemberDirectory, localization, time, this.ShowMembers);
         this.Show();
     }
 

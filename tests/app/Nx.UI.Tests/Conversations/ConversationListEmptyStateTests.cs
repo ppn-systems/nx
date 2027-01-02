@@ -354,7 +354,7 @@ public sealed class ConversationListEmptyStateTests
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
         _server.Served();
-        _server.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(chat.RoomId, false);
+        _server.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(chat.RoomId, false);
         Assert.Equal(State.NoChats, vm.ConversationList.EmptyState);
 
         _server.Served(EmptyListSession.Chat("kênh hai", 2));
@@ -374,10 +374,10 @@ public sealed class ConversationListEmptyStateTests
         Assert.Equal(State.NoCustomerMessages, vm.ConversationList.EmptyState);
 
         ConversationRoomItem customer = EmptyListSession.Customer();
-        _server.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(customer);
+        _server.Session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(customer);
         Assert.Equal(State.None, vm.ConversationList.EmptyState);
 
-        _server.Session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(customer.RoomId);
+        _server.Session.CustomerConversations.OmnichannelConversationGone += Raise.Event<Action<Guid>>(customer.RoomId);
         Assert.Equal(State.NoCustomerMessages, vm.ConversationList.EmptyState);
 
         _server.Rights();

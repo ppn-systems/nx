@@ -229,7 +229,7 @@ public sealed class OlderMessagesTests
         FakeHistoryServer server = new();
         server.All[449] = server.All[449] with { IsPinned = wasPinned };
         TaskCompletionSource<OpStatus> answer = new();
-        _ = server.Session.SetMessagePinnedAsync(default, default, default).ReturnsForAnyArgs(answer.Task);
+        _ = server.Session.MessageActions.SetMessagePinnedAsync(default, default, default).ReturnsForAnyArgs(answer.Task);
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         Task toggle = ((IAsyncRelayCommand)Entry(vm, server.All[449].MessageId).TogglePinCommand).ExecuteAsync(null);

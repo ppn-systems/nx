@@ -149,7 +149,7 @@ public sealed partial class MessageTimelineViewModel : IPictureRows
     // member can tell offline. One that cannot be decoded would change the height of its row.
     private bool CanComeBack(ChatMessageItem message)
         => message is { IsKept: false, Attachment: { ImageBytes.Length: > 0 } attachment }
-            && _session.IsObjectCachedLocally(attachment.ObjectId)
+            && _session.Objects.IsObjectCachedLocally(attachment.ObjectId)
             && !UndecodableImages.Contains(attachment.ImageBytes);
 
     // The pictures the details panel shows of the open room.

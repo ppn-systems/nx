@@ -74,7 +74,7 @@ public sealed class ContactsRebuildGateTests
             {
                 PeerMemberId = peer,
             };
-            _ = h.Session.OpenDirectConversationAsync(peer, Arg.Any<CancellationToken>())
+            _ = h.Session.RoomDirectory.OpenDirectConversationAsync(peer, Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<ConversationRoomItem?>(created));
             await h.Vm.OpenDirectConversationWithMemberAsync(peer).ConfigureAwait(true);
             Assert.True(counter.Count >= 1);
@@ -84,7 +84,7 @@ public sealed class ContactsRebuildGateTests
     public Task GroupLeft_RebuildsContactsExactlyOnce()
         => RunAsync(async (h, counter) =>
         {
-            _ = h.Session.LeaveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+            _ = h.Session.RoomPreferences.LeaveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
             int before = h.Vm.Contacts.Groups.JoinedGroups.Count;
             JoinedGroupContactItemViewModel first = h.Vm.Contacts.Groups.JoinedGroups[0];
             await first.LeaveGroupCommand.ThenConfirmAsync(h.Vm.Room.RoomActions.Confirmation).ConfigureAwait(true);

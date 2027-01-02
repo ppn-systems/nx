@@ -63,10 +63,10 @@ internal sealed class RoomSessionEvents : IDisposable
         _session.HistoryRemoved += this.OnSessionHistoryRemoved;
         _session.ConnectionStateChanged += this.OnSessionConnectionStateChanged;
         _session.MessageReceived += this.OnSessionMessageReceived;
-        _session.RoomReadStateUpdated += this.OnSessionRoomReadStateUpdated;
+        _session.RoomPreferences.RoomReadStateUpdated += this.OnSessionRoomReadStateUpdated;
         // Made after the mute coordinator, so preferences are already merged when the rooms are applied.
-        _session.RoomPreferencesChanged += this.OnSessionRoomsSynced;
-        _session.RoomRemoved += this.OnSessionRoomRemoved;
+        _session.RoomPreferences.RoomPreferencesChanged += this.OnSessionRoomsSynced;
+        _session.RoomPreferences.RoomRemoved += this.OnSessionRoomRemoved;
         _session.OrganizationAdminChanged += this.OnSessionOrganizationAdminChanged;
     }
 
@@ -78,9 +78,9 @@ internal sealed class RoomSessionEvents : IDisposable
         _session.RoomMembersChanged -= this.OnSessionRoomMembersChanged;
         _session.ConnectionStateChanged -= this.OnSessionConnectionStateChanged;
         _session.MessageReceived -= this.OnSessionMessageReceived;
-        _session.RoomReadStateUpdated -= this.OnSessionRoomReadStateUpdated;
-        _session.RoomPreferencesChanged -= this.OnSessionRoomsSynced;
-        _session.RoomRemoved -= this.OnSessionRoomRemoved;
+        _session.RoomPreferences.RoomReadStateUpdated -= this.OnSessionRoomReadStateUpdated;
+        _session.RoomPreferences.RoomPreferencesChanged -= this.OnSessionRoomsSynced;
+        _session.RoomPreferences.RoomRemoved -= this.OnSessionRoomRemoved;
         _session.OrganizationAdminChanged -= this.OnSessionOrganizationAdminChanged;
         _session.HistoryRemoved -= this.OnSessionHistoryRemoved;
         _session.MemberNamesChanged -= this.OnSessionMemberNamesChanged;

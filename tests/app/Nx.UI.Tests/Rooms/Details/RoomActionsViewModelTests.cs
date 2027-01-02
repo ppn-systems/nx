@@ -58,8 +58,8 @@ public sealed class RoomActionsViewModelTests
                 .Returns(status);
             _ = this.Session.SetRoomPreferenceAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
                 .Returns(status);
-            _ = this.Session.ClearRoomHistoryAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(status);
-            _ = this.Session.LeaveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(status);
+            _ = this.Session.RoomPreferences.ClearRoomHistoryAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(status);
+            _ = this.Session.RoomPreferences.LeaveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(status);
             _ = this.Session.RoomManagement.DeleteRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(status);
             this.Vm = new RoomActionsViewModel(
                 this.Session,
@@ -140,7 +140,7 @@ public sealed class RoomActionsViewModelTests
 
         await h.Vm.ClearHistoryCommand.ThenConfirmAsync(h.Vm.Confirmation).ConfigureAwait(true);
 
-        _ = await h.Session.Received(1).ClearRoomHistoryAsync(s_roomId, 42, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Session.RoomPreferences.Received(1).ClearRoomHistoryAsync(s_roomId, 42, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal([$"cleared:{s_roomId}"], h.Log);
     }
 
@@ -162,7 +162,7 @@ public sealed class RoomActionsViewModelTests
         h.Vm.LeaveCommand.Execute(null);
 
         Assert.False(h.Vm.Confirmation.IsOpen);
-        _ = await h.Session.DidNotReceiveWithAnyArgs().LeaveRoomAsync(default, default).ConfigureAwait(true);
+        _ = await h.Session.RoomPreferences.DidNotReceiveWithAnyArgs().LeaveRoomAsync(default, default).ConfigureAwait(true);
     }
 
     [Fact]

@@ -680,7 +680,7 @@ internal static class RoomManagementPassThroughCases
                 break;
             case "LeaveRoomAsync":
                 _ = socket.Rooms.LeaveRoomAsync(room, ct).Returns(expected);
-                actual = target.LeaveRoomAsync(room, ct);
+                actual = target.RoomPreferences.LeaveRoomAsync(room, ct);
                 _ = socket.Rooms.Received(1).LeaveRoomAsync(room, ct);
                 break;
             case "DeleteRoomAsync":
@@ -695,7 +695,7 @@ internal static class RoomManagementPassThroughCases
                 break;
             case "SetRoomNotifyLevelAsync":
                 _ = socket.Rooms.SetRoomNotifyLevelAsync(room, NotifyLevel.Mentions, ct).Returns(expected);
-                actual = target.SetRoomNotifyLevelAsync(room, NotifyLevel.Mentions, ct);
+                actual = target.RoomPreferences.SetRoomNotifyLevelAsync(room, NotifyLevel.Mentions, ct);
                 _ = socket.Rooms.Received(1).SetRoomNotifyLevelAsync(room, NotifyLevel.Mentions, ct);
                 break;
             case "SetRoomSharingBlockedAsync":
@@ -705,17 +705,17 @@ internal static class RoomManagementPassThroughCases
                 break;
             case "ClearRoomHistoryAsync":
                 _ = socket.Rooms.ClearRoomHistoryAsync(room, 42L, ct).Returns(expected);
-                actual = target.ClearRoomHistoryAsync(room, 42L, ct);
+                actual = target.RoomPreferences.ClearRoomHistoryAsync(room, 42L, ct);
                 _ = socket.Rooms.Received(1).ClearRoomHistoryAsync(room, 42L, ct);
                 break;
             case "ClearRoomHistoryForEveryoneAsync":
                 _ = socket.Rooms.ClearRoomHistoryForEveryoneAsync(room, 42L, ct).Returns(expected);
-                actual = target.ClearRoomHistoryForEveryoneAsync(room, 42L, ct);
+                actual = target.RoomPreferences.ClearRoomHistoryForEveryoneAsync(room, 42L, ct);
                 _ = socket.Rooms.Received(1).ClearRoomHistoryForEveryoneAsync(room, 42L, ct);
                 break;
             case "SetMessagePinnedAsync":
                 _ = socket.Messages.SetMessagePinnedAsync(room, other, true, ct).Returns(expected);
-                actual = target.SetMessagePinnedAsync(room, other, true, ct);
+                actual = target.MessageActions.SetMessagePinnedAsync(room, other, true, ct);
                 _ = socket.Messages.Received(1).SetMessagePinnedAsync(room, other, true, ct);
                 break;
             case "DeleteRoomBoardItemAsync":

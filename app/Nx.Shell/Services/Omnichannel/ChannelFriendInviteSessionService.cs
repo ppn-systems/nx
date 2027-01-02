@@ -10,6 +10,7 @@ using Nx.Shell.Services.Session;
 using Nx.Socket.Omnichannel.Abstractions;
 using Nx.Socket.Omnichannel.Contacts;
 using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Storage.Abstractions;
 
 namespace Nx.Shell.Services.Omnichannel;
@@ -18,26 +19,30 @@ namespace Nx.Shell.Services.Omnichannel;
 /// Sends an agent's answer to a received friend request once, and puts each new state of a card into the stored
 /// message. It moves no cursor, raises no message and does nothing by itself.
 /// </summary>
-internal sealed class ChannelFriendInviteSessionService
+internal sealed class ChannelFriendInviteSessionService : IChannelFriendInviteWorkspaceSession
 {
     private readonly IChannelFriendSocketClient _socket;
     private readonly ILocalWorkspaceStore _store;
-    private readonly Action<Guid, Guid, ChannelFriendInviteItem> _changed;
+    private readonly Func<bool?> _canAnswer;
 
     // Done when the state that arrived last has been raised.
     private Task _lastTurn = Task.CompletedTask;
 
-    public ChannelFriendInviteSessionService(IChannelFriendSocketClient socket, ILocalWorkspaceStore store, Action<Guid, Guid, ChannelFriendInviteItem> changed)
+    public ChannelFriendInviteSessionService(IChannelFriendSocketClient socket, ILocalWorkspaceStore store, Func<bool?> canAnswer)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(store);
-        ArgumentNullException.ThrowIfNull(changed);
+        ArgumentNullException.ThrowIfNull(canAnswer);
         _socket = socket;
         _store = store;
-        _changed = changed;
+        _canAnswer = canAnswer;
     }
 
-    public async Task<ChannelFriendInviteReply> AnswerAsync(Guid roomId, Guid messageId, ChannelFriendInviteAnswer answer, CancellationToken ct)
+    public event Action<Guid, Guid, ChannelFriendInviteItem>? ChannelFriendInviteChanged;
+
+    public bool? CanAnswerChannelFriendInvites => _canAnswer();
+
+    public async Task<ChannelFriendInviteReply> AnswerChannelFriendInviteAsync(Guid roomId, Guid messageId, ChannelFriendInviteAnswer answer, CancellationToken ct = default)
     {
         AnswerChannelFriendInviteOutcome outcome = await SocketCallGuard.OutcomeAsync(
             () => SocketCallGuard.RefusableAsync(
@@ -77,7 +82,7 @@ internal sealed class ChannelFriendInviteSessionService
         {
             await before.ConfigureAwait(false);
             await kept.ConfigureAwait(false);
-            _changed(roomId, messageId, invite);
+            this.ChannelFriendInviteChanged?.Invoke(roomId, messageId, invite);
         }
         finally
         {

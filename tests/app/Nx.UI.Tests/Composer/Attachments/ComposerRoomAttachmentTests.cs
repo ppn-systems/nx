@@ -91,7 +91,7 @@ public sealed class ComposerRoomAttachmentTests
 
         await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.DidNotReceive().SendAttachmentMessageAsync(
+        _ = await h.Session.Attachments.DidNotReceive().SendAttachmentMessageAsync(
             Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = await h.Session.Received(1).SendMessageAsync(
             s_customer, Arg.Any<Guid>(), "Xin chào", Arg.Any<QuoteReplyPreview?>(), false,
@@ -342,8 +342,6 @@ public sealed class ComposerRoomAttachmentTests
         h.Vm.MessageComposer.ComposerText = "đang gõ";
         _ = h.Presence.SendTypingAsync(s_internal, false, Arg.Any<CancellationToken>())
             .Returns<Task>(_ => throw new InvalidOperationException("offline"));
-        _ = h.Session.SendTypingAsync(s_internal, false, Arg.Any<CancellationToken>())
-            .Returns<Task>(_ => throw new InvalidOperationException("offline"));
 
         await h.OpenAsync(s_customer).ConfigureAwait(true);
 
@@ -367,7 +365,7 @@ public sealed class ComposerRoomAttachmentTests
             IsRefusalTransient = true,
             FailureReason = MessageFailureReason.StorageFull,
         };
-        _ = h.Session.SendAttachmentMessageAsync(
+        _ = h.Session.Attachments.SendAttachmentMessageAsync(
             Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult(refused with { ClientMessageId = call.ArgAt<Guid>(1) }));
         await h.PickFileAsync("a.pdf").ConfigureAwait(true);
@@ -427,7 +425,7 @@ public sealed class ComposerRoomAttachmentTests
             this.Presence = Substitute.For<IRoomPresenceSource>();
             _ = this.Session.Presence.Returns(this.Presence);
             _ = this.Session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
-            _ = this.Session.LeaveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+            _ = this.Session.RoomPreferences.LeaveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
             ChatMessageItem sent = new() { MessageId = Guid.CreateVersion7(), RoomId = s_customer, RoomSeq = 2, SenderId = Guid.CreateVersion7(), SenderName = "Tôi", Body = "Xin chào", CreatedAtUtc = s_now };
             _ = this.Session.SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(),

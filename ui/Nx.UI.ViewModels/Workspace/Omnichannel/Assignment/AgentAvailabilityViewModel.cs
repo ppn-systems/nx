@@ -296,7 +296,7 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
 
         try
         {
-            return await _session.ResolveMemberNamesAsync(ids, ct).ConfigureAwait(true) ?? new Dictionary<Guid, string>();
+            return await _session.MemberDirectory.ResolveMemberNamesAsync(ids, ct).ConfigureAwait(true) ?? new Dictionary<Guid, string>();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

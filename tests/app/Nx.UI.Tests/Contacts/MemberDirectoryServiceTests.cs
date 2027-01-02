@@ -14,6 +14,7 @@ using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Identity.Abstractions;
 using Nx.Socket.Identity.Members;
 using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
@@ -87,18 +88,18 @@ public sealed class MemberDirectoryServiceTests
         _ = f.Socket.Members.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new MemberSearchSnapshot(OpStatus.Ok, Members().Item2, true, "lan", last));
 
-        MemberSearchPage page = await f.Service.SearchAsync("la", null).ConfigureAwait(true);
+        MemberSearchPage page = await f.Service.SearchOrganizationMembersAsync("la", null).ConfigureAwait(true);
 
         Assert.Equal(SessionHarness.Other, Assert.Single(page.Members).MemberId);
         Assert.Equal(new MemberSearchCursor("lan", last), page.Next);
         Assert.Equal("Lan", f.Service.CachedNames()[SessionHarness.Other]);
 
-        _ = await f.Service.SearchAsync("la", page.Next).ConfigureAwait(true);
+        _ = await f.Service.SearchOrganizationMembersAsync("la", page.Next).ConfigureAwait(true);
         _ = await f.Socket.Members.Received(1).SearchOrganizationMembersAsync("la", MemberDirectoryService.SearchPageSize, "lan", last, Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
         _ = f.Socket.Members.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new MemberSearchSnapshot(OpStatus.Forbidden, [], false, string.Empty, Guid.Empty));
-        MemberSearchPage refused = await f.Service.SearchAsync("la", null).ConfigureAwait(true);
+        MemberSearchPage refused = await f.Service.SearchOrganizationMembersAsync("la", null).ConfigureAwait(true);
         Assert.Equal(OpStatus.Forbidden, refused.Status);
         Assert.Empty(refused.Members);
     }
@@ -203,7 +204,7 @@ public sealed class MemberDirectoryServiceTests
         {
             this.Socket = Substitute.For<ISocketSession>();
             this.State = new FakeWorkspaceSessionState();
-            this.Service = new MemberDirectoryService(this.Socket.Members, this.State);
+            this.Service = new MemberDirectoryService(this.Socket.Members, this.State, new LocalizationService());
         }
 
         public ISocketSession Socket { get; }

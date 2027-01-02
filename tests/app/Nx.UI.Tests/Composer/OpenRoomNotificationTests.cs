@@ -140,7 +140,7 @@ public sealed class OpenRoomNotificationTests
                 _ = ChangeNotifications.AssertAllRaised(
                     source,
                     "removing " + room.Title,
-                    () => session.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(room.RoomId, false));
+                    () => session.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(room.RoomId, false));
             }
 
             Assert.False(vm.Room.HasSelectedRoom);
