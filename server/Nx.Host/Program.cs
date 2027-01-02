@@ -61,7 +61,7 @@ public static class Program
 
         if (string.IsNullOrWhiteSpace(options.PostgresConnectionString))
         {
-            HostRuntime runtime = Startup.BuildHost(options, logger);
+            HostRuntime runtime = Startup.BuildHost(options, logger, static _ => new HostServices());
             await using (runtime.ConfigureAwait(false))
             {
                 await RunRuntimeAsync(runtime, options, logger, cts.Token).ConfigureAwait(false);

@@ -6,27 +6,15 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Npgsql;
-using Nx.Abstractions.Identity;
 using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Abstractions.Omnichannel.Accounts;
-using Nx.Abstractions.Omnichannel.Routing;
-using Nx.Application.Identity.DataSubjects;
-using Nx.Application.Identity.Members;
 using Nx.Application.Identity.Sessions;
-using Nx.Application.Omnichannel.Inbox;
-using Nx.Application.Storage;
-using Nx.Application.Identity;
-using Nx.Application.Omnichannel;
-using Nx.Application.Omnichannel.Customers;
-using Nx.Application.Omnichannel.Reports;
-using Nx.Application.Push;
 using Nx.Domain.Identity.DataSubjects;
+using Nx.Handlers.Session;
 using Nx.Host.Configuration;
 using Nx.Host.Internal;
-using Nx.Handlers.Session;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Omnichannel.Accounts;
 
 namespace Nx.Host.Composition;
 
@@ -74,10 +62,6 @@ internal static class PostgresHost
             }
 
             PostgresStores stores = PostgresStores.Create(dataSource);
-            RoutingServiceSlot routingSlot = new();
-            IAnnouncementService? announcements = null;
-            OpenSessionSlot openSessions = new();
-            OmnichannelNotifiers? omnichannelNotifiers = null;
             IPageTokenProtector? pageTokenProtector = OmnichannelComposition.CreatePageTokenProtector(options.PageTokenKey, logger);
             // Zeroes the Page-token working key after the runtime and workers have stopped.
             using IDisposable? pageTokenProtectorScope = pageTokenProtector as IDisposable;
@@ -99,181 +83,25 @@ internal static class PostgresHost
             HostRuntime runtime = Startup.BuildHost(
                 options,
                 logger,
-                realtime => IdentityComposition.CreateIdentityServices(stores, authThrottle, realtime, loggerFactory, openSessions),
-                chatFactory: (realtime, presence) => ChatComposition.CreateChatServices(
-                    stores.Chat,
-                    stores.Members,
+                realtime => ComposeServices(
                     realtime,
-                    TimeProvider.System,
-                    loggerFactory.CreateLogger("Nx.Application.Chat"),
-                    stores.StorageObjects,
-                    presence),
-                storageService: storage.Service,
-                storageUsageService: storage.Usage,
-                fileLibraryService: storage.Library,
-                fileDeletionFactory: (realtime, notifiers, permissions) => new FileDeletionService(
-                    stores.FileDeletion,
-                    stores.Library,
-                    stores.Members,
-                    permissions,
-                    realtime,
-                    stores.Omnichannel.Messages,
-                    notifiers.Conversations,
-                    storage.ForgetFigures,
-                    TimeProvider.System,
-                    loggerFactory.CreateLogger("Nx.Application.Storage")),
-                omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelServices(
-                    stores.Omnichannel,
-                    stores.Members,
-                    notifiers.Conversations,
-                    TimeProvider.System,
-                    loggerFactory.CreateLogger("Nx.Application.Omnichannel"),
-                    stores.Routing,
+                    options,
+                    stores,
+                    storage,
                     pageTokenProtector,
-                    new PostgresAccessTokenAccountStore(dataSource),
-                    options.ChannelPolls,
-                    options.FriendAnswers),
-                omniRoutingFactory: (notifiers, presence) => routingSlot.Service = OmnichannelComposition.CreateRoutingService(
-                    stores.Omnichannel,
-                    stores.Routing,
-                    stores.Members,
-                    notifiers.Conversations,
-                    notifiers.Routing,
-                    presence,
-                    loggerFactory),
-                omniAudienceResolver: stores.Audience,
-                omniTagFactory: notifiers => OmnichannelComposition.CreateTagService(
-                    stores.Tags,
-                    stores.Inbox,
-                    stores.Members,
-                    notifiers.Conversations,
-                    notifiers.Catalogs,
-                    TimeProvider.System,
-                    loggerFactory),
-                omniQuickReplyFactory: notifiers => OmnichannelComposition.CreateQuickReplyService(
-                    stores.Omnichannel,
-                    stores.QuickReplies,
-                    stores.StorageObjects,
-                    stores.Members,
-                    notifiers.Catalogs,
-                    TimeProvider.System,
-                    loggerFactory),
-                omniProxyFactory: () => OmnichannelComposition.CreateEgressProxyService(
-                    stores.Omnichannel,
-                    stores.Members,
                     proxyProtector,
-                    TimeProvider.System,
-                    serverCountry),
-                pushDeviceService: new PushDeviceService(stores.Push),
-                auditLogService: new AuditLogService(stores.Identity.Audit),
-                staffRecordService: IdentityComposition.CreateStaffRecordService(
-                    dataSource,
                     staffProtector,
-                    new MemberProvisioning(stores.Members, stores.Identity.Roles, stores.Identity.Organizations, TimeProvider.System),
-                    loggerFactory),
-                peopleService: IdentityComposition.CreatePeopleService(dataSource, staffProtector, loggerFactory),
-                staffReminderService: IdentityComposition.CreateStaffReminderService(dataSource),
-                staffFileService: IdentityComposition.CreateStaffFileService(
-                    dataSource,
-                    storage.StaffFiles,
-                    IdentityComposition.ResolveStorageEncryptedAtRest(options.StorageEncryptedAtRest, logger)),
-                privacyNoticeService: new PrivacyNoticeService(stores.Identity.PrivacyNotices, TimeProvider.System),
-                localDataKeyShareService: new LocalDataKeyShareService(stores.Identity.LocalDataKeyShares, TimeProvider.System),
-                memberAdminFactory: realtime => IdentityComposition.CreateMemberAdminService(stores, realtime),
-                dataSubjectFactory: realtime => IdentityComposition.CreateDataSubjectService(stores, storage, realtime, dataSubjectSettings),
-                organizationUnitFactory: realtime => IdentityComposition.CreateOrganizationUnitService(
-                    IdentityComposition.CreateOrganizationUnitStore(dataSource),
-                    realtime,
-                    TimeProvider.System,
-                    logger,
-                    stores.Chat.Rooms),
-                organizationSettingsFactory: organizationRealtime => IdentityComposition.CreateOrganizationSettingsService(
-                    stores.Identity.Organizations,
-                    organizationRealtime,
-                    TimeProvider.System,
-                    stores.Identity.Sessions,
-                    openSessions),
-                announcementFactory: announcementRealtime => announcements = IdentityComposition.CreateAnnouncementService(
-                    stores.Identity.Announcements,
-                    announcementRealtime,
-                    TimeProvider.System),
-                omniInboxFactory: notifiers => OmnichannelComposition.CreateContactService(
-                    stores.Inbox,
-                    stores.Members,
-                    notifiers.Contacts,
-                    notifiers.Deals,
-                    notifiers.FollowUps,
-                    TimeProvider.System,
-                    loggerFactory),
-                omniDealFactory: notifiers => OmnichannelComposition.CreateDealService(
-                    stores.Deals,
-                    stores.Inbox,
-                    stores.Members,
-                    notifiers.Deals,
-                    TimeProvider.System,
-                    loggerFactory),
-                omniDealPipelineFactory: notifiers => OmnichannelComposition.CreateDealPipelineService(
-                    stores.DealStages,
-                    stores.DealPipelines,
-                    stores.Members,
-                    notifiers.Deals,
-                    TimeProvider.System,
-                    loggerFactory),
-                omniFollowUpFactory: (notifiers, permissions) => OmnichannelComposition.CreateFollowUpService(
-                    stores.Omnichannel,
-                    stores.FollowUps,
-                    stores.Inbox,
-                    stores.Members,
-                    permissions,
-                    notifiers.FollowUps,
-                    TimeProvider.System,
-                    loggerFactory),
-                omniFriendRequestFactory: () => OmnichannelComposition.CreateFriendRequestService(
-                    stores.Omnichannel,
-                    stores.Omnichannel.FriendRequests,
-                    stores.Identity.AuditWriter,
-                    stores.Members,
-                    options.FriendRequests,
-                    TimeProvider.System,
+                    serverCountry,
+                    authThrottle,
+                    dataSubjectSettings,
                     loggerFactory,
-                    stores.Omnichannel.FriendInvites),
-                omniFriendInviteFactory: () => OmnichannelComposition.CreateFriendInviteService(
-                    stores.Omnichannel,
-                    stores.Omnichannel.FriendRequests,
-                    stores.Omnichannel.FriendInvites,
-                    stores.Identity.AuditWriter,
-                    stores.Members,
-                    options.FriendAnswers,
-                    TimeProvider.System,
-                    loggerFactory),
-                omniPollFactory: () => OmnichannelComposition.CreateChannelPollService(
-                    stores.Omnichannel,
-                    stores.Members,
-                    options.ChannelPolls,
-                    TimeProvider.System),
-                omniPollActionFactory: () => OmnichannelComposition.CreateChannelPollActionService(
-                    stores.Omnichannel,
-                    stores.Members,
-                    stores.Identity.AuditWriter,
-                    options.ChannelPolls,
-                    TimeProvider.System),
-                omniNotifiersCreated: created => omnichannelNotifiers = created,
-                careReportService: new CareReportService(stores.Members, stores.Omnichannel.CareReports),
-                customerListService: new CustomerListService(stores.Omnichannel.CustomerList, stores.Members, TimeProvider.System),
-                inboxFilterService: new InboxFilterService(stores.Omnichannel.InboxFilters, new CallerAccessGuard(stores.Members, stores.Omnichannel.Conversations)),
-                customerBookService: new CustomerBookService(
-                    stores.Omnichannel.CustomerBook,
-                    stores.Inbox,
-                    stores.Members,
-                    stores.Identity.AuditWriter,
-                    TimeProvider.System));
-
-            openSessions.Inner = new OpenSessionConnections(runtime.ConnectionRegistry);
+                    logger),
+                audienceResolver: stores.Audience);
 
             await using (runtime.ConfigureAwait(false))
             {
                 using HostWorkers workers = HostWorkers.Start(
-                    options, loggerFactory, dataSource, stores, storage, runtime, routingSlot.Service, omnichannelNotifiers, dataSubjectSettings, announcements, cts.Token);
+                    options, loggerFactory, dataSource, stores, storage, runtime, dataSubjectSettings, cts.Token);
                 try
                 {
                     await Program.RunRuntimeAsync(runtime, options, logger, cts.Token).ConfigureAwait(false);
@@ -287,9 +115,32 @@ internal static class PostgresHost
         }
     }
 
-    /// <summary>Captures the routing service built as a side effect of the host build so the workers can use it afterwards.</summary>
-    private sealed class RoutingServiceSlot
+    /// <summary>
+    /// Builds the services of every area from the stores, in the order identity, chat, storage, omnichannel. Nothing here
+    /// connects to the database.
+    /// </summary>
+    internal static HostServices ComposeServices(
+        HostRealtime realtime,
+        HostOptions options,
+        PostgresStores stores,
+        StorageServices storage,
+        IPageTokenProtector? pageTokens,
+        IProxyCredentialProtector? proxyProtector,
+        IStaffValueProtector? staffProtector,
+        string serverCountry,
+        ConnectionAuthThrottle authThrottle,
+        DataSubjectSettings dataSubjectSettings,
+        ILoggerFactory loggerFactory,
+        ILogger logger)
     {
-        public IRoutingService? Service { get; set; }
+        OpenSessionConnections openSessions = new(realtime.Registry);
+        IdentityServices identity = IdentityComposition.CreateIdentityServices(stores, authThrottle, realtime.Publisher, loggerFactory, openSessions);
+        HostServices services = new() { Identity = identity };
+        services = IdentityComposition.Compose(
+            services, realtime, options, stores, storage, staffProtector, dataSubjectSettings, openSessions, loggerFactory, logger);
+        services = ChatComposition.Compose(services, realtime, stores, loggerFactory);
+        services = StorageComposition.Compose(services, realtime, stores, storage, identity.PermissionResolver, loggerFactory);
+        return OmnichannelComposition.Compose(
+            services, realtime, options, stores, pageTokens, proxyProtector, serverCountry, identity.PermissionResolver, loggerFactory);
     }
 }

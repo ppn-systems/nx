@@ -99,27 +99,27 @@ public sealed class ChatMentionWebSocketIntegrationTests : IAsyncLifetime
             MaxConnections = 128,
         };
 
-        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => TestHost.Build(
             Options(port),
             NullLogger.Instance,
             realtime =>
             {
                 TestPbkdf2Config.EnsureFastIterations();
-                MemberPermissionResolver permissionResolver = new(_identityStore, _identityStore, _identityStore, realtime, _time);
-                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _identityStore);
-                OrganizationRbacService rbac = new(_identityStore, _identityStore, permissionResolver, realtime, _time);
+                MemberPermissionResolver permissionResolver = new(_identityStore, _identityStore, _identityStore, realtime.Publisher, _time);
+                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime.Publisher, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _identityStore);
+                OrganizationRbacService rbac = new(_identityStore, _identityStore, permissionResolver, realtime.Publisher, _time);
                 IdentitySessionService service = new(
                     _identityStore,
                     _identityStore,
                     _identityStore,
                     authThrottle,
                     permissionResolver,
-                    realtime,
+                    realtime.Publisher,
                     _time,
                     NullLogger<IdentitySessionService>.Instance,
                     new InMemoryPushDeviceRegistry(),
                     _identityStore);
-                return new IdentityServices
+                IdentityServices identity = new()
                 {
                     Sessions = service,
                     Members = members,
@@ -127,43 +127,48 @@ public sealed class ChatMentionWebSocketIntegrationTests : IAsyncLifetime
                     PermissionResolver = permissionResolver,
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
-            },
-            chatFactory: (realtime, presence) => ChatComposition.CreateChatServices(
-                new ChatStores
+
+                return new HostServices
                 {
-                    Rooms = _chatStore,
-                    Timeline = _chatStore,
-                    Labels = _chatStore,
-                    Moderation = _chatStore,
-                    Preferences = _chatStore,
-                    Pins = _chatStore,
-                    Reactions = _chatStore,
-                    Administration = _chatStore,
-                    Mutations = _chatStore,
-                    Oversee = _chatStore,
-                    Search = _chatStore,
-                    Board = _chatStore,
-                    DirectMessagePolicy = _chatStore,
-                    SendPrecheck = new InMemorySendPrecheckStore(_chatStore, _chatStore, _identityStore),
-                    Friendships = _chatStore,
-                    Invitations = _chatStore,
-                },
-                _identityStore,
-                realtime,
-                _time,
-                NullLogger.Instance,
-                new InMemoryStorageObjectStore(),
-                presence),
-            storageService: new Nx.Application.Storage.StorageService(
-                _storageStore,
-                _chatStore,
-                _chatStore,
-                _identityStore,
-                new Nx.Infrastructure.Storage.HmacKeccakStorageTicketSigner("ws-test-storage-secret-2026"),
-                _time,
-                "http://127.0.0.1:8080",
-                new Nx.Application.Storage.MediaAccess(new InMemoryOmnichannelStore(), new InMemoryRoutingStore(new InMemoryOmnichannelStore(), _time)),
-                null, new Nx.Application.Storage.StorageQuota(new Nx.Server.TestDoubles.Storage.InMemoryStorageUsageStore(), TimeProvider.System, null)))).ConfigureAwait(false);
+                    Identity = identity,
+                    Chat = ChatComposition.CreateChatServices(
+                        new ChatStores
+                        {
+                            Rooms = _chatStore,
+                            Timeline = _chatStore,
+                            Labels = _chatStore,
+                            Moderation = _chatStore,
+                            Preferences = _chatStore,
+                            Pins = _chatStore,
+                            Reactions = _chatStore,
+                            Administration = _chatStore,
+                            Mutations = _chatStore,
+                            Oversee = _chatStore,
+                            Search = _chatStore,
+                            Board = _chatStore,
+                            DirectMessagePolicy = _chatStore,
+                            SendPrecheck = new InMemorySendPrecheckStore(_chatStore, _chatStore, _identityStore),
+                            Friendships = _chatStore,
+                            Invitations = _chatStore,
+                        },
+                        _identityStore,
+                        realtime.Publisher,
+                        _time,
+                        NullLogger.Instance,
+                        new InMemoryStorageObjectStore(),
+                        realtime.Presence),
+                    Storage = new Nx.Application.Storage.StorageService(
+                        _storageStore,
+                        _chatStore,
+                        _chatStore,
+                        _identityStore,
+                        new Nx.Infrastructure.Storage.HmacKeccakStorageTicketSigner("ws-test-storage-secret-2026"),
+                        _time,
+                        "http://127.0.0.1:8080",
+                        new Nx.Application.Storage.MediaAccess(new InMemoryOmnichannelStore(), new InMemoryRoutingStore(new InMemoryOmnichannelStore(), _time)),
+                        null, new Nx.Application.Storage.StorageQuota(new Nx.Server.TestDoubles.Storage.InMemoryStorageUsageStore(), TimeProvider.System, null)),
+                };
+            })).ConfigureAwait(false);
 
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }

@@ -3,20 +3,14 @@
 
 using System;
 using Microsoft.Extensions.Logging;
+using Nalix.Hosting;
 using Npgsql;
 using Nx.Abstractions.Identity.Roles;
-using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Omnichannel.Accounts;
-using Nx.Abstractions.Omnichannel.Contacts;
 using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Abstractions.Persistence;
-using Nx.Abstractions.Persistence.Identity;
-using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
-using Nx.Abstractions.Persistence.Omnichannel.Deals;
-using Nx.Abstractions.Persistence.Omnichannel.Inbox;
-using Nx.Abstractions.Persistence.Storage;
 using Nx.Application.Omnichannel.Contacts;
 using Nx.Application.Omnichannel.Polls;
 using Nx.Application.Omnichannel.FollowUps;
@@ -24,6 +18,9 @@ using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Deals;
 using Nx.Application.Omnichannel.Accounts;
 using Nx.Application.Omnichannel.Conversations;
+using Nx.Application.Omnichannel.Customers;
+using Nx.Application.Omnichannel.Inbox;
+using Nx.Application.Omnichannel.Reports;
 using Nx.Application.Omnichannel.Friends;
 using Nx.Application.Omnichannel.Messaging;
 using Nx.Application.Omnichannel.QuickReplies;
@@ -32,6 +29,9 @@ using Nx.Application.Omnichannel.Tags;
 using Nx.Application.Storage;
 using Nx.Domain.Omnichannel.Friends;
 using Nx.Domain.Omnichannel.Polls;
+using Nx.Handlers.Omnichannel;
+using Nx.Handlers.Session;
+using Nx.Host.Configuration;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Infrastructure.Persistence.Omnichannel.Accounts;
 using Nx.Infrastructure.Persistence.Omnichannel.Conversations;
@@ -46,7 +46,7 @@ using Nx.Infrastructure.Security;
 
 namespace Nx.Host.Composition;
 
-/// <summary>Composes the omnichannel persistence stores and the <see cref="OmnichannelServices"/> collaborator graph.</summary>
+/// <summary>Composes the omnichannel persistence stores and services, and maps their handlers.</summary>
 internal static class OmnichannelComposition
 {
     /// <summary>Creates one PostgreSQL-backed store per omnichannel persistence port.</summary>
@@ -187,19 +187,6 @@ internal static class OmnichannelComposition
         return string.Empty;
     }
 
-    /// <summary>Creates the egress proxy service.</summary>
-    internal static EgressProxyService CreateEgressProxyService(
-        OmnichannelStores stores,
-        IMemberDirectoryReader memberDirectory,
-        IProxyCredentialProtector? protector,
-        TimeProvider time,
-        string serverCountry)
-    {
-        ArgumentNullException.ThrowIfNull(stores);
-        CallerAccessGuard guard = new(memberDirectory, stores.Conversations);
-        return new EgressProxyService(stores.Proxies, stores.Accounts, protector, guard, time, serverCountry);
-    }
-
     /// <summary>Creates the omnichannel services and their collaborator graph from the store ports they use.</summary>
     internal static OmnichannelServices CreateOmnichannelServices(
         OmnichannelStores stores,
@@ -226,7 +213,7 @@ internal static class OmnichannelComposition
         ChannelAccountManagerService accountManager = new(stores.Accounts, memberDirectory, guard, time, logger);
         ConversationAssignmentService assignment = new(stores.Conversations, stores.Accounts, memberDirectory, guard, publisher);
         ConversationMarkerService markers = new(stores.Markers, stores.Conversations, stores.Accounts, guard, realtime, logger, time);
-        MediaAccess mediaAccess = CreateMediaAccess(stores, routing);
+        MediaAccess mediaAccess = new(stores.Media, routing.Settings);
         OutboundMessageService outbound = new(
             stores.Conversations,
             stores.Messages,
@@ -301,234 +288,217 @@ internal static class OmnichannelComposition
         return new RoutingService(settings, availability, engine);
     }
 
-    /// <summary>Creates the tag service.</summary>
-    internal static TagService CreateTagService(
-        ITagStore tags,
-        IInboxStore inbox,
-        IMemberDirectoryReader members,
-        IConversationRealtimeNotifier realtime,
-        ICatalogRealtimeNotifier catalogs,
-        TimeProvider time,
-        ILoggerFactory loggerFactory)
-    {
-        ArgumentNullException.ThrowIfNull(loggerFactory);
-
-        return new TagService(
-            tags,
-            inbox,
-            members,
-            realtime,
-            catalogs,
-            time,
-            loggerFactory.CreateLogger<TagService>());
-    }
-
-    /// <summary>Creates the deal service.</summary>
-    internal static DealService CreateDealService(
-        IDealStore deals,
-        IInboxStore inbox,
-        IMemberDirectoryReader members,
-        IDealRealtimeNotifier realtime,
-        TimeProvider time,
-        ILoggerFactory loggerFactory)
-    {
-        ArgumentNullException.ThrowIfNull(loggerFactory);
-
-        return new DealService(
-            deals,
-            inbox,
-            members,
-            realtime,
-            time,
-            loggerFactory.CreateLogger<DealService>());
-    }
-
-    /// <summary>Creates the service of pipelines and their steps.</summary>
-    internal static DealPipelineService CreateDealPipelineService(
-        IDealStageStore stages,
-        IDealPipelineStore pipelines,
-        IMemberDirectoryReader members,
-        IDealRealtimeNotifier realtime,
-        TimeProvider time,
-        ILoggerFactory loggerFactory)
-    {
-        ArgumentNullException.ThrowIfNull(loggerFactory);
-
-        return new DealPipelineService(
-            stages,
-            pipelines,
-            members,
-            realtime,
-            time,
-            loggerFactory.CreateLogger<DealPipelineService>());
-    }
-
-    /// <summary>Creates the quick-reply service.</summary>
-    internal static QuickReplyService CreateQuickReplyService(
-        OmnichannelStores stores,
-        IQuickReplyStore quickReplies,
-        IStorageObjectStore storage,
-        IMemberDirectoryReader members,
-        ICatalogRealtimeNotifier realtime,
-        TimeProvider time,
-        ILoggerFactory loggerFactory)
-    {
-        ArgumentNullException.ThrowIfNull(stores);
-        ArgumentNullException.ThrowIfNull(loggerFactory);
-
-        return new QuickReplyService(
-            quickReplies,
-            storage,
-            members,
-            realtime,
-            time,
-            loggerFactory.CreateLogger<QuickReplyService>());
-    }
-
-    /// <summary>Creates the contact service.</summary>
-    internal static ContactService CreateContactService(
-        IInboxStore inbox,
-        IMemberDirectoryReader members,
-        IContactRealtimeNotifier realtime,
-        IDealRealtimeNotifier deals,
-        IFollowUpRealtimeNotifier followUps,
-        TimeProvider time,
-        ILoggerFactory loggerFactory)
-    {
-        ArgumentNullException.ThrowIfNull(loggerFactory);
-
-        return new ContactService(
-            inbox,
-            members,
-            realtime,
-            deals,
-            followUps,
-            time,
-            loggerFactory.CreateLogger<ContactService>());
-    }
-
-    /// <summary>Creates the follow-up service.</summary>
-    internal static FollowUpService CreateFollowUpService(
-        OmnichannelStores stores,
-        IFollowUpStore followUps,
-        IInboxStore inbox,
-        IMemberDirectoryReader members,
+    /// <summary>Adds the omnichannel services to <paramref name="services"/>.</summary>
+    internal static HostServices Compose(
+        HostServices services,
+        HostRealtime realtime,
+        HostOptions options,
+        PostgresStores stores,
+        IPageTokenProtector? pageTokens,
+        IProxyCredentialProtector? proxyProtector,
+        string serverCountry,
         IMemberPermissionResolver permissions,
-        IFollowUpRealtimeNotifier realtime,
-        TimeProvider time,
         ILoggerFactory loggerFactory)
     {
-        ArgumentNullException.ThrowIfNull(stores);
-        ArgumentNullException.ThrowIfNull(loggerFactory);
-
-        return new FollowUpService(
-            followUps,
-            inbox,
-            stores.Conversations,
-            members,
-            permissions,
-            realtime,
-            time,
-            loggerFactory.CreateLogger<FollowUpService>());
+        OmnichannelStores omnichannel = stores.Omnichannel;
+        OmnichannelNotifiers notifiers = realtime.Notifiers;
+        CallerAccessGuard guard = new(stores.Members, omnichannel.Conversations);
+        return services with
+        {
+            Omnichannel = CreateOmnichannelServices(
+                omnichannel,
+                stores.Members,
+                notifiers.Conversations,
+                TimeProvider.System,
+                loggerFactory.CreateLogger("Nx.Application.Omnichannel"),
+                stores.Routing,
+                pageTokens,
+                stores.AccessTokenAccounts,
+                options.ChannelPolls,
+                options.FriendAnswers),
+            OmnichannelRouting = CreateRoutingService(
+                omnichannel,
+                stores.Routing,
+                stores.Members,
+                notifiers.Conversations,
+                notifiers.Routing,
+                new ConnectionRegistryAgentPresence(realtime.Registry),
+                loggerFactory),
+            OmnichannelTags = new TagService(
+                stores.Tags,
+                stores.Inbox,
+                stores.Members,
+                notifiers.Conversations,
+                notifiers.Catalogs,
+                TimeProvider.System,
+                loggerFactory.CreateLogger<TagService>()),
+            OmnichannelDeals = new DealService(
+                stores.Deals,
+                stores.Inbox,
+                stores.Members,
+                notifiers.Deals,
+                TimeProvider.System,
+                loggerFactory.CreateLogger<DealService>()),
+            OmnichannelDealPipelines = new DealPipelineService(
+                stores.DealStages,
+                stores.DealPipelines,
+                stores.Members,
+                notifiers.Deals,
+                TimeProvider.System,
+                loggerFactory.CreateLogger<DealPipelineService>()),
+            OmnichannelQuickReplies = new QuickReplyService(
+                stores.QuickReplies,
+                stores.StorageObjects,
+                stores.Members,
+                notifiers.Catalogs,
+                TimeProvider.System,
+                loggerFactory.CreateLogger<QuickReplyService>()),
+            OmnichannelContacts = new ContactService(
+                stores.Inbox,
+                stores.Members,
+                notifiers.Contacts,
+                notifiers.Deals,
+                notifiers.FollowUps,
+                TimeProvider.System,
+                loggerFactory.CreateLogger<ContactService>()),
+            OmnichannelFollowUps = new FollowUpService(
+                stores.FollowUps,
+                stores.Inbox,
+                omnichannel.Conversations,
+                stores.Members,
+                permissions,
+                notifiers.FollowUps,
+                TimeProvider.System,
+                loggerFactory.CreateLogger<FollowUpService>()),
+            OmnichannelFriendRequests = new ChannelFriendRequestService(
+                omnichannel.Accounts,
+                omnichannel.FriendRequests,
+                omnichannel.Commands,
+                stores.Identity.AuditWriter,
+                guard,
+                options.FriendRequests,
+                omnichannel.FriendInvites,
+                TimeProvider.System,
+                loggerFactory.CreateLogger<ChannelFriendRequestService>()),
+            OmnichannelFriendInvites = new ChannelFriendInviteService(
+                omnichannel.Messages,
+                omnichannel.Accounts,
+                omnichannel.FriendRequests,
+                omnichannel.FriendInvites,
+                stores.Identity.AuditWriter,
+                guard,
+                options.FriendAnswers,
+                TimeProvider.System,
+                loggerFactory.CreateLogger<ChannelFriendInviteService>()),
+            OmnichannelPolls = new ChannelPollService(
+                omnichannel.Messages,
+                omnichannel.Accounts,
+                omnichannel.Commands,
+                omnichannel.PollActions,
+                guard,
+                options.ChannelPolls,
+                TimeProvider.System),
+            OmnichannelPollActions = new ChannelPollActionService(
+                omnichannel.Messages,
+                omnichannel.Accounts,
+                omnichannel.PollActions,
+                stores.Identity.AuditWriter,
+                guard,
+                options.ChannelPolls,
+                TimeProvider.System),
+            OmnichannelProxies = new EgressProxyService(omnichannel.Proxies, omnichannel.Accounts, proxyProtector, guard, TimeProvider.System, serverCountry),
+            CareReports = new CareReportService(stores.Members, omnichannel.CareReports),
+            CustomerList = new CustomerListService(omnichannel.CustomerList, stores.Members, TimeProvider.System),
+            CustomerBook = new CustomerBookService(
+                omnichannel.CustomerBook,
+                stores.Inbox,
+                stores.Members,
+                stores.Identity.AuditWriter,
+                TimeProvider.System),
+            InboxFilters = new InboxFilterService(omnichannel.InboxFilters, guard),
+        };
     }
 
-    /// <summary>Creates the service that reads poll results on request.</summary>
-    internal static ChannelPollService CreateChannelPollService(
-        OmnichannelStores stores,
-        IMemberDirectoryReader members,
-        ChannelPollSettings settings,
-        TimeProvider time)
+    /// <summary>Maps the handlers of this area; a null member of <paramref name="services"/> maps nothing.</summary>
+    internal static void MapHandlers(INetworkApplicationBuilder builder, ConnectionRegistry registry, HostServices services)
     {
-        ArgumentNullException.ThrowIfNull(stores);
+        if (services.Omnichannel is { } omnichannel)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelAccountHandlers(omnichannel.Accounts, omnichannel.AccountManager, omnichannel.TokenAccounts, registry));
+            _ = builder.MapHandlers(() => new OmnichannelConversationHandlers(omnichannel.Sync, omnichannel.Outbound, omnichannel.Assignment, omnichannel.Markers, omnichannel.MessageActions, registry));
+            _ = builder.MapHandlers(() => new OmnichannelMessageActionHandlers(omnichannel.MessageActions, registry));
+            _ = builder.MapHandlers(() => new OmnichannelGroupParticipantHandlers(omnichannel.Sync, registry));
+            _ = builder.MapHandlers(() => new OmnichannelHistoryHandlers(omnichannel.History, registry));
+        }
 
-        CallerAccessGuard guard = new(members, stores.Conversations);
-        return new ChannelPollService(stores.Messages, stores.Accounts, stores.Commands, stores.PollActions, guard, settings, time);
-    }
+        if (services.CareReports is { } careReportService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelReportHandlers(careReportService, registry));
+        }
 
-    /// <summary>Creates the service that queues votes, ends and creates of polls.</summary>
-    internal static ChannelPollActionService CreateChannelPollActionService(
-        OmnichannelStores stores,
-        IMemberDirectoryReader members,
-        IAuditLogWriter audit,
-        ChannelPollSettings settings,
-        TimeProvider time)
-    {
-        ArgumentNullException.ThrowIfNull(stores);
+        if (services.OmnichannelRouting is { } omniRoutingService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelRoutingHandlers(omniRoutingService, registry));
+        }
 
-        CallerAccessGuard guard = new(members, stores.Conversations);
-        return new ChannelPollActionService(stores.Messages, stores.Accounts, stores.PollActions, audit, guard, settings, time);
-    }
+        if (services.OmnichannelProxies is { } omniProxyService)
+        {
+            _ = builder.MapHandlers(() => new EgressProxyHandlers(omniProxyService, registry));
+        }
 
-    /// <summary>Creates the manual friend lookup and friend request service.</summary>
-    internal static ChannelFriendRequestService CreateFriendRequestService(
-        OmnichannelStores stores,
-        IChannelFriendRequestStore friends,
-        IAuditLogWriter audit,
-        IMemberDirectoryReader members,
-        ChannelFriendRequestSettings settings,
-        TimeProvider time,
-        ILoggerFactory loggerFactory,
-        IChannelFriendInviteStore invites)
-    {
-        ArgumentNullException.ThrowIfNull(stores);
-        ArgumentNullException.ThrowIfNull(friends);
-        ArgumentNullException.ThrowIfNull(audit);
-        ArgumentNullException.ThrowIfNull(loggerFactory);
-        ArgumentNullException.ThrowIfNull(invites);
+        if (services.OmnichannelTags is { } omniTagService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelTagHandlers(omniTagService, registry));
+        }
 
-        CallerAccessGuard guard = new(members, stores.Conversations);
-        return new ChannelFriendRequestService(
-            stores.Accounts,
-            friends,
-            stores.Commands,
-            audit,
-            guard,
-            settings,
-            invites,
-            time,
-            loggerFactory.CreateLogger<ChannelFriendRequestService>());
-    }
+        if (services is { OmnichannelDeals: { } omniDealService, OmnichannelDealPipelines: { } omniDealPipelineService })
+        {
+            _ = builder.MapHandlers(() => new OmnichannelDealHandlers(omniDealService, omniDealPipelineService, registry));
+        }
 
-    /// <summary>Creates the service that answers received friend requests.</summary>
-    internal static ChannelFriendInviteService CreateFriendInviteService(
-        OmnichannelStores stores,
-        IChannelFriendRequestStore friends,
-        IChannelFriendInviteStore invites,
-        IAuditLogWriter audit,
-        IMemberDirectoryReader members,
-        ChannelFriendAnswerSettings settings,
-        TimeProvider time,
-        ILoggerFactory loggerFactory)
-    {
-        ArgumentNullException.ThrowIfNull(stores);
-        ArgumentNullException.ThrowIfNull(loggerFactory);
+        if (services.OmnichannelQuickReplies is { } omniQuickReplyService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelQuickReplyHandlers(omniQuickReplyService, registry));
+        }
 
-        CallerAccessGuard guard = new(members, stores.Conversations);
-        return new ChannelFriendInviteService(
-            stores.Messages,
-            stores.Accounts,
-            friends,
-            invites,
-            audit,
-            guard,
-            settings,
-            time,
-            loggerFactory.CreateLogger<ChannelFriendInviteService>());
-    }
+        if (services.OmnichannelContacts is { } contactService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelContactHandlers(contactService, registry));
+        }
 
-    /// <summary>Creates the realtime audience resolver.</summary>
-    internal static AudienceResolver CreateAudienceResolver(OmnichannelStores stores, RoutingStores routing)
-    {
-        ArgumentNullException.ThrowIfNull(stores);
+        if (services.OmnichannelFollowUps is { } followUpService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelFollowUpHandlers(followUpService, registry));
+        }
 
-        return new AudienceResolver(stores.Conversations, routing.Settings);
-    }
+        if (services.CustomerList is { } customerListService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelCustomerHandlers(customerListService, registry));
+        }
 
-    /// <summary>Creates the storage media-access policy for omnichannel media.</summary>
-    internal static MediaAccess CreateMediaAccess(OmnichannelStores stores, RoutingStores routing)
-    {
-        ArgumentNullException.ThrowIfNull(stores);
+        if (services.CustomerBook is { } customerBookService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelCustomerBookHandlers(customerBookService, registry));
+        }
 
-        return new MediaAccess(stores.Media, routing.Settings);
+        if (services.InboxFilters is { } inboxFilterService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelInboxFilterHandlers(inboxFilterService, registry));
+        }
+
+        if (services.OmnichannelPolls is { } pollService && services.OmnichannelPollActions is { } pollActionService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelPollHandlers(pollService, pollActionService, registry));
+        }
+
+        if (services.OmnichannelFriendRequests is { } friendService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelFriendRequestHandlers(friendService, registry));
+        }
+
+        if (services.OmnichannelFriendInvites is { } inviteService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelFriendInviteHandlers(inviteService, registry));
+        }
     }
 }

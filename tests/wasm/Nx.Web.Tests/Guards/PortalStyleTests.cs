@@ -85,7 +85,7 @@ public sealed partial class PortalStyleTests
     // Two rules for one selector silently merge: the later one wins wherever both set a property.
     [Theory]
     [InlineData("fonts.css", "boot.css", "tokens.css", "brands.css", "base.css", "controls.css", "lists.css",
-        "dialogs.css", "overview.css", "audit.css", "auth.css", "crm.css", "setup.css", "people.css", "channels.css", "files.css", "layout.css")]
+        "dialogs.css", "overview.css", "audit.css", "auth.css", "crm.css", "setup.css", "people.css", "person.css", "channels.css", "files.css", "layout.css")]
     [InlineData("fonts.css", "legal.css")]
     public void Css_NoSelectorHasASecondRuleOutsideAMediaQuery(params string[] sheets)
     {

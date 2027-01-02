@@ -1,0 +1,8 @@
+@* Work, personal details and the identity paper of one person. *@
+
+<StaffWorkTab Screen="Screen" />
+<StaffPersonalTab Screen="Screen" />
+
+@code {
+    [Parameter, EditorRequired] public StaffRecordScreen Screen { get; set; } = default!;
+}

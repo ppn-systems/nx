@@ -1225,7 +1225,7 @@ async function layoutPages(page, base, visit) {
     for (const [label, person] of people.slice(0, 40).filter(href => href.includes('records/')).entries()) {
         if (label > 3) { break; }
         await go(person, '#staff-tabs');
-        for (const tab of ['personal', 'work', 'contracts', 'pay', 'history', 'files', 'sign-in']) {
+        for (const tab of ['personal', 'contracts', 'history', 'files', 'sign-in']) {
             await page.click(`#staff-tab-${tab}`);
             await page.waitForSelector(`#staff-tab-${tab}[aria-pressed="true"]`);
             await settled(page);
@@ -1372,9 +1372,9 @@ function measureLines() {
 // No entry is "pending": the line, sideways, cut and spacing rules hold on every page. The pages with "tall" start low
 // because of what stands inside them, above their first row, which the frame does not move; every other page starts high.
 const LAYOUT_PAGES = {
+    'person-sign-in': { tall: 'the head of a person holds the facts asked most and the tabs, and the facts of the account stand before its devices' },
+    'person-contracts': { tall: 'the head of a person holds the facts asked most and the tabs above the first contract' },
     members: { tall: 'the bar and how long records are kept' },
-    'person-sign-in': { tall: 'a record has the way back, the missing papers, its tabs and cards before its first table' },
-    'person-contracts': { tall: 'a record has the way back, the missing papers and its tabs before its first row' },
     overview: { tall: 'stays: two columns of cards for acting, not a list; the five lines that need the reader stand first' },
     'staff-reminders': { tall: 'the heading of the reminders' },
     availability: { tall: 'the figures that filter and the bar stand before the first row' },
@@ -1888,12 +1888,11 @@ async function staffRecords(browser, base, watch, pg) {
     await page.fill('#sp-birth', '1990-01-02');
     await page.click('#staff-save');
     await page.waitForSelector('#staff-edit', { timeout: 30000 });
-    await page.click('#staff-tab-work');
-    await page.click('#staff-edit');
+    await page.click('#staff-work-edit');
     await page.fill('#sw-code', 'NV-THU-01');
     await page.fill('#sw-position', 'Giáo viên');
     await page.click('#staff-save');
-    await page.waitForSelector('#staff-edit', { timeout: 30000 });
+    await page.waitForSelector('#staff-work-edit', { timeout: 30000 });
     await page.reload();
     await page.waitForSelector('#staff-edit', { timeout: 60000 });
     check('a reload on the person shows what was saved', (await page.innerText('main')).includes('NV-THU-01'));
@@ -2112,6 +2111,8 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await page.fill('#sp-phone', '0900000002');
     await page.click('#staff-save');
     await saved();
+    check('after saving, the focus is back on the button that opened the form',
+        await page.waitForFunction(() => document.activeElement?.id === 'staff-edit', null, { timeout: 5000 }).then(() => true, () => false));
 
     await page.click('#staff-papers-edit');
     await page.selectOption('#sd-kind', 'IdCard');
@@ -2147,7 +2148,7 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await page.keyboard.press('Escape');
     await page.waitForSelector('#sr-delete-confirm', { state: 'detached' });
 
-    await tab('pay');
+    await tab('contracts');
     await page.click('#staff-insurance-edit');
     await page.selectOption('#si-social', 'Yes');
     await page.fill('#si-since', '2025-01-02');
@@ -2184,10 +2185,13 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await detailsPicture(page, 'history');
 
     // Each value is opened once and waited for until it is gone by itself.
+    const focusKept = () => page.waitForFunction(() => document.activeElement && document.activeElement !== document.body, null, { timeout: 5000 })
+        .then(() => true, () => false);
     const opened = async (button, shows) => {
         await page.click(button);
         await page.waitForFunction(text => [...document.querySelectorAll('.secret-value')].some(e => e.textContent.includes(text)), shows, { timeout: 30000 });
         const started = Date.now();
+        check(`${button}: the focus stays on the page after the press`, await focusKept());
         await page.waitForSelector('.secret-value', { state: 'detached', timeout: 45000 });
         const seconds = (Date.now() - started) / 1000;
         check(`${button}: the opened value goes by itself after about 30 seconds`, seconds > 20 && seconds < 40, `${seconds}s`);
@@ -2195,7 +2199,7 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await tab('personal');
     await detailsPicture(page, 'personal');
     await opened('#reveal-IdNumber', secrets.idNumber);
-    await tab('pay');
+    await tab('contracts');
     await opened('#reveal-TaxCode', secrets.taxCode);
     await opened('#reveal-AccountNumber', secrets.account);
     await opened('#reveal-Salary', salaryShown);
@@ -2239,8 +2243,10 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await page.click('#rt-save');
     await page.waitForSelector('#rt-save', { state: 'detached', timeout: 30000 });
     await page.goto(recordUrl);
-    await page.waitForSelector('#staff-delete', { timeout: 60000 });
+    await page.waitForSelector('#staff-delete', { state: 'attached', timeout: 60000 });
+    await page.locator('#person-menu').evaluate(menu => menu.showPopover());
     await detailsPicture(page, 'delete-not-yet');
+    await page.keyboard.press('Escape');
     await tab('history');
     await page.click('#staff-leaving-edit');
     await page.fill('#sl-date', '2020-01-02');
@@ -2260,6 +2266,7 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     check('the filter shows who is past the term', (await page.innerText('#people-table')).includes(name));
     await detailsPicture(page, 'list-retention');
     await page.locator(`tr:has(td.person-name a:text-is("${name}")) td.person-name a`).click();
+    await page.click('.page-header__actions .menu__trigger');
     await page.click('#staff-delete-ask');
     await page.waitForSelector('#staff-delete-confirm');
     await detailsPicture(page, 'delete-dialog', false);
@@ -2549,6 +2556,7 @@ async function staffFiles(browser, site, store, watch, pg, host, consoleLines) {
         auditRows(pg, 91) - opened === 2 && auditRows(pg, 92) - fetched === 1, `${auditRows(pg, 91) - opened} ${auditRows(pg, 92) - fetched}`);
 
     // Correct.
+    await openRowMenu(slotFiles(page, SLOT.cv).first());
     await slotFiles(page, SLOT.cv).first().locator('.act-file-edit').click();
     await page.fill('#sf-name', 'so-yeu-da-sua.pdf');
     await page.click('#sf-save');
@@ -2563,6 +2571,7 @@ async function staffFiles(browser, site, store, watch, pg, host, consoleLines) {
     await slotCount(page, SLOT.cv, 1);
     check('a replaced file is gone', (await page.locator(`.file-item[data-file="${old}"]`).count()) === 0);
 
+    await openRowMenu(slotFiles(page, SLOT.cv).first());
     await slotFiles(page, SLOT.cv).first().locator('.act-file-delete').click();
     await page.click('#sf-delete-confirm');
     await slotCount(page, SLOT.cv, 0);
@@ -2582,6 +2591,7 @@ async function staffFiles(browser, site, store, watch, pg, host, consoleLines) {
     await page.waitForFunction(() => (document.getElementById('staff-file-preview-image')?.naturalWidth ?? 0) > 0, null, { timeout: 30000 });
     await page.click('#sf-preview-close');
     await page.waitForSelector('#sf-preview-close', { state: 'detached' });
+    await openRowMenu(slotFiles(page, SLOT.contract).first());
     await slotFiles(page, SLOT.contract).first().locator('.act-file-delete').click();
     await page.click('#sf-delete-confirm');
     await slotCount(page, SLOT.contract, 1);
@@ -5188,8 +5198,8 @@ async function memberPictures(browser, base, store, watch, pg, consoleLines) {
     await drawn('the head of a person', page.locator('#person-head canvas'), 5, 5, green);
     await pictureShots(page, 'person');
 
-    await page.click('#staff-tab-work');
-    await page.click('#staff-edit');
+    await page.click('#staff-tab-personal');
+    await page.click('#staff-work-edit');
     await page.click('#sw-manager-pick');
     await page.waitForSelector('#pp-results li', { timeout: 30000 });
     const found = page.locator('#pp-results li', { hasText: PICTURE_OWNERS.turned }).first().locator('.portrait canvas');

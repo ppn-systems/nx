@@ -29,7 +29,7 @@ public sealed class HostThrottlingIsolationWebSocketIntegrationTests
 
         string dir = Path.Combine(Path.GetTempPath(), "nx-throttle-iso-b-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(dir);
-        (HostRuntime runtime, Uri uri) = await TestHost.StartAsync(port => Startup.BuildHost(CreateOptions(dir, port), NullLogger.Instance)).ConfigureAwait(true);
+        (HostRuntime runtime, Uri uri) = await TestHost.StartAsync(port => TestHost.Build(CreateOptions(dir, port), NullLogger.Instance)).ConfigureAwait(true);
         try
         {
 
@@ -65,7 +65,7 @@ public sealed class HostThrottlingIsolationWebSocketIntegrationTests
     {
         string dir = Path.Combine(Path.GetTempPath(), "nx-throttle-iso-a-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(dir);
-        (HostRuntime runtime, Uri uri) = await TestHost.StartAsync(port => Startup.BuildHost(CreateOptions(dir, port), NullLogger.Instance)).ConfigureAwait(true);
+        (HostRuntime runtime, Uri uri) = await TestHost.StartAsync(port => TestHost.Build(CreateOptions(dir, port), NullLogger.Instance)).ConfigureAwait(true);
         try
         {
 

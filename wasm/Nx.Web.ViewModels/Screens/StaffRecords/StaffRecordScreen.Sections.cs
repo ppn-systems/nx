@@ -73,6 +73,7 @@ public sealed partial class StaffRecordScreen
         {
             this.Open();
             this.Leaving = new StaffSectionForm<StaffLeaving>(record.Leaving, record.Version);
+            _lockByHand = null;
             this.Changed?.Invoke();
         }
     }
@@ -244,24 +245,24 @@ public sealed partial class StaffRecordScreen
             ct);
     }
 
-    private async Task SaveLeavingAsync(CancellationToken ct)
+    private async Task<bool> SaveLeavingAsync(CancellationToken ct)
     {
         if (this.Leaving is not { } form)
         {
-            return;
+            return false;
         }
 
         StaffLeaving typed = Clean(form.Draft);
         if (typed.Date == 0 && typed.Reason.Length > 0)
         {
             this.ActionErrorKey = "Staff_Error_LeavingDate";
-            return;
+            return false;
         }
 
         if (!StaffFigures.IsAllowedDate(typed.Date))
         {
             this.ActionErrorKey = "Staff_Error_Date";
-            return;
+            return false;
         }
 
         // Taking a leaving date back removes what is stored.
@@ -284,6 +285,8 @@ public sealed partial class StaffRecordScreen
             this.OffersEmptyContacts = true;
             this.Changed?.Invoke();
         }
+
+        return saved;
     }
 
     private static StaffPapers Clean(StaffPapers p) => p with { IssuePlace = p.IssuePlace.Trim() };
