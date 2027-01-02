@@ -88,6 +88,21 @@ public sealed class SignInRulesScreen
     /// <summary>Gets a value indicating whether the confirmation is open.</summary>
     public bool IsConfirming => _warnings.Count > 0;
 
+    /// <summary>Gets a value indicating whether the typed password length is outside what the server accepts.</summary>
+    public bool IsPasswordFaulty => this.MinPasswordLength is < LowestPasswordLength or > HighestPasswordLength;
+
+    /// <summary>Gets a value indicating whether the typed idle days are outside what the server accepts.</summary>
+    public bool IsIdleFaulty => this.SessionIdleDays is < 1 or > HighestIdleDays;
+
+    /// <summary>
+    /// Gets the localization key of what is wrong with the typed latest session end, or null: outside what the server
+    /// accepts, or sooner than the idle time.
+    /// </summary>
+    public string? MaxFaultKey
+        => this.SessionMaxDays is < 1 or > HighestMaxDays ? "SignInRules_Error_Between"
+            : !this.IsIdleFaulty && this.SessionMaxDays < this.SessionIdleDays ? "SignInRules_Error_MaxBelowIdle"
+            : null;
+
     private SignInRulesSnapshot Typed => new(this.MinPasswordLength, this.SessionIdleDays, this.SessionMaxDays, this.MaxDevices);
 
     /// <summary>Loads the rules from the server, replacing what was typed.</summary>
@@ -197,10 +212,7 @@ public sealed class SignInRulesScreen
     public void Cancel() => _warnings.Clear();
 
     private bool IsInRange()
-        => this.MinPasswordLength is >= LowestPasswordLength and <= HighestPasswordLength
-            && this.SessionIdleDays is >= 1 and <= HighestIdleDays
-            && this.SessionMaxDays >= this.SessionIdleDays
-            && this.SessionMaxDays <= HighestMaxDays
+        => !this.IsPasswordFaulty && !this.IsIdleFaulty && this.MaxFaultKey is null
             && this.MaxDevices is >= 0 and <= HighestDevices;
 
     private async Task<bool> SaveAsync(CancellationToken ct)

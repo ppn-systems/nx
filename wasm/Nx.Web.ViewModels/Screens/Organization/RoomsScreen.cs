@@ -12,6 +12,7 @@ using Nx.Contracts.Common;
 using Nx.Socket.Chat.Abstractions;
 using Nx.Socket.Chat.Administration;
 using Nx.Socket.Chat.Rooms;
+using Nx.Socket.Identity;
 using Nx.Socket.Identity.Abstractions;
 using Nx.Web.ViewModels.Screens.People;
 
@@ -26,7 +27,9 @@ public sealed class RoomsScreen : IDisposable
     /// <summary>Longest search text sent.</summary>
     public const int MaxQueryLength = 128;
 
-    private const int PageSize = 50;
+    private const string ByName = "name";
+    private const string ByMembers = "members";
+    private const string ByActivity = "activity";
 
     private readonly LoadSequence _listLoads = new();
     private readonly LoadSequence _memberLoads = new();
@@ -36,6 +39,9 @@ public sealed class RoomsScreen : IDisposable
     private readonly TimeProvider _time;
     private readonly List<AdministeredRoomSnapshot> _rooms = [];
     private readonly List<RoomMemberSnapshot> _members = [];
+
+    // The search as it was sent; what is typed since counts once it is sent too.
+    private string _query = string.Empty;
 
     /// <summary>Initializes the screen.</summary>
     /// <param name="client">Accessor of the live room-administration client.</param>
@@ -57,7 +63,7 @@ public sealed class RoomsScreen : IDisposable
         this.Search = new MemberSearch(directory, time);
     }
 
-    /// <summary>Gets or sets the search text; <see cref="LoadAsync"/> applies it.</summary>
+    /// <summary>Gets or sets the search text; <see cref="SearchAsync"/> applies it.</summary>
     public string Query { get; set; } = string.Empty;
 
     /// <summary>Gets the kind of channel shown.</summary>
@@ -66,20 +72,26 @@ public sealed class RoomsScreen : IDisposable
     /// <summary>Gets the narrowing filters in effect.</summary>
     public AdministeredRoomFilter Filter { get; private set; }
 
-    /// <summary>Gets the channels loaded so far, by name.</summary>
+    /// <summary>Gets the page, size and order of the list of channels.</summary>
+    public PageState Pages { get; } = new(ByName, false, ByName, ByMembers, ByActivity);
+
+    /// <summary>Gets the page of the members of the open room; their order and size are fixed.</summary>
+    public PageState MemberPages { get; } = new();
+
+    /// <summary>Gets the channels of the page shown.</summary>
     public IReadOnlyList<AdministeredRoomSnapshot> Rooms => _rooms;
 
-    /// <summary>Gets a value indicating whether another page of channels exists.</summary>
-    public bool HasMore { get; private set; }
+    /// <summary>Gets how many channels match the search and filters.</summary>
+    public PagedTotal Total { get; private set; }
+
+    /// <summary>Gets a value indicating whether the sent search holds text, which never goes into an address.</summary>
+    public bool HasFreeText => Sent(_query).Length > 0;
 
     /// <summary>Gets a value indicating whether the list arrived for the current search and filters.</summary>
     public bool IsLoaded { get; private set; }
 
-    /// <summary>Gets a value indicating whether the first page is loading.</summary>
+    /// <summary>Gets a value indicating whether a page is loading.</summary>
     public bool IsLoading { get; private set; }
-
-    /// <summary>Gets a value indicating whether a further page is loading.</summary>
-    public bool IsLoadingMore { get; private set; }
 
     /// <summary>Gets the localization key of the last list error, or null.</summary>
     public string? ListErrorKey { get; private set; }
@@ -96,8 +108,8 @@ public sealed class RoomsScreen : IDisposable
     /// <summary>Gets a value indicating whether the last answer was to a search, so an empty one means nobody matches.</summary>
     public bool IsMemberSearchAnswer { get; private set; }
 
-    /// <summary>Gets a value indicating whether another page of members exists.</summary>
-    public bool HasMoreMembers { get; private set; }
+    /// <summary>Gets how many members match the member search.</summary>
+    public PagedTotal MembersTotal { get; private set; }
 
     /// <summary>Gets a value indicating whether members are loading.</summary>
     public bool IsLoadingMembers { get; private set; }
@@ -126,7 +138,10 @@ public sealed class RoomsScreen : IDisposable
     /// <summary>Gets a value indicating whether <paramref name="memberId"/> is the signed-in administrator.</summary>
     public bool IsCaller(Guid memberId) => memberId == _callerId();
 
-    /// <summary>Loads the first page for the current search and filters with one request.</summary>
+    /// <summary>
+    /// Loads the page shown with one request. A page past the end is left for the last one there is, which is asked for
+    /// in turn.
+    /// </summary>
     public async Task LoadAsync(CancellationToken ct = default)
     {
         IRoomAdministrationSocketClient? client = _client();
@@ -135,79 +150,167 @@ public sealed class RoomsScreen : IDisposable
             return;
         }
 
-        this.IsLoaded = false;
-        this.IsLoadingMore = false;
         await _listLoads.RunAsync(
             v => this.IsLoading = v,
             k => this.ListErrorKey = k,
             async ticket =>
             {
-                AdministeredRoomsOutcome page = await this.ListAsync(client, this.Query, Guid.Empty, ct).ConfigureAwait(false);
-                if (!_listLoads.IsCurrent(ticket))
+                while (true)
                 {
+                    AdministeredRoomsOutcome page;
+                    try
+                    {
+                        page = await client
+                            .ListRoomsPageAsync(Sent(_query), this.Kind, this.Filter, this.Pages.Page, this.SortOrder, this.Pages.Descending, this.Pages.Size, ct)
+                            .ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (_listLoads.IsCurrent(ticket) && ScreenErrors.IsTransport(ex, ct))
+                    {
+                        // The rows of another page are not an answer to this one.
+                        this.Forget();
+                        throw;
+                    }
+
+                    if (!_listLoads.IsCurrent(ticket))
+                    {
+                        return;
+                    }
+
+                    if (page.Status != OpStatus.Ok)
+                    {
+                        this.Forget();
+                        this.ListErrorKey = ScreenErrors.ForStatus(page.Status);
+                        return;
+                    }
+
+                    if (this.Pages.Correct(page.Rooms.Count, page.Total.Total))
+                    {
+                        continue;
+                    }
+
+                    _rooms.Clear();
+                    _rooms.AddRange(page.Rooms);
+                    this.Total = page.Total;
+                    this.IsLoaded = true;
                     return;
                 }
-
-                _rooms.Clear();
-                this.HasMore = false;
-                if (page.Status != OpStatus.Ok)
-                {
-                    this.ListErrorKey = ScreenErrors.ForStatus(page.Status);
-                    return;
-                }
-
-                _rooms.AddRange(page.Rooms);
-                this.HasMore = page.HasMore;
-                this.IsLoaded = true;
             },
             ct).ConfigureAwait(false);
     }
 
-    /// <summary>Appends the next page.</summary>
-    public async Task LoadMoreAsync(CancellationToken ct = default)
+    /// <summary>Applies the typed search and shows its first page.</summary>
+    public Task SearchAsync(CancellationToken ct = default)
     {
-        IRoomAdministrationSocketClient? client = _client();
-        if (client is null || !this.HasMore || this.IsLoading || this.IsLoadingMore || _rooms.Count == 0)
-        {
-            return;
-        }
-
-        Guid after = _rooms[^1].RoomId;
-        await _listLoads.RunAsync(
-            v => this.IsLoadingMore = v,
-            k => this.ListErrorKey = k,
-            async ticket =>
-            {
-                AdministeredRoomsOutcome page = await this.ListAsync(client, this.Query, after, ct).ConfigureAwait(false);
-                if (!_listLoads.IsCurrent(ticket))
-                {
-                    return;
-                }
-
-                if (page.Status != OpStatus.Ok)
-                {
-                    this.ListErrorKey = ScreenErrors.ForStatus(page.Status);
-                    return;
-                }
-
-                _rooms.AddRange(page.Rooms);
-                this.HasMore = page.HasMore;
-            },
-            ct).ConfigureAwait(false);
+        _query = this.Query;
+        return this.AskAnewAsync(ct);
     }
 
     /// <summary>Shows public channels, private channels or both.</summary>
     public Task SetKindAsync(AdministeredRoomKindFilter kind, CancellationToken ct = default)
     {
         this.Kind = kind;
-        return this.LoadAsync(ct);
+        return this.AskAnewAsync(ct);
     }
 
     /// <summary>Switches one narrowing filter on or off.</summary>
     public Task SetFilterAsync(AdministeredRoomFilter filter, bool on, CancellationToken ct = default)
     {
         this.Filter = on ? this.Filter | filter : this.Filter & ~filter;
+        return this.AskAnewAsync(ct);
+    }
+
+    /// <summary>Takes every filter off, and the search text too when <paramref name="search"/> is set.</summary>
+    public Task ClearAsync(bool search, CancellationToken ct = default)
+    {
+        this.Kind = AdministeredRoomKindFilter.Any;
+        this.Filter = AdministeredRoomFilter.None;
+        if (search)
+        {
+            this.Query = _query = string.Empty;
+        }
+
+        return this.AskAnewAsync(ct);
+    }
+
+    /// <summary>Shows another page of channels.</summary>
+    public Task TurnAsync(int page, CancellationToken ct = default)
+    {
+        this.Pages.Turn(page);
         return this.LoadAsync(ct);
+    }
+
+    /// <summary>Changes how many channels one page holds.</summary>
+    public Task ResizeAsync(int size, CancellationToken ct = default)
+    {
+        this.Pages.Resize(size);
+        return this.LoadAsync(ct);
+    }
+
+    /// <summary>
+    /// Orders the channels by <paramref name="order"/>. The order shown turns around; a new one starts with names from A,
+    /// and with most members or latest activity first.
+    /// </summary>
+    public Task SortAsync(AdministeredRoomSort order, CancellationToken ct = default)
+    {
+        bool descending = order == this.SortOrder ? !this.Pages.Descending : order != AdministeredRoomSort.Name;
+        this.Pages.OrderBy(Word(order), descending);
+        return this.LoadAsync(ct);
+    }
+
+    /// <summary>Gets the order of the list of channels.</summary>
+    public AdministeredRoomSort SortOrder => this.Pages.Order switch
+    {
+        ByMembers => AdministeredRoomSort.Members,
+        ByActivity => AdministeredRoomSort.LastActivity,
+        _ => AdministeredRoomSort.Name,
+    };
+
+    /// <summary>
+    /// Takes the filters, order and page from <paramref name="address"/>. The search text is not in it and stays. True
+    /// when what is to be shown changed.
+    /// </summary>
+    public bool Read(string address)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        (AdministeredRoomKindFilter, AdministeredRoomFilter, int, int, string, bool) before = (this.Kind, this.Filter, this.Pages.Page, this.Pages.Size, this.Pages.Order, this.Pages.Descending);
+        int start = address.IndexOf('?', StringComparison.Ordinal);
+        string[] said = start < 0 ? [] : address[(start + 1)..].Split('#')[0].Split('&', StringSplitOptions.RemoveEmptyEntries);
+        this.Kind = said.Contains("kind=public") ? AdministeredRoomKindFilter.Public
+            : said.Contains("kind=private") ? AdministeredRoomKindFilter.Private
+            : AdministeredRoomKindFilter.Any;
+        this.Filter = (said.Contains("owner=none") ? AdministeredRoomFilter.WithoutOwner : AdministeredRoomFilter.None)
+            | (said.Contains("idle=1") ? AdministeredRoomFilter.Inactive : AdministeredRoomFilter.None)
+            | (said.Contains("closed=1") ? AdministeredRoomFilter.Closed : AdministeredRoomFilter.None);
+        this.Pages.Read(address, this.HasFreeText);
+        return before != (this.Kind, this.Filter, this.Pages.Page, this.Pages.Size, this.Pages.Order, this.Pages.Descending);
+    }
+
+    /// <summary>The address of the list as it is shown, or of another of its pages. It never holds the search text.</summary>
+    public string Address(int? page = null)
+    {
+        List<string> said = [];
+        if (this.Kind != AdministeredRoomKindFilter.Any)
+        {
+            said.Add(this.Kind == AdministeredRoomKindFilter.Public ? "kind=public" : "kind=private");
+        }
+
+        if ((this.Filter & AdministeredRoomFilter.WithoutOwner) != 0)
+        {
+            said.Add("owner=none");
+        }
+
+        if ((this.Filter & AdministeredRoomFilter.Inactive) != 0)
+        {
+            said.Add("idle=1");
+        }
+
+        if ((this.Filter & AdministeredRoomFilter.Closed) != 0)
+        {
+            said.Add("closed=1");
+        }
+
+        string filtered = said.Count == 0 ? "rooms" : "rooms?" + string.Join('&', said);
+        return this.Pages.Write(filtered, this.HasFreeText, page);
     }
 
     /// <summary>Opens the panel of one room and loads its first page of members.</summary>
@@ -222,7 +325,8 @@ public sealed class RoomsScreen : IDisposable
         this.MemberQuery = string.Empty;
         this.IsMemberSearchAnswer = false;
         _members.Clear();
-        this.HasMoreMembers = false;
+        this.MembersTotal = default;
+        this.MemberPages.Restart();
         return this.LoadMembersAsync(ct);
     }
 
@@ -234,11 +338,11 @@ public sealed class RoomsScreen : IDisposable
         this.Pending = null;
         this.ActionErrorKey = null;
         this.IsLoadingMembers = false;
-        _members.Clear();
+        this.ForgetMembers();
     }
 
-    /// <summary>Loads the first page of the members of the open room again, for the same search.</summary>
-    public Task LoadMembersAsync(CancellationToken ct = default) => this.FetchMembersAsync(after: null, TimeSpan.Zero, ct);
+    /// <summary>Loads the page shown of the members of the open room again, for the same search.</summary>
+    public Task LoadMembersAsync(CancellationToken ct = default) => this.FetchMembersAsync(TimeSpan.Zero, ct);
 
     /// <summary>Searches the members of the open room for <paramref name="text"/> once typing pauses.</summary>
     public Task SetMemberQueryAsync(string? text, CancellationToken ct = default)
@@ -251,14 +355,21 @@ public sealed class RoomsScreen : IDisposable
 
         bool same = Sent(query) == Sent(this.MemberQuery);
         this.MemberQuery = query;
-        return same ? Task.CompletedTask : this.FetchMembersAsync(after: null, MemberSearch.Debounce, ct);
+        if (same)
+        {
+            return Task.CompletedTask;
+        }
+
+        this.MemberPages.Restart();
+        return this.FetchMembersAsync(MemberSearch.Debounce, ct);
     }
 
-    /// <summary>Appends the next page of members.</summary>
-    public Task LoadMoreMembersAsync(CancellationToken ct = default)
-        => this.HasMoreMembers && !this.IsLoadingMembers && _members.Count > 0
-            ? this.FetchMembersAsync(_members[^1], TimeSpan.Zero, ct)
-            : Task.CompletedTask;
+    /// <summary>Shows another page of members.</summary>
+    public Task TurnMembersAsync(int page, CancellationToken ct = default)
+    {
+        this.MemberPages.Turn(page);
+        return this.LoadMembersAsync(ct);
+    }
 
     /// <summary>Takes the person picked in the search: asks to confirm, or says why they cannot be added.</summary>
     public void Pick(Guid memberId)
@@ -352,11 +463,31 @@ public sealed class RoomsScreen : IDisposable
         return text.Length > MaxQueryLength ? text[..MaxQueryLength] : text;
     }
 
-    private Task<AdministeredRoomsOutcome> ListAsync(IRoomAdministrationSocketClient client, string query, Guid after, CancellationToken ct)
-        => client.ListRoomsAsync(Sent(query), this.Kind, this.Filter, after, PageSize, ct);
+    private static string Word(AdministeredRoomSort order) => order switch
+    {
+        AdministeredRoomSort.Members => ByMembers,
+        AdministeredRoomSort.LastActivity => ByActivity,
+        AdministeredRoomSort.Name => ByName,
+        _ => ByName,
+    };
+
+    private Task AskAnewAsync(CancellationToken ct)
+    {
+        this.Pages.Restart();
+        // What is shown answers another question.
+        this.Forget();
+        return this.LoadAsync(ct);
+    }
+
+    private void Forget()
+    {
+        _rooms.Clear();
+        this.Total = default;
+        this.IsLoaded = false;
+    }
 
     // The ticket is taken before the pause, so an answer to an earlier text is dropped as soon as the text changes.
-    private Task FetchMembersAsync(RoomMemberSnapshot? after, TimeSpan pause, CancellationToken ct)
+    private Task FetchMembersAsync(TimeSpan pause, CancellationToken ct)
     {
         IRoomAdministrationSocketClient? client = _client();
         if (client is null || this.Selected is not { } room)
@@ -379,46 +510,53 @@ public sealed class RoomsScreen : IDisposable
                 }
 
                 string query = Sent(this.MemberQuery);
-                AdministeredRoomMembersOutcome page;
-                try
+                while (true)
                 {
-                    page = await client
-                        .ListMembersAsync(room.RoomId, query, after?.MemberId ?? Guid.Empty, after?.Role ?? default, PageSize, ct)
-                        .ConfigureAwait(false);
-                }
-                catch (Exception ex) when (after is null && _memberLoads.IsCurrent(ticket) && ScreenErrors.IsTransport(ex, ct))
-                {
-                    // The rows of an earlier text are not an answer to this one.
-                    _members.Clear();
-                    this.HasMoreMembers = false;
-                    throw;
-                }
+                    AdministeredRoomMembersOutcome page;
+                    try
+                    {
+                        page = await client
+                            .ListMembersPageAsync(room.RoomId, query, this.MemberPages.Page, this.MemberPages.Size, ct)
+                            .ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (_memberLoads.IsCurrent(ticket) && ScreenErrors.IsTransport(ex, ct))
+                    {
+                        // The rows of an earlier question are not an answer to this one.
+                        this.ForgetMembers();
+                        throw;
+                    }
 
-                if (!_memberLoads.IsCurrent(ticket))
-                {
-                    return;
-                }
+                    if (!_memberLoads.IsCurrent(ticket))
+                    {
+                        return;
+                    }
 
-                if (after is null)
-                {
+                    if (page.Status != OpStatus.Ok)
+                    {
+                        this.ForgetMembers();
+                        this.MembersErrorKey = Explain(page.Status);
+                        return;
+                    }
+
+                    if (this.MemberPages.Correct(page.Members.Count, page.Total.Total))
+                    {
+                        continue;
+                    }
+
                     _members.Clear();
-                    this.HasMoreMembers = false;
+                    _members.AddRange(page.Members);
+                    this.MembersTotal = page.Total;
                     this.IsMemberSearchAnswer = query.Length > 0;
-                }
-
-                if (page.Status != OpStatus.Ok)
-                {
-                    this.MembersErrorKey = Explain(page.Status);
                     return;
                 }
-
-                // A role or a name changed between two pages can bring a row back; the newer one is the one kept.
-                HashSet<Guid> again = [.. page.Members.Select(static m => m.MemberId)];
-                _ = _members.RemoveAll(m => again.Contains(m.MemberId));
-                _members.AddRange(page.Members);
-                this.HasMoreMembers = page.HasMore;
             },
             ct);
+    }
+
+    private void ForgetMembers()
+    {
+        _members.Clear();
+        this.MembersTotal = default;
     }
 
     // The list by the room's name, without the filters it may no longer match.

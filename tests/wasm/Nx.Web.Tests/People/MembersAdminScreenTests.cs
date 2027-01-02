@@ -204,14 +204,17 @@ public sealed class MembersAdminScreenTests
     }
 
     [Fact]
-    public async Task StatusFilter_ShowsOnlyThatStatus()
+    public async Task ACountOfOwnersAfterALock_StopsOfferingToEraseTheLastOne()
     {
-        MembersScreen screen = await LoadedAsync(OwnerAndAn());
+        FakeMembers fake = new();
+        Guid first = fake.Add("Chu", "chu@acme.vn", roles: ["owner"]);
+        Guid second = fake.Add("Pho", "pho@acme.vn", roles: ["owner"]);
+        MembersScreen screen = await fake.ScreenAsync();
+        Assert.True(screen.CanErase(screen.Find(first)!));
 
-        screen.StatusFilter = MemberStatus.Disabled;
-        Assert.Empty(screen.Visible);
+        fake.Change(second, MemberStatus.Disabled, ["owner"]);
+        await screen.CountOwnersAsync();
 
-        screen.StatusFilter = MemberStatus.Active;
-        Assert.Equal(2, screen.Visible.Count);
+        Assert.False(screen.CanErase(screen.Find(first)!));
     }
 }

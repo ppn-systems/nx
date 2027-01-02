@@ -16,12 +16,29 @@
 .dialog--picker .dialog__footer .btn--danger { margin-right: auto; }
 
 /* Work on many accounts: the selection box cell and the action bar that stays in view. */
-.bulk-bar { position: sticky; bottom: var(--space-3); z-index: 5; margin: var(--space-4) 0 0; gap: var(--space-2); border: 1px solid var(--border-subtle); box-shadow: var(--shadow-float); }
-.bulk-bar__count { margin-right: auto; }
+.bulk-bar { flex-wrap: wrap; background: var(--surface-1); position: sticky; bottom: var(--space-3); z-index: 5; margin: var(--space-4) 0 0; gap: var(--space-2); border: 1px solid var(--border-subtle); box-shadow: var(--shadow-float); }
+.bulk-bar__count { margin-right: auto; white-space: nowrap; }
 .bulk-bar__left-out { flex: 1 1 100%; order: 1; font-weight: 400; }
 
 @media (max-width: 899.98px) {
+    .bulk-bar .btn:not(.btn--link, .menu__trigger, .bulk-bar__first) { display: none; }
+    .bulk-bar { flex-wrap: nowrap; gap: var(--space-1); padding-inline: var(--space-3); }
+    .bulk-bar:has(.bulk-bar__left-out) { flex-wrap: wrap; }
+    .wide-words { display: none; }
+    .bulk-bar .btn--link { padding-inline: var(--space-2); }
     .shell--tabbed .bulk-bar { bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-2)); }
+}
+
+/* The other acts of the bar: in the bar itself on a wide screen, folded on a phone. */
+.bulk-bar__menu { display: none; }
+@media (max-width: 899.98px) {
+    .bulk-bar__menu { display: inline-flex; }
+}
+
+/* Everybody who matches, offered under the bar once the page is ticked whole; not on a phone. */
+.everybody { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); color: var(--text-secondary); }
+@media (max-width: 899.98px) {
+    .everybody__offer { display: none; }
 }
 
 @media (forced-colors: active) {
@@ -83,72 +100,92 @@ table.grid tr.dsr-detail td { background: var(--state-hover); }
     vertical-align: middle;
 }
 
-/* The two lists of people: five columns from 900px. Each row is a grid of its own with the same tracks, so what stands
+/* The list of people: a column for each thing from 900px. Each row is a grid of its own with the same tracks, so what stands
    under the name is its own cell and the name cell holds the name alone. */
 table.grid.people-grid,
 .people-grid thead,
 .people-grid tbody { display: block; }
-.people-grid { --track-check: 0px; --track-roles: 0px; --track-more: 0px; --track-last: minmax(0, 0.7fr); }
-.people-grid--records { --track-last: minmax(0, 1.3fr); }
-.people-grid--selects { --track-check: 28px; }
-.people-grid--admin { --track-roles: minmax(0, 1.3fr); --track-more: 44px; }
-table.grid.people-grid tr { position: relative; display: grid; grid-template-columns: var(--track-check) 32px minmax(0, 2fr) minmax(0, 1.6fr) var(--track-roles) var(--track-last) var(--track-more); grid-template-rows: auto auto; align-content: center; align-items: center; column-gap: var(--space-3); padding: var(--space-2) var(--space-3); }
-table.grid.people-grid thead tr { grid-template-rows: auto; min-height: 40px; border-bottom: 1px solid var(--border-subtle); background: var(--state-hover); }
-table.grid.people-grid tbody tr { min-height: 56px; }
+.people-grid { --track-check: 0px; --track-roles: 0px; --track-more: 0px; --track-marks: 0px; --track-start: 0px; --track-signin: 128px; }
+.people-grid--records { --track-marks: 160px; --track-start: 96px; }
+.people-grid--selects { --track-check: 20px; }
+.people-grid--admin { --track-roles: minmax(0, 1.5fr); --track-more: 36px; }
+table.grid.people-grid tr { position: relative; display: grid; grid-template-columns: var(--track-check) 32px minmax(0, 2.1fr) minmax(0, 1.8fr) var(--track-roles) var(--track-start) var(--track-signin) var(--track-marks) var(--track-more); grid-template-rows: auto auto; column-gap: var(--space-3); align-items: center; padding: 0 var(--space-4); }
+table.grid.people-grid thead tr { border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0; grid-template-rows: auto; min-height: 40px; border-bottom: 1px solid var(--border-subtle); background: var(--state-hover); }
+table.grid.people-grid tbody tr { height: 56px; grid-template-rows: 1fr 1fr; }
 table.grid.people-grid tbody tr + tr { border-top: 1px solid var(--border-subtle); }
 table.grid.people-grid tbody tr:hover { background: var(--state-hover); }
 table.grid.people-grid th,
-table.grid.people-grid td { width: auto; height: auto; min-width: 0; padding: 0; border: 0; background: transparent; white-space: normal; overflow-wrap: anywhere; }
+table.grid.people-grid td { width: auto; min-width: 0; padding: 0; border: 0; background: transparent; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A focus ring is not cut by the cell that cuts a long name. */
+.people-grid td:has(:focus-visible), .people-grid td:is(.cell-select, .actions) { overflow: visible; }
 .people-grid td::after { content: none; }
+table.grid.people-grid td { height: auto; }
+/* Each column says one thing: who, where to write to, what they may do, when last seen, what is wrong. */
 .people-grid .cell-select { grid-column: 1; grid-row: 1 / span 2; }
 .people-grid .cell-portrait { grid-column: 2; grid-row: 1 / span 2; }
 .people-grid .cell-name { grid-column: 3; grid-row: 1; align-self: end; }
-.people-grid td.person-work,
-.people-grid td.cell-mail:not(.person-mail) { grid-column: 3; grid-row: 2; align-self: start; color: var(--text-secondary); font-size: var(--text-label); }
-.people-grid .person-sign-in,
-.people-grid .member-status,
-.people-grid .col-sign-in { grid-column: 4; grid-row: 1; align-self: end; }
-.people-grid td.person-mail { grid-column: 4; grid-row: 2; align-self: start; color: var(--text-secondary); font-size: var(--text-label); }
-.people-grid .person-roles,
-.people-grid .member-roles { grid-column: 5; grid-row: 1 / span 2; }
-.people-grid .person-marks,
-.people-grid .member-devices { grid-column: 6; grid-row: 1 / span 2; }
-.people-grid .actions { grid-column: 7; grid-row: 1 / span 2; justify-self: end; }
+.people-grid td.person-work { grid-column: 3; grid-row: 2; align-self: start; color: var(--text-secondary); font-size: var(--text-label); }
+.people-grid .cell-mail { grid-column: 4; grid-row: 1 / span 2; }
+.people-grid .person-roles { grid-column: 5; grid-row: 1 / span 2; }
+/* The number of further roles stands outside what may be cut. */
+.person-role { display: inline-block; vertical-align: middle; max-width: calc(100% - 36px); max-height: 2.8em; overflow: hidden; line-height: 1.4; white-space: normal; }
+.person-role:last-child { max-width: 100%; }
+.people-grid .person-start { grid-column: 6; grid-row: 1 / span 2; font-variant-numeric: tabular-nums; }
+.people-grid .person-sign-in { grid-column: 7; grid-row: 1 / span 2; }
+.people-grid .person-marks { grid-column: 8; grid-row: 1 / span 2; }
+.people-grid .actions { grid-column: 9; grid-row: 1 / span 2; justify-self: end; }
+/* The whole row opens the person; the link of the name lies over it, under the box and the menu. */
+.people-grid td.cell-name a::after { content: ""; position: absolute; inset: 0; }
+.people-grid td:is(.cell-select, .actions) { position: relative; z-index: 1; }
 table.grid.people-grid td.actions { margin: 0; }
 table.grid.people-grid td.actions > * { margin: 0; }
 /* One line for the headings: none of them spans the second row a body row has. */
-table.grid.people-grid thead th { grid-row: 1; align-self: center; }
+table.grid.people-grid thead th { grid-row: 1; align-self: center; height: auto; }
 /* Badges stacked under one another start at the same edge: the gap of their cluster spaces them. */
 table.grid.people-grid td .cluster > .badge + .badge { margin-left: 0; }
 /* A name with nothing under it stands in the middle of its row. */
+/* Not wide enough for seven columns: the email goes. Searching finds it and the record shows it. */
+@media (min-width: 900px) and (max-width: 1399.98px) {
+    .people-grid--admin .cell-mail { display: none; }
+    table.grid.people-grid--admin tr { grid-template-columns: var(--track-check) 32px minmax(0, 2fr) 0 var(--track-roles) var(--track-start) var(--track-signin) var(--track-marks) var(--track-more); }
+}
+
 @media (min-width: 900px) {
     table.grid.people-grid tbody tr:has(> .person-work:empty) > .cell-name { grid-row: 1 / span 2; align-self: center; }
 }
 .people-grid thead .th-sub { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .people-grid .select-all__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .people-grid .last-seen { display: inline-block; color: var(--text-secondary); font-size: var(--text-label); font-variant-numeric: tabular-nums; }
-.people-grid .badge + .last-seen { margin-left: var(--space-2); }
+/* A badge and the time it was last seen do not fit one line of this column: the time takes a second one in the same row. */
+table.grid.people-grid td.person-sign-in { white-space: normal; line-height: 1.4; }
 .more-roles { margin-left: var(--space-2); color: var(--text-secondary); font-weight: 600; }
 
 /* On a phone: the name, position and department (or the e-mail), a line on sign-in only when unusual, and what needs
    attention. The rest is on the person's page. */
 @media (max-width: 899.98px) {
-    table.grid.people-grid tbody tr { grid-template-columns: var(--track-check) 32px minmax(0, 1fr) var(--track-more); grid-template-rows: auto; padding: var(--space-3); }
-    .people-grid td.person-mail,
+    table.grid.people-grid tbody tr { grid-template-columns: var(--track-check) 32px minmax(0, 1fr) auto var(--track-more); grid-template-rows: auto; height: auto; min-height: 60px; padding: 10px var(--space-2) 10px var(--space-3); }
+    /* What is wrong stands on a line of its own under the job, and only where something is. */
+    table.grid.people-grid td { overflow: hidden; }
+    .people-grid td.cell-mail,
+    .people-grid .person-start,
     .people-grid .person-roles,
-    .people-grid .member-roles,
-    .people-grid .member-devices,
+    .people-grid .person-sign-in:not(:has(.badge)),
     .people-grid .last-seen { display: none; }
-    .people-grid .cell-select,
-    .people-grid .cell-portrait { grid-row: 1 / span 2; align-self: start; }
-    .people-grid .person-sign-in,
-    .people-grid .member-status { grid-column: 3; grid-row: 3; }
-    .people-grid .person-marks { grid-column: 3; grid-row: 4; }
-    .people-grid .actions { grid-column: 4; align-self: start; }
-    table.grid.people-grid tr > td.cell-name { display: block; min-height: 0; padding: 0; }
-    table.grid.people-grid tr > td.cell-portrait { float: none; margin: 0; }
+    /* There is no pointer to ask for a title here: a long name takes a second line. */
+    table.grid.people-grid td.cell-name { grid-column: 3 / span 2; overflow: visible; overflow-wrap: anywhere; white-space: normal; }
+    /* A name alone stands in the middle of its row. */
+    table.grid.people-grid tbody tr { align-content: center; }
+    .people-grid td.person-work { grid-column: 3 / span 2; }
+    .people-grid td.person-work:empty { display: none; }
+    .people-grid tr:has(> .person-work:empty) > .person-marks { grid-row: 2; margin: 0; }
+    .people-grid .person-sign-in { grid-column: 3 / span 2; grid-row: 3; margin-top: var(--space-1); }
+    .people-grid .person-marks { grid-column: 3 / span 2; grid-row: 4; margin-top: var(--space-1); }
+    /* A target of 44 px that takes no more room in the row than its words. */
+    table.grid.people-grid td.cell-name > a { padding-block: 12px; margin-block: -12px; }
+    .people-grid .actions { grid-column: 5; }
+    table.grid.people-grid tr:has(> td.actions > .menu__trigger) > td.cell-name { display: block; min-height: 0; padding: 0; }
     table.grid.people-grid td.actions > .menu__trigger { position: static; }
-    .people-grid--selects { --track-check: 44px; }
+    .people-grid--selects { --track-check: 24px; }
     .people-grid--admin { --track-more: 44px; }
     /* The head is out of sight here, but for the box that selects everybody. */
     .people-grid:not(.people-grid--selects) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -157,3 +194,9 @@ table.grid.people-grid td .cluster > .badge + .badge { margin-left: 0; }
     .people-grid--selects thead th:not(.cell-select) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
     .people-grid--selects .select-all__text { position: static; width: auto; height: auto; overflow: visible; clip: auto; font-weight: 500; }
 }
+
+/* The head of a column that orders the list is a button inside it. */
+.people-grid th:has(> .grid__sort) { overflow: visible; }
+
+/* The add form asks first whether the person signs in: the switch stands clear of the name under it. */
+.dialog .check--switch + .field { margin-top: var(--space-4); }

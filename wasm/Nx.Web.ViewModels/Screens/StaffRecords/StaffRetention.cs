@@ -77,10 +77,10 @@ public sealed class StaffRetention
         }
     }
 
-    /// <summary>Opens the dialog.</summary>
+    /// <summary>Opens the dialog; whoever reads records sees the term, its field only who may change it.</summary>
     public void Open()
     {
-        if (this.CanChange && this.Months is not null)
+        if (AdminRights.CanReadStaffRecords(_can) && this.Months is not null)
         {
             this.Draft = string.Empty;
             this.ErrorKey = null;
@@ -154,10 +154,10 @@ public sealed class StaffRetention
         }
     }
 
-    /// <summary>Closes the dialog for a caller who may no longer change the term.</summary>
+    /// <summary>Closes the dialog for a caller who may no longer read records.</summary>
     public void FollowRights()
     {
-        if (!this.CanChange)
+        if (!AdminRights.CanReadStaffRecords(_can))
         {
             this.Close();
         }

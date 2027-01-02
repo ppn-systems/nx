@@ -38,6 +38,25 @@ public enum SubjectState
     Unavailable,
 }
 
+/// <summary>Which requests the list shows, by what became of them.</summary>
+public enum DataRequestFilter
+{
+    /// <summary>Every request.</summary>
+    All,
+
+    /// <summary>Queued or running.</summary>
+    Waiting,
+
+    /// <summary>Completed.</summary>
+    Done,
+
+    /// <summary>Failed or blocked.</summary>
+    Problem,
+
+    /// <summary>The export is gone.</summary>
+    Expired,
+}
+
 /// <summary>The state of a subject's name, and the name when it is <see cref="SubjectState.Named"/>.</summary>
 public readonly record struct SubjectLabel(SubjectState State, string Name)
 {
@@ -208,7 +227,7 @@ public sealed class DataRequestsScreen : IDisposable
     private readonly TimeProvider _time;
     private readonly SubjectProfiles _profiles;
     private readonly CancellationTokenSource _life = new();
-    private readonly HashSet<Guid> _open = [];
+    private Guid _open;
     private List<DataSubjectRequestSnapshot> _items = [];
     private Dictionary<Guid, string> _names = [];
     private bool _namesStale = true;
@@ -250,20 +269,21 @@ public sealed class DataRequestsScreen : IDisposable
     /// <summary>Gets the loaded requests, newest first.</summary>
     public IReadOnlyList<DataSubjectRequestSnapshot> Items => _items;
 
+    /// <summary>Gets or sets which requests are listed; only loaded ones can be told apart.</summary>
+    public DataRequestFilter Filter { get; set; }
+
     /// <summary>The loaded requests as the page lists them: the overdue ones first, each part newest first.</summary>
-    public IReadOnlyList<DataSubjectRequestSnapshot> Shown => [.. _items.OrderByDescending(static i => i.IsOverdue)];
+    public IReadOnlyList<DataSubjectRequestSnapshot> Shown
+        => [.. _items.Where(i => this.Matches(i.Status)).OrderByDescending(static i => i.IsOverdue)];
 
-    /// <summary>Returns whether the row of the request is open.</summary>
-    public bool IsOpen(Guid requestId) => _open.Contains(requestId);
+    /// <summary>Gets the request whose details are open, as it was last read, or null.</summary>
+    public DataSubjectRequestSnapshot? Opened => _items.Find(i => i.RequestId == _open);
 
-    /// <summary>Opens or closes the row of the request.</summary>
-    public void Toggle(Guid requestId)
-    {
-        if (!_open.Remove(requestId))
-        {
-            _ = _open.Add(requestId);
-        }
-    }
+    /// <summary>Returns whether the details of the request are open.</summary>
+    public bool IsOpen(Guid requestId) => requestId != Guid.Empty && _open == requestId;
+
+    /// <summary>Opens the details of the request, or closes them when they are open.</summary>
+    public void Toggle(Guid requestId) => _open = this.IsOpen(requestId) ? Guid.Empty : requestId;
 
     /// <summary>Gets a value indicating whether the list is loading.</summary>
     public bool IsLoading { get; private set; }
@@ -609,6 +629,20 @@ public sealed class DataRequestsScreen : IDisposable
             return null;
         }
     }
+
+    private bool Matches(DataSubjectRequestStatus status) => this.Filter switch
+    {
+        DataRequestFilter.Waiting => status is DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running,
+        DataRequestFilter.Done => status == DataSubjectRequestStatus.Completed,
+        DataRequestFilter.Problem => status is DataSubjectRequestStatus.Failed or DataSubjectRequestStatus.Blocked,
+        DataRequestFilter.Expired => status == DataSubjectRequestStatus.Expired,
+        DataRequestFilter.All => true,
+        _ => true,
+    };
+
+    /// <summary>Resource key of the sentence that says why a request stands as it does, or null.</summary>
+    public static string? ReasonKey(DataSubjectRequestStatus status)
+        => status == DataSubjectRequestStatus.Blocked ? "Dsr_Reason_Blocked" : null;
 
     // Polls only while a request is queued or running; the loop ends by itself when nothing is active.
     private void EnsurePolling()

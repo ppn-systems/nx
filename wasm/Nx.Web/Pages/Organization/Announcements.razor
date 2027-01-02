@@ -3,6 +3,7 @@
 @inject ToastService Toasts
 @inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
+@inject IJSRuntime Js
 @using System.Globalization
 @using Nx.Contracts.Identity.Announcements
 @using Nx.Web.ViewModels.Text
@@ -17,6 +18,7 @@
     }
 </div>
 
+<div class="stack announcements">
 <p class="muted">@L["Announcements_Intro"]</p>
 
 @if (!_screen.IsLoaded || _screen.ListErrorKey is not null)
@@ -28,15 +30,41 @@
 
 @if (_screen.IsLoaded)
 {
-    @Section("announcements-active", "Announcements_Active", _screen.Active)
-    @Section("announcements-planned", "Announcements_Planned", _screen.Planned)
-    @Section("announcements-past", "Announcements_Past", _screen.Past)
+    @if (IsNothing)
+    {
+        <div class="card">
+            <ListState IsEmpty="true" EmptyText="@L["Announcements_None"]" ActionText="@(_screen.CanManage ? L["Announcements_New"].Value : null)" OnAction="_screen.OpenCreate" />
+        </div>
+    }
+    <section id="announcements-active">
+        @if (!IsNothing)
+        {
+            <h2 class="section-title">@L["Announcements_Active"]</h2>
+            @Cards(_screen.Active)
+        }
+    </section>
+    <section id="announcements-planned">
+        @if (!IsNothing)
+        {
+            <h2 class="section-title">@L["Announcements_Planned"]</h2>
+            @Cards(_screen.Planned)
+        }
+    </section>
+    @* What is over is out of the way until it is asked for. Its number is said only once all of it is here. *@
+    @if (_screen.Past.Count > 0)
+    {
+        <Fold Kind="announcements.past" Id="announcements-past" Plain="true" FoldedAtFirst="true" Title="@L["Announcements_Past"]"
+              Count="@(_screen.HasMore ? null : _screen.Past.Count)">
+            @Cards(_screen.Past)
+        </Fold>
+    }
 
     @if (_screen.HasMore)
     {
         <Pager ButtonId="announcements-more" MoreText="@L["Announcements_More"]" IsLoading="_screen.IsLoadingMore" OnMore="LoadMoreAsync" />
     }
 }
+</div>
 
 @if (_screen.Draft is { } draft)
 {
@@ -67,11 +95,15 @@
                 {
                     <div class="field">
                         <label class="field__label" for="announcement-name">@L["Announcements_Field_Title"]</label>
-                        <input id="announcement-name" type="text" maxlength="@AnnouncementsScreen.MaxTitleLength" @bind="draft.Title" @bind:event="oninput" />
+                        <FieldError For="announcement-name" Error="@FieldFault("announcement-name")">
+                            <input id="announcement-name" type="text" maxlength="@AnnouncementsScreen.MaxTitleLength" @bind="draft.Title" @bind:event="oninput" @attributes="context" />
+                        </FieldError>
                     </div>
                     <div class="field">
                         <label class="field__label" for="announcement-body">@L["Announcements_Field_Body"]</label>
-                        <textarea id="announcement-body" rows="6" maxlength="@AnnouncementsScreen.MaxBodyLength" aria-describedby="announcement-body-help" @bind="draft.Body" @bind:event="oninput"></textarea>
+                        <FieldError For="announcement-body" Error="@FieldFault("announcement-body")">
+                            <textarea id="announcement-body" rows="6" maxlength="@AnnouncementsScreen.MaxBodyLength" aria-describedby="announcement-body-help" @bind="draft.Body" @bind:event="oninput" @attributes="context"></textarea>
+                        </FieldError>
                         <p id="announcement-body-help" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["Announcements_Body_Help"].Value, AnnouncementsScreen.MaxBodyLength)</p>
                     </div>
                     <label class="check">
@@ -86,7 +118,9 @@
                     {
                         <div class="field">
                             <label class="field__label" for="announcement-start">@L["Announcements_Field_Start"]</label>
-                            <input id="announcement-start" type="datetime-local" value="@draft.StartText" @onchange="e => draft.StartText = e.Value?.ToString() ?? string.Empty" />
+                            <FieldError For="announcement-start" Error="@FieldFault("announcement-start")">
+                                <input id="announcement-start" type="datetime-local" value="@draft.StartText" @onchange="e => draft.StartText = e.Value?.ToString() ?? string.Empty" @attributes="context" />
+                            </FieldError>
                         </div>
                     }
                     <div class="field">
@@ -102,7 +136,9 @@
                     {
                         <div class="field">
                             <label class="field__label" for="announcement-end">@L["Announcements_Field_End"]</label>
-                            <input id="announcement-end" type="datetime-local" aria-describedby="announcement-end-help" value="@draft.EndText" @onchange="e => draft.EndText = e.Value?.ToString() ?? string.Empty" />
+                            <FieldError For="announcement-end" Error="@FieldFault("announcement-end")">
+                                <input id="announcement-end" type="datetime-local" aria-describedby="announcement-end-help" value="@draft.EndText" @onchange="e => draft.EndText = e.Value?.ToString() ?? string.Empty" @attributes="context" />
+                            </FieldError>
                             <p id="announcement-end-help" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["Announcements_End_Help"].Value, AnnouncementsScreen.MaxDurationDays)</p>
                         </div>
                     }
@@ -111,7 +147,8 @@
                         <p id="announcement-ends" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["Announcements_Ends"].Value, Format(ends))</p>
                     }
                 }
-                @if (_screen.EditorErrorKey is not null)
+                @* What is wrong with one field is said under it; the rest stands here. *@
+                @if (_screen.EditorErrorKey is not null && FaultyField is null)
                 {
                     <p id="announcement-error" class="error" role="alert">@(_screen.Preview is null && !_screen.IsBusy && _screen.EditorErrorKey is "Announcements_Error_Changed" ? L[_screen.EditorErrorKey].Value : string.Format(CultureInfo.CurrentCulture, L["Common_SaveFailed"].Value, L[_screen.EditorErrorKey].Value))</p>
                 }
@@ -168,62 +205,73 @@
         ? @<span class="badge badge--warning">@L["Announcements_Level_Important"]</span>
         : @<span class="badge badge--neutral">@L["Announcements_Level_Normal"]</span>;
 
-    private RenderFragment Section(string id, string titleKey, IReadOnlyList<ManagedAnnouncementSnapshot> items) =>
-        @<section id="@id">
-            <h2 class="section-title">@L[titleKey]</h2>
-            @if (items.Count == 0)
-            {
-                <div class="card"><p class="muted">@L["Announcements_None"]</p></div>
-            }
-            else
-            {
-                <div class="stack">
-                    @foreach (ManagedAnnouncementSnapshot item in items)
-                    {
-                        <article class="card stack stack--sm" @key="item.AnnouncementId">
-                            <div class="cluster cluster--between">
-                                <h3 class="announcement-name">@item.Title</h3>
-                                <span class="cluster">
-                                    @LevelBadge(item.Level)
-                                    @if (item.State == AnnouncementState.Withdrawn)
-                                    {
-                                        <span class="badge badge--danger">@L["Announcements_Withdrawn"]</span>
-                                    }
-                                </span>
-                            </div>
-                            @if (item.Body.Length > 0)
-                            {
-                                <div class="message-preview">@item.Body</div>
-                            }
-                            <p class="field__help">@string.Format(CultureInfo.CurrentCulture, L["Announcements_Period"].Value, Format(item.StartsAt), Format(item.EndsAt))</p>
-                            <p class="field__help">
-                                @string.Format(CultureInfo.CurrentCulture, L["Announcements_Author"].Value, item.AuthorErased ? L["Announcements_ErasedAuthor"].Value : item.AuthorName)
-                            </p>
+    private bool IsNothing => _screen.Active.Count == 0 && _screen.Planned.Count == 0 && _screen.Past.Count == 0 && !_screen.HasMore;
+
+    // The field the refusal is about, where that field is on the screen.
+    private string? FaultyField => _screen.Preview is not null || _screen.Draft is not { } draft ? null : _screen.EditorErrorKey switch
+    {
+        "Announcements_Error_Title" => "announcement-name",
+        "Announcements_Error_Body" => "announcement-body",
+        "Announcements_Error_Start" when !draft.StartsNow => "announcement-start",
+        "Announcements_Error_End" or "Announcements_Error_EndBeforeStart" or "Announcements_Error_TooLong" when draft.End == AnnouncementEnd.OwnDate => "announcement-end",
+        _ => null,
+    };
+
+    private string? FieldFault(string field) => FaultyField == field ? L[_screen.EditorErrorKey!].Value : null;
+
+    private RenderFragment Cards(IReadOnlyList<ManagedAnnouncementSnapshot> items) => __builder =>
+    {
+        if (items.Count == 0)
+        {
+            <p class="muted">@L["Announcements_None"]</p>
+        }
+        else
+        {
+            <div class="stack stack--sm">
+                @foreach (ManagedAnnouncementSnapshot item in items)
+                {
+                    <article class="card announcement" @key="item.AnnouncementId">
+                        <div class="cluster cluster--between">
+                            <h3 class="announcement-name">@item.Title</h3>
+                            <span class="cluster">
+                                @LevelBadge(item.Level)
+                                @if (item.State == AnnouncementState.Withdrawn)
+                                {
+                                    <span class="badge badge--danger">@L["Announcements_Withdrawn"]</span>
+                                }
+                            </span>
+                        </div>
+                        @if (item.Body.Length > 0)
+                        {
+                            <div class="message-preview">@item.Body</div>
+                        }
+                        <p class="field__help">
+                            @string.Format(CultureInfo.CurrentCulture, L["Announcements_Period"].Value, Format(item.StartsAt), Format(item.EndsAt))
+                            · @string.Format(CultureInfo.CurrentCulture, L["Announcements_Author"].Value, item.AuthorErased ? L["Announcements_ErasedAuthor"].Value : item.AuthorName)
                             @if (item.State != AnnouncementState.Planned)
                             {
-                                <p class="announcement-count">
-                                    @string.Format(CultureInfo.CurrentCulture, L[item.Level == AnnouncementLevel.Important ? "Announcements_Confirmed" : "Announcements_Closed"].Value, item.ConfirmedCount)
-                                </p>
+                                <span class="announcement-count">@(" · ")@string.Format(CultureInfo.CurrentCulture, L[item.Level == AnnouncementLevel.Important ? "Announcements_Confirmed" : "Announcements_Closed"].Value, item.ConfirmedCount)</span>
                             }
-                            @if (_screen.CanManage && item.State is AnnouncementState.Planned or AnnouncementState.Active)
-                            {
-                                <div class="cluster">
-                                    @if (item.State == AnnouncementState.Planned)
-                                    {
-                                        <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.OpenEdit(item)">@L["Common_Edit"]</button>
-                                    }
-                                    else
-                                    {
-                                        <button type="button" class="btn btn--secondary btn--sm act-end" @onclick="() => _screen.RequestEnd(item)">@L["Announcements_End"]</button>
-                                    }
-                                    <button type="button" class="btn btn--secondary btn--sm act-withdraw" @onclick="() => _screen.RequestWithdraw(item)">@L["Announcements_Withdraw"]</button>
-                                </div>
-                            }
-                        </article>
-                    }
-                </div>
-            }
-        </section>;
+                        </p>
+                        @if (_screen.CanManage && item.State is AnnouncementState.Planned or AnnouncementState.Active)
+                        {
+                            <div class="cluster">
+                                @if (item.State == AnnouncementState.Planned)
+                                {
+                                    <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.OpenEdit(item)">@L["Common_Edit"]</button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn btn--secondary btn--sm act-end" @onclick="() => _screen.RequestEnd(item)">@L["Announcements_End"]</button>
+                                }
+                                <button type="button" class="btn btn--secondary btn--sm act-withdraw" @onclick="() => _screen.RequestWithdraw(item)">@L["Announcements_Withdraw"]</button>
+                            </div>
+                        }
+                    </article>
+                }
+            </div>
+        }
+    };
 
     private void OnScreenChanged() => _ = InvokeAsync(async () =>
     {
@@ -237,7 +285,11 @@
     {
         if (_screen.Preview is null)
         {
-            _screen.ShowPreview();
+            // Also when the words under the field were there already: the field takes the focus again.
+            if (!_screen.ShowPreview() && FaultyField is not null)
+            {
+                await Js.InvokeVoidAsync("nxField.focusInvalid");
+            }
         }
         else if (await _screen.SendAsync())
         {

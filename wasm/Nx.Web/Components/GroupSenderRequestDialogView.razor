@@ -7,11 +7,10 @@
         <form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="gs-title" @onsubmit="OnSubmit" @onsubmit:preventDefault autocomplete="off">
             <div class="dialog__header"><h2 id="gs-title">@L["Dsr_GroupSender_Title"]</h2></div>
             <div class="dialog__body">
-                <p class="muted">@L["Dsr_GroupSender_Hint"]</p>
                 <div class="field">
                     <label class="field__label" for="gs-account">@L["Dsr_GroupSender_Account"]</label>
                     <select id="gs-account" @bind="Dialog.SelectedAccountId">
-                        <option value="@Guid.Empty"></option>
+                        <option value="@Guid.Empty">@L["Dsr_GroupSender_ChooseAccount"]</option>
                         @foreach (var account in Dialog.Accounts)
                         {
                             <option value="@account.ChannelAccountId">@account.DisplayName</option>
@@ -20,18 +19,24 @@
                 </div>
                 <div class="field">
                     <label class="field__label" for="gs-provider-id">@L["Dsr_GroupSender_ProviderId"]</label>
-                    <input id="gs-provider-id" type="text" autocomplete="off" spellcheck="false" maxlength="@Nx.Contracts.Identity.DataSubjects.C2S.CreateDataSubjectRequest.MaxTargetProviderUserId" @bind="Dialog.ProviderUserId" @bind:event="oninput" />
+                    <input id="gs-provider-id" type="text" autocomplete="off" spellcheck="false" maxlength="@Nx.Contracts.Identity.DataSubjects.C2S.CreateDataSubjectRequest.MaxTargetProviderUserId" aria-describedby="gs-provider-help" @bind="Dialog.ProviderUserId" @bind:event="oninput" />
+                    <p id="gs-provider-help" class="field__help">@L["Dsr_GroupSender_Hint"]</p>
                 </div>
-                <div class="field" role="radiogroup">
-                    <label>
-                        <input type="radio" name="gs-kind" checked="@(Dialog.Kind == DataSubjectRequestKind.GroupSenderExport)" @onchange="() => Dialog.Kind = DataSubjectRequestKind.GroupSenderExport" />
-                        @L["Dsr_Kind_GroupSenderExport"]
-                    </label>
-                    <label>
-                        <input type="radio" name="gs-kind" checked="@(Dialog.Kind == DataSubjectRequestKind.GroupSenderErasure)" @onchange="() => Dialog.Kind = DataSubjectRequestKind.GroupSenderErasure" />
-                        @L["Dsr_Kind_GroupSenderErasure"]
-                    </label>
-                </div>
+                <fieldset class="choices">
+                    <legend>@L["Dsr_Col_Kind"]</legend>
+                    <div class="choice">
+                        <label class="check">
+                            <input type="radio" name="gs-kind" checked="@(Dialog.Kind == DataSubjectRequestKind.GroupSenderExport)" @onchange="() => Dialog.Kind = DataSubjectRequestKind.GroupSenderExport" />
+                            <span>@L["Dsr_Kind_GroupSenderExport"]</span>
+                        </label>
+                    </div>
+                    <div class="choice">
+                        <label class="check">
+                            <input type="radio" name="gs-kind" checked="@(Dialog.Kind == DataSubjectRequestKind.GroupSenderErasure)" @onchange="() => Dialog.Kind = DataSubjectRequestKind.GroupSenderErasure" />
+                            <span>@L["Dsr_Kind_GroupSenderErasure"]</span>
+                        </label>
+                    </div>
+                </fieldset>
                 @if (Dialog.Kind == DataSubjectRequestKind.GroupSenderErasure)
                 {
                     <p><strong>@L["Dsr_Erase_Irreversible"]</strong></p>

@@ -181,13 +181,13 @@ public sealed class PortalPageInputTests : IAsyncLifetime
             => Task.FromResult(new AdministeredRoomMembersOutcome(
                 OpStatus.Ok, [.. names.Select(static n => new RoomMemberSnapshot(Guid.CreateVersion7(), n, RoomMemberRole.Member, Guid.Empty))], false));
         _ = this._client.RoomAdministration
-            .ListRoomsAsync(Arg.Any<string>(), Arg.Any<AdministeredRoomKindFilter>(), Arg.Any<AdministeredRoomFilter>(), Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .ListRoomsPageAsync(Arg.Any<string>(), Arg.Any<AdministeredRoomKindFilter>(), Arg.Any<AdministeredRoomFilter>(), Arg.Any<int>(), Arg.Any<AdministeredRoomSort>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new AdministeredRoomsOutcome(OpStatus.Ok, [listed], false)));
         _ = this._client.RoomAdministration
-            .ListMembersAsync(room, string.Empty, Guid.Empty, default, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .ListMembersPageAsync(room, string.Empty, 1, Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(Page(room, "Zed", "An"));
         _ = this._client.RoomAdministration
-            .ListMembersAsync(room, "zz", Guid.Empty, default, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .ListMembersPageAsync(room, "zz", 1, Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(Page(room));
         AdminSession admin = await this.SignInAsync(["*"]).ConfigureAwait(true);
         using ServiceProvider provider = this.Services(admin);
@@ -222,10 +222,10 @@ public sealed class PortalPageInputTests : IAsyncLifetime
     {
         AdministeredRoomSnapshot listed = new(Guid.CreateVersion7(), RoomKind.PrivateChannel, "Lop", 1, 0, [], 1, 1, false, false, false);
         _ = this._client.RoomAdministration
-            .ListRoomsAsync(Arg.Any<string>(), Arg.Any<AdministeredRoomKindFilter>(), Arg.Any<AdministeredRoomFilter>(), Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .ListRoomsPageAsync(Arg.Any<string>(), Arg.Any<AdministeredRoomKindFilter>(), Arg.Any<AdministeredRoomFilter>(), Arg.Any<int>(), Arg.Any<AdministeredRoomSort>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new AdministeredRoomsOutcome(OpStatus.Ok, [listed], false)));
         _ = this._client.RoomAdministration
-            .ListMembersAsync(listed.RoomId, string.Empty, Guid.Empty, default, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .ListMembersPageAsync(listed.RoomId, string.Empty, 1, Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new AdministeredRoomMembersOutcome(
                 OpStatus.Ok, [new RoomMemberSnapshot(Guid.CreateVersion7(), "An", RoomMemberRole.Member, Guid.Empty)], false)));
         AdminSession admin = await this.SignInAsync(["*"]).ConfigureAwait(true);

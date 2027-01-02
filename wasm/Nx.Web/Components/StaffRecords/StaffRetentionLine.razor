@@ -1,41 +1,39 @@
 @implements IDisposable
 @inject IStringLocalizer<Strings> L
 
-@* How long details are kept after somebody left. *@
+@* How long details are kept after somebody left: a dialog from the menu of the list. Every reader of records is told;
+   who may change it also has the field. *@
 
-@if (Retention.Months is { } months)
-{
-    <p id="staff-retention" class="cluster">
-        <span>@Format("Staff_Retention", months == 0 ? L["Staff_Retention_NotSet"].Value : Format("Staff_Retention_Months", months))</span>
-        @if (Retention.CanChange)
-        {
-            <button id="staff-retention-change" type="button" class="btn btn--link btn--sm" @onclick="Retention.Open">@L["Staff_Retention_Change"]</button>
-        }
-        else if (AdminRights.CanManageStaffRecords(Can))
-        {
-            <span class="field__help">@L["Staff_Delete_NeedsAdmin"]</span>
-        }
-    </p>
-}
-@if (Retention.IsOpen)
+@if (Retention.IsOpen && Retention.Months is { } months)
 {
     <div class="backdrop">
         <form class="dialog dialog--sm" role="dialog" aria-modal="true" aria-labelledby="rt-title" autocomplete="off" @onsubmit="() => Retention.SaveAsync()" @onsubmit:preventDefault>
             <div class="dialog__header"><h2 id="rt-title">@L["Staff_Retention_Title"]</h2></div>
             <div class="dialog__body">
-                <div class="field">
-                    <label class="field__label" for="rt-months">@L["Staff_Retention_Label"]</label>
-                    <input id="rt-months" type="text" inputmode="numeric" maxlength="4" value="@Retention.Draft" @oninput="e => Retention.Draft = e.Value?.ToString() ?? string.Empty" />
-                    <p class="field__help">@L["Staff_Retention_Help"]</p>
-                </div>
-                @if (Retention.ErrorKey is not null)
+                <p id="staff-retention">@Format("Staff_Retention", months == 0 ? L["Staff_Retention_NotSet"].Value : Format("Staff_Retention_Months", months))</p>
+                @if (Retention.CanChange)
                 {
-                    <p class="error" role="alert">@L[Retention.ErrorKey]</p>
+                    <div class="field">
+                        <label class="field__label" for="rt-months">@L["Staff_Retention_Label"]</label>
+                        <FieldError For="rt-months" Error="@(Retention.ErrorKey is null ? null : L[Retention.ErrorKey].Value)">
+                            <ChildContent Context="field">
+                                <input id="rt-months" @attributes="field" type="text" inputmode="numeric" maxlength="4" value="@Retention.Draft" @oninput="e => Retention.Draft = e.Value?.ToString() ?? string.Empty" />
+                            </ChildContent>
+                        </FieldError>
+                        <p class="field__help">@L["Staff_Retention_Help"]</p>
+                    </div>
+                }
+                else if (AdminRights.CanManageStaffRecords(Can))
+                {
+                    <p class="field__help">@L["Staff_Delete_NeedsAdmin"]</p>
                 }
             </div>
             <div class="dialog__footer">
-                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="Retention.Close">@L["Common_Cancel"]</button>
-                <button id="rt-save" type="submit" class="@("btn btn--primary" + (Retention.IsBusy ? " is-loading" : string.Empty))" disabled="@Retention.IsBusy" aria-busy="@(Retention.IsBusy ? "true" : "false")">@L["Staff_Save"]</button>
+                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="Retention.Close">@L[Retention.CanChange ? "Common_Cancel" : "Common_Close"]</button>
+                @if (Retention.CanChange)
+                {
+                    <button id="rt-save" type="submit" class="@("btn btn--primary" + (Retention.IsBusy ? " is-loading" : string.Empty))" disabled="@Retention.IsBusy" aria-busy="@(Retention.IsBusy ? "true" : "false")">@L["Staff_Save"]</button>
+                }
             </div>
         </form>
     </div>

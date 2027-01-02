@@ -87,6 +87,8 @@ public sealed class PagerTests : IDisposable
     [InlineData("-4", 1)]
     [InlineData("12", 12)]
     [InlineData("hai", null)]
+    // Too long for an int: still a page far beyond the end.
+    [InlineData("99999999999999999999", 103)]
     public async Task AJump_GoesToTheNearestPage(string typed, int? expected)
     {
         await this.ShowAsync(this.Numbers(5, 5120)).ConfigureAwait(true);
@@ -106,6 +108,40 @@ public sealed class PagerTests : IDisposable
         await this._page.RaiseAsync(select, "onchange", new ChangeEventArgs { Value = "100" }).ConfigureAwait(true);
 
         Assert.Equal([100], this._sized);
+    }
+
+    [Fact]
+    public async Task ANewSize_LeavesTheFocusWhereItIs_AlsoWhenThePageNumberChangesWithIt()
+    {
+        await this.ShowAsync(this.Numbers(5, 5120)).ConfigureAwait(true);
+        Dictionary<string, object?> resized = this.Numbers(3, 5120);
+        resized[nameof(Pager.Size)] = 100;
+        resized[nameof(Pager.IsLoading)] = true;
+        await this._page.SetAsync(resized).ConfigureAwait(true);
+        resized[nameof(Pager.IsLoading)] = false;
+
+        await this._page.SetAsync(resized).ConfigureAwait(true);
+
+        Assert.DoesNotContain("nxPager.show", this._js.Called);
+    }
+
+    [Fact]
+    public async Task APagePastTheEndWhenTheListIsRead_IsCorrectedWithoutMovingAnything()
+    {
+        // The address asks for page 999: nothing is known, then the answer says how many there are, then the page is put right.
+        await this.ShowAsync(this.Numbers(999, 0)).ConfigureAwait(true);
+        await this._page.SetAsync(this.Numbers(999, 120)).ConfigureAwait(true);
+        Dictionary<string, object?> asking = this.Numbers(3, 120);
+        asking[nameof(Pager.IsLoading)] = true;
+        await this._page.SetAsync(asking).ConfigureAwait(true);
+
+        await this._page.SetAsync(this.Numbers(3, 120)).ConfigureAwait(true);
+
+        Assert.DoesNotContain("nxPager.show", this._js.Called);
+
+        // A press after that moves to the list as always.
+        await this._page.SetAsync(this.Numbers(2, 120)).ConfigureAwait(true);
+        Assert.Single(this._js.Called, "nxPager.show");
     }
 
     [Theory]

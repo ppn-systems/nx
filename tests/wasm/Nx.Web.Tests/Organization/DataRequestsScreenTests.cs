@@ -69,6 +69,34 @@ public sealed class DataRequestsScreenTests
         Assert.False(screen.IsOpen(late.RequestId));
     }
 
+    [Theory]
+    [InlineData(DataRequestFilter.All, 5)]
+    [InlineData(DataRequestFilter.Waiting, 2)]
+    [InlineData(DataRequestFilter.Done, 1)]
+    [InlineData(DataRequestFilter.Problem, 2)]
+    [InlineData(DataRequestFilter.Expired, 0)]
+    public async Task TheStateChoice_ListsOnlyRequestsInThatState(DataRequestFilter filter, int count)
+    {
+        (_, DataRequestsScreen screen) = NewScreen([
+            .. new[]
+            {
+                DataSubjectRequestStatus.Queued, DataSubjectRequestStatus.Running, DataSubjectRequestStatus.Completed,
+                DataSubjectRequestStatus.Failed, DataSubjectRequestStatus.Blocked,
+            }.Select(static s => Item(DataSubjectRequestKind.Export, s, TimeSpan.Zero))]);
+        await screen.LoadAsync();
+
+        screen.Filter = filter;
+
+        Assert.Equal(count, screen.Shown.Count);
+        Assert.Equal(5, screen.Items.Count);
+    }
+
+    [Fact]
+    public void OnlyABlockedRequest_SaysWhyUnderItsBadge()
+        => Assert.Equal(
+            [DataSubjectRequestStatus.Blocked],
+            [.. Enum.GetValues<DataSubjectRequestStatus>().Where(static s => DataRequestsScreen.ReasonKey(s) is not null)]);
+
     private static DataSubjectRequestSnapshot[] FullPage(int number)
         => [.. Enumerable.Range(number * 50, 50).Select(static i => Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Completed, TimeSpan.FromMinutes(-i)))];
 

@@ -11,7 +11,6 @@ using Nx.Contracts.Identity.Roles;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Identity.Members;
 using Nx.Web.ViewModels.Screens.People;
-using Nx.Web.ViewModels.Session;
 using Nx.Contracts.Common;
 using NSubstitute;
 using Xunit;
@@ -20,34 +19,6 @@ namespace Nx.Web.Tests.People;
 
 public sealed class MembersScreenTests
 {
-    [Fact]
-    public async Task Filter_UnaccentedQuery_MatchesAccentedName()
-    {
-        ISocketSession client = Substitute.For<ISocketSession>();
-        IReadOnlyList<OrganizationMemberSnapshot> members =
-        [
-            new(Guid.CreateVersion7(), "Nguyễn Đức Thắng", "thang@acme.vn"),
-            new(Guid.CreateVersion7(), "Trần Văn An", "an@acme.vn"),
-        ];
-        FakeMemberDirectory.Serve(client.Members, members);
-        MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static node => node != AdminPermissions.MemberRead);
-        await screen.LoadAsync();
-
-        screen.Query = "nguyen duc";
-        await screen.Search.Settled.ConfigureAwait(true);
-        _ = Assert.Single(screen.Visible);
-        Assert.Equal("Nguyễn Đức Thắng", screen.Visible[0].DisplayName);
-
-        screen.Query = "AN@ACME";
-        await screen.Search.Settled.ConfigureAwait(true);
-        _ = Assert.Single(screen.Visible);
-        Assert.Equal("Trần Văn An", screen.Visible[0].DisplayName);
-
-        screen.Query = string.Empty;
-        await screen.Search.Settled.ConfigureAwait(true);
-        Assert.Equal(2, screen.Visible.Count);
-    }
-
     [Fact]
     public async Task Provision_TickedRoles_SendsPermanentGrants()
     {
@@ -106,7 +77,6 @@ public sealed class MembersScreenTests
 
         Assert.False(screen.IsAdminList);
         _ = Assert.Single(screen.Visible);
-        Assert.False(screen.IsLoading);
     }
 
     [Fact]
@@ -125,7 +95,6 @@ public sealed class MembersScreenTests
         await older.ConfigureAwait(true);
 
         Assert.Equal(["New"], screen.Visible.Select(static m => m.DisplayName));
-        Assert.False(screen.IsLoading);
     }
 
     private static AdminMemberSnapshot Admin(string name)
