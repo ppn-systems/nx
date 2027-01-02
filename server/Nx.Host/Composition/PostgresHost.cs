@@ -210,9 +210,14 @@ internal static class PostgresHost
                     loggerFactory),
                 omniDealFactory: notifiers => OmnichannelComposition.CreateDealService(
                     stores.Deals,
+                    stores.Inbox,
+                    stores.Members,
+                    notifiers.Deals,
+                    TimeProvider.System,
+                    loggerFactory),
+                omniDealPipelineFactory: notifiers => OmnichannelComposition.CreateDealPipelineService(
                     stores.DealStages,
                     stores.DealPipelines,
-                    stores.Inbox,
                     stores.Members,
                     notifiers.Deals,
                     TimeProvider.System,
