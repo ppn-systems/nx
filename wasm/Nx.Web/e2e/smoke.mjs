@@ -1591,16 +1591,18 @@ async function pagerFlow(browser, base, watch, pg) {
 
 // A start that cannot go on says so and offers another try, whichever way it stopped.
 async function startFailureFlow(browser, base, watch) {
-    for (const [what, answer] of [['a script that does not load', route => route.abort()],
-        ['a start that throws', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: '' })]]) {
+    const gone = route => route.abort();
+    for (const [what, pattern, answer] of [['a script that does not load', '**/js/brand.js', gone],
+        ['a start that throws', '**/js/brand.js', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: '' })],
+        ['a part of the runtime that does not load', '**/_framework/dotnet.native*.js', gone]]) {
         const context = await browser.newContext({ locale: 'vi-VN', serviceWorkers: 'block' });
         const page = await context.newPage();
-        await page.route('**/js/brand.js', answer);
+        await page.route(pattern, answer);
         await page.goto(`${base}/login`);
         const said = await page.waitForSelector('#boot-retry', { state: 'visible', timeout: 60000 })
             .then(() => page.locator('#boot-text').innerText(), () => '');
         check(`${what} ends the splash with the failure and a retry`, said === 'Không tải được ứng dụng', said);
-        await page.unroute('**/js/brand.js');
+        await page.unroute(pattern);
         if (said) {
             await page.click('#boot-retry');
             await page.waitForSelector('#login-submit', { timeout: 60000 });

@@ -40,7 +40,6 @@
     // Says on the splash that the app did not load, with a way to try again. Once the app has drawn itself there is no
     // splash and nothing happens.
     function fail() {
-        broken = true;
         painting = false;
         var boot = document.getElementById('boot');
         if (!boot || !text) { return; }
@@ -106,10 +105,17 @@
         registerWorker();
     }
 
-    // A script that cannot be fetched says so on its own element only: caught on the way down.
+    // A script that cannot be fetched says so on its own element only: caught on the way down. Without one of them the app
+    // is not started at all. A runtime that fails to start throws what nobody catches, and Blazor.start() never answers.
     window.addEventListener('error', function (event) {
-        if (event.target && event.target.tagName === 'SCRIPT') { fail(); }
+        if (event.target && event.target.tagName === 'SCRIPT') {
+            broken = true;
+            fail();
+        } else if (event.target === window) {
+            fail();
+        }
     }, true);
+    window.addEventListener('unhandledrejection', fail);
     document.addEventListener('DOMContentLoaded', start);
 
     // Program.cs calls this when the start throws after Blazor has begun it.
