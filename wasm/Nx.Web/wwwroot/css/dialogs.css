@@ -19,7 +19,7 @@
 .toast::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--info); }
 .toast--success::before { background: var(--success); }
 .toast__text { flex: 1 1 auto; margin: 0; }
-.toast .btn { min-height: 32px; }
+.toast .btn:not(.btn--icon) { min-height: 32px; }
 /* A dialog keeps its buttons at the bottom: while one is open only the newest message shows, at the top of the
    window, in the room the backdrop keeps above the dialog. */
 body:has(.backdrop) .toast-region { top: calc(env(safe-area-inset-top) + var(--space-2)); bottom: auto; }
@@ -34,6 +34,8 @@ body:has(.backdrop) .toast:not(:last-child) { display: none; }
 .message-preview--box { min-height: var(--control-height); padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--state-hover); }
 
 @media (max-width: 899.98px) {
+    /* Three messages cover a phone: only the newest shows. */
+    .toast:not(:last-child) { display: none; }
     .backdrop { align-items: flex-end; padding: calc(env(safe-area-inset-top) + 6rem) 0 0; }
     .dialog { width: 100%; border-radius: var(--radius-lg) var(--radius-lg) 0 0; animation-name: sheet; }
     .dialog__footer { padding-bottom: max(var(--space-5), env(safe-area-inset-bottom)); }

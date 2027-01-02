@@ -48,7 +48,7 @@ public sealed class RoomsScreenTests
         => Task.FromResult(new AdministeredRoomMembersOutcome(OpStatus.Ok, members, false) { Total = new PagedTotal(total, false) });
 
     private static Task<AdministeredRoomsOutcome> RoomsPage(int total, params AdministeredRoomSnapshot[] rooms)
-        => Task.FromResult(new AdministeredRoomsOutcome(OpStatus.Ok, rooms, false) { Total = new PagedTotal(total, false) });
+        => Task.FromResult(new AdministeredRoomsOutcome(OpStatus.Ok, rooms) { Total = new PagedTotal(total, false) });
 
     [Fact]
     public async Task Rooms_ComeByPageAndOrder_AndThePageShownReplacesTheOneBefore()
@@ -137,7 +137,7 @@ public sealed class RoomsScreenTests
         _ = _client.ListRoomsPageAsync(default!, default, default, default, default, default, default, default)
             .ReturnsForAnyArgs(
                 RoomsPage(1, _room),
-                Task.FromResult(new AdministeredRoomsOutcome(OpStatus.Unavailable, [], false)),
+                Task.FromResult(new AdministeredRoomsOutcome(OpStatus.Unavailable, [])),
                 RoomsPage(1, _room));
         using RoomsScreen screen = this.Screen();
         await screen.LoadAsync().ConfigureAwait(true);
@@ -443,12 +443,8 @@ public sealed class RoomsScreenTests
 
     // Both the numbered list and the read of one room by its name after a change.
     private void Lists(int total, params AdministeredRoomSnapshot[] rooms)
-    {
-        _ = _client.ListRoomsPageAsync(default!, default, default, default, default, default, default, default)
+        => _ = _client.ListRoomsPageAsync(default!, default, default, default, default, default, default, default)
             .ReturnsForAnyArgs(RoomsPage(total, rooms));
-        _ = _client.ListRoomsAsync(default!, default, default, default, default, default)
-            .ReturnsForAnyArgs(RoomsPage(total, rooms));
-    }
 
     private void Members(int total, params RoomMemberSnapshot[] members)
         => _ = _client.ListMembersPageAsync(default, default!, default, default, default).ReturnsForAnyArgs(Page(total, members));

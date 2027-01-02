@@ -122,9 +122,6 @@ public sealed class CustomerListScreen : IDisposable
     /// <summary>Gets a value indicating whether a change is in flight.</summary>
     public bool IsBusy => _command.IsBusy;
 
-    // A move refused for its target: the pipelines on the screen are no longer the ones to choose from.
-    private bool NeedsReload => CrmText.IsTargetGone(_command.LastStatus);
-
     /// <summary>Gets the card waiting for its order value or reason, or null.</summary>
     public DealCloseDraft? Closing { get; private set; }
 
@@ -584,9 +581,15 @@ public sealed class CustomerListScreen : IDisposable
         }
 
         DealSnapshot deal = draft.Deal;
+        OpStatus? answered = null;
         bool moved = await this.WriteDialogAsync(
             deal,
-            () => client.MoveDealStageAsync(deal.DealId, deal.Version, chosen.Stage.StageId, ct),
+            async () =>
+            {
+                DealWriteOutcome outcome = await client.MoveDealStageAsync(deal.DealId, deal.Version, chosen.Stage.StageId, ct).ConfigureAwait(false);
+                answered = outcome.Status;
+                return outcome;
+            },
             row =>
             {
                 // Under every pipeline the card stays, on its new step.
@@ -597,7 +600,7 @@ public sealed class CustomerListScreen : IDisposable
             ct).ConfigureAwait(false);
 
         // A target that was archived or taken away: the pipelines are read again.
-        if (!moved && this.NeedsReload)
+        if (!moved && CrmText.IsTargetGone(answered))
         {
             await this.ReloadAsync(ct).ConfigureAwait(false);
         }

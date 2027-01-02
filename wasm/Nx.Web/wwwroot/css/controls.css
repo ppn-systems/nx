@@ -40,6 +40,8 @@
 /* A glyph before the words, or alone in a .btn--icon. */
 .btn__glyph { flex: none; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--glyph) center / contain no-repeat; mask: var(--glyph) center / contain no-repeat; }
 .btn__glyph--filter { --glyph: url(../img/icon-filter.svg); }
+/* The cross that closes: the plus on its side, as large as every other glyph. */
+.btn__glyph--close { --glyph: url(../img/icon-plus.svg); transform: rotate(45deg); }
 .btn--add::before { content: ""; width: 16px; height: 16px; margin-left: -2px; background: currentColor; -webkit-mask: url(../img/icon-plus.svg) center / contain no-repeat; mask: url(../img/icon-plus.svg) center / contain no-repeat; }
 .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 /* A pressed button is chosen: an edge and the soft ground, never a shadow, which would hide the focus ring. */
@@ -60,6 +62,9 @@
 .btn--primary.is-loading::after { border-color: var(--accent-contrast); border-right-color: transparent; }
 .btn--danger.btn--solid.is-loading::after { border-color: var(--surface-1); border-right-color: transparent; }
 .btn--add.is-loading::before { visibility: hidden; }
+
+/* A count beside the words of a tab or a segment stands one gap off them. */
+.tabs button, .segmented button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
 
 /* Segmented choice: one well; the chosen segment has an edge in the brand colour, the others an unseen one as wide. */
 .segmented { display: inline-flex; gap: 2px; min-height: var(--control-height); padding: 2px; border-radius: var(--radius); background: var(--surface-2); }
@@ -203,7 +208,7 @@ legend + * { clear: both; }
     .btn, input, select, textarea, .menu, .segmented button, .segmented label span, .tabs button { border: 1px solid CanvasText; }
     .btn--primary, .segmented button[aria-pressed="true"], .segmented input:checked + span, .tabs button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
     select { appearance: auto; -webkit-appearance: auto; }
-    .menu__trigger-icon, .btn--add::before { forced-color-adjust: none; background: ButtonText; }
+    .menu__trigger-icon, .btn--add::before, .btn__glyph--close { forced-color-adjust: none; background: ButtonText; }
     .btn--primary.btn--add::before { background: HighlightText; }
     .check--switch input[type="checkbox"] { appearance: auto; -webkit-appearance: auto; width: 18px; height: 18px; }
     .check--switch input[type="checkbox"]::before { display: none; }

@@ -102,11 +102,21 @@ public sealed class MemberEditDialog
         }
 
         this.ErrorKey = null;
+        OpStatus? answered = null;
         MemberDialogOutcome outcome = await _gate
-            .SendAsync(_members, c => c.UpdateMemberByAdminAsync(target.MemberId, changedName, changedEmail, ct), "MemberAdmin_Error_EmailInUse", ct)
+            .SendAsync(
+                _members,
+                async c =>
+                {
+                    OpStatus status = await c.UpdateMemberByAdminAsync(target.MemberId, changedName, changedEmail, ct).ConfigureAwait(false);
+                    answered = status;
+                    return status;
+                },
+                "MemberAdmin_Error_EmailInUse",
+                ct)
             .ConfigureAwait(false);
         this.ErrorKey = outcome.ErrorKey;
-        this.FieldInError = outcome.Sent && _gate.LastStatus == OpStatus.Conflict ? FormField.Email : FormField.None;
+        this.FieldInError = answered == OpStatus.Conflict ? FormField.Email : FormField.None;
         if (!outcome.Succeeded)
         {
             return false;

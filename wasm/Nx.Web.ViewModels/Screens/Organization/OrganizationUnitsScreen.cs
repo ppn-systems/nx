@@ -167,14 +167,20 @@ public sealed class OrganizationUnitsScreen
             return false;
         }
 
+        OpStatus? answered = null;
         bool saved = await _command.RunAsync(
-            async () => (await client.UpsertOrganizationUnitAsync(draft.UnitId, draft.Kind, name, ct).ConfigureAwait(false)).Status,
+            async () =>
+            {
+                OpStatus status = (await client.UpsertOrganizationUnitAsync(draft.UnitId, draft.Kind, name, ct).ConfigureAwait(false)).Status;
+                answered = status;
+                return status;
+            },
             k => this.EditorErrorKey = k,
             ct,
             static status => status == OpStatus.Conflict ? "Units_Error_NameInUse" : ScreenErrors.ForStatus(status)).ConfigureAwait(false);
         if (!saved)
         {
-            this.FieldInError = _command.LastStatus == OpStatus.Conflict ? FormField.Name : FormField.None;
+            this.FieldInError = answered == OpStatus.Conflict ? FormField.Name : FormField.None;
             return false;
         }
 

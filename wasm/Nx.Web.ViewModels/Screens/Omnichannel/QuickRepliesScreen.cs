@@ -300,8 +300,14 @@ public sealed partial class QuickRepliesScreen : IDisposable
             draft.SortOrder,
             draft.Original?.UpdatedAtUnixMs ?? 0,
             draft.Original?.AttachmentObjectIds ?? []);
+        OpStatus? answered = null;
         bool saved = await _command.RunAsync(
-            async () => (await client.UpsertQuickReplyTemplateAsync(sent, ct).ConfigureAwait(false)).Status,
+            async () =>
+            {
+                OpStatus status = (await client.UpsertQuickReplyTemplateAsync(sent, ct).ConfigureAwait(false)).Status;
+                answered = status;
+                return status;
+            },
             k => this.EditorErrorKey = k,
             ct,
             static status => status == OpStatus.Conflict ? "QuickReplies_Error_Duplicate"
@@ -309,7 +315,7 @@ public sealed partial class QuickRepliesScreen : IDisposable
                 : ScreenErrors.ForStatus(status)).ConfigureAwait(false);
         if (!saved)
         {
-            this.FieldInError = _command.LastStatus == OpStatus.Conflict ? FormField.Shortcut : FormField.None;
+            this.FieldInError = answered == OpStatus.Conflict ? FormField.Shortcut : FormField.None;
             return false;
         }
 

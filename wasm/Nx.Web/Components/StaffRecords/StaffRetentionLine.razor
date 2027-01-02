@@ -15,12 +15,12 @@
                 {
                     <div class="field">
                         <label class="field__label" for="rt-months">@L["Staff_Retention_Label"]</label>
-                        <FieldError For="rt-months" Error="@(Retention.ErrorKey is null ? null : L[Retention.ErrorKey].Value)">
+                        <FieldError For="rt-months" HelpId="rt-months-help" Error="@(Retention.ErrorKey is null ? null : L[Retention.ErrorKey].Value)">
                             <ChildContent Context="field">
                                 <input id="rt-months" @attributes="field" type="text" inputmode="numeric" maxlength="4" value="@Retention.Draft" @oninput="e => Retention.Draft = e.Value?.ToString() ?? string.Empty" />
                             </ChildContent>
                         </FieldError>
-                        <p class="field__help">@L["Staff_Retention_Help"]</p>
+                        <p id="rt-months-help" class="field__help">@L["Staff_Retention_Help"]</p>
                     </div>
                 }
                 else if (AdminRights.CanManageStaffRecords(Can))

@@ -15,7 +15,7 @@
         <div class="dialog panel-side" role="dialog" aria-modal="true" aria-labelledby="files-detail-title" @onkeydown="KeyAsync">
             <div class="dialog__header panel-side__header">
                 <h2 id="files-detail-title" class="files-detail__name">@(LibraryRules.ShownName(file) ?? LibraryText.KindAndSize(L, file))</h2>
-                <button id="files-close" type="button" class="btn btn--secondary btn--sm btn--icon" data-dialog-cancel aria-label="@L["Common_Close"]" @onclick="Screen.CloseDetail">×</button>
+                <button id="files-close" type="button" class="btn btn--secondary btn--sm btn--icon" data-dialog-cancel aria-label="@L["Common_Close"]" @onclick="Screen.CloseDetail"><span class="btn__glyph btn__glyph--close" aria-hidden="true"></span></button>
             </div>
             <div class="cluster panel-side__step">
                 <button id="files-previous" type="button" class="btn btn--secondary btn--sm" disabled="@(!Screen.HasPrevious)" @onclick="() => Screen.StepAsync(-1)">@L["Files_Previous"]</button>

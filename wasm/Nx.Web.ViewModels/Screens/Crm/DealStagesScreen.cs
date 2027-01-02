@@ -298,13 +298,19 @@ public sealed partial class DealStagesScreen : IDisposable
             return false;
         }
 
+        OpStatus? answered = null;
         if (!await _command.RunAsync(
-            async () => (await client.UpsertDealStageAsync(draft.StageId, name, draft.ColorArgb, draft.PipelineId, ct).ConfigureAwait(false)).Status,
+            async () =>
+            {
+                OpStatus status = (await client.UpsertDealStageAsync(draft.StageId, name, draft.ColorArgb, draft.PipelineId, ct).ConfigureAwait(false)).Status;
+                answered = status;
+                return status;
+            },
             k => this.EditorErrorKey = k,
             ct,
             static status => Explain(status, "DealStages_Error_Duplicate", "DealStages_Error_Invalid")).ConfigureAwait(false))
         {
-            this.FieldInError = _command.LastStatus == OpStatus.Conflict ? FormField.Name : FormField.None;
+            this.FieldInError = answered == OpStatus.Conflict ? FormField.Name : FormField.None;
             return false;
         }
 

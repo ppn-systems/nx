@@ -130,6 +130,20 @@ internal static class Program
         }
 
         IJSRuntime js = host.Services.GetRequiredService<IJSRuntime>();
+        try
+        {
+            await StartAsync(host, js, build, portalBrand).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Blazor has started and the start threw: the splash would say "starting" for good.
+            await js.InvokeVoidAsync("nxBoot.fail").ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private static async Task StartAsync(WebAssemblyHost host, IJSRuntime js, BuildInfo build, PortalBrand portalBrand)
+    {
         build.Id = await js.InvokeAsync<string>("nxUpdate.build").ConfigureAwait(false);
         string brandDomain = await js.InvokeAsync<string>("nxBrand.domain").ConfigureAwait(false);
         if (!string.IsNullOrEmpty(brandDomain))
