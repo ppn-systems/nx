@@ -222,12 +222,7 @@ public sealed class ProxyDraft
     /// <summary>Returns the localization key of what keeps the form from being sent, or null, and the field it is about.</summary>
     public (string? Key, FormField Field) Problem()
     {
-        string name = this.Name.Trim();
-        if (name.Length is < 1 or > MaxNameLength)
-        {
-            return ("Proxy_Error_Name", FormField.Name);
-        }
-
+        // In the order the fields stand in, so that the first wrong field is the first one on the form.
         string host = this.Host.Trim();
         if (host.Length is < 1 or > MaxHostLength || ProxyPaste.Parse(host).Status != ProxyPasteStatus.Plain)
         {
@@ -237,6 +232,11 @@ public sealed class ProxyDraft
         if (this.ParsedPort is < 1 or > 65535)
         {
             return ("Proxy_Error_Port", FormField.Port);
+        }
+
+        if (this.Name.Trim().Length is < 1 or > MaxNameLength)
+        {
+            return ("Proxy_Error_Name", FormField.Name);
         }
 
         if (!this.ShowsCredentialFields)
