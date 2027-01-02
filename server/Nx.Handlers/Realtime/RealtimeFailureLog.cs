@@ -45,6 +45,7 @@ internal enum RealtimeOperation
     DealsChanged, DealStagesChanged,
     ChannelPollChanged, ChannelPollReadFinished, ChannelPollActionFinished,
     ChannelFriendInviteChanged,
+    ChannelOperationFinished, ChannelLiveSignal,
 }
 
 /// <summary>

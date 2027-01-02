@@ -4,6 +4,7 @@
 using Nx.Abstractions.Omnichannel.Accounts;
 using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Abstractions.Omnichannel.Messaging;
+using Nx.Abstractions.Omnichannel.Operations;
 
 namespace Nx.Host.Composition;
 
@@ -36,4 +37,7 @@ internal sealed record OmnichannelServices
 
     /// <summary>Gets the reaction, recall and read-position actions.</summary>
     public required IChannelMessageActionService MessageActions { get; init; }
+
+    /// <summary>Gets the password login, account/workspace operations, and typing service.</summary>
+    public required IChannelOperationService Operations { get; init; }
 }

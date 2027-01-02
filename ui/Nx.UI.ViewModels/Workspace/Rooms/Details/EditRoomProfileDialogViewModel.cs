@@ -11,6 +11,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Rooms.Abstractions;
+using Nx.UI.Core.Workspace;
 
 namespace Nx.UI.ViewModels.Workspace.Rooms.Details;
 
@@ -22,6 +23,8 @@ public sealed partial class EditRoomProfileDialogViewModel : ObservableObject
     private readonly Func<Guid, ConversationRoomItem?> _findRoom;
     private readonly Func<CancellationToken, Task<PickedMediaFile?>> _pickImage;
     private readonly Action<ConversationRoomItem, byte[]?> _applySaved;
+    private readonly Func<PickedMediaFile, CancellationToken, Task<(OpStatus Status, Guid ObjectId)>>? _uploadChannelAvatar;
+    private readonly Func<ConversationRoomItem, string, Guid, bool, CancellationToken, Task<OpStatus>>? _saveChannelGroup;
 
     /// <summary>Initializes a new <see cref="EditRoomProfileDialogViewModel"/>.</summary>
     /// <param name="session">Workspace session used to upload the avatar and save the profile.</param>
@@ -29,12 +32,16 @@ public sealed partial class EditRoomProfileDialogViewModel : ObservableObject
     /// <param name="findRoom">The room as the host holds it now; null when it is not listed.</param>
     /// <param name="pickImage">Opens the platform image picker.</param>
     /// <param name="applySaved">Invoked with the updated room and avatar preview after a successful save; a null preview means the shown one stays.</param>
+    /// <param name="uploadChannelAvatar">Optional media uploader when editing an external channel group.</param>
+    /// <param name="saveChannelGroup">Optional save handler when editing an external channel group.</param>
     public EditRoomProfileDialogViewModel(
         IRoomManagementWorkspaceSession session,
         LocalizationService localization,
         Func<Guid, ConversationRoomItem?> findRoom,
         Func<CancellationToken, Task<PickedMediaFile?>> pickImage,
-        Action<ConversationRoomItem, byte[]?> applySaved)
+        Action<ConversationRoomItem, byte[]?> applySaved,
+        Func<PickedMediaFile, CancellationToken, Task<(OpStatus Status, Guid ObjectId)>>? uploadChannelAvatar = null,
+        Func<ConversationRoomItem, string, Guid, bool, CancellationToken, Task<OpStatus>>? saveChannelGroup = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -46,6 +53,8 @@ public sealed partial class EditRoomProfileDialogViewModel : ObservableObject
         _findRoom = findRoom;
         _pickImage = pickImage;
         _applySaved = applySaved;
+        _uploadChannelAvatar = uploadChannelAvatar;
+        _saveChannelGroup = saveChannelGroup;
     }
 
     /// <summary>Localized resource accessor.</summary>
@@ -165,15 +174,16 @@ public sealed partial class EditRoomProfileDialogViewModel : ObservableObject
             return;
         }
 
-        this.SaveFailed = _findRoom(roomId) is null;
+        ConversationRoomItem? currentRoom = _findRoom(roomId);
+        this.SaveFailed = currentRoom is null;
         if (this.SaveFailed)
         {
             return;
         }
 
-        (OpStatus status, Guid objectId) = await SessionCallGuard
-            .RunAsync(() => _session.UploadRoomAvatarAsync(roomId, file, ct), (OpStatus.Unavailable, Guid.Empty))
-            .ConfigureAwait(true);
+        (OpStatus status, Guid objectId) = currentRoom!.Section == WorkspaceSection.Omnichannel && _uploadChannelAvatar is not null
+            ? await SessionCallGuard.RunAsync(() => _uploadChannelAvatar(file, ct), (OpStatus.Unavailable, Guid.Empty)).ConfigureAwait(true)
+            : await SessionCallGuard.RunAsync(() => _session.UploadRoomAvatarAsync(roomId, file, ct), (OpStatus.Unavailable, Guid.Empty)).ConfigureAwait(true);
         if (dialog != _dialog)
         {
             return;
@@ -227,9 +237,13 @@ public sealed partial class EditRoomProfileDialogViewModel : ObservableObject
         byte[]? avatarBytes = _pickedAvatar || avatarObjectId == _openedAvatarObjectId ? this.AvatarBytes : null;
         int opened = _dialog;
         this.SaveFailed = false;
-        OpStatus status = await SessionCallGuard
-            .RunAsync(() => _session.UpdateRoomProfileAsync(roomId, name, topic, avatarObjectId, ct), OpStatus.Unavailable)
-            .ConfigureAwait(true);
+        OpStatus status = room.Section == WorkspaceSection.Omnichannel && _saveChannelGroup is not null
+            ? await SessionCallGuard
+                .RunAsync(() => _saveChannelGroup(room, name, avatarObjectId, _pickedAvatar, ct), OpStatus.Unavailable)
+                .ConfigureAwait(true)
+            : await SessionCallGuard
+                .RunAsync(() => _session.UpdateRoomProfileAsync(roomId, name, topic, avatarObjectId, ct), OpStatus.Unavailable)
+                .ConfigureAwait(true);
 
         if (status == OpStatus.Ok && _findRoom(roomId) is { } current)
         {

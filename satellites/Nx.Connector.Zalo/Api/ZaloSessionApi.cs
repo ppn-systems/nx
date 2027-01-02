@@ -26,6 +26,15 @@ internal interface IZaloSessionApi
 
     Task<ZaloSendResult> SendImageAsync(ZaloSession session, string threadId, ZaloThreadType threadType, byte[] bytes, string fileName, string? caption, CancellationToken ct);
 
+    /// <summary>Sends a voice message.</summary>
+    Task<ZaloSendResult> SendVoiceAsync(ZaloSession session, string threadId, ZaloThreadType threadType, byte[] bytes, string fileName, long durationSeconds, string mimeType, CancellationToken ct);
+
+    /// <summary>Sends an original uncompressed photo.</summary>
+    Task<ZaloSendResult> SendOriginalPhotoAsync(ZaloSession session, string threadId, ZaloThreadType threadType, byte[] bytes, string fileName, string? caption, ZaloMediaAlbumLayout? albumLayout, CancellationToken ct);
+
+    /// <summary>Logs out the current session on the provider.</summary>
+    Task<bool> LogoutAsync(ZaloSession session, CancellationToken ct);
+
     Task<ZaloUserProfile> GetUserProfileAsync(ZaloSession session, string userId, CancellationToken ct);
 
     /// <summary>Sends text quoting another message; both provider ids of the quoted message are required.</summary>
@@ -94,6 +103,24 @@ internal sealed class ZaloSessionApi : IZaloSessionApi
 
     public Task<ZaloSendResult> SendImageAsync(ZaloSession session, string threadId, ZaloThreadType threadType, byte[] bytes, string fileName, string? caption, CancellationToken ct)
         => ZaloWebClient.SendAttachmentAsync(session, threadId, threadType, bytes, fileName, caption, ct);
+
+    public async Task<ZaloSendResult> SendVoiceAsync(ZaloSession session, string threadId, ZaloThreadType threadType, byte[] bytes, string fileName, long durationSeconds, string mimeType, CancellationToken ct)
+    {
+        using ZaloWebClient client = new(session.Proxy);
+        return await client.SendVoiceAsync(session, threadId, threadType, bytes, fileName, durationSeconds, mimeType, ct).ConfigureAwait(false);
+    }
+
+    public async Task<ZaloSendResult> SendOriginalPhotoAsync(ZaloSession session, string threadId, ZaloThreadType threadType, byte[] bytes, string fileName, string? caption, ZaloMediaAlbumLayout? albumLayout, CancellationToken ct)
+    {
+        using ZaloWebClient client = new(session.Proxy);
+        return await client.SendOriginalPhotoAsync(session, threadId, threadType, bytes, fileName, caption, albumLayout, ct).ConfigureAwait(false);
+    }
+
+    public async Task<bool> LogoutAsync(ZaloSession session, CancellationToken ct)
+    {
+        using ZaloWebClient client = new(session.Proxy);
+        return await client.LogoutAsync(session, ct).ConfigureAwait(false);
+    }
 
     public Task<ZaloUserProfile> GetUserProfileAsync(ZaloSession session, string userId, CancellationToken ct)
         => ZaloWebClient.GetUserInfoAsync(session, userId, ct);

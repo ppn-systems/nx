@@ -86,4 +86,7 @@ public static class ConnectorCommandStatuses
 
     /// <summary>A sent friend request was withdrawn.</summary>
     public const string Withdrawn = "withdrawn";
+
+    /// <summary>A platform operation completed.</summary>
+    public const string Completed = "completed";
 }

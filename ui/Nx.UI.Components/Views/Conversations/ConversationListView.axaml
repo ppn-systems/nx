@@ -217,7 +217,7 @@
                 </Grid>
             </Border>
 
-            <!-- The customer inbox has one action of its own; the colleague actions belong to the internal chats. -->
+            <!-- The customer inbox has actions of its own; the colleague actions belong to the internal chats. -->
             <Button x:Name="AddCustomerFriendButton"
                     Grid.Column="1"
                     Command="{Binding CustomerInfo.ChannelFriendRequestDialog.OpenFromListCommand}"
@@ -239,6 +239,29 @@
                     </MultiBinding>
                 </Button.IsVisible>
                 <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="16" Height="16" />
+            </Button>
+
+            <Button x:Name="ChannelGroupsHubButton"
+                    Grid.Column="5"
+                    Command="{Binding CustomerInfo.ChannelGroupHubDialog.OpenFromListCommand}"
+                    AutomationProperties.Name="{Binding L.ChannelGroupHubEntryTooltip}"
+                    ToolTip.Tip="{Binding L.ChannelGroupHubEntryTooltip}"
+                    Margin="4,0,0,0"
+                    Width="32"
+                    Height="32"
+                    Padding="0"
+                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    Background="Transparent"
+                    Foreground="{DynamicResource Nx.TextSecondary}">
+                <Button.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="Navigation.IsOmnichannelSection" />
+                        <Binding Path="CustomerInfo.ChannelGroupHubDialog.CanOpenFromList" />
+                    </MultiBinding>
+                </Button.IsVisible>
+                <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="17" Height="17" />
             </Button>
 
             <Button x:Name="NewDirectChatButton"

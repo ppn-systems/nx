@@ -15,6 +15,8 @@ namespace Nx.UI.ViewModels.Workspace.Timeline.Polls;
 /// <param name="CreatedText">Who created it from Nx, or empty.</param>
 /// <param name="Vote">Sends the whole choice.</param>
 /// <param name="End">Asks before the poll is ended.</param>
+/// <param name="AddOption">Adds a new option to the poll.</param>
+/// <param name="Share">Shares the poll to the group.</param>
 public sealed record ChannelPollCardActions(
     ChannelPollActState State,
     bool CanVote,
@@ -22,4 +24,6 @@ public sealed record ChannelPollCardActions(
     string VotedText,
     string CreatedText,
     Func<IReadOnlyList<int>, Task> Vote,
-    Action End);
+    Action End,
+    Func<string, Task>? AddOption = null,
+    Func<Task>? Share = null);

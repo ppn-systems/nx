@@ -27,24 +27,22 @@ Marker sync is implemented as pin, mute and manual unread behind a process-wide 
 
 A looked-up phone number may exist in exactly one place: the request payload of the pending find command, and it is overwritten when the command completes or expires. Never in a log, the friend-request table, a reply, an audit row, a notification, or another session's event. The reply to a lookup carries a request id only. Tests in `tests/server/Nx.Application.Tests` and `tests/server/Nx.Host.Tests` cover each of these; add the same kind of test for any new path the number could take.
 
-## Provider calls that are never used
+## Seam and guard rules
 
-- Anything that lists or sweeps: all friends, sent requests, recommendations, request status, group rosters.
-- Group administration: create, rename, join by link, add, remove or promote members, leave, disband.
-- Password login (login is by QR, confirmed by a person), profile updates, the bot package, label and quick-message sync.
+All provider calls go through the fakeable seams under `satellites/Nx.Connector.Zalo/Api/` (such as `ZaloSessionApi`, `ZaloMarkerApi`, and the operation-specific seams) and `satellites/Nx.Connector.Zalo/Runtime/ZaloClientFactory.cs` (`IZaloClientFactory`) so that tests can fake them. Do not reach around the seams into `ZaloWebClient` from handlers, inbound, or runtime code.
 
-`ZaloFriendRequestStructureTests` and `GroupParticipantsStructureTests` ban most of these by name. Bulk sending, bots, password login and profile update have no guard: the instruction is the only protection.
+- `ZaloFriendRequestStructureTests` enforces that friend request answers are started by an agent's command only, that one `ZaloFriendTurns` instance exists, that friend request service/packets take one target at a time, and that no phone number is passed to a logger.
+- `GroupParticipantsStructureTests` enforces that group/profile `ZaloWebClient` calls stay inside `satellites/Nx.Connector.Zalo/Api/` and that no group member names are logged.
+- `ZaloPollStructureTests` enforces that only the poll and workspace operation command handlers call poll seam methods.
 
-All provider calls go through the seam in `satellites/Nx.Connector.Zalo/Api/ZaloSessionApi.cs` (`IZaloSessionApi`) and `satellites/Nx.Connector.Zalo/Runtime/ZaloClientFactory.cs` (`IZaloClientFactory`) so that tests can fake them. A new provider call is a new member on that interface. Do not reach around it into the library's web client.
-
-## Library behaviour
+## Library behaviour (`Zalo.Net` 1.1.5)
 
 - The reconnect loop returns normally on an authentication error, an expired session or a duplicate connection. The reason arrives only through the status event.
 - The listener replays recent history on every reconnect and from time to time. Duplicates are normal.
-- One live listener per Zalo account, globally: a second one kicks the first. Never loop a re-login automatically; QR needs a person.
+- One live listener per Zalo account, globally: a second one kicks the first. Never loop a re-login automatically.
 - Pending session material can be read once: encrypt and store it in the same flow. It is equivalent to a password.
 - A quoted send returns no client message id; it is filled in from the account's own echo, and until then the message cannot be quoted, reacted to or recalled.
-- The pinned version sends images and PDF only; it has no call to remove a reaction and no inbound event for recall or reaction.
+- `Zalo.Net` 1.1.5 adds realtime WebSocket events (`MessageUndone`, `ReactionReceived`, `TypingReceived`, `ReceiptReceived`, `ConversationSyncReceived`, `GroupEventReceived`, `SyncEventReceived`, `VoipEventReceived`), `ZaloLocationParser`, `SendVoiceAsync`, `SendOriginalPhotoAsync`, `ZaloPrivacyOptions` (configured with `BlockSeen = true` so seen markers are only sent explicitly), and `LogoutAsync` (password login is not used; Nx connects Zalo personal accounts by QR login only).
 - The provider error codes mapped in `ZaloFriendErrorMap` and the refusal behaviour of undo were not verified on a real account. Do not build logic that depends on them being right.
 
 ## Groups
@@ -61,7 +59,7 @@ All provider calls go through the seam in `satellites/Nx.Connector.Zalo/Api/Zalo
 - An answer without options is a failed read: the library returns an empty poll, not an error, when Zalo sends no data.
 - Host switches: `NX_CHANNEL_POLL_READ_ENABLED`, `NX_CHANNEL_POLL_ACTIONS_ENABLED`.
 - A vote, end or create leaves at most once: the ledger notes that it is about to leave, and an unknown outcome is never repeated. Acts and reads of one account run one after another.
-- Never used: `SharePollAsync`, `GetGroupBoardListAsync`, the voters of a poll's detail.
+- Never used: password login, the voters of a poll's detail.
 
 ## Personal data
 

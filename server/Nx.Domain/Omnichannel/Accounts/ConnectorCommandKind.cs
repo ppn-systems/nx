@@ -56,4 +56,13 @@ public enum ConnectorCommandKind : short
 
     /// <summary>Read the results of one poll of a conversation (ephemeral, never retried; the request carries ids only).</summary>
     ReadConversationPoll = 54,
+
+    /// <summary>Run an account-level platform operation.</summary>
+    RunAccountOperation = 61,
+
+    /// <summary>Run a conversation, group, directory, rich-messaging, or VoIP platform operation.</summary>
+    RunWorkspaceOperation = 62,
+
+    /// <summary>Send an ephemeral typing indicator for a conversation.</summary>
+    SendTyping = 63,
 }

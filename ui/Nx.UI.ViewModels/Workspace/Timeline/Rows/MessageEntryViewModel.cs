@@ -144,7 +144,9 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
                     Named(model.Labels.ChannelPoll.VotedByFormat, model.Rights.ChannelPollVoterName, mirrored.LastVoteAtUtc, model.Labels.ChannelPoll),
                     Named(model.Labels.ChannelPoll.CreatedByFormat, model.Rights.ChannelPollCreatorName, null, model.Labels.ChannelPoll),
                     positions => actions.VoteChannelPollAsync(this, positions),
-                    () => actions.AskEndChannelPoll(this)));
+                    () => actions.AskEndChannelPoll(this),
+                    model.Rights.CanExtendChannelPoll ? text => actions.AddChannelPollOptionAsync(this, text) : null,
+                    model.Rights.CanExtendChannelPoll ? () => actions.ShareChannelPollAsync(this) : null));
         }
 
         ReactionChipViewModel[] chips = new ReactionChipViewModel[message.Reactions.Count];

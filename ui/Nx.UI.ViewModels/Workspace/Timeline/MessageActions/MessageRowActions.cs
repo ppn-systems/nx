@@ -91,6 +91,12 @@ internal sealed class MessageRowActions(
     public void AskEndChannelPoll(MessageEntryViewModel row)
         => timeline.AskEndChannelPoll(row.Model.Rights.RoomId, row.MessageId, this.ChannelPollAct(row), row.Message.ChannelPoll?.Version ?? 0);
 
+    public Task AddChannelPollOptionAsync(MessageEntryViewModel row, string optionText)
+        => operations.AddChannelPollOptionAsync(row.Model.Rights.RoomId, row.MessageId, optionText);
+
+    public Task ShareChannelPollAsync(MessageEntryViewModel row)
+        => operations.ShareChannelPollAsync(row.Model.Rights.RoomId, row.MessageId);
+
     public void AskClosePoll(MessageEntryViewModel row) => timeline.AskClosePoll(row.Model.Rights.RoomId, row.MessageId);
 
     public PollVoteState PollVote(MessageEntryViewModel row)

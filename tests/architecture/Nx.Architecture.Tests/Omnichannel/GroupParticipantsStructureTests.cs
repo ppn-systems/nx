@@ -8,23 +8,23 @@ using Xunit;
 
 namespace Nx.Architecture.Tests.Omnichannel;
 
-/// <summary>Zalo groups: no roster sweep and no group administration (create, rename, members, roles).</summary>
+/// <summary>Zalo group/profile provider calls stay behind the Api seams, and no group member names are logged.</summary>
 public sealed class GroupParticipantsStructureTests
 {
     [Fact]
-    public void ZaloConnector_HasNoRosterSweepAndNoGroupAdministration()
+    public void ZaloConnector_KeepsGroupAndProfileProviderCallsBehindApiSeams()
     {
         string[] allowedProfile =
         [
             "satellites/Nx.Connector.Zalo/Api/ZaloSessionApi.cs",
             "satellites/Nx.Connector.Zalo/Media/ZaloAvatarRefresher.cs",
         ];
-        string[] forbidden =
+        string[] providerCalls =
         [
-            "KickGroupMemberAsync", "PromoteGroupAdminAsync", "CreateGroupAsync", "LeaveGroupAsync", "DisperseGroupAsync",
-            "ChangeGroupOwnerAsync", "JoinGroupViaLinkAsync", "GetPendingGroupMembersAsync", "GetGroupBlockedMembersAsync",
-            "CreateGroup", "AddUserToGroup", "RemoveUserFromGroup", "ChangeGroupName", "DisperseGroup", "UpdateGroupSettings",
-            "ChangeGroupOwner",
+            "KickGroupMemberAsync(", "PromoteGroupAdminAsync(", "CreateGroupAsync(", "LeaveGroupAsync(", "DisperseGroupAsync(",
+            "ChangeGroupOwnerAsync(", "JoinGroupViaLinkAsync(", "GetPendingGroupMembersAsync(", "GetGroupBlockedMembersAsync(",
+            "AddUserToGroupAsync(", "RemoveUserFromGroupAsync(", "ChangeGroupNameAsync(", "UpdateGroupSettingsAsync(",
+            "GetGroupMembersAsync(", "GetGroupInfoAsync(", "GetGroupInfosAsync(",
         ];
 
         string[] connectorFiles = Sources("satellites/Nx.Connector.Zalo");
@@ -32,12 +32,18 @@ public sealed class GroupParticipantsStructureTests
         string[] profileUsers = [.. connectorFiles.Where(static f => File.ReadAllText(f).Contains("GetUserProfileAsync(", StringComparison.Ordinal)).Select(RepositoryLayout.Relative)];
         Assert.All(profileUsers, f => Assert.Contains(f, allowedProfile));
 
-        foreach (string file in Sources("satellites"))
+        foreach (string file in connectorFiles)
         {
-            string text = File.ReadAllText(file);
-            foreach (string call in forbidden)
+            string relative = RepositoryLayout.Relative(file);
+            if (relative.StartsWith("satellites/Nx.Connector.Zalo/Api/", StringComparison.Ordinal))
             {
-                Assert.False(text.Contains(call, StringComparison.Ordinal), $"{RepositoryLayout.Relative(file)} must not call {call}.");
+                continue;
+            }
+
+            string text = File.ReadAllText(file);
+            foreach (string call in providerCalls)
+            {
+                Assert.False(text.Contains($"ZaloWebClient.{call}", StringComparison.Ordinal), $"{relative} must call {call} through an Api seam, not ZaloWebClient.");
             }
         }
     }

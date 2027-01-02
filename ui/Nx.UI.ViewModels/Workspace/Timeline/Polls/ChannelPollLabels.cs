@@ -36,7 +36,10 @@ public sealed record ChannelPollLabels(
     string NotSentFormat,
     string End,
     string TooManyOptions,
-    string Marked)
+    string Marked,
+    string AddOption = "",
+    string AddOptionPlaceholder = "",
+    string Share = "")
 {
     internal static ChannelPollLabels Create(LocalizationService loc)
         => new(
@@ -68,5 +71,8 @@ public sealed record ChannelPollLabels(
             loc.ChannelPollNotSent,
             loc.ChannelPollEnd,
             loc.ChannelPollTooManyOptions,
-            loc.ChannelPollMarked);
+            loc.ChannelPollMarked,
+            loc.ChannelPollAddOptionLink,
+            loc.ChannelPollAddOptionPlaceholder,
+            loc.ChannelPollShareLink);
 }

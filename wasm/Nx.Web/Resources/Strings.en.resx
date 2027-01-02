@@ -2678,4 +2678,37 @@
   <data name="Noun_QuickReplies" xml:space="preserve"><value>quick replies</value></data>
   <data name="Noun_Room" xml:space="preserve"><value>room</value></data>
   <data name="Noun_Rooms" xml:space="preserve"><value>rooms</value></data>
+  <data name="Common_Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Error_ConnectionLost" xml:space="preserve"><value>Connection to the server was lost. Please try again.</value></data>
+  <data name="Channels_AcctOp_Button" xml:space="preserve"><value>Account tools…</value></data>
+  <data name="Channels_AcctOp_Title" xml:space="preserve"><value>Account tools — {0}</value></data>
+  <data name="Channels_AcctOp_Operation" xml:space="preserve"><value>Operation</value></data>
+  <data name="Channels_AcctOp_TargetId" xml:space="preserve"><value>Target ID</value></data>
+  <data name="Channels_AcctOp_SecondaryValue" xml:space="preserve"><value>Secondary value</value></data>
+  <data name="Channels_AcctOp_TextValue" xml:space="preserve"><value>Text</value></data>
+  <data name="Channels_AcctOp_NumberValue" xml:space="preserve"><value>Number</value></data>
+  <data name="Channels_AcctOp_FlagValue" xml:space="preserve"><value>Enable option</value></data>
+  <data name="Channels_AcctOp_Items" xml:space="preserve"><value>ID list (comma or line separated)</value></data>
+  <data name="Channels_AcctOp_Run" xml:space="preserve"><value>Run</value></data>
+  <data name="Channels_AcctOp_Failed" xml:space="preserve"><value>Could not run account operation.</value></data>
+  <data name="Channels_AcctOp_Rejected" xml:space="preserve"><value>The account operation was refused or failed.</value></data>
+  <data name="Channels_AcctOp_FetchAccountInfo" xml:space="preserve"><value>Fetch account info</value></data>
+  <data name="Channels_AcctOp_UpdateProfile" xml:space="preserve"><value>Update profile</value></data>
+  <data name="Channels_AcctOp_UpdateProfileBio" xml:space="preserve"><value>Update bio</value></data>
+  <data name="Channels_AcctOp_ListAvatars" xml:space="preserve"><value>List avatars</value></data>
+  <data name="Channels_AcctOp_ChangeAccountAvatar" xml:space="preserve"><value>Change account avatar</value></data>
+  <data name="Channels_AcctOp_ReuseAvatar" xml:space="preserve"><value>Reuse avatar</value></data>
+  <data name="Channels_AcctOp_DeleteAvatars" xml:space="preserve"><value>Delete avatars</value></data>
+  <data name="Channels_AcctOp_ListLinkedDevices" xml:space="preserve"><value>List linked devices</value></data>
+  <data name="Channels_AcctOp_KeepAlive" xml:space="preserve"><value>Keep session alive</value></data>
+  <data name="Channels_AcctOp_RemoteLogout" xml:space="preserve"><value>Remote sign-out</value></data>
+  <data name="Channels_AcctOp_GetSettings" xml:space="preserve"><value>Get account settings</value></data>
+  <data name="Channels_AcctOp_UpdateSetting" xml:space="preserve"><value>Update account setting</value></data>
+  <data name="Channels_AcctOp_UpdateActiveStatus" xml:space="preserve"><value>Update active status</value></data>
+  <data name="Channels_AcctOp_ListProviderLabels" xml:space="preserve"><value>List platform labels</value></data>
+  <data name="Channels_AcctOp_UpdateProviderLabels" xml:space="preserve"><value>Update platform labels</value></data>
+  <data name="Channels_AcctOp_ListProviderQuickMessages" xml:space="preserve"><value>List platform quick messages</value></data>
+  <data name="Channels_AcctOp_AddProviderQuickMessage" xml:space="preserve"><value>Add platform quick message</value></data>
+  <data name="Channels_AcctOp_UpdateProviderQuickMessage" xml:space="preserve"><value>Update platform quick message</value></data>
+  <data name="Channels_AcctOp_RemoveProviderQuickMessages" xml:space="preserve"><value>Remove platform quick messages</value></data>
 </root>

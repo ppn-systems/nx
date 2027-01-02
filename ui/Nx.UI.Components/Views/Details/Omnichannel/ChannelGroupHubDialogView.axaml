@@ -1,0 +1,129 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:contacts="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel.Contacts;assembly=Nx.UI.ViewModels"
+             xmlns:groups="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel.Groups;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Details.Omnichannel.ChannelGroupHubDialogView"
+             x:DataType="groups:ChannelGroupHubDialogViewModel">
+    <controls:DialogFrame Title="{Binding DialogTitle}"
+                          Close="{Binding CloseCommand}"
+                          CloseName="{Binding L.CloseButton}"
+                          CloseOnTapBeside="True"
+                          CardMaxWidth="520">
+        <ScrollViewer MaxHeight="560">
+            <StackPanel Margin="16" Spacing="12" behaviors:DialogBehavior.Confirm="{Binding PrimarySubmitCommand}">
+                <!-- Hub Mode Tabs (Create / Join Link / Invite Box) -->
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6" IsVisible="{Binding ShowsTabs}">
+                    <Button Grid.Column="0" Command="{Binding ShowCreateTabCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="8,7" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.SurfacePill}">
+                        <TextBlock Text="{Binding L.ChannelGroupHubTabCreate}" FontSize="12" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </Button>
+                    <Button Grid.Column="1" Command="{Binding ShowJoinLinkTabCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="8,7" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.SurfacePill}">
+                        <TextBlock Text="{Binding L.ChannelGroupHubTabJoinLink}" FontSize="12" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </Button>
+                    <Button Grid.Column="2" Command="{Binding ShowInvitesTabCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="8,7" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.SurfacePill}">
+                        <TextBlock Text="{Binding L.ChannelGroupHubTabInvites}" FontSize="12" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </Button>
+                </Grid>
+
+                <!-- Account Picker -->
+                <controls:LabelledComboBox IsVisible="{Binding ShowsAccountChoice}"
+                                           SelectionName="{Binding SelectedAccount.Name, FallbackValue=''}"
+                                           ItemsSource="{Binding Accounts}"
+                                           SelectedItem="{Binding SelectedAccount, Mode=TwoWay}"
+                                           HorizontalAlignment="Stretch">
+                    <controls:LabelledComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="contacts:FriendRequestAccountOption">
+                            <TextBlock Text="{Binding Name}" AutomationProperties.AccessibilityView="Raw" />
+                        </DataTemplate>
+                    </controls:LabelledComboBox.ItemTemplate>
+                </controls:LabelledComboBox>
+
+                <!-- Group Name (Create Mode) -->
+                <StackPanel Spacing="4" IsVisible="{Binding IsCreateMode}">
+                    <TextBlock Text="{Binding L.EditGroupNameLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBox Text="{Binding GroupNameInput, Mode=TwoWay}" PlaceholderText="{Binding L.ChannelNamePlaceholder}" IsEnabled="{Binding !IsBusy}" />
+                </StackPanel>
+
+                <!-- Searchable Friend Checklist (Create + Add Members) -->
+                <StackPanel Spacing="8" IsVisible="{Binding ShowsFriendPicker}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                        <TextBox Grid.Column="0" Text="{Binding FriendSearchQuery, Mode=TwoWay}" PlaceholderText="{Binding L.SearchPlaceholder}" />
+                        <Button Grid.Column="1" Command="{Binding LoadFriendsCommand}" Padding="10,6" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.SurfacePill}">
+                            <TextBlock Text="{Binding L.ChannelGroupFriendsLoadButton}" FontSize="12" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </Button>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Friends}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="groups:ChannelFriendCandidateViewModel">
+                                <Grid ColumnDefinitions="Auto,Auto,10,*" ColumnSpacing="6" Margin="0,3" AutomationProperties.Name="{Binding DisplayName}">
+                                    <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" AutomationProperties.Name="{Binding DisplayName}" />
+                                    <controls:AvatarBadgeControl Grid.Column="1" Initials="{Binding Initials}" ColorIndex="{Binding ColorIndex}" AvatarSize="28" InitialsFontSize="10.5" />
+                                    <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding DisplayName}" AutomationProperties.AccessibilityView="Raw" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        <TextBlock Text="{Binding Subtitle}" AutomationProperties.AccessibilityView="Raw" FontSize="11.5" Foreground="{DynamicResource Nx.TextMuted}" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <!-- Join via Link -->
+                <StackPanel Spacing="8" IsVisible="{Binding IsJoinLinkMode}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                        <TextBox Grid.Column="0" Text="{Binding LinkInput, Mode=TwoWay}" PlaceholderText="{Binding L.ChannelGroupHubLinkPlaceholder}" IsEnabled="{Binding !IsBusy}" />
+                        <Button Grid.Column="1" Command="{Binding PreviewLinkCommand}" Padding="10,6" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.SurfacePill}">
+                            <TextBlock Text="{Binding L.ChannelGroupHubPreviewLinkButton}" FontSize="12" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </Button>
+                    </Grid>
+                    <TextBlock Text="{Binding PreviewGroupTitle}" IsVisible="{Binding HasLinkPreview}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                </StackPanel>
+
+                <!-- Invite Box -->
+                <StackPanel Spacing="8" IsVisible="{Binding IsInviteBoxMode}">
+                    <CheckBox IsChecked="{Binding BlockFutureInvites, Mode=TwoWay}" Content="{Binding L.ChannelGroupHubBlockInviteLabel}" />
+                    <ItemsControl ItemsSource="{Binding Invites}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="groups:ChannelGroupInviteRowViewModel">
+                                <Border Margin="0,3" Padding="10,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.Surface}" AutomationProperties.Name="{Binding GroupName}">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Text="{Binding GroupName}" AutomationProperties.AccessibilityView="Raw" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <TextBlock Text="{Binding InviterName}" AutomationProperties.AccessibilityView="Raw" FontSize="11.5" Foreground="{DynamicResource Nx.TextMuted}" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Command="{Binding JoinCommand}" Padding="8,5" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}">
+                                            <TextBlock Text="{Binding $parent[UserControl].((groups:ChannelGroupHubDialogViewModel)DataContext).L.ChannelGroupHubJoinButton}" FontSize="12" />
+                                        </Button>
+                                        <Button Grid.Column="2" Command="{Binding DeleteCommand}" Padding="8,5" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.SurfacePill}">
+                                            <TextBlock Text="{Binding $parent[UserControl].((groups:ChannelGroupHubDialogViewModel)DataContext).L.ChannelGroupRejectAction}" FontSize="12" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        </Button>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <TextBlock Text="{Binding StatusText}" IsVisible="{Binding HasStatusText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
+            </StackPanel>
+        </ScrollViewer>
+        <controls:DialogFrame.Footer>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                <Button Command="{Binding CloseCommand}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.Elevated}">
+                    <TextBlock Text="{Binding L.CloseButton}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                </Button>
+                <Button Classes="primary"
+                        Command="{Binding PrimarySubmitCommand}"
+                        IsVisible="{Binding !IsInviteBoxMode}"
+                        IsEnabled="{Binding !IsBusy}"
+                        Padding="14,8"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                        Background="{DynamicResource Nx.PrimaryButtonBg}"
+                        Foreground="{DynamicResource Nx.TextOnAccent}">
+                    <TextBlock Text="{Binding SubmitButtonText}" FontSize="13" FontWeight="SemiBold" />
+                </Button>
+            </StackPanel>
+        </controls:DialogFrame.Footer>
+    </controls:DialogFrame>
+</UserControl>

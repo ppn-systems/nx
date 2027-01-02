@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Omnichannel.Operations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Messaging;
@@ -58,6 +59,16 @@ public interface IConversationRealtimeNotifier
 
     /// <summary>Pushes a changed poll to everyone who sees the conversation; never a message, so nothing counts as unread.</summary>
     Task PublishChannelPollChangedAsync(OrganizationId organizationId, ChannelMessageRecord message, CancellationToken ct = default);
+
+    /// <summary>Publishes a conversation-scoped live signal to the audience of that conversation.</summary>
+    Task PublishChannelLiveSignalAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        Guid conversationId,
+        ChannelLiveSignalKind kind,
+        string summaryCode,
+        long occurredAtUnixMs,
+        CancellationToken ct = default);
 
     /// <summary>Pushes a changed friend request card to everyone who sees the conversation; never a message.</summary>
     Task PublishChannelFriendInviteChangedAsync(OrganizationId organizationId, ChannelMessageRecord message, CancellationToken ct = default);

@@ -70,6 +70,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     private readonly InboxSessionService _inbox;
     private readonly ChannelAccountRegistry _channelAccounts;
     private readonly ChannelPollSessionService _channelPolls;
+    private readonly ChannelToolsSessionService _channelTools;
     private readonly ChannelFriendInviteSessionService _friendInvites;
     private readonly MemberDirectoryService _memberDirectory;
     private readonly CustomerExportSessionService _customerExport;
@@ -131,13 +132,14 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
             () => _channelAccounts.CanReadPolls,
             () => _channelAccounts.CanActOnPolls,
             this.ColleagueName);
+        _channelTools = new ChannelToolsSessionService(socket.ChannelOperations, _objectTransfer);
         _memberDirectory = new MemberDirectoryService(socket.Members, this, _loc, _store);
         _memberDirectory.Changed += this.RaiseMemberNamesChanged;
         _oversee = new OverseeSessionService(socket.Oversee, this, _loc, _time, this.WithMemberNamesAsync);
         _deviceSessions = new DeviceSessionService(socket.DeviceSessions);
         _organizationProfile = new OrganizationProfileSessionService(socket.Settings, _objectTransfer, account.EffectivePermissions);
         _customerExport = new CustomerExportSessionService(socket.Compliance);
-        _messageActions = new MessageActionSessionService(socket.Messages, _channelRoomStore, _store);
+        _messageActions = new MessageActionSessionService(socket.Messages, _channelRoomStore, _store, _channelTools);
         _inbox = new InboxSessionService(
             socket.Conversations, this, () => this.IsCustomerAccessWithheld,
             _memberDirectory.ResolveNamesAsync, _channelAccounts.IsSendUnavailable, _loc);
@@ -186,7 +188,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelPollReadFinished(_channelPolls.OnFinished));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelPollActionFinished(_channelPolls.OnActFinished));
         _subscriptions.Add(_socket.ChannelFriends.SubscribeChannelFriendInviteChanged(_friendInvites.OnChanged));
-        this.Presence = new RoomPresenceBridge(socket.Messages, account.MemberId);
+        this.Presence = new RoomPresenceBridge(socket.Messages, account.MemberId, _channelRoomStore.Contains, _channelTools);
         this.AgentAvailabilityClient = new AgentAvailabilitySessionService(socket.Routing);
         this.FriendRequestClient = new ChannelFriendRequestSessionService(socket.ChannelFriends);
         this.GroupParticipantClient = new GroupParticipantSessionService(socket.GroupParticipants);
@@ -321,6 +323,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
     /// <inheritdoc />
     public IMemberDirectoryWorkspaceSession MemberDirectory => _memberDirectory;
+
+    /// <inheritdoc />
+    public IChannelToolsWorkspaceSession ChannelTools => _channelTools;
 
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
@@ -508,6 +513,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         }
 
         _polls.Dispose();
+        _channelTools.Dispose();
         _roomList.Dispose();
         _hiddenHistory.Dispose();
         this.Presence.Dispose();

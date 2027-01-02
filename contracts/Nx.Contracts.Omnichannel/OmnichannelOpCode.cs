@@ -404,6 +404,27 @@ public static class OmnichannelOpCode
     /// <summary>Reply to <c>GetChannelPollAction</c>.</summary>
     public const ushort GetChannelPollActionReply = 0x4119;
 
+    /// <summary>Dispatches an account-level channel operation.</summary>
+    public const ushort RunChannelAccountOperation = 0x4122;
+
+    /// <summary>Reply to <c>RunChannelAccountOperation</c>.</summary>
+    public const ushort RunChannelAccountOperationReply = 0x4123;
+
+    /// <summary>Dispatches a workspace-level channel operation.</summary>
+    public const ushort RunChannelWorkspaceOperation = 0x4124;
+
+    /// <summary>Reply to <c>RunChannelWorkspaceOperation</c>.</summary>
+    public const ushort RunChannelWorkspaceOperationReply = 0x4125;
+
+    /// <summary>Fetches the current status or result of a queued channel operation.</summary>
+    public const ushort GetChannelOperationResult = 0x4126;
+
+    /// <summary>Reply to <c>GetChannelOperationResult</c>.</summary>
+    public const ushort GetChannelOperationResultReply = 0x4127;
+
+    /// <summary>Sends an outbound typing indicator for an omnichannel conversation.</summary>
+    public const ushort SendConversationTyping = 0x4128;
+
     /// <summary>Unsolicited server push reporting QR login progress.</summary>
     public const ushort QrLoginUpdatedEvent = 0x4800;
 
@@ -463,4 +484,10 @@ public static class OmnichannelOpCode
 
     /// <summary>Server push of a changed received friend request, to everyone who sees the conversation.</summary>
     public const ushort ChannelFriendInviteChangedEvent = 0x4823;
+
+    /// <summary>Server push to the requester when a channel operation finishes.</summary>
+    public const ushort ChannelOperationFinishedEvent = 0x4830;
+
+    /// <summary>Server push delivering a live channel signal (typing, receipt, sync, VoIP).</summary>
+    public const ushort ChannelLiveSignalEvent = 0x4831;
 }

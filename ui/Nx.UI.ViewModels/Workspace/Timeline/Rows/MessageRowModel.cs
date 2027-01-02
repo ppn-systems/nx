@@ -68,7 +68,8 @@ public sealed record MessageRowRights(
     bool CanEndChannelPoll = false,
     string ChannelPollVoterName = "",
     string ChannelPollCreatorName = "",
-    bool CanForward = true);
+    bool CanForward = true,
+    bool CanExtendChannelPoll = false);
 
 /// <summary>Everything that decides what a message row shows; a row is reused while its model is the same.</summary>
 public sealed record MessageRowModel(

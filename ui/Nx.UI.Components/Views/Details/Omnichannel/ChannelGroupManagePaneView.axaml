@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Details.Omnichannel.ChannelGroupManagePaneView"
+             x:DataType="vm:WorkspaceViewModel">
+    <StackPanel Spacing="12" Margin="14,12">
+        <TextBlock Text="{Binding Room.ChannelGroup.StatusText}"
+                   IsVisible="{Binding Room.ChannelGroup.HasStatusText}"
+                   FontSize="12"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource Nx.Danger}" />
+
+        <!-- Invite Link Block -->
+        <Border Padding="10" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.Surface}">
+            <StackPanel Spacing="8">
+                <TextBlock Text="{Binding L.ChannelGroupLinkHeader}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource Nx.TextMuted}" />
+                <TextBlock Text="{Binding Room.ChannelGroup.InviteLink}"
+                           IsVisible="{Binding Room.ChannelGroup.HasInviteLink}"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.Link}" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button Command="{Binding Room.ChannelGroup.CopyLinkCommand}"
+                            IsVisible="{Binding Room.ChannelGroup.HasInviteLink}"
+                            Padding="10,5"
+                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                            Background="{DynamicResource Nx.SurfacePill}">
+                        <TextBlock Text="{Binding L.ChannelGroupLinkCopyButton}" FontSize="12" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </Button>
+                    <Button Command="{Binding Room.ChannelGroup.EnableLinkCommand}"
+                            IsEnabled="{Binding Room.ChannelGroup.CanManageSettings}"
+                            Padding="10,5"
+                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                            Background="{DynamicResource Nx.SurfacePill}">
+                        <TextBlock Text="{Binding L.ChannelGroupLinkEnableButton}" FontSize="12" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </Button>
+                    <Button Command="{Binding Room.ChannelGroup.DisableLinkCommand}"
+                            IsEnabled="{Binding Room.ChannelGroup.CanManageSettings}"
+                            Padding="10,5"
+                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                            Background="{DynamicResource Nx.SurfacePill}">
+                        <TextBlock Text="{Binding L.ChannelGroupLinkDisableButton}" FontSize="12" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- 9 Group Settings Toggles -->
+        <TextBlock Text="{Binding L.ManageGroupPermissionsHeader}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource Nx.TextMuted}" />
+        <StackPanel Spacing="10" IsEnabled="{Binding Room.ChannelGroup.CanManageSettings}">
+            <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ChannelGroupSettingBlockName}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch AutomationProperties.Name="{Binding L.ChannelGroupSettingBlockName}" Grid.Column="1" IsChecked="{Binding Room.ChannelGroup.SettingBlockName, Mode=TwoWay}" /></Grid>
+            <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ChannelGroupSettingSignAdmin}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch AutomationProperties.Name="{Binding L.ChannelGroupSettingSignAdmin}" Grid.Column="1" IsChecked="{Binding Room.ChannelGroup.SettingSignAdminMsg, Mode=TwoWay}" /></Grid>
+            <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ChannelGroupSettingTopicOnly}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch AutomationProperties.Name="{Binding L.ChannelGroupSettingTopicOnly}" Grid.Column="1" IsChecked="{Binding Room.ChannelGroup.SettingSetTopicOnly, Mode=TwoWay}" /></Grid>
+            <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ChannelGroupSettingHistory}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch AutomationProperties.Name="{Binding L.ChannelGroupSettingHistory}" Grid.Column="1" IsChecked="{Binding Room.ChannelGroup.SettingEnableMsgHistory, Mode=TwoWay}" /></Grid>
+            <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ChannelGroupSettingJoinApproval}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch AutomationProperties.Name="{Binding L.ChannelGroupSettingJoinApproval}" Grid.Column="1" IsChecked="{Binding Room.ChannelGroup.SettingJoinApproval, Mode=TwoWay}" /></Grid>
+            <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ChannelGroupSettingLockPost}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch AutomationProperties.Name="{Binding L.ChannelGroupSettingLockPost}" Grid.Column="1" IsChecked="{Binding Room.ChannelGroup.SettingLockCreatePost, Mode=TwoWay}" /></Grid>
+            <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ChannelGroupSettingLockPoll}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch AutomationProperties.Name="{Binding L.ChannelGroupSettingLockPoll}" Grid.Column="1" IsChecked="{Binding Room.ChannelGroup.SettingLockCreatePoll, Mode=TwoWay}" /></Grid>
+            <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ChannelGroupSettingLockSend}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch AutomationProperties.Name="{Binding L.ChannelGroupSettingLockSend}" Grid.Column="1" IsChecked="{Binding Room.ChannelGroup.SettingLockSendMsg, Mode=TwoWay}" /></Grid>
+            <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ChannelGroupSettingLockViewMember}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch AutomationProperties.Name="{Binding L.ChannelGroupSettingLockViewMember}" Grid.Column="1" IsChecked="{Binding Room.ChannelGroup.SettingLockViewMember, Mode=TwoWay}" /></Grid>
+        </StackPanel>
+
+        <Button Classes="primary"
+                Command="{Binding Room.ChannelGroup.SaveSettingsCommand}"
+                IsEnabled="{Binding Room.ChannelGroup.CanManageSettings}"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Center"
+                Padding="12,9"
+                CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                Background="{DynamicResource Nx.PrimaryButtonBg}"
+                Foreground="{DynamicResource Nx.TextOnAccent}">
+            <TextBlock Text="{Binding L.ChannelGroupSaveSettingsButton}" FontSize="13" FontWeight="SemiBold" />
+        </Button>
+    </StackPanel>
+</UserControl>

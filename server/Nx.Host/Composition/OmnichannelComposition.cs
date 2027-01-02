@@ -20,6 +20,7 @@ using Nx.Application.Omnichannel.Accounts;
 using Nx.Application.Omnichannel.Conversations;
 using Nx.Application.Omnichannel.Customers;
 using Nx.Application.Omnichannel.Inbox;
+using Nx.Application.Omnichannel.Operations;
 using Nx.Application.Omnichannel.Reports;
 using Nx.Application.Omnichannel.Friends;
 using Nx.Application.Omnichannel.Messaging;
@@ -235,6 +236,12 @@ internal static class OmnichannelComposition
             stores.Commands,
             guard,
             time);
+        ChannelOperationService operations = new(
+            stores.Accounts,
+            stores.Commands,
+            stores.Messages,
+            guard,
+            time);
 
         return new OmnichannelServices
         {
@@ -247,6 +254,7 @@ internal static class OmnichannelComposition
             Markers = markers,
             Outbound = outbound,
             MessageActions = actions,
+            Operations = operations,
         };
     }
 
@@ -429,6 +437,7 @@ internal static class OmnichannelComposition
             _ = builder.MapHandlers(() => new OmnichannelMessageActionHandlers(omnichannel.MessageActions, registry));
             _ = builder.MapHandlers(() => new OmnichannelGroupParticipantHandlers(omnichannel.Sync, registry));
             _ = builder.MapHandlers(() => new OmnichannelHistoryHandlers(omnichannel.History, registry));
+            _ = builder.MapHandlers(() => new OmnichannelOperationHandlers(omnichannel.Operations, registry));
         }
 
         if (services.CareReports is { } careReportService)

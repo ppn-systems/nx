@@ -82,7 +82,65 @@ public sealed partial class ChannelPollCardViewModel : ObservableObject
         this.ReadCommand = new AsyncRelayCommand(read, () => !_state.IsReading);
         this.SendCommand = new AsyncRelayCommand(this.SendAsync, () => this.HasUnsentChoice && acts?.State.IsBusy == false);
         this.EndCommand = new RelayCommand(() => acts?.End(), () => acts?.State.IsBusy == false);
+        this.ToggleAddOptionCommand = new RelayCommand(() =>
+        {
+            this.IsAddingOption = !this.IsAddingOption;
+            if (!this.IsAddingOption)
+            {
+                this.NewOptionText = string.Empty;
+            }
+        });
+        this.ConfirmAddOptionCommand = new AsyncRelayCommand(this.AddOptionAsync, () => !string.IsNullOrWhiteSpace(this.NewOptionText));
+        this.SharePollCommand = new AsyncRelayCommand(this.ShareAsync, () => acts?.Share is not null);
     }
+
+    /// <summary>Opens or closes the inline add-option input.</summary>
+    public RelayCommand ToggleAddOptionCommand { get; }
+
+    /// <summary>Submits the new poll option.</summary>
+    public AsyncRelayCommand ConfirmAddOptionCommand { get; }
+
+    /// <summary>Shares the poll to the group.</summary>
+    public AsyncRelayCommand SharePollCommand { get; }
+
+    /// <summary>Whether adding new options is offered.</summary>
+    public bool CanExtend => _acts?.AddOption is not null && !this.IsEnded;
+
+    /// <summary>Whether the inline add-option row is open.</summary>
+    [ObservableProperty]
+    public partial bool IsAddingOption { get; set; }
+
+    /// <summary>Draft text for a new poll option.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmAddOptionCommand))]
+    public partial string NewOptionText { get; set; } = string.Empty;
+
+    /// <summary>Localized add-option link text.</summary>
+    public string AddOptionText => _labels.AddOption;
+
+    /// <summary>Localized add-option placeholder.</summary>
+    public string AddOptionPlaceholder => _labels.AddOptionPlaceholder;
+
+    /// <summary>Whether sharing the poll is offered.</summary>
+    public bool CanSharePoll => _acts?.Share is not null;
+
+    /// <summary>Localized share-poll link text.</summary>
+    public string SharePollText => _labels.Share;
+
+    private async Task AddOptionAsync()
+    {
+        if (_acts?.AddOption is null || string.IsNullOrWhiteSpace(this.NewOptionText))
+        {
+            return;
+        }
+
+        string text = this.NewOptionText.Trim();
+        this.NewOptionText = string.Empty;
+        this.IsAddingOption = false;
+        await _acts.AddOption(text).ConfigureAwait(true);
+    }
+
+    private Task ShareAsync() => _acts?.Share?.Invoke() ?? Task.CompletedTask;
 
     /// <summary>What the member marked and asked for; <see langword="null"/> where nothing can be asked.</summary>
     public ChannelPollActState? ActState => _acts?.State;

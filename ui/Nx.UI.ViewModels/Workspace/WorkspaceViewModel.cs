@@ -193,6 +193,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.ActionBanner,
             _omnichannel);
         this.CustomerInfo.ListInvalidated += this.RefreshConversationList;
+        this.Room.AddChannelMembersRequested += this.CustomerInfo.ChannelGroupHubDialog.OpenForAddMembers;
         this.MessageTimeline = new MessageTimelineViewModel(
             _session,
             _cache,
@@ -654,6 +655,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.ConversationList.Inbox.Dispose();
         _customerMarks.Dispose();
         this.Room.GroupParticipants.Dispose();
+        this.Room.ChannelGroup.Dispose();
         this.MessageTimeline.Dispose();
         this.MessageComposer.Dispose();
         await _session.DisposeAsync().ConfigureAwait(true);
@@ -910,6 +912,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         if (this.Room.IsOmnichannelRoom)
         {
+            if (room.IsGroup && this.Room.ChannelGroup.IsSupported)
+            {
+                this.Room.EditRoomProfileDialog.Open(room, this.Room.ActiveRoomAvatarBytes, this.Room.ActiveRoomInitials, this.Room.ActiveRoomColorIndex);
+                return;
+            }
+
             this.CustomerInfo.BeginEditCustomerInfo();
             return;
         }

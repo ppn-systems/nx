@@ -9,8 +9,10 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Omnichannel.Accounts;
 using Nx.Abstractions.Omnichannel.Contacts;
 using Nx.Abstractions.Omnichannel.Conversations;
+using Nx.Abstractions.Omnichannel.Operations;
 using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Operations;
 using Nx.Contracts.Omnichannel.Polls;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Domain.Identifiers;
@@ -433,6 +435,33 @@ public sealed class RecordingOmnichannelRealtimeNotifier :
             }
         }
     }
+
+    public Task PublishChannelOperationFinishedAsync(
+        OrganizationId organizationId,
+        MemberId requestedByMemberId,
+        Guid channelAccountId,
+        ChannelOperationOutcome outcome,
+        CancellationToken ct)
+        => Task.CompletedTask;
+
+    public Task PublishAccountLiveSignalAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        ChannelLiveSignalKind kind,
+        string summaryCode,
+        long occurredAtUnixMs,
+        CancellationToken ct)
+        => Task.CompletedTask;
+
+    public Task PublishChannelLiveSignalAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        Guid conversationId,
+        ChannelLiveSignalKind kind,
+        string summaryCode,
+        long occurredAtUnixMs,
+        CancellationToken ct = default)
+        => Task.CompletedTask;
 
     private void SignalChange()
     {

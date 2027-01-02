@@ -4,6 +4,7 @@
              xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
              xmlns:sharedMedia="clr-namespace:Nx.UI.Components.Views.SharedMedia"
              xmlns:groups="clr-namespace:Nx.UI.Components.Views.Details.Groups"
+             xmlns:omnichannel="clr-namespace:Nx.UI.Components.Views.Details.Omnichannel"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.Details.ConversationDetailsView"
              x:DataType="vm:WorkspaceViewModel"
@@ -214,22 +215,31 @@
 
                 <!-- 2. Members Sub-Pane -->
                 <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsMembers}">
-                    <DataTemplate>
-                        <groups:MembersPaneView />
+                    <DataTemplate x:DataType="vm:WorkspaceViewModel">
+                        <Panel>
+                            <groups:MembersPaneView IsVisible="{Binding !Room.IsOmnichannelRoom}" />
+                            <omnichannel:ChannelGroupMembersPaneView IsVisible="{Binding Room.IsOmnichannelRoom}" />
+                        </Panel>
                     </DataTemplate>
                 </controls:KeptPart>
 
                 <!-- 3. Manage Group Sub-Pane -->
                 <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsManageGroup}">
-                    <DataTemplate>
-                        <groups:ManageGroupPaneView />
+                    <DataTemplate x:DataType="vm:WorkspaceViewModel">
+                        <Panel>
+                            <groups:ManageGroupPaneView IsVisible="{Binding !Room.IsOmnichannelRoom}" />
+                            <omnichannel:ChannelGroupManagePaneView IsVisible="{Binding Room.IsOmnichannelRoom}" />
+                        </Panel>
                     </DataTemplate>
                 </controls:KeptPart>
 
                 <!-- 4. Board Sub-Pane -->
                 <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsBoard}">
-                    <DataTemplate>
-                        <groups:BoardPaneView />
+                    <DataTemplate x:DataType="vm:WorkspaceViewModel">
+                        <Panel>
+                            <groups:BoardPaneView IsVisible="{Binding !Room.IsOmnichannelRoom}" />
+                            <omnichannel:ChannelGroupBoardPaneView IsVisible="{Binding Room.IsOmnichannelRoom}" />
+                        </Panel>
                     </DataTemplate>
                 </controls:KeptPart>
 

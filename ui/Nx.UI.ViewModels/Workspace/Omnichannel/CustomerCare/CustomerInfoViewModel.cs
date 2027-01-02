@@ -18,6 +18,7 @@ using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace.Notices;
 using Nx.UI.ViewModels.Workspace.Omnichannel.Assignment;
 using Nx.UI.ViewModels.Workspace.Omnichannel.Contacts;
+using Nx.UI.ViewModels.Workspace.Omnichannel.Groups;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.Rooms.Details;
 using Nx.UI.ViewModels.Workspace.State;
@@ -107,6 +108,8 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IDisposabl
         this.FollowCardOnScreen();
         this.OnPropertyChanged(nameof(this.CanMergeCustomer));
         this.Export.Refresh();
+        _channelToolsDialog?.RefreshCapabilities();
+        _channelGroupHubDialog?.NotifyAvailabilityChanged();
     }
 
     /// <summary>
@@ -122,10 +125,17 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IDisposabl
         this.EditCustomerPhoneInput = _filledHandle = string.Empty;
         this.PhoneDuplicates.Clear();
         this.Export.Refresh();
+        _channelToolsDialog?.RefreshCapabilities();
+        _channelGroupHubDialog?.NotifyAvailabilityChanged();
     }
 
     /// <summary>Re-evaluates the friend-request action for the room being opened.</summary>
-    internal void NotifyFriendRequestAvailability() => _friendRequestDialog?.NotifyAvailabilityChanged();
+    internal void NotifyFriendRequestAvailability()
+    {
+        _friendRequestDialog?.NotifyAvailabilityChanged();
+        _channelToolsDialog?.RefreshCapabilities();
+        _channelGroupHubDialog?.NotifyAvailabilityChanged();
+    }
 
     /// <summary>Re-evaluates the friend-request action after the rows of the open conversation were built.</summary>
     internal void NotifyFriendInviteCards() => _friendRequestDialog?.NotifyCardChanged();
@@ -135,6 +145,8 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IDisposabl
     {
         _omnichannel.PropertyChanged -= this.OnOmnichannelPropertyChanged;
         _friendRequestDialog?.Dispose();
+        _channelToolsDialog?.Dispose();
+        _channelGroupHubDialog?.Dispose();
         _export?.Dispose();
     }
 
@@ -601,6 +613,8 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IDisposabl
     {
         this.CustomerChannels.Refresh();
         _friendRequestDialog?.NotifyAvailabilityChanged();
+        _channelToolsDialog?.RefreshCapabilities();
+        _channelGroupHubDialog?.NotifyAvailabilityChanged();
         this.Export.Refresh();
     }
 
@@ -619,6 +633,16 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IDisposabl
     public ChannelFriendRequestDialogViewModel ChannelFriendRequestDialog => _friendRequestDialog ??= new(_session, _session.ChannelAccounts, _loc, _time, _room, _cache.FindRoom, () => _omnichannel.Permissions, () => _cache.Rooms, this.IsConversationShown) { HasWaitingInvite = _cache.HasOpenFriendInvite };
 
     private ChannelFriendRequestDialogViewModel? _friendRequestDialog;
+
+    /// <summary>Extended channel tools dialog for the active omnichannel conversation.</summary>
+    public ChannelToolsDialogViewModel ChannelToolsDialog => _channelToolsDialog ??= new(_session.ChannelTools, _loc, _room, _cache.FindRoom, () => _omnichannel.Permissions.CanRead);
+
+    private ChannelToolsDialogViewModel? _channelToolsDialog;
+
+    /// <summary>Channel group hub dialog for creating groups, joining via link, invite box, and adding friends.</summary>
+    public ChannelGroupHubDialogViewModel ChannelGroupHubDialog => _channelGroupHubDialog ??= new(_session.ChannelTools, _session.ChannelAccounts, _loc, _time, () => _omnichannel.Permissions, () => _cache.Rooms);
+
+    private ChannelGroupHubDialogViewModel? _channelGroupHubDialog;
 
     /// <summary>Gets the export of the open customer's personal data.</summary>
     public CustomerExportViewModel Export => _export ??= new(_session, _loc, () => _cache.FindRoom(_room.ActiveRoomId));

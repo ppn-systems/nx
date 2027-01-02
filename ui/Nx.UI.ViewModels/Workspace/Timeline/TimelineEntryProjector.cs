@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
@@ -291,7 +292,10 @@ internal static class TimelineEntryProjector
                         && (msg.ChannelPoll.CreatedByMemberId == context.MemberId || context.RecallAuthority.CanAssign),
                     NameOf(context, msg.ChannelPoll?.LastVoteMemberId),
                     NameOf(context, msg.ChannelPoll?.CreatedByMemberId),
-                    MessageActionPolicy.CanForward(room, msg.Attachment is not null)),
+                    MessageActionPolicy.CanForward(room, msg.Attachment is not null),
+                    CanActOnChannelPoll(room, msg, context)
+                        && room.ExternalChannel is { } pollKind
+                        && ChannelCapabilitiesTable.For(pollKind).PollManagement),
                 labels);
 
             MessageEntryViewModel row = Row(model, context, held);

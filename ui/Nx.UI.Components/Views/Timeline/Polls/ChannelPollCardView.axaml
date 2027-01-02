@@ -127,5 +127,32 @@
                 IsVisible="{Binding ShowsEnd}" Command="{Binding EndCommand}" AutomationProperties.Name="{Binding EndText}">
             <TextBlock Text="{Binding EndText}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Link}" />
         </Button>
+
+        <StackPanel Orientation="Horizontal" Spacing="12">
+            <Button Classes="poll-link"
+                    IsVisible="{Binding CanExtend}"
+                    Command="{Binding ToggleAddOptionCommand}"
+                    AutomationProperties.Name="{Binding AddOptionText}">
+                <TextBlock Text="{Binding AddOptionText}" FontSize="12.5" Foreground="{DynamicResource Nx.Link}" />
+            </Button>
+            <Button Classes="poll-link"
+                    IsVisible="{Binding CanSharePoll}"
+                    Command="{Binding SharePollCommand}"
+                    AutomationProperties.Name="{Binding SharePollText}">
+                <TextBlock Text="{Binding SharePollText}" FontSize="12.5" Foreground="{DynamicResource Nx.Link}" />
+            </Button>
+        </StackPanel>
+
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding IsAddingOption}">
+            <TextBox Grid.Column="0"
+                     Text="{Binding NewOptionText, Mode=TwoWay}"
+                     PlaceholderText="{Binding AddOptionPlaceholder}" />
+            <Button Grid.Column="1"
+                    Classes="poll-link"
+                    Command="{Binding ConfirmAddOptionCommand}"
+                    AutomationProperties.Name="{Binding AddOptionText}">
+                <TextBlock Text="{Binding AddOptionText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Link}" />
+            </Button>
+        </Grid>
     </StackPanel>
 </UserControl>

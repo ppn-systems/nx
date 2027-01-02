@@ -27,25 +27,26 @@ Owner decisions that apply: D3, D4, D14, D15, D16, D17. The two below are writte
 
 When a platform differs, add an init property to `ChannelCapabilities` whose default means "unsupported", set it in the rows of the platforms that have it and in the pinned rows of `ChannelCapabilitiesTableTests`, then read the capability. Architecture guard tests turn a `ChannelKind` branch red; this is the remedy they expect. The practical file list for a new platform is in [reference/new-platform.md](reference/new-platform.md).
 
-## Zalo personal scope (D16, complete; owner decision 2026-12-20, amended 2026-12-31)
+## Zalo personal scope (D16, complete; owner decision 2026-12-20, amended 2027-01-02)
 
-Allowed, each as its own later prompt, always agent-initiated and rate-limited per account:
+All capabilities exposed by `Zalo.Net` 1.1.5 are permitted for connected Zalo personal accounts when initiated by an authorized member or administrator and gated through `ChannelCapabilitiesTable` (D15):
 
-- Zalo group chat: receive and reply in groups the connected account already belongs to, and see the participants.
-- Polls of a Zalo group the account already belongs to: see them, vote, create, and end the account's own. One poll and one group per agent action, limits enforced on the server, an audit row with ids only. Who voted is never stored or shown.
-- Friend requests and find-by-phone: manual, one at a time (one target per agent action, no UI that accepts a list), with per-account daily caps and cooldowns enforced on the server and recorded in an audit row with ids only; never bulk, never scanning.
-- Friend requests the account receives: each shows as a card in the conversation of the person, who is marked a stranger, and an agent with `omnichannel.conversation.handle` accepts or declines it, one at a time. Nothing answers by itself. A received request is not the customer writing: it starts no waiting time, care count or deal, and no push beyond the assignment's.
-- Conversation pin, mute and labels sync.
+- Group chat, group member rosters, and group administration (create, rename, avatar, settings, members, roles, blocks, invite links and invite box).
+- Polls of a group (see, vote, create, end, add options, share) and group board/notes/reminders. Who voted is never stored or shown in internal poll cards.
+- Friend requests and find-by-phone (manual, one at a time with per-account daily caps, cooldowns, and ID-only audit rows), received friend requests (shown as a card in the conversation and answered one at a time by an agent with `omnichannel.conversation.handle`), plus friend directory, recommendations, sent requests, status, aliases, blocking, username/QR lookup, and online presence.
+- Conversation pin, mute, manual unread, archive, auto-delete, hidden conversations, delete-for-me/history-delete, and Cloud Sync V2.
+- Rich messaging (voice, original photo, video forward, stickers, GIFs, link cards, contact/bank cards, forward, message pins, typing indicators, and read/delivery receipts) and VoIP call signaling.
+- QR login only (never password login), remote account control (profile, bio, avatar, devices, settings, keep-alive, remote logout), and provider labels and quick messages.
 
 **Built features are on** (owner decision 2026-12-31): every built Zalo personal feature works without setting anything. A new Zalo feature the owner approved ships on by default, with a variable that turns it off.
 
-Still forbidden: bulk or marketing messaging, bots and auto-replies, automatic answers to friend requests, automatic votes, one poll sent to several groups, contact-list scraping or import from the phone book, bulk phone-lookup sweeps, and group administration (create, rename, add or remove members, change roles).
+Still forbidden: unattended bulk marketing/spam bots, automatic answers to friend requests, and automatic votes.
 
-These features carry Zalo account-ban risk and Vietnam PDP exposure. Phone numbers and group member data are personal data: no phone number, member name or message text in logs, push payloads or audit payloads; list views mask them by default; PDP export and erase cover them.
+These features carry Zalo account-ban risk and Vietnam PDP exposure. Phone numbers and group member data are personal data: no phone number, member name or message text in logs, push payloads or audit payloads; list views mask phone numbers by default; PDP export and erase cover them.
 
-**The terms-of-service risk is disclosed.** Connecting a Zalo account shows a warning that cannot be dismissed, every Zalo inbox carries a persistent badge, and an organization admin acknowledges the warning; the acknowledgement is stored with who, when and the version of the text: in the audit log (`AuditAction.ChannelAccountWarningAccepted`), written in the transaction that stores the sign-in command, because the connector writes its result over that command and retention removes it. This applies to every one of the features above, and the prompt that ships the first of them must raise the acknowledgement text version (`ChannelAccountService.QrLoginWarningVersion`, shown by the portal's `QrLoginFlow`). Built: the warning on connect, and the header badge on every conversation of a platform whose `ChannelCapabilities.UnofficialInterface` is set.
+**The terms-of-service risk is disclosed.** Connecting a Zalo account shows a warning that cannot be dismissed, every Zalo inbox carries a persistent badge, and an organization admin acknowledges the warning; the acknowledgement is stored with who, when and the version of the text: in the audit log (`AuditAction.ChannelAccountWarningAccepted`), written in the transaction that stores the sign-in command, because the connector writes its result over that command and retention removes it. This applies to every one of the features above, and `ChannelAccountService.QrLoginWarningVersion` tracks the acknowledgement text version.
 
-Read [reference/zalo-personal.md](reference/zalo-personal.md) before touching the Zalo connector or any feature above: it holds the limits that are safety measures, the provider calls that must never be used, and library behaviour that cannot be read from this repository.
+Read [reference/zalo-personal.md](reference/zalo-personal.md) before touching the Zalo connector or any feature above: it holds the limits that are safety measures, seam rules, and library behaviour that cannot be read from this repository.
 
 ## Rules for every channel
 

@@ -120,4 +120,10 @@ public interface IMessageRowActions
 
     /// <summary>Asks before the platform poll of the row is ended.</summary>
     void AskEndChannelPoll(MessageEntryViewModel row);
+
+    /// <summary>Adds an option to the platform poll of the row.</summary>
+    Task AddChannelPollOptionAsync(MessageEntryViewModel row, string optionText);
+
+    /// <summary>Shares the platform poll of the row to the group.</summary>
+    Task ShareChannelPollAsync(MessageEntryViewModel row);
 }

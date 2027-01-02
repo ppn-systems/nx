@@ -5,12 +5,14 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.Operations;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text.MessageText;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Core.Workspace.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Notices;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
@@ -151,6 +153,24 @@ internal sealed class MessageOperations(
             state.Finish(result, version);
         }
     }
+
+    /// <summary>Adds an option to a platform poll.</summary>
+    internal Task AddChannelPollOptionAsync(Guid roomId, Guid messageId, string optionText)
+        => actionBanner.RunAsync(async () =>
+        {
+            ChannelToolResult res = await session.ChannelTools.RunOperationAsync(
+                new ChannelToolExecutionRequest(roomId, Guid.Empty, messageId, ChannelWorkspaceOperationKind.AddPollOptions, string.Empty, string.Empty, string.Empty, 0, 0, false, Guid.Empty, [optionText])).ConfigureAwait(true);
+            return res.Status;
+        });
+
+    /// <summary>Shares a platform poll to the group.</summary>
+    internal Task ShareChannelPollAsync(Guid roomId, Guid messageId)
+        => actionBanner.RunAsync(async () =>
+        {
+            ChannelToolResult res = await session.ChannelTools.RunOperationAsync(
+                new ChannelToolExecutionRequest(roomId, Guid.Empty, messageId, ChannelWorkspaceOperationKind.SharePoll, string.Empty, string.Empty, string.Empty, 0, 0, false, Guid.Empty, [])).ConfigureAwait(true);
+            return res.Status;
+        });
 
     /// <summary>Ends a platform poll once.</summary>
     internal async Task EndChannelPollAsync(Guid roomId, Guid messageId, ChannelPollActState state, int version)

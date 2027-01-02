@@ -84,7 +84,7 @@ internal static class Program
         _ = builder.Services.AddSingleton(static sp =>
         {
             AdminSession session = sp.GetRequiredService<AdminSession>();
-            return new ChannelAccountsScreen(() => session.ChannelAccounts, session.Can, sp.GetRequiredService<TimeProvider>());
+            return new ChannelAccountsScreen(() => session.ChannelAccounts, session.Can, sp.GetRequiredService<TimeProvider>(), () => session.ChannelOperations);
         });
         _ = builder.Services.AddSingleton(static sp => PageFolds.For(sp.GetRequiredService<AdminSession>()));
         _ = builder.Services.AddSingleton(static sp => StaffReminderWatch.For(sp.GetRequiredService<AdminSession>(), sp.GetRequiredService<TimeProvider>()));

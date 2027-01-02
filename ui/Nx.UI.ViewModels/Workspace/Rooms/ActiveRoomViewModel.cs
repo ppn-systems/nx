@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.Operations;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
@@ -19,6 +20,7 @@ using Nx.UI.Core.Text.MessageText;
 using Nx.UI.Core.Text.Search;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Core.Workspace.Omnichannel;
 using Nx.UI.ViewModels.Common;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Collections;
@@ -27,6 +29,7 @@ using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Conversations.Labels;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Omnichannel.Contacts;
+using Nx.UI.ViewModels.Workspace.Omnichannel.Groups;
 using Nx.UI.ViewModels.Workspace.Pictures;
 using Nx.UI.ViewModels.Workspace.Rooms.Board;
 using Nx.UI.ViewModels.Workspace.Rooms.Details;
@@ -100,8 +103,55 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             time,
             this.MayAddMembers);
         this.MuteDialog = new MuteConversationDialogViewModel(session, loc, time, this, cache.FindRoom, this.ApplyRoomMuteChanged);
-        this.EditRoomProfileDialog = new EditRoomProfileDialogViewModel(session.RoomManagement, loc, cache.FindRoom, filePicker.PickImageAsync, this.ApplyRoomProfileSaved);
+        this.EditRoomProfileDialog = new EditRoomProfileDialogViewModel(
+            session.RoomManagement,
+            loc,
+            cache.FindRoom,
+            filePicker.PickImageAsync,
+            this.ApplyRoomProfileSaved,
+            session.ChannelTools.UploadMediaAsync,
+            this.SaveChannelGroupProfileAsync);
         this.GroupParticipants = new GroupParticipantsViewModel(session.GroupParticipantClient, loc, () => navigation.IsCompactLayout ? navigation.IsMobileDetailsOpen : navigation.IsDetailsPaneOpen, time);
+        this.ChannelGroup = new ChannelGroupViewModel(
+            session.ChannelTools,
+            loc,
+            time,
+            () => navigation.IsCompactLayout ? navigation.IsMobileDetailsOpen : navigation.IsDetailsPaneOpen,
+            () => _omnichannel().Permissions.CanHandle,
+            null,
+            (room, existing) => this.AddChannelMembersRequested?.Invoke(room, existing),
+            () => [.. this.GroupParticipants.Items.Select(static p => new ChannelGroupMemberItemViewModel(
+                string.Empty,
+                p.DisplayName,
+                string.Empty,
+                false,
+                false,
+                false,
+                false,
+                false,
+                new CommunityToolkit.Mvvm.Input.RelayCommand(static () => { }),
+                new CommunityToolkit.Mvvm.Input.RelayCommand(static () => { }),
+                new CommunityToolkit.Mvvm.Input.RelayCommand(static () => { }),
+                new CommunityToolkit.Mvvm.Input.RelayCommand(static () => { }),
+                new CommunityToolkit.Mvvm.Input.RelayCommand(static () => { })))]);
+        this.GroupParticipants.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(GroupParticipantsViewModel.HasItems))
+            {
+                this.ChannelGroup.ApplyOfflineFallback(this.GroupParticipants.Items);
+            }
+            else if (args.PropertyName == nameof(GroupParticipantsViewModel.IsVisible))
+            {
+                this.OnPropertyChanged(nameof(this.ShowLegacyGroupParticipants));
+            }
+        };
+        this.ChannelGroup.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ChannelGroupViewModel.IsSupported))
+            {
+                this.OnPropertyChanged(nameof(this.ShowLegacyGroupParticipants));
+            }
+        };
         this.Board = new RoomBoardViewModel(session.RoomBoard, loc, time, this);
         this.Presence = new RoomPresenceViewModel(session.Presence, this, () => cache.ActiveMembers, session.Account.MemberId, () => preferences.Current.SendTypingIndicator, dispatcher, time, loc, room => this.TimelineInvalidated?.Invoke(room));
         this.Management = new RoomManagementViewModel(
@@ -128,11 +178,47 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             this,
             () => navigation.IsCompactLayout,
             () => this.IsDirectRoom,
-            () => this.CanManageActiveRoom,
+            () => this.CanManageActiveRoom || this.ChannelGroup.IsSupported,
             () => this.IsOverseeReadOnly,
             () => navigation.IsDetailsPaneOpen = true,
             open => navigation.IsMobileDetailsOpen = open);
-        this.DetailsDrawer.BoardOpened += () => _ = this.Board.ReloadStoredAsync(this.ActiveRoomId);
+        this.DetailsDrawer.BoardOpened += () =>
+        {
+            if (this.IsOmnichannelRoom)
+            {
+                _ = this.ChannelGroup.EnsureBoardLoadedAsync();
+            }
+            else
+            {
+                _ = this.Board.ReloadStoredAsync(this.ActiveRoomId);
+            }
+        };
+        this.DetailsDrawer.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(DetailsDrawerViewModel.SubPane) && this.IsOmnichannelRoom)
+            {
+                switch (this.DetailsDrawer.SubPane)
+                {
+                    case DetailsSubPane.Members:
+                        _ = this.ChannelGroup.EnsureMembersLoadedAsync();
+                        break;
+                    case DetailsSubPane.ManageGroup:
+                        _ = this.ChannelGroup.EnsureManageLoadedAsync();
+                        break;
+                    case DetailsSubPane.Board:
+                        _ = this.ChannelGroup.EnsureBoardLoadedAsync();
+                        break;
+                    case DetailsSubPane.Overview:
+                    case DetailsSubPane.PhotosVideos:
+                    case DetailsSubPane.Files:
+                    case DetailsSubPane.Links:
+                    case DetailsSubPane.MutualGroups:
+                    case DetailsSubPane.SearchInChat:
+                    default:
+                        break;
+                }
+            }
+        };
         this.Relationship = new RoomPeerRelationshipViewModel(
             session,
             loc,
@@ -184,6 +270,9 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// <summary>Raised when the avatar of the active room arrived.</summary>
     public event Action<byte[]>? AvatarLoaded;
 
+    /// <summary>Raised when the user asks to add friends into the active channel group.</summary>
+    internal event Action<ConversationRoomItem, IReadOnlyCollection<string>>? AddChannelMembersRequested;
+
     /// <summary>The blocks that stand for the messages of a conversation of which nothing is stored.</summary>
     public LoadingPlaceholder MessagesLoading { get; }
 
@@ -210,6 +299,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.ActiveRoomColorIndex = room.AvatarColorIndex;
         this.IsOmnichannelRoom = room.Section == WorkspaceSection.Omnichannel;
         this.GroupParticipants.SetConversation(room.RoomId, room.Section == WorkspaceSection.Omnichannel && room.IsGroup);
+        this.ChannelGroup.SetRoom(room);
         this.FollowRowIdentity();
     }
 
@@ -441,6 +531,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.RoomMembers.ShowCount(0, 0);
         this.RoomMembers.Rebuild([], false);
         this.GroupParticipants.SetConversation(Guid.Empty, false);
+        this.ChannelGroup.SetRoom(null);
         this.Relationship.Refresh();
         this.NotifySharingBlockedChanged();
     }
@@ -628,6 +719,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             case nameof(WorkspaceNavigationViewModel.IsCompactLayout):
                 this.DetailsDrawer.NotifyLayoutChanged();
                 this.GroupParticipants.NotifyDetailsOpenChanged();
+                this.ChannelGroup.NotifyDetailsOpenChanged();
                 this.OnPropertyChanged(nameof(this.IsActiveRoomSharingBlocked));
                 break;
             case nameof(WorkspaceNavigationViewModel.IsMobileConversationOpen):
@@ -636,6 +728,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             case nameof(WorkspaceNavigationViewModel.IsMobileDetailsOpen):
             case nameof(WorkspaceNavigationViewModel.IsDetailsPaneOpen):
                 this.GroupParticipants.NotifyDetailsOpenChanged();
+                this.ChannelGroup.NotifyDetailsOpenChanged();
                 break;
             default:
                 break;
@@ -740,6 +833,68 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
 
     /// <summary>Read-only participants of the active group conversation, loaded in memory while the details are open.</summary>
     public GroupParticipantsViewModel GroupParticipants { get; }
+
+    /// <summary>Live channel group roster, settings, invite link, and board controller.</summary>
+    public ChannelGroupViewModel ChannelGroup { get; }
+
+    /// <summary>True when the legacy message-sender participant card should be shown (no native group API).</summary>
+    public bool ShowLegacyGroupParticipants => this.GroupParticipants.IsVisible && !this.ChannelGroup.IsSupported;
+
+    private async Task<OpStatus> SaveChannelGroupProfileAsync(
+        ConversationRoomItem room,
+        string name,
+        Guid avatarObjectId,
+        bool pickedAvatar,
+        CancellationToken ct)
+    {
+        if (!string.Equals(name, room.Title, StringComparison.Ordinal))
+        {
+            ChannelToolResult nameResult = await _session.ChannelTools.RunOperationAsync(
+                new ChannelToolExecutionRequest(
+                    room.RoomId,
+                    Guid.Empty,
+                    Guid.Empty,
+                    ChannelWorkspaceOperationKind.ChangeGroupName,
+                    string.Empty,
+                    string.Empty,
+                    name,
+                    0,
+                    0,
+                    false,
+                    Guid.Empty,
+                    []),
+                ct).ConfigureAwait(true);
+            if (nameResult.Status != OpStatus.Ok)
+            {
+                return nameResult.Status;
+            }
+        }
+
+        if (pickedAvatar && avatarObjectId != Guid.Empty)
+        {
+            ChannelToolResult avatarResult = await _session.ChannelTools.RunOperationAsync(
+                new ChannelToolExecutionRequest(
+                    room.RoomId,
+                    Guid.Empty,
+                    Guid.Empty,
+                    ChannelWorkspaceOperationKind.ChangeGroupAvatar,
+                    string.Empty,
+                    string.Empty,
+                    string.Empty,
+                    512,
+                    0,
+                    false,
+                    avatarObjectId,
+                    []),
+                ct).ConfigureAwait(true);
+            if (avatarResult.Status != OpStatus.Ok)
+            {
+                return avatarResult.Status;
+            }
+        }
+
+        return OpStatus.Ok;
+    }
 
     /// <summary>Group and 1-1 board of the active room: notes and reminders.</summary>
     public RoomBoardViewModel Board { get; }

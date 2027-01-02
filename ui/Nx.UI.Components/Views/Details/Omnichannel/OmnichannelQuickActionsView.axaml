@@ -113,6 +113,56 @@
                 </StackPanel>
             </Button>
 
+            <Button Command="{Binding Room.DetailsDrawer.OpenManageGroupCommand}"
+                    IsVisible="{Binding Room.ChannelGroup.IsSupported}"
+                    AutomationProperties.Name="{Binding L.QuickActionManageGroupLabel}"
+                    MaxWidth="72"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    VerticalAlignment="Top"
+                    Classes="quick"
+                    Background="Transparent">
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <Border Classes="quick-circle" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Settings}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </Border>
+                    <TextBlock Classes="quick-label" TextAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}">
+                        <TextBlock.Text>
+                            <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                <Binding Path="Navigation.IsCompactLayout" />
+                                <Binding Path="L.QuickActionManageShortLabel" />
+                                <Binding Path="L.QuickActionManageGroupLabel" />
+                            </MultiBinding>
+                        </TextBlock.Text>
+                    </TextBlock>
+                </StackPanel>
+            </Button>
+
+            <Button Command="{Binding CustomerInfo.ChannelToolsDialog.OpenCommand}"
+                    IsVisible="{Binding CustomerInfo.ChannelToolsDialog.CanOpen}"
+                    AutomationProperties.Name="{Binding L.ChannelToolsEntryLabel}"
+                    MaxWidth="72"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    VerticalAlignment="Top"
+                    Classes="quick"
+                    Background="Transparent">
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <Border Classes="quick-circle" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                        <PathIcon Data="{DynamicResource Nx.Icon.MenuList}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </Border>
+                    <TextBlock Classes="quick-label" TextAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}">
+                        <TextBlock.Text>
+                            <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                <Binding Path="Navigation.IsCompactLayout" />
+                                <Binding Path="L.ChannelToolsShortLabel" />
+                                <Binding Path="L.ChannelToolsEntryLabel" />
+                            </MultiBinding>
+                        </TextBlock.Text>
+                    </TextBlock>
+                </StackPanel>
+            </Button>
+
             <!-- What is rarely done with a customer. -->
             <Button x:Name="CustomerMoreActions"
                     IsVisible="{Binding CustomerInfo.Export.CanOffer}"
@@ -141,6 +191,11 @@
         <TextBlock x:Name="MuteStateText"
                    Text="{Binding Room.ActiveRoomMuteText}"
                    IsVisible="{Binding Room.IsActiveRoomMuted}"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource Nx.TextSecondary}" />
+        <TextBlock Text="{Binding CustomerInfo.ChannelToolsDialog.LiveSignalText}"
+                   IsVisible="{Binding CustomerInfo.ChannelToolsDialog.HasLiveSignal}"
                    TextAlignment="Center"
                    TextWrapping="Wrap"
                    Foreground="{DynamicResource Nx.TextSecondary}" />

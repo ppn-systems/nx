@@ -4392,4 +4392,247 @@
   <data name="SettingsPerformanceCopied" xml:space="preserve">
     <value>Đã sao chép</value>
   </data>
+  <data name="ChannelToolsEntryLabel" xml:space="preserve">
+    <value>Công cụ kênh</value>
+  </data>
+  <data name="ChannelToolsShortLabel" xml:space="preserve">
+    <value>Công cụ</value>
+  </data>
+  <data name="ChannelToolsModalTitle" xml:space="preserve">
+    <value>Công cụ kênh</value>
+  </data>
+  <data name="ChannelToolsOperationLabel" xml:space="preserve">
+    <value>Thao tác</value>
+  </data>
+  <data name="ChannelToolsTargetIdLabel" xml:space="preserve">
+    <value>Mã mục tiêu</value>
+  </data>
+  <data name="ChannelToolsSecondaryLabel" xml:space="preserve">
+    <value>Giá trị phụ</value>
+  </data>
+  <data name="ChannelToolsTextLabel" xml:space="preserve">
+    <value>Nội dung</value>
+  </data>
+  <data name="ChannelToolsNumberLabel" xml:space="preserve">
+    <value>Giá trị số</value>
+  </data>
+  <data name="ChannelToolsSecondNumberLabel" xml:space="preserve">
+    <value>Giá trị số thứ hai</value>
+  </data>
+  <data name="ChannelToolsFlagLabel" xml:space="preserve">
+    <value>Bật tùy chọn</value>
+  </data>
+  <data name="ChannelToolsItemsLabel" xml:space="preserve">
+    <value>Danh sách mã (cách nhau bằng dấu phẩy hoặc xuống dòng)</value>
+  </data>
+  <data name="ChannelToolsRunButton" xml:space="preserve">
+    <value>Thực hiện</value>
+  </data>
+  <data name="ChannelToolsRefreshButton" xml:space="preserve">
+    <value>Làm mới</value>
+  </data>
+  <data name="ChannelToolsRequestFailed" xml:space="preserve">
+    <value>Không gửi được yêu cầu. Vui lòng thử lại.</value>
+  </data>
+  <data name="ChannelToolsStatePending" xml:space="preserve">
+    <value>Đang xử lý</value>
+  </data>
+  <data name="ChannelToolsStateSucceeded" xml:space="preserve">
+    <value>Hoàn tất</value>
+  </data>
+  <data name="ChannelToolsStateFailed" xml:space="preserve">
+    <value>Thất bại</value>
+  </data>
+  <data name="ChannelToolsStateExpired" xml:space="preserve">
+    <value>Đã hết hạn</value>
+  </data>
+  <data name="ChannelToolsCategoryMedia" xml:space="preserve">
+    <value>Ảnh, video và thẻ</value>
+  </data>
+  <data name="ChannelToolsCategoryStickers" xml:space="preserve">
+    <value>Nhãn dán và ảnh động</value>
+  </data>
+  <data name="ChannelToolsCategoryPins" xml:space="preserve">
+    <value>Ghim tin và xác nhận</value>
+  </data>
+  <data name="ChannelToolsCategoryReminders" xml:space="preserve">
+    <value>Nhắc hẹn</value>
+  </data>
+  <data name="ChannelToolsCategoryBoard" xml:space="preserve">
+    <value>Bảng tin nhóm</value>
+  </data>
+  <data name="ChannelToolsCategoryPolls" xml:space="preserve">
+    <value>Bình chọn</value>
+  </data>
+  <data name="ChannelToolsCategoryConversation" xml:space="preserve">
+    <value>Công cụ hội thoại</value>
+  </data>
+  <data name="ChannelToolsCategoryGroups" xml:space="preserve">
+    <value>Quản trị nhóm</value>
+  </data>
+  <data name="ChannelToolsCategoryFriends" xml:space="preserve">
+    <value>Danh bạ và bạn bè</value>
+  </data>
+  <data name="ChannelToolsCategoryVoip" xml:space="preserve">
+    <value>Cuộc gọi</value>
+  </data>
+  <data name="ChannelToolsCategoryCatalogues" xml:space="preserve">
+    <value>Danh mục</value>
+  </data>
+  <data name="ChannelSignalTyping" xml:space="preserve">
+    <value>Đang nhập</value>
+  </data>
+  <data name="ChannelSignalDelivered" xml:space="preserve">
+    <value>Đã nhận</value>
+  </data>
+  <data name="ChannelSignalSeen" xml:space="preserve">
+    <value>Đã xem</value>
+  </data>
+  <data name="ChannelSignalCloudSync" xml:space="preserve">
+    <value>Đồng bộ dữ liệu</value>
+  </data>
+  <data name="ChannelSignalGroup" xml:space="preserve">
+    <value>Sự kiện nhóm</value>
+  </data>
+  <data name="ChannelSignalSync" xml:space="preserve">
+    <value>Đồng bộ hội thoại</value>
+  </data>
+  <data name="ChannelSignalVoip" xml:space="preserve">
+    <value>Tín hiệu cuộc gọi</value>
+  </data>
+  <data name="ChannelGroupRoleOwner" xml:space="preserve">
+    <value>Trưởng nhóm</value>
+  </data>
+  <data name="ChannelGroupRoleDeputy" xml:space="preserve">
+    <value>Phó nhóm</value>
+  </data>
+  <data name="ChannelGroupOfflineFallbackNotice" xml:space="preserve">
+    <value>Tài khoản kênh đang mất kết nối — tạm hiển thị người từng nhắn tin. Hãy kết nối lại để tải đầy đủ thành viên và quản trị nhóm.</value>
+  </data>
+  <data name="ChannelGroupTabMembers" xml:space="preserve">
+    <value>Thành viên</value>
+  </data>
+  <data name="ChannelGroupTabPending" xml:space="preserve">
+    <value>Chờ duyệt</value>
+  </data>
+  <data name="ChannelGroupTabBlocked" xml:space="preserve">
+    <value>Đã chặn</value>
+  </data>
+  <data name="ChannelGroupTransferOwnerAction" xml:space="preserve">
+    <value>Chuyển quyền trưởng nhóm</value>
+  </data>
+  <data name="ChannelGroupBlockMemberAction" xml:space="preserve">
+    <value>Chặn khỏi nhóm</value>
+  </data>
+  <data name="ChannelGroupUnblockAction" xml:space="preserve">
+    <value>Bỏ chặn</value>
+  </data>
+  <data name="ChannelGroupApproveAction" xml:space="preserve">
+    <value>Duyệt</value>
+  </data>
+  <data name="ChannelGroupRejectAction" xml:space="preserve">
+    <value>Từ chối</value>
+  </data>
+  <data name="ChannelGroupEmptyList" xml:space="preserve">
+    <value>Không có mục nào.</value>
+  </data>
+  <data name="ChannelGroupSettingBlockName" xml:space="preserve">
+    <value>Khóa đổi tên và ảnh đại diện nhóm</value>
+  </data>
+  <data name="ChannelGroupSettingSignAdmin" xml:space="preserve">
+    <value>Đánh dấu tin nhắn từ trưởng/phó nhóm</value>
+  </data>
+  <data name="ChannelGroupSettingTopicOnly" xml:space="preserve">
+    <value>Chỉ trưởng/phó nhóm được ghim, tạo ghi chú, bình chọn</value>
+  </data>
+  <data name="ChannelGroupSettingHistory" xml:space="preserve">
+    <value>Cho thành viên mới xem tin nhắn gần nhất</value>
+  </data>
+  <data name="ChannelGroupSettingJoinApproval" xml:space="preserve">
+    <value>Phê duyệt thành viên mới tham gia</value>
+  </data>
+  <data name="ChannelGroupSettingLockPost" xml:space="preserve">
+    <value>Khóa tạo ghi chú và nhắc hẹn</value>
+  </data>
+  <data name="ChannelGroupSettingLockPoll" xml:space="preserve">
+    <value>Khóa tạo bình chọn</value>
+  </data>
+  <data name="ChannelGroupSettingLockSend" xml:space="preserve">
+    <value>Chỉ trưởng/phó nhóm được gửi tin nhắn</value>
+  </data>
+  <data name="ChannelGroupSettingLockViewMember" xml:space="preserve">
+    <value>Ẩn danh sách thành viên với thành viên thường</value>
+  </data>
+  <data name="ChannelGroupSaveSettingsButton" xml:space="preserve">
+    <value>Lưu cài đặt nhóm</value>
+  </data>
+  <data name="ChannelGroupLinkHeader" xml:space="preserve">
+    <value>Liên kết tham gia nhóm</value>
+  </data>
+  <data name="ChannelGroupLinkEnableButton" xml:space="preserve">
+    <value>Bật liên kết</value>
+  </data>
+  <data name="ChannelGroupLinkDisableButton" xml:space="preserve">
+    <value>Tắt liên kết</value>
+  </data>
+  <data name="ChannelGroupLinkCopyButton" xml:space="preserve">
+    <value>Sao chép</value>
+  </data>
+  <data name="ChannelGroupSilentLeaveLabel" xml:space="preserve">
+    <value>Rời nhóm trong im lặng</value>
+  </data>
+  <data name="ChannelGroupConfirmActionButton" xml:space="preserve">
+    <value>Xác nhận thực hiện</value>
+  </data>
+  <data name="ChannelGroupBoardTabNotes" xml:space="preserve">
+    <value>Ghi chú</value>
+  </data>
+  <data name="ChannelGroupBoardTabReminders" xml:space="preserve">
+    <value>Nhắc hẹn</value>
+  </data>
+  <data name="ChannelGroupBoardTabPins" xml:space="preserve">
+    <value>Tin đã ghim</value>
+  </data>
+  <data name="ChannelGroupPinToTopLabel" xml:space="preserve">
+    <value>Ghim lên đầu bảng tin</value>
+  </data>
+  <data name="ChannelGroupHubEntryTooltip" xml:space="preserve">
+    <value>Nhóm trên kênh (tạo nhóm, liên kết, lời mời)</value>
+  </data>
+  <data name="ChannelGroupHubDialogTitle" xml:space="preserve">
+    <value>Nhóm trên kênh</value>
+  </data>
+  <data name="ChannelGroupHubTabCreate" xml:space="preserve">
+    <value>Tạo nhóm</value>
+  </data>
+  <data name="ChannelGroupHubTabJoinLink" xml:space="preserve">
+    <value>Vào bằng liên kết</value>
+  </data>
+  <data name="ChannelGroupHubTabInvites" xml:space="preserve">
+    <value>Lời mời nhóm</value>
+  </data>
+  <data name="ChannelGroupHubLinkPlaceholder" xml:space="preserve">
+    <value>Dán liên kết tham gia nhóm…</value>
+  </data>
+  <data name="ChannelGroupHubPreviewLinkButton" xml:space="preserve">
+    <value>Xem thông tin</value>
+  </data>
+  <data name="ChannelGroupHubJoinButton" xml:space="preserve">
+    <value>Tham gia nhóm</value>
+  </data>
+  <data name="ChannelGroupHubBlockInviteLabel" xml:space="preserve">
+    <value>Chặn lời mời tiếp theo từ nhóm này</value>
+  </data>
+  <data name="ChannelGroupFriendsLoadButton" xml:space="preserve">
+    <value>Tải danh bạ bạn bè</value>
+  </data>
+  <data name="ChannelPollAddOptionLink" xml:space="preserve">
+    <value>Thêm phương án</value>
+  </data>
+  <data name="ChannelPollAddOptionPlaceholder" xml:space="preserve">
+    <value>Nhập phương án mới…</value>
+  </data>
+  <data name="ChannelPollShareLink" xml:space="preserve">
+    <value>Chia sẻ lại</value>
+  </data>
 </root>

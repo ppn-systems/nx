@@ -140,6 +140,14 @@ Nx.Contracts.Omnichannel.Messages.C2S.AddInternalNote.Body | chars | const=4064
 Nx.Contracts.Omnichannel.Messages.C2S.SendChannelMessage.Body | chars | const=4064
 Nx.Contracts.Omnichannel.Messages.C2S.SendChannelMessage.Mentions | array | const=20
 Nx.Contracts.Omnichannel.Messages.ChannelMentionWire.ProviderUserId | chars | const=64
+Nx.Contracts.Omnichannel.Operations.C2S.RunChannelAccountOperation.Items | items | const=100 | itemConst=256
+Nx.Contracts.Omnichannel.Operations.C2S.RunChannelAccountOperation.SecondaryValue | chars | const=256
+Nx.Contracts.Omnichannel.Operations.C2S.RunChannelAccountOperation.TargetId | chars | const=128
+Nx.Contracts.Omnichannel.Operations.C2S.RunChannelAccountOperation.TextValue | chars | const=2000
+Nx.Contracts.Omnichannel.Operations.C2S.RunChannelWorkspaceOperation.Items | items | const=100 | itemConst=256
+Nx.Contracts.Omnichannel.Operations.C2S.RunChannelWorkspaceOperation.SecondaryValue | chars | const=256
+Nx.Contracts.Omnichannel.Operations.C2S.RunChannelWorkspaceOperation.TargetId | chars | const=128
+Nx.Contracts.Omnichannel.Operations.C2S.RunChannelWorkspaceOperation.TextValue | chars | const=4000
 Nx.Contracts.Omnichannel.Polls.C2S.CreateChannelPoll.Options | items | const=10 | itemConst=184
 Nx.Contracts.Omnichannel.Polls.C2S.CreateChannelPoll.Question | chars | const=364
 Nx.Contracts.Omnichannel.Polls.C2S.VoteChannelPoll.Positions | array | const=50

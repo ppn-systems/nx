@@ -110,6 +110,8 @@ internal sealed class CustomerAccessSessionEvents : IDisposable
             _timeline.MessageDetails.CloseCommand.Execute(null);
             _customerInfo.OmnichannelMerge.CancelMergeCustomersCommand.Execute(null);
             _customerInfo.ChannelFriendRequestDialog.CloseCommand.Execute(null);
+            _customerInfo.ChannelToolsDialog.CloseCommand.Execute(null);
+            _customerInfo.ChannelGroupHubDialog.CloseCommand.Execute(null);
             // Refreshes the list too.
             _closer.CloseGone(_room.ActiveRoomId);
         }

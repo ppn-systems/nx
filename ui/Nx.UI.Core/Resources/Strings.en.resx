@@ -4392,4 +4392,247 @@
   <data name="SettingsPerformanceCopied" xml:space="preserve">
     <value>Copied</value>
   </data>
+  <data name="ChannelToolsEntryLabel" xml:space="preserve">
+    <value>Channel tools</value>
+  </data>
+  <data name="ChannelToolsShortLabel" xml:space="preserve">
+    <value>Tools</value>
+  </data>
+  <data name="ChannelToolsModalTitle" xml:space="preserve">
+    <value>Channel tools</value>
+  </data>
+  <data name="ChannelToolsOperationLabel" xml:space="preserve">
+    <value>Operation</value>
+  </data>
+  <data name="ChannelToolsTargetIdLabel" xml:space="preserve">
+    <value>Target ID</value>
+  </data>
+  <data name="ChannelToolsSecondaryLabel" xml:space="preserve">
+    <value>Secondary value</value>
+  </data>
+  <data name="ChannelToolsTextLabel" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="ChannelToolsNumberLabel" xml:space="preserve">
+    <value>Number</value>
+  </data>
+  <data name="ChannelToolsSecondNumberLabel" xml:space="preserve">
+    <value>Second number</value>
+  </data>
+  <data name="ChannelToolsFlagLabel" xml:space="preserve">
+    <value>Enable option</value>
+  </data>
+  <data name="ChannelToolsItemsLabel" xml:space="preserve">
+    <value>ID list (comma or line separated)</value>
+  </data>
+  <data name="ChannelToolsRunButton" xml:space="preserve">
+    <value>Run</value>
+  </data>
+  <data name="ChannelToolsRefreshButton" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="ChannelToolsRequestFailed" xml:space="preserve">
+    <value>Could not send the request. Please try again.</value>
+  </data>
+  <data name="ChannelToolsStatePending" xml:space="preserve">
+    <value>Pending</value>
+  </data>
+  <data name="ChannelToolsStateSucceeded" xml:space="preserve">
+    <value>Succeeded</value>
+  </data>
+  <data name="ChannelToolsStateFailed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="ChannelToolsStateExpired" xml:space="preserve">
+    <value>Expired</value>
+  </data>
+  <data name="ChannelToolsCategoryMedia" xml:space="preserve">
+    <value>Media and cards</value>
+  </data>
+  <data name="ChannelToolsCategoryStickers" xml:space="preserve">
+    <value>Stickers and GIFs</value>
+  </data>
+  <data name="ChannelToolsCategoryPins" xml:space="preserve">
+    <value>Pins and receipts</value>
+  </data>
+  <data name="ChannelToolsCategoryReminders" xml:space="preserve">
+    <value>Reminders</value>
+  </data>
+  <data name="ChannelToolsCategoryBoard" xml:space="preserve">
+    <value>Group board</value>
+  </data>
+  <data name="ChannelToolsCategoryPolls" xml:space="preserve">
+    <value>Polls</value>
+  </data>
+  <data name="ChannelToolsCategoryConversation" xml:space="preserve">
+    <value>Conversation tools</value>
+  </data>
+  <data name="ChannelToolsCategoryGroups" xml:space="preserve">
+    <value>Group management</value>
+  </data>
+  <data name="ChannelToolsCategoryFriends" xml:space="preserve">
+    <value>Contacts and friends</value>
+  </data>
+  <data name="ChannelToolsCategoryVoip" xml:space="preserve">
+    <value>Calls</value>
+  </data>
+  <data name="ChannelToolsCategoryCatalogues" xml:space="preserve">
+    <value>Catalogues</value>
+  </data>
+  <data name="ChannelSignalTyping" xml:space="preserve">
+    <value>Typing</value>
+  </data>
+  <data name="ChannelSignalDelivered" xml:space="preserve">
+    <value>Delivered</value>
+  </data>
+  <data name="ChannelSignalSeen" xml:space="preserve">
+    <value>Seen</value>
+  </data>
+  <data name="ChannelSignalCloudSync" xml:space="preserve">
+    <value>Cloud sync</value>
+  </data>
+  <data name="ChannelSignalGroup" xml:space="preserve">
+    <value>Group event</value>
+  </data>
+  <data name="ChannelSignalSync" xml:space="preserve">
+    <value>Conversation sync</value>
+  </data>
+  <data name="ChannelSignalVoip" xml:space="preserve">
+    <value>Call signal</value>
+  </data>
+  <data name="ChannelGroupRoleOwner" xml:space="preserve">
+    <value>Group owner</value>
+  </data>
+  <data name="ChannelGroupRoleDeputy" xml:space="preserve">
+    <value>Deputy admin</value>
+  </data>
+  <data name="ChannelGroupOfflineFallbackNotice" xml:space="preserve">
+    <value>Channel account is disconnected — showing people who sent messages for now. Reconnect to load all members and manage the group.</value>
+  </data>
+  <data name="ChannelGroupTabMembers" xml:space="preserve">
+    <value>Members</value>
+  </data>
+  <data name="ChannelGroupTabPending" xml:space="preserve">
+    <value>Pending</value>
+  </data>
+  <data name="ChannelGroupTabBlocked" xml:space="preserve">
+    <value>Blocked</value>
+  </data>
+  <data name="ChannelGroupTransferOwnerAction" xml:space="preserve">
+    <value>Transfer group ownership</value>
+  </data>
+  <data name="ChannelGroupBlockMemberAction" xml:space="preserve">
+    <value>Block from group</value>
+  </data>
+  <data name="ChannelGroupUnblockAction" xml:space="preserve">
+    <value>Unblock</value>
+  </data>
+  <data name="ChannelGroupApproveAction" xml:space="preserve">
+    <value>Approve</value>
+  </data>
+  <data name="ChannelGroupRejectAction" xml:space="preserve">
+    <value>Decline</value>
+  </data>
+  <data name="ChannelGroupEmptyList" xml:space="preserve">
+    <value>Nothing to show.</value>
+  </data>
+  <data name="ChannelGroupSettingBlockName" xml:space="preserve">
+    <value>Lock changing group name and picture</value>
+  </data>
+  <data name="ChannelGroupSettingSignAdmin" xml:space="preserve">
+    <value>Highlight admin messages</value>
+  </data>
+  <data name="ChannelGroupSettingTopicOnly" xml:space="preserve">
+    <value>Only admins can pin, create notes, or polls</value>
+  </data>
+  <data name="ChannelGroupSettingHistory" xml:space="preserve">
+    <value>Allow new members to read recent messages</value>
+  </data>
+  <data name="ChannelGroupSettingJoinApproval" xml:space="preserve">
+    <value>Approve new members before joining</value>
+  </data>
+  <data name="ChannelGroupSettingLockPost" xml:space="preserve">
+    <value>Lock creating notes and reminders</value>
+  </data>
+  <data name="ChannelGroupSettingLockPoll" xml:space="preserve">
+    <value>Lock creating polls</value>
+  </data>
+  <data name="ChannelGroupSettingLockSend" xml:space="preserve">
+    <value>Only admins can send messages</value>
+  </data>
+  <data name="ChannelGroupSettingLockViewMember" xml:space="preserve">
+    <value>Hide member list from regular members</value>
+  </data>
+  <data name="ChannelGroupSaveSettingsButton" xml:space="preserve">
+    <value>Save group settings</value>
+  </data>
+  <data name="ChannelGroupLinkHeader" xml:space="preserve">
+    <value>Group invite link</value>
+  </data>
+  <data name="ChannelGroupLinkEnableButton" xml:space="preserve">
+    <value>Enable link</value>
+  </data>
+  <data name="ChannelGroupLinkDisableButton" xml:space="preserve">
+    <value>Disable link</value>
+  </data>
+  <data name="ChannelGroupLinkCopyButton" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="ChannelGroupSilentLeaveLabel" xml:space="preserve">
+    <value>Leave group silently</value>
+  </data>
+  <data name="ChannelGroupConfirmActionButton" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="ChannelGroupBoardTabNotes" xml:space="preserve">
+    <value>Notes</value>
+  </data>
+  <data name="ChannelGroupBoardTabReminders" xml:space="preserve">
+    <value>Reminders</value>
+  </data>
+  <data name="ChannelGroupBoardTabPins" xml:space="preserve">
+    <value>Pinned</value>
+  </data>
+  <data name="ChannelGroupPinToTopLabel" xml:space="preserve">
+    <value>Pin to top of board</value>
+  </data>
+  <data name="ChannelGroupHubEntryTooltip" xml:space="preserve">
+    <value>Channel groups (create, join link, invites)</value>
+  </data>
+  <data name="ChannelGroupHubDialogTitle" xml:space="preserve">
+    <value>Channel groups</value>
+  </data>
+  <data name="ChannelGroupHubTabCreate" xml:space="preserve">
+    <value>Create group</value>
+  </data>
+  <data name="ChannelGroupHubTabJoinLink" xml:space="preserve">
+    <value>Join via link</value>
+  </data>
+  <data name="ChannelGroupHubTabInvites" xml:space="preserve">
+    <value>Group invites</value>
+  </data>
+  <data name="ChannelGroupHubLinkPlaceholder" xml:space="preserve">
+    <value>Paste group invite link…</value>
+  </data>
+  <data name="ChannelGroupHubPreviewLinkButton" xml:space="preserve">
+    <value>Check link</value>
+  </data>
+  <data name="ChannelGroupHubJoinButton" xml:space="preserve">
+    <value>Join group</value>
+  </data>
+  <data name="ChannelGroupHubBlockInviteLabel" xml:space="preserve">
+    <value>Block future invites from this group</value>
+  </data>
+  <data name="ChannelGroupFriendsLoadButton" xml:space="preserve">
+    <value>Load friend list</value>
+  </data>
+  <data name="ChannelPollAddOptionLink" xml:space="preserve">
+    <value>Add option</value>
+  </data>
+  <data name="ChannelPollAddOptionPlaceholder" xml:space="preserve">
+    <value>New option…</value>
+  </data>
+  <data name="ChannelPollShareLink" xml:space="preserve">
+    <value>Share poll</value>
+  </data>
 </root>

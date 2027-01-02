@@ -50,9 +50,12 @@
                 <!-- Card 3: Multi-Agent Assignment (Collapsible) -->
                 <omnichannel:AssigneeSectionView />
 
-                <!-- Read-only participants of a group conversation (in memory only) -->
+                <!-- Read-only participants of a group conversation (fallback when platform has no group roster API) -->
                 <omnichannel:GroupParticipantsSectionView x:Name="GroupParticipantsSection"
-                                                      IsVisible="{Binding Room.GroupParticipants.IsVisible}" />
+                                                      IsVisible="{Binding Room.ShowLegacyGroupParticipants}" />
+
+                <!-- Native channel group cards (members, board, leave/disperse) -->
+                <omnichannel:ChannelGroupOverviewCardsView />
             </StackPanel>
 
             <!-- Internal Chat Exclusive Cards (1-1 Direct, Group Members, Group Board) -->

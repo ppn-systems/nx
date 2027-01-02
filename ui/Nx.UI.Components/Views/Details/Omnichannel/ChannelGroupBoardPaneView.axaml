@@ -1,0 +1,129 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:groups="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel.Groups;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Details.Omnichannel.ChannelGroupBoardPaneView"
+             x:DataType="vm:WorkspaceViewModel">
+    <StackPanel Spacing="10" Margin="14,12">
+        <Grid ColumnDefinitions="*,*,*,Auto" ColumnSpacing="4">
+            <Button Grid.Column="0"
+                    Command="{Binding Room.ChannelGroup.Board.SelectNotesTabCommand}"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Padding="6,6"
+                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                    Background="{DynamicResource Nx.SurfacePill}">
+                <TextBlock Text="{Binding L.ChannelGroupBoardTabNotes}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
+            </Button>
+            <Button Grid.Column="1"
+                    Command="{Binding Room.ChannelGroup.Board.SelectRemindersTabCommand}"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Padding="6,6"
+                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                    Background="{DynamicResource Nx.SurfacePill}">
+                <TextBlock Text="{Binding L.ChannelGroupBoardTabReminders}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
+            </Button>
+            <Button Grid.Column="2"
+                    Command="{Binding Room.ChannelGroup.Board.SelectPinsTabCommand}"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Padding="6,6"
+                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                    Background="{DynamicResource Nx.SurfacePill}">
+                <TextBlock Text="{Binding L.ChannelGroupBoardTabPins}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
+            </Button>
+            <Button Grid.Column="3"
+                    Command="{Binding Room.ChannelGroup.Board.RefreshCommand}"
+                    AutomationProperties.Name="{Binding L.ChannelToolsRefreshButton}"
+                    Width="30"
+                    Height="30"
+                    Padding="0"
+                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                    Background="{DynamicResource Nx.SurfacePill}">
+                <PathIcon Data="{DynamicResource Nx.Icon.RotateRight}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextPrimary}" />
+            </Button>
+        </Grid>
+
+        <!-- Note / Reminder Composer -->
+        <StackPanel Spacing="8" IsVisible="{Binding Room.ChannelGroup.Board.CanCompose}">
+            <TextBox Text="{Binding Room.ChannelGroup.Board.DraftText, Mode=TwoWay}"
+                     PlaceholderText="{Binding L.BoardContentPlaceholder}"
+                     AcceptsReturn="True"
+                     MinHeight="52"
+                     TextWrapping="Wrap" />
+            <CheckBox IsChecked="{Binding Room.ChannelGroup.Board.PinToTop, Mode=TwoWay}"
+                      IsVisible="{Binding Room.ChannelGroup.Board.IsNotesTab}"
+                      Content="{Binding L.ChannelGroupPinToTopLabel}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding Room.ChannelGroup.Board.IsRemindersTab}">
+                <CalendarDatePicker SelectedDate="{Binding Room.ChannelGroup.Board.ReminderDate, Mode=TwoWay}"
+                                    SelectedDateFormat="Custom"
+                                    CustomDateFormatString="dd/MM/yyyy"
+                                    HorizontalAlignment="Stretch"
+                                    AutomationProperties.Name="{Binding L.BoardDueDateLabel}" />
+                <TimePicker Grid.Column="1"
+                            SelectedTime="{Binding Room.ChannelGroup.Board.ReminderTime, Mode=TwoWay}"
+                            ClockIdentifier="24HourClock"
+                            MinWidth="0"
+                            HorizontalAlignment="Stretch"
+                            AutomationProperties.Name="{Binding L.BoardDueTimeLabel}" />
+            </Grid>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+                <Button Command="{Binding Room.ChannelGroup.Board.CancelEditCommand}"
+                        IsVisible="{Binding Room.ChannelGroup.Board.IsEditing}"
+                        Padding="10,6"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                        Background="{DynamicResource Nx.SurfacePill}">
+                    <TextBlock Text="{Binding L.CancelButton}" FontSize="12" Foreground="{DynamicResource Nx.TextPrimary}" />
+                </Button>
+                <Button Classes="primary"
+                        Command="{Binding Room.ChannelGroup.Board.SubmitCommand}"
+                        Padding="12,6"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                        Background="{DynamicResource Nx.PrimaryButtonBg}"
+                        Foreground="{DynamicResource Nx.TextOnAccent}">
+                    <TextBlock Text="{Binding L.SaveLabelButton}" FontSize="12.5" FontWeight="SemiBold" />
+                </Button>
+            </StackPanel>
+        </StackPanel>
+
+        <TextBlock Text="{Binding Room.ChannelGroup.Board.StatusText}"
+                   IsVisible="{Binding Room.ChannelGroup.Board.HasStatusText}"
+                   FontSize="12"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource Nx.Danger}" />
+
+        <TextBlock Text="{Binding L.ChannelGroupEmptyList}"
+                   IsVisible="{Binding Room.ChannelGroup.Board.IsEmpty}"
+                   FontSize="12"
+                   Foreground="{DynamicResource Nx.TextMuted}" />
+
+        <ItemsControl ItemsSource="{Binding Room.ChannelGroup.Board.Items}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="groups:ChannelGroupBoardRowViewModel">
+                    <Border Margin="0,3" Padding="10,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.Surface}" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="1" AutomationProperties.Name="{Binding Title}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="{Binding Title}" AutomationProperties.AccessibilityView="Raw" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Text="{Binding Subtitle}" AutomationProperties.AccessibilityView="Raw" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="{Binding BadgeText}" IsVisible="{Binding HasBadge}" FontSize="11" Foreground="{DynamicResource Nx.Accent}" />
+                                    <TextBlock Text="{Binding TimestampText}" FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Top">
+                                <Button Command="{Binding EditCommand}" IsVisible="{Binding CanEdit}" Padding="6,3" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.SurfacePill}">
+                                    <TextBlock Text="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.BoardEditItemButton}" FontSize="11" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Button>
+                                <Button Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" Width="26" Height="26" Padding="0" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent" HorizontalAlignment="Right"
+                                        AutomationProperties.Name="{Binding Title}">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Trash}" Width="12" Height="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

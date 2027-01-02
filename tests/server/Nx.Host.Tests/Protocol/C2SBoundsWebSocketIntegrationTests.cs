@@ -21,6 +21,7 @@ using Nx.Abstractions.Identity.Organizations;
 using Nx.Abstractions.Omnichannel.Accounts;
 using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Abstractions.Omnichannel.Messaging;
+using Nx.Abstractions.Omnichannel.Operations;
 using Nx.Application.Identity.Members;
 using Nx.Application.Identity.Organizations;
 using Nx.Application.Identity.Roles;
@@ -164,6 +165,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
                         Markers = Substitute.For<IConversationMarkerService>(),
                         Outbound = Substitute.For<IOutboundMessageService>(),
                         MessageActions = Substitute.For<IChannelMessageActionService>(),
+                        Operations = Substitute.For<IChannelOperationService>(),
                     },
                 };
             })).ConfigureAwait(false);

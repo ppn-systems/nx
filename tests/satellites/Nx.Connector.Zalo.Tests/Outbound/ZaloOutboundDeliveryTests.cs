@@ -68,9 +68,9 @@ public sealed class ZaloOutboundDeliveryTests : ZaloOutboundFixture
 
     [Theory]
     [InlineData("video/mp4")]
-    [InlineData("audio/ogg")]
+    [InlineData("video/webm")]
     [InlineData("application/zip")]
-    public async Task VideoAndAudioJobs_FailAttachmentKindNotSupported(string contentType)
+    public async Task UnsupportedAttachmentJobs_FailAttachmentKindNotSupported(string contentType)
     {
         // Nothing is stored: the kind is refused before the bucket is read.
         (ZaloOutboundDelivery sender, OutboundJobRecord job) = this.QueueAttachmentJob([], "a.bin", contentType, sizeBytes: 10, stored: false);

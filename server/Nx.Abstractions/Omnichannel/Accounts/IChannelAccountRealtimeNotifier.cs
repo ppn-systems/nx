@@ -5,7 +5,9 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Operations;
 using Nx.Contracts.Omnichannel.Polls;
+using Nx.Abstractions.Omnichannel.Operations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
 
@@ -50,5 +52,22 @@ public interface IChannelAccountRealtimeNotifier
         Guid clientRequestId,
         ChannelPollActionKind kind,
         ChannelPollActionStatus outcome,
+        CancellationToken ct);
+
+    /// <summary>Tells the requesting member that a channel operation finished.</summary>
+    Task PublishChannelOperationFinishedAsync(
+        OrganizationId organizationId,
+        MemberId requestedByMemberId,
+        Guid channelAccountId,
+        ChannelOperationOutcome outcome,
+        CancellationToken ct);
+
+    /// <summary>Publishes an account-scoped live signal to the organization's omnichannel readers.</summary>
+    Task PublishAccountLiveSignalAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        ChannelLiveSignalKind kind,
+        string summaryCode,
+        long occurredAtUnixMs,
         CancellationToken ct);
 }

@@ -1,0 +1,119 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Views.Details.Omnichannel.ChannelGroupOverviewCardsView"
+             x:DataType="vm:WorkspaceViewModel">
+    <StackPanel Spacing="5">
+        <!-- Channel Group Members Card (replaces legacy "Người đã nhắn tin" when platform supports group APIs) -->
+        <Border Background="{DynamicResource Nx.SidebarBg}" IsVisible="{Binding Room.ChannelGroup.IsSupported}">
+            <StackPanel>
+                <controls:SectionHeaderButton Classes="section-header"
+                                              Command="{Binding Room.DetailsDrawer.ToggleMembersCommand}"
+                                              Title="{Binding L.SectionGroupMemberTitle}"
+                                              IsExpanded="{Binding Room.DetailsDrawer.IsMembersExpanded}" />
+                <Border IsVisible="{Binding Room.DetailsDrawer.IsMembersExpanded}" Padding="10,0,10,10">
+                    <Button Classes="detail-row tall"
+                            Command="{Binding Room.DetailsDrawer.OpenMembersCommand}"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                            Background="Transparent">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{DynamicResource Nx.Icon.Users}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                            <TextBlock Text="{Binding Room.ChannelGroup.MemberCountText}" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </StackPanel>
+                    </Button>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- Channel Group Board / Reminders / Pins Card -->
+        <Border Background="{DynamicResource Nx.SidebarBg}" IsVisible="{Binding Room.ChannelGroup.HasBoard}">
+            <StackPanel>
+                <controls:SectionHeaderButton Classes="section-header"
+                                              Command="{Binding Room.DetailsDrawer.ToggleBoardCommand}"
+                                              Title="{Binding L.SectionGroupBoardTitle}"
+                                              IsExpanded="{Binding Room.DetailsDrawer.IsBoardExpanded}" />
+                <StackPanel IsVisible="{Binding Room.DetailsDrawer.IsBoardExpanded}" Margin="10,0,10,10" Spacing="2">
+                    <Button Classes="detail-row"
+                            Command="{Binding Room.DetailsDrawer.OpenBoardCommand}"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                            Background="Transparent">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{DynamicResource Nx.Icon.Clock}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                            <TextBlock Text="{Binding L.SectionReminderBoardLabel}" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="detail-row"
+                            Command="{Binding Room.DetailsDrawer.OpenBoardCommand}"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                            Background="Transparent">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                            <TextBlock Text="{Binding L.SectionNotesPinsLabel}" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Channel Group Danger Card (Leave / Disperse) -->
+        <Border Background="{DynamicResource Nx.SidebarBg}" Padding="10,6" IsVisible="{Binding Room.ChannelGroup.IsSupported}">
+            <StackPanel Spacing="6" IsVisible="{Binding Room.ChannelGroup.CanHandle}">
+                <Button Classes="detail-row tall"
+                        Command="{Binding Room.ChannelGroup.AskLeaveCommand}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Left"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                        Background="Transparent">
+                    <StackPanel Classes="row-line" Orientation="Horizontal">
+                        <PathIcon Classes="row-icon" Data="{DynamicResource Nx.Icon.SignOut}" Width="14" Height="14" Foreground="{DynamicResource Nx.Danger}" />
+                        <TextBlock Text="{Binding L.LeaveGroupButtonLabel}" Foreground="{DynamicResource Nx.Danger}" />
+                    </StackPanel>
+                </Button>
+                <Button Classes="detail-row tall"
+                        Command="{Binding Room.ChannelGroup.AskDisperseCommand}"
+                        IsVisible="{Binding Room.ChannelGroup.CanDisperseGroup}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Left"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                        Background="Transparent">
+                    <StackPanel Classes="row-line" Orientation="Horizontal">
+                        <PathIcon Classes="row-icon" Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" Foreground="{DynamicResource Nx.Danger}" />
+                        <TextBlock Text="{Binding L.DeleteGroupButtonLabel}" Foreground="{DynamicResource Nx.Danger}" />
+                    </StackPanel>
+                </Button>
+
+                <Border IsVisible="{Binding Room.ChannelGroup.IsConfirmingDanger}"
+                        Padding="10"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                        Background="{DynamicResource Nx.DangerBg}">
+                    <StackPanel Spacing="8">
+                        <CheckBox IsChecked="{Binding Room.ChannelGroup.SilentLeave, Mode=TwoWay}"
+                                  IsVisible="{Binding Room.ChannelGroup.IsConfirmingLeave}"
+                                  Content="{Binding L.ChannelGroupSilentLeaveLabel}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                            <Button Command="{Binding Room.ChannelGroup.CancelDangerCommand}"
+                                    Padding="10,6"
+                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                    Background="{DynamicResource Nx.Elevated}">
+                                <TextBlock Text="{Binding L.CancelButton}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            </Button>
+                            <Button Command="{Binding Room.ChannelGroup.ConfirmDangerCommand}"
+                                    Padding="10,6"
+                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                    Background="{DynamicResource Nx.Danger}">
+                                <TextBlock Text="{Binding L.ChannelGroupConfirmActionButton}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextOnAccent}" />
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>
