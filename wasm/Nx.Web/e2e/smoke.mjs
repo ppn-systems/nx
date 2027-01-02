@@ -1452,7 +1452,11 @@ function measureRepairs() {
     if (narrow) {
         // The list: the step is whole, and on the line that shows.
         for (const step of all('.book__stage')) {
-            if (step.scrollWidth > step.clientWidth + 1 || Math.abs(box(step).top - box(step.parentElement).top) > 2) { faults.push(`the step "${step.textContent}" is cut`); }
+            const deal = box(step.parentElement);
+            if (step.scrollWidth > step.clientWidth + 1 || box(step).top < deal.top - 2 || box(step).bottom > deal.bottom + 2) { faults.push(`the step "${step.textContent}" is cut`); }
+            // The pipeline stands on the line of the step, or wholly out of sight under it.
+            const pipeline = step.parentElement.querySelector('.book__pipeline');
+            if (pipeline && Math.abs(box(pipeline).top - box(step).top) > 2 && box(pipeline).top < deal.bottom - 2) { faults.push(`a pipeline is half in sight beside "${step.textContent}"`); }
         }
         for (const row of all('#deal-stages-table tbody tr')) { oneLine('a step', [row.querySelector('td.stage-name'), row.querySelector('td.actions .btn, td.actions .menu__trigger')].filter(e => e && shown(e))); }
         for (const marks of all('#people-table .person-marks, #members-table .person-marks')) { oneLine('the marks of a person', [...marks.querySelectorAll('.badge')].filter(shown)); }
@@ -1521,17 +1525,20 @@ function measureRepairs() {
     return faults;
 }
 
-// A stage and a customer with names as long as a person writes them; the pass that reads them puts the names back.
+// A stage, a customer and a person with names as long as a person writes them; the pass that reads them puts the names back.
 const LONG_STAGE = 'Chờ phụ huynh xác nhận lịch học thử';
 const LONG_NAME = 'Zyx Nguyễn Hoàng Thị Phương Thảo Nguyên Khánh Linh';
+const LONG_PERSON = 'Nguyễn Hoàng Thị Phương Thảo Nguyên Khánh Mai';
 
 async function repairsCheck(browser, base, watch, pg) {
     const passes = [[360, 780], [400, 844], [768, 1024], [1280, 800], [1440, 900],
         [360, 780, { locale: 'en-US' }, ' in English'], [360, 780, { colorScheme: 'dark' }, ' in the dark'], [360, 780, {}, ' with long names', true]];
-    const rename = (stage, to, customer, into) => pg(`UPDATE omni_deal_stage SET name = '${to}' WHERE name = '${stage}';
-        UPDATE omni_contact SET display_name = '${into}' WHERE display_name = '${customer}';`);
+    const rename = (stage, to, customer, into, person, as) => pg(`UPDATE omni_deal_stage SET name = '${to}' WHERE name = '${stage}';
+        UPDATE omni_contact SET display_name = '${into}' WHERE display_name = '${customer}';
+        UPDATE member SET display_name = '${as}' WHERE display_name = '${person}';
+        UPDATE staff_record SET name = '${as}' WHERE name = '${person}';`);
     for (const [width, height, options = {}, how = '', long = false] of passes) {
-        if (long) { rename('Báo giá', LONG_STAGE, 'Zyx Nam', LONG_NAME); }
+        if (long) { rename('Báo giá', LONG_STAGE, 'Zyx Nam', LONG_NAME, 'Cô Mai', LONG_PERSON); }
         const { context, page } = await newLayoutPage(browser, base, watch, width, height, options);
         const faults = [];
         let pages = 0;
@@ -1547,7 +1554,7 @@ async function repairsCheck(browser, base, watch, pg) {
             if (width < 900 && Math.max(...bar) - Math.min(...bar) > 3) { faults.push(`members: the bar of several chosen is on more than one line (${bar.join(', ')})`); }
             await page.locator('#members-select-all').uncheck();
         });
-        if (long) { rename(LONG_STAGE, 'Báo giá', LONG_NAME, 'Zyx Nam'); }
+        if (long) { rename(LONG_STAGE, 'Báo giá', LONG_NAME, 'Zyx Nam', LONG_PERSON, 'Cô Mai'); }
         check(`at ${width} px${how} the repairs of the last round hold on ${pages} pages`, pages >= 40 && faults.length === 0, [...new Set(faults)].join('; '));
         await context.close();
     }

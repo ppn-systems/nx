@@ -138,11 +138,13 @@ table.book td.cell-empty > span:empty::after { content: "—"; color: var(--text
     table.grid.book td.book__name, table.grid.book td.book__phone { flex: 1 1 100%; }
     table.grid.book td.cell-name > a { padding-block: 0; }
     table.grid.book td.book__person { max-width: 36%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-    /* The step is whole. The pipeline takes a second line that is cut away when both do not fit one line. */
+    /* The step is whole, on two lines if it is long. The pipeline shows only where both fit one line. */
     table.grid.book td.book__step { max-width: 100%; }
-    /* One line high and stacked upwards from the top: where both do not fit, the stage wraps onto the line that shows. */
-    .book__deal { flex-wrap: wrap-reverse; align-content: flex-end; height: 1lh; overflow: hidden; }
-    .book__stage { min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    /* Lines stack upwards, so the step is the upper one. The pipeline gives its line no height: alone on it, it hangs
+       below the box and is cut away; beside the step it reads as part of the same line. */
+    .book__deal { flex-wrap: wrap-reverse; overflow: hidden; }
+    .book__pipeline { align-self: flex-end; margin-bottom: -1lh; }
+    .book__stage { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
     table.book td.book__step:not(.cell-empty) ~ td.book__person::before,
     table.book td.book__step:not(.cell-empty) ~ td.book__last::before,
     table.book td.book__person:not(.cell-empty) ~ td.book__last::before { content: "· "; color: var(--text-secondary); }

@@ -3,6 +3,7 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
@@ -47,22 +48,29 @@ public sealed class ProxiesPageTests : CrmHarness
     }
 
     [Theory]
-    [InlineData(OpStatus.Conflict, "Proxy_Error_Limit")]
-    [InlineData(OpStatus.Forbidden, "Error_Forbidden")]
-    public async Task AProxyTheServerRefuses_SaysWhy_AndTheFormStays(OpStatus refusal, string reason)
+    [InlineData(OpStatus.Conflict, "Chưa lưu được. Đã đủ 100 proxy. Xóa proxy không dùng trước khi thêm.")]
+    [InlineData(OpStatus.Forbidden, "Chưa lưu được. Bạn không có quyền thực hiện thao tác này.")]
+    public async Task AProxyTheServerRefuses_SaysWhy_AndTheFormStays(OpStatus refusal, string sentence)
     {
-        DomRenderer page = await this.OpenFormAsync(refusal).ConfigureAwait(true);
-        await TypeAsync(page, "proxy.example.com", "8080", "Văn phòng").ConfigureAwait(true);
+        CultureInfo previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("vi-VN");
+        try
+        {
+            this.Translated = true;
+            DomRenderer page = await this.OpenFormAsync(refusal).ConfigureAwait(true);
+            await TypeAsync(page, "proxy.example.com", "8080", "Văn phòng").ConfigureAwait(true);
 
-        await SubmitAsync(page).ConfigureAwait(true);
+            await SubmitAsync(page).ConfigureAwait(true);
 
-        DomNode error = await page.ByIdAsync("proxy-error").ConfigureAwait(true);
-        Assert.Contains("Common_SaveFailed", error.Text, StringComparison.Ordinal);
-        Assert.Equal("alert", error.Attribute("role"));
-        Assert.Equal("proxy.example.com", (await page.ByIdAsync("proxy-host").ConfigureAwait(true)).Attribute("value"));
-        // Without resources the sentence is its key alone, so the reason it is filled with is read from the screen.
-        Proxies component = await page.ComponentAsync<Proxies>().ConfigureAwait(true) ?? throw new InvalidOperationException("no page");
-        Assert.Equal(reason, component.EditorErrorKey);
+            DomNode error = await page.ByIdAsync("proxy-error").ConfigureAwait(true);
+            Assert.Equal(sentence, error.Text.Trim());
+            Assert.Equal("alert", error.Attribute("role"));
+            Assert.Equal("proxy.example.com", (await page.ByIdAsync("proxy-host").ConfigureAwait(true)).Attribute("value"));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
     }
 
     private static async Task TypeAsync(DomRenderer page, string host, string port, string name)
