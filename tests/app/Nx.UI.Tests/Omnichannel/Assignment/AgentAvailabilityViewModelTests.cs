@@ -120,7 +120,7 @@ public sealed class AgentAvailabilityViewModelTests
             _ = this.Session.OmnichannelPermissions.Returns(_ => this.Permissions);
             _ = this.Session.AgentAvailabilityClient.Returns(this.Client);
             DirectoryStub.Answers(this.Session, this.Directory);
-            this.Vm = new AgentAvailabilityViewModel(this.Session, dispatcher ?? new SyncDispatcher());
+            this.Vm = new AgentAvailabilityViewModel(this.Session, dispatcher ?? new SyncDispatcher(), () => this.Session.OmnichannelPermissions);
         }
 
         public IWorkspaceSession Session { get; }
