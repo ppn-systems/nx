@@ -42,33 +42,33 @@ public sealed class PostgresInboxFilterStore : IInboxFilterStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand command = session.CreateFirstCommand(filter.NotAnswered ? InboxFilterSql.ListWaiting : InboxFilterSql.ListNewest);
-            Add(command, organizationId.Value);
-            Add(command, memberId.Value);
-            Add(command, applyVisibility);
+            command.AddValue(organizationId.Value);
+            command.AddValue(memberId.Value);
+            command.AddValue(applyVisibility);
             // One more than the page says whether another one follows.
-            Add(command, limit + 1);
-            Add(command, filter.Unread);
-            Add(command, filter.HasPhone);
-            Add(command, filter.AssigneeMemberId);
-            Add(command, filter.Unassigned);
-            Add(command, ArrayOrNull(filter.TagIds));
-            Add(command, ArrayOrNull(filter.ChannelAccountIds));
-            Add(command, filter.LastMessageFrom?.ToUniversalTime());
-            Add(command, filter.LastMessageTo?.ToUniversalTime());
-            Add(command, filter.StageId);
+            command.AddValue(limit + 1);
+            command.AddValue(filter.Unread);
+            command.AddValue(filter.HasPhone);
+            command.AddValue(filter.AssigneeMemberId);
+            command.AddValue(filter.Unassigned);
+            command.AddValue(ArrayOrNull(filter.TagIds));
+            command.AddValue(ArrayOrNull(filter.ChannelAccountIds));
+            command.AddValue(filter.LastMessageFrom?.ToUniversalTime());
+            command.AddValue(filter.LastMessageTo?.ToUniversalTime());
+            command.AddValue(filter.StageId);
             if (filter.NotAnswered)
             {
                 // MinValue and MaxValue travel as -infinity and infinity.
-                Add(command, after?.At?.ToUniversalTime() ?? DateTimeOffset.MinValue);
-                Add(command, after?.ConversationId ?? Guid.Empty);
+                command.AddValue(after?.At?.ToUniversalTime() ?? DateTimeOffset.MinValue);
+                command.AddValue(after?.ConversationId ?? Guid.Empty);
             }
             else
             {
                 bool undated = after is { At: null };
-                Add(command, after?.At?.ToUniversalTime() ?? DateTimeOffset.MaxValue);
-                Add(command, after?.ConversationId ?? Guid.Empty);
-                Add(command, undated);
-                Add(command, undated ? after!.ConversationId : Guid.Empty);
+                command.AddValue(after?.At?.ToUniversalTime() ?? DateTimeOffset.MaxValue);
+                command.AddValue(after?.ConversationId ?? Guid.Empty);
+                command.AddValue(undated);
+                command.AddValue(undated ? after!.ConversationId : Guid.Empty);
             }
 
             List<ConversationSummary> rows = [];
@@ -106,10 +106,10 @@ public sealed class PostgresInboxFilterStore : IInboxFilterStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand command = session.CreateFirstCommand(InboxFilterSql.Count);
-            Add(command, organizationId.Value);
-            Add(command, memberId.Value);
-            Add(command, applyVisibility);
-            Add(command, ArrayOrNull(channelAccountIds));
+            command.AddValue(organizationId.Value);
+            command.AddValue(memberId.Value);
+            command.AddValue(applyVisibility);
+            command.AddValue(ArrayOrNull(channelAccountIds));
 
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -122,7 +122,4 @@ public sealed class PostgresInboxFilterStore : IInboxFilterStore
 
     private static Guid[]? ArrayOrNull(IReadOnlyList<Guid> ids)
         => ids.Count == 0 ? null : [.. ids];
-
-    private static void Add(NpgsqlBatchCommand command, object? value)
-        => _ = command.Parameters.AddWithValue(value ?? DBNull.Value);
 }

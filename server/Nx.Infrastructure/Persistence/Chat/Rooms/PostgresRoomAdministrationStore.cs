@@ -125,7 +125,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            RoomRecord? room = await ReadRoomAsync(session, RoomAdministrationSql.GetRoom, organizationId, roomId, ct).ConfigureAwait(false);
+            RoomRecord? room = await ChatSessionQueries.ReadRoomAsync(session, RoomAdministrationSql.GetRoom, organizationId, roomId, ct).ConfigureAwait(false);
             OpStatus access = RoomAdministrationPolicy.ResolveRoom(room);
             if (access != OpStatus.Ok)
             {
@@ -202,8 +202,8 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            RoomRecord? room = await ReadRoomAsync(session, RoomAdministrationSql.LockRoom, organizationId, roomId, ct).ConfigureAwait(false);
-            RoomMemberRecord? target = await ReadMemberAsync(session, organizationId, roomId, targetId, ct).ConfigureAwait(false);
+            RoomRecord? room = await ChatSessionQueries.ReadRoomAsync(session, RoomAdministrationSql.LockRoom, organizationId, roomId, ct).ConfigureAwait(false);
+            RoomMemberRecord? target = await ChatSessionQueries.ReadRoomMemberAsync(session, organizationId, roomId, targetId, ct).ConfigureAwait(false);
             OpStatus access = RoomAdministrationPolicy.ResolveSetRole(room, target, role);
             if (access != OpStatus.Ok)
             {
@@ -260,7 +260,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            RoomRecord? room = await ReadRoomAsync(session, RoomAdministrationSql.LockRoom, organizationId, roomId, ct).ConfigureAwait(false);
+            RoomRecord? room = await ChatSessionQueries.ReadRoomAsync(session, RoomAdministrationSql.LockRoom, organizationId, roomId, ct).ConfigureAwait(false);
             OpStatus access = RoomAdministrationPolicy.ResolveAddMembers(room, actorId, [.. memberIds]);
             if (access != OpStatus.Ok)
             {
@@ -339,7 +339,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            RoomRecord? room = await ReadRoomAsync(session, RoomAdministrationSql.LockRoom, organizationId, roomId, ct).ConfigureAwait(false);
+            RoomRecord? room = await ChatSessionQueries.ReadRoomAsync(session, RoomAdministrationSql.LockRoom, organizationId, roomId, ct).ConfigureAwait(false);
             OpStatus access = RoomAdministrationPolicy.ResolveRemoveMember(room, actorId, targetId);
             if (access != OpStatus.Ok)
             {
@@ -383,7 +383,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            RoomRecord? room = await ReadRoomAsync(session, RoomAdministrationSql.LockRoom, organizationId, roomId, ct).ConfigureAwait(false);
+            RoomRecord? room = await ChatSessionQueries.ReadRoomAsync(session, RoomAdministrationSql.LockRoom, organizationId, roomId, ct).ConfigureAwait(false);
             OpStatus access = RoomAdministrationPolicy.ResolveSetClosed(room);
             if (access != OpStatus.Ok)
             {
@@ -479,46 +479,5 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
         _ = parameters.AddWithValue(query.Filter.HasFlag(AdministeredRoomFilter.Inactive));
         _ = parameters.AddWithValue(query.InactiveBefore);
         _ = parameters.AddWithValue(query.Filter.HasFlag(AdministeredRoomFilter.Closed));
-    }
-
-    private static async Task<RoomRecord?> ReadRoomAsync(
-        OrganizationDbSession session,
-        string sql,
-        OrganizationId organizationId,
-        RoomId roomId,
-        CancellationToken ct)
-    {
-        using NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
-        _ = cmd.Parameters.AddWithValue(organizationId.Value);
-        _ = cmd.Parameters.AddWithValue(roomId.Value);
-
-        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        await using (reader.ConfigureAwait(false))
-        {
-            return await reader.ReadAsync(ct).ConfigureAwait(false)
-                ? await ChatDataReaderMapper.ReadRoomAsync(reader, ct).ConfigureAwait(false)
-                : null;
-        }
-    }
-
-    private static async Task<RoomMemberRecord?> ReadMemberAsync(
-        OrganizationDbSession session,
-        OrganizationId organizationId,
-        RoomId roomId,
-        MemberId memberId,
-        CancellationToken ct)
-    {
-        using NpgsqlCommand cmd = new(RoomMembershipSql.GetRoomMember, session.Connection, session.Transaction);
-        _ = cmd.Parameters.AddWithValue(organizationId.Value);
-        _ = cmd.Parameters.AddWithValue(roomId.Value);
-        _ = cmd.Parameters.AddWithValue(memberId.Value);
-
-        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        await using (reader.ConfigureAwait(false))
-        {
-            return await reader.ReadAsync(ct).ConfigureAwait(false)
-                ? await ChatDataReaderMapper.ReadRoomMemberAsync(reader, ct).ConfigureAwait(false)
-                : null;
-        }
     }
 }

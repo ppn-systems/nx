@@ -47,8 +47,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportMembership>> ListExportMembershipsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportMemberships,
             cmd =>
@@ -67,8 +66,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
         Guid afterMessageId,
         int limit,
         CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportMessages,
             cmd =>
@@ -95,8 +93,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportPollVote>> ListExportPollVotesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportPollVotes,
             cmd =>
@@ -113,8 +110,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportPoll>> ListExportPollsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportPolls,
             cmd =>
@@ -127,8 +123,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportBoardItem>> ListExportBoardItemsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportBoardItems,
             cmd =>
@@ -150,8 +145,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportFriendRequest>> ListExportFriendRequestsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportFriendRequests,
             cmd =>
@@ -172,8 +166,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportPollAction>> ListExportPollActionsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportPollActions,
             cmd =>
@@ -186,8 +179,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportConversationLabel>> ListExportConversationLabelsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportConversationLabels,
             cmd =>
@@ -200,8 +192,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportReaction>> ListExportReactionsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportReactions,
             cmd =>
@@ -214,8 +205,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportFriendship>> ListExportFriendshipsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportFriendships,
             cmd =>
@@ -228,8 +218,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportRoomInvitation>> ListExportRoomInvitationsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportRoomInvitations,
             cmd =>
@@ -242,8 +231,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportDevice>> ListExportDevicesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportDevices,
             cmd =>
@@ -256,8 +244,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportOrganizationUnit>> ListExportOrganizationUnitsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportOrganizationUnits,
             cmd =>
@@ -270,8 +257,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportPipelineMembership>> ListExportPipelineMembershipsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportPipelineMemberships,
             cmd =>
@@ -284,8 +270,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportAgentAvailability>> ListExportAgentAvailabilityAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportAgentAvailability,
             cmd =>
@@ -298,8 +283,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportAgentPlace>> ListExportAgentPlacesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportAgentPlaces,
             cmd =>
@@ -318,8 +302,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportMention>> ListExportMentionsAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset afterCreatedAt, Guid afterRoomId, long afterSeq, int limit, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportMentions,
             cmd =>
@@ -336,8 +319,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportHiddenMessage>> ListExportHiddenMessagesAsync(OrganizationId organizationId, MemberId memberId, Guid afterMessageId, int limit, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportHiddenMessages,
             cmd =>
@@ -352,8 +334,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportConversationRead>> ListExportConversationReadsAsync(OrganizationId organizationId, MemberId memberId, Guid afterConversationId, int limit, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportConversationReads,
             cmd =>
@@ -368,8 +349,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportContactDealStep>> ListExportContactDealStepsAsync(OrganizationId organizationId, Guid[] contactIds, Guid afterDealId, Guid afterStepId, int limit, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportContactDealSteps,
             cmd =>
@@ -385,8 +365,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportContactMerge>> ListExportContactMergesAsync(OrganizationId organizationId, Guid[] contactIds, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportContactMerges,
             cmd =>
@@ -399,8 +378,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportContactRequest>> ListExportContactRequestsAsync(OrganizationId organizationId, Guid[] contactIds, Guid currentRequestId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportContactRequests,
             cmd =>
@@ -414,8 +392,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportQuickReply>> ListExportQuickRepliesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportQuickReplies,
             cmd =>
@@ -437,8 +414,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportDealPipeline>> ListExportDealPipelinesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportDealPipelines,
             cmd =>
@@ -456,8 +432,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportAnnouncement>> ListExportAnnouncementsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportAnnouncements,
             cmd =>
@@ -478,8 +453,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportAnnouncementReceipt>> ListExportAnnouncementReceiptsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportAnnouncementReceipts,
             cmd =>
@@ -502,8 +476,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
     {
         ArgumentNullException.ThrowIfNull(providerUserId);
 
-        return DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        return this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.GroupMentionList,
             cmd =>
@@ -537,8 +510,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
     {
         ArgumentNullException.ThrowIfNull(providerUserId);
 
-        return DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        return this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.GroupSenderListMessages,
             cmd =>
@@ -569,8 +541,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportAttachment>> ListExportAttachmentsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportAttachments,
             cmd =>
@@ -590,8 +561,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportAuditEvent>> ListExportAuditEventsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportAuditEvents,
             cmd =>
@@ -612,8 +582,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportAck>> ListExportAcknowledgementsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportAcknowledgements,
             cmd =>
@@ -626,8 +595,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportAnsweredWait>> ListExportAnsweredWaitsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportAnsweredWaits,
             cmd =>
@@ -640,8 +608,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportReplyCount>> ListExportReplyCountsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportReplyCounts,
             cmd =>
@@ -654,8 +621,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportSession>> ListExportSessionsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportSessions,
             cmd =>
@@ -674,8 +640,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportContact>> ListExportContactsAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportContacts,
             cmd =>
@@ -703,8 +668,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportContactIdentity>> ListExportContactIdentitiesAsync(OrganizationId organizationId, Guid[] contactIds, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportContactIdentities,
             cmd =>
@@ -717,8 +681,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportContactConversation>> ListExportContactConversationsAsync(OrganizationId organizationId, Guid[] contactIds, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportContactConversations,
             cmd =>
@@ -731,8 +694,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportContactMessage>> ListExportContactMessagesAsync(OrganizationId organizationId, Guid[] conversationIds, bool internalNotes, Guid afterConversationId, long afterSeq, int limit, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportContactMessages,
             cmd =>
@@ -757,8 +719,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportContactAttachment>> ListExportContactAttachmentsAsync(OrganizationId organizationId, Guid[] conversationIds, Guid afterConversationId, long afterSeq, int limit, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportContactAttachments,
             cmd =>
@@ -774,8 +735,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportContactTag>> ListExportContactTagsAsync(OrganizationId organizationId, Guid[] conversationIds, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportContactTags,
             cmd =>
@@ -788,8 +748,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportContactDeal>> ListExportContactDealsAsync(OrganizationId organizationId, Guid[] contactIds, Guid afterDealId, int limit, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportContactDeals,
             cmd =>
@@ -815,8 +774,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportContactFollowUp>> ListExportContactFollowUpsAsync(OrganizationId organizationId, Guid[] contactIds, Guid afterFollowUpId, int limit, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportContactFollowUps,
             cmd =>
@@ -841,8 +799,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportContactFriendRequest>> ListExportContactFriendRequestsAsync(OrganizationId organizationId, Guid[] conversationIds, Guid afterConversationId, long afterSeq, int limit, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
+        => this.ReadForOrganizationAsync(
             organizationId,
             DataSubjectSql.ListExportContactFriendRequests,
             cmd =>
@@ -879,4 +836,21 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
             r.IsDBNull(13) ? null : r.GetGuid(13),
             r.IsDBNull(14) ? null : r.GetGuid(14),
             r.IsDBNull(15) ? null : r.GetFieldValue<DateTimeOffset>(15));
+
+    // One statement in a session of its own, every row mapped.
+    private async Task<IReadOnlyList<T>> ReadForOrganizationAsync<T>(
+        OrganizationId organizationId,
+        string sql,
+        Action<NpgsqlCommand> bind,
+        Func<NpgsqlDataReader, T> map,
+        CancellationToken ct)
+    {
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = db.CreateCommand(sql);
+            bind(cmd);
+            return await cmd.ReadListAsync(map, ct).ConfigureAwait(false);
+        }
+    }
 }

@@ -9,6 +9,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Contracts.Omnichannel.QuickReplies.C2S;
 using Nx.Contracts.Omnichannel.QuickReplies.S2C;
+using Nx.Socket.Connection;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Omnichannel.Abstractions;
 
@@ -26,7 +27,8 @@ internal sealed class QuickReplySocketClient : IQuickReplySocketClient
         => _channel.RequestPooledAsync<ListQuickReplies, ListQuickRepliesReply, ListQuickRepliesOutcome>(
             static _ => { },
             static reply => new ListQuickRepliesOutcome(reply.Status, CopyQuickReplies(reply.QuickReplies)),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<UpsertQuickReplyTemplateOutcome> UpsertQuickReplyTemplateAsync(QuickReplySnapshot draft, CancellationToken ct = default)

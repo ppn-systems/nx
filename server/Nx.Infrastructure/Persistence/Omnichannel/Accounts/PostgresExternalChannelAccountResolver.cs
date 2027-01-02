@@ -37,8 +37,8 @@ public sealed class PostgresExternalChannelAccountResolver : IExternalChannelAcc
         await using (connection.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(ExternalChannelAccountSql.FindByExternalUid, connection);
-            Add(cmd, (short)kind);
-            Add(cmd, externalAccountUid);
+            cmd.AddValue((short)kind);
+            cmd.AddValue(externalAccountUid);
 
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -52,7 +52,4 @@ public sealed class PostgresExternalChannelAccountResolver : IExternalChannelAcc
             }
         }
     }
-
-    private static void Add(NpgsqlCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

@@ -36,7 +36,7 @@ internal sealed class ComplianceSocketClient : IComplianceSocketClient
                 ? new PrivacyNoticeStatusSnapshot(reply.CurrentVersion, reply.AcknowledgedVersion)
                 : null,
             ct,
-            RequestRetryMode.None);
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<OpStatus> AcknowledgePrivacyNoticeAsync(int version, CancellationToken ct = default)
@@ -53,7 +53,8 @@ internal sealed class ComplianceSocketClient : IComplianceSocketClient
         return _channel.RequestPooledAsync<ListAuditLog, ListAuditLogReply, (OpStatus, IReadOnlyList<AuditEntrySnapshot>, bool)>(
             packet => PopulateListAuditLog(packet, filter),
             static reply => (reply.Status, CopyAuditEntries(reply.Entries), reply.HasMore),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
     }
 
     /// <summary>Reads one page of the organization audit log with its total.</summary>
@@ -63,7 +64,8 @@ internal sealed class ComplianceSocketClient : IComplianceSocketClient
         return _channel.RequestPooledAsync<ListAuditLog, ListAuditLogReply, AuditLogPage>(
             packet => PopulateListAuditLog(packet, filter),
             static reply => new AuditLogPage(reply.Status, CopyAuditEntries(reply.Entries), reply.HasMore, new PagedTotal(reply.Total, reply.TotalIsMore)),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
     }
 
     /// <summary>Creates a data-subject request.</summary>
@@ -102,7 +104,8 @@ internal sealed class ComplianceSocketClient : IComplianceSocketClient
                 packet.BeforeRequestId = beforeRequestId;
             },
             static reply => (reply.Status, CopyDataSubjectRequests(reply.Items)),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <summary>Requests a short-lived export download URL.</summary>
     public Task<(OpStatus Status, DataSubjectExportDownloadSnapshot? Download)> GetDataSubjectExportDownloadAsync(

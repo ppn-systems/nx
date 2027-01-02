@@ -10,6 +10,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Routing.C2S;
 using Nx.Contracts.Omnichannel.Routing.S2C;
+using Nx.Socket.Connection;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Omnichannel.Abstractions;
 
@@ -27,7 +28,8 @@ internal sealed class RoutingSocketClient : IRoutingSocketClient
         => _channel.RequestPooledAsync<ListAgentAvailability, ListAgentAvailabilityReply, ListAgentAvailabilityOutcome>(
             static _ => { },
             static reply => new ListAgentAvailabilityOutcome(reply.Status, CopyAgentAvailability(reply.Agents)),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<OpStatus> SetAgentAvailabilityAsync(Guid memberId, AgentAvailability availability, CancellationToken ct = default)
@@ -73,7 +75,8 @@ internal sealed class RoutingSocketClient : IRoutingSocketClient
         => _channel.RequestPooledAsync<GetRoutingSettings, GetRoutingSettingsReply, GetRoutingSettingsOutcome>(
             req => PopulateChannelAccountId(req, channelAccountId),
             static reply => new GetRoutingSettingsOutcome(reply.Status, CopyRoutingSettings(reply.Settings)),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<OpStatus> SetRoutingSettingsAsync(

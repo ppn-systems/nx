@@ -20,8 +20,6 @@ using Nalix.Network.Connections;
 using Nalix.SDK.Options;
 using Nalix.SDK.Transport;
 using Nalix.SDK.Transport.Extensions;
-using Nx.Contracts.Chat.Rooms.C2S;
-using Nx.Contracts.Chat.Rooms.S2C;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.Server;
 using Nx.Contracts.Common.Wire;
@@ -313,15 +311,11 @@ public sealed partial class WireHelloWebSocketIntegrationTests(ITestOutputHelper
             Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             relay.Hold();
 
-            // The request a sync would make, with a shorter attempt so that its retry comes soon.
-            using PacketScope<SyncRooms> lease = PacketFactory<SyncRooms>.Acquire();
-            Task pending = ((ISocketRequestChannel)session)
-                .RequestIdempotentAsync<SyncRoomsReply>(lease.Value, timeoutMs: 1_000, CancellationToken.None)
-                .AsTask();
+            Task pending = session.Rooms.SyncRoomsAsync();
             await UntilAsync(() => relay.Held[0] == 1).ConfigureAwait(true);
 
             // The first attempt has timed out and the retry waits its 300 ms; the drop and the reconnect fit in there.
-            await Task.Delay(TimeSpan.FromMilliseconds(1_050)).ConfigureAwait(true);
+            await Task.Delay(TimeSpan.FromMilliseconds(10_050)).ConfigureAwait(true);
             await relay.DropFirstAsync().ConfigureAwait(true);
             await UntilAsync(() => !session.IsNegotiated).ConfigureAwait(true);
 

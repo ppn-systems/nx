@@ -13,6 +13,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.Deals.C2S;
 using Nx.Contracts.Omnichannel.Deals.S2C;
+using Nx.Socket.Connection;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Omnichannel.Abstractions;
 
@@ -90,7 +91,8 @@ internal sealed class DealSocketClient : IDealSocketClient
         => _channel.RequestPooledAsync<GetContactDeals, GetContactDealsReply, ContactDealsOutcome>(
             req => PopulateGetContactDeals(req, contactId),
             static reply => new ContactDealsOutcome(reply.Status, CopyDeals(reply.Deals)),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<DealWriteOutcome> OpenDealAsync(Guid contactId, Guid conversationId, Guid pipelineId = default, CancellationToken ct = default)
