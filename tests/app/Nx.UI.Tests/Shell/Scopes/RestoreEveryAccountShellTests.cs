@@ -662,7 +662,11 @@ public sealed class RestoreEveryAccountShellTests
         Stored b = this.Add("b");
         await _preferences.SaveAsync(new UserPreferences
         {
-            CustomerBoardChoices = new Dictionary<string, bool> { [a.ScopeKey] = true, [b.ScopeKey] = false },
+            CustomerViewChoices = new Dictionary<string, CustomerViewChoice>
+            {
+                [a.ScopeKey] = new() { Board = true },
+                [b.ScopeKey] = new() { Board = false },
+            },
         }).ConfigureAwait(true);
         AppShellViewModel shell = this.CreateShell();
         await using (shell.ConfigureAwait(true))
@@ -672,7 +676,34 @@ public sealed class RestoreEveryAccountShellTests
 
             b.Probe.EndSession();
 
-            Assert.Equal([a.ScopeKey], shell.Settings.ToPreferences().CustomerBoardChoices.Keys);
+            Assert.Equal([a.ScopeKey], shell.Settings.ToPreferences().CustomerViewChoices.Keys);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task RestoringTheAccountTheFileNames_BeforeTheLoad_WritesNothing()
+    {
+        Stored a = this.Add("a");
+        await this.RememberAsync(a.ScopeKey).ConfigureAwait(true);
+
+        // A first run leaves the file as this account writes it.
+        AppShellViewModel first = this.CreateShell();
+        await using (first.ConfigureAwait(true))
+        {
+            await first.Settings.LoadAsync().ConfigureAwait(true);
+            await first.RestoreLastSessionAsync().ConfigureAwait(true);
+        }
+
+        int saves = _preferences.Saves;
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+            Assert.NotNull(shell.ActiveWorkspace);
+
+            await shell.Settings.LoadAsync().ConfigureAwait(true);
+
+            Assert.Equal(saves, _preferences.Saves);
         }
     }
 

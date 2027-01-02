@@ -568,12 +568,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         bool preloadChanged = previous.AutoPreloadMediaOnSync != next.AutoPreloadMediaOnSync;
 
         this.UseConversationTintBackground = preferences.UseConversationTintBackground;
-        this.Customers.RememberView(
-            preferences.CustomerBoardChoices.TryGetValue(this.Account.ScopeKey, out bool board) ? board : null,
-            preferences.CustomerBookChoices.GetValueOrDefault(this.Account.ScopeKey));
-        this.Customers.RememberPipeline(
-            preferences.CustomerPipelineChoices.GetValueOrDefault(this.Account.ScopeKey),
-            preferences.CustomerListOnePipelineChoices.GetValueOrDefault(this.Account.ScopeKey));
+        CustomerViewChoice customers = preferences.CustomerViewChoices.GetValueOrDefault(this.Account.ScopeKey) ?? new();
+        this.Customers.RememberView(customers.Board, customers.Book);
+        this.Customers.RememberPipeline(customers.PipelineId, customers.OnePipelineList);
         _preferences.Current = next;
 
         this.MessageComposer.ApplyPreferences(previous, preferences.SendOnEnter);
