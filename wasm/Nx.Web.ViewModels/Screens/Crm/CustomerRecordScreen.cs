@@ -51,8 +51,7 @@ public sealed class CustomerRecordScreen : IDisposable
     private readonly ClientSubscription<IFollowUpSocketClient> _followUpPush;
     private readonly ClientSubscription<IChannelContactSocketClient> _contactPush;
     private List<DealSnapshot> _deals = [];
-    private readonly ITimer _gather;
-    private bool _gathering;
+    private readonly BurstTimer _burst;
     private IReadOnlyList<TagSnapshot> _tags = [];
     private IReadOnlyList<Guid> _tagIds = [];
     private IReadOnlyList<FollowUpSnapshot> _finished = [];
@@ -86,7 +85,7 @@ public sealed class CustomerRecordScreen : IDisposable
         _stagePush = new(client => client.SubscribeDealStagesChanged(this.OnStagesChanged));
         _followUpPush = new(client => client.SubscribeFollowUpChanged(this.OnFollowUpChanged));
         _contactPush = new(client => client.SubscribeChannelContactChanged(this.OnContactChanged));
-        _gather = time.CreateTimer(_ => _ = this.FlushAsync(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _burst = new(time, this.FlushAsync);
     }
 
     /// <summary>Raised after a change that did not come from a call of the page.</summary>
@@ -652,7 +651,7 @@ public sealed class CustomerRecordScreen : IDisposable
     public void Dispose()
     {
         _disposed = true;
-        _gather.Dispose();
+        _burst.Dispose();
         _dealPush.Dispose();
         _stagePush.Dispose();
         _followUpPush.Dispose();
@@ -1007,16 +1006,14 @@ public sealed class CustomerRecordScreen : IDisposable
     // A read under way reads once more by itself.
     private void Gathered()
     {
-        if (!_gathering && !_disposed && !this.IsLoading)
+        if (!this.IsLoading)
         {
-            _gathering = true;
-            _ = _gather.Change(CustomerListScreen.Gather, Timeout.InfiniteTimeSpan);
+            _burst.Signal();
         }
     }
 
     private async Task FlushAsync()
     {
-        _gathering = false;
         if (!_disposed && this.ContactId != Guid.Empty)
         {
             await this.ReadOnAsync().ConfigureAwait(false);

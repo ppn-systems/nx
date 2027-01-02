@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Socket.Omnichannel.Customers;
+using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Screens.Crm;
 using Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 using Xunit;
@@ -52,7 +53,7 @@ public sealed class CustomerBookGuardTests : CustomerBookHarness
         TaskCompletionSource<CustomerBookOutcome> held = new();
         _ = this.Book.ListAsync(default!, default, default).ReturnsForAnyArgs(held.Task);
         this.PushConversation!(Conversation(this.Data.An.ConversationId, this.Lan.ContactId));
-        this.Time.Advance(CustomerBookScreen.Gather);
+        this.Time.Advance(BurstTimer.Delay);
         _ = this.Book.ListAsync(default!, default, default).ReturnsForAnyArgs(Task.FromResult(Outcome(this.Entries)));
         await screen.LoadAsync(new CustomerBookQuery { Order = Contracts.Omnichannel.Customers.CustomerBookOrder.Name })
             .ConfigureAwait(true);

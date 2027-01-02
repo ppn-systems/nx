@@ -35,8 +35,7 @@ public sealed partial class DealStagesScreen : IDisposable
     private readonly ClientSubscription<IDealSocketClient> _push;
     private readonly Func<IMemberSocketClient?> _members;
     private readonly TimeProvider _time;
-    private readonly ITimer _gather;
-    private bool _gathering;
+    private readonly BurstTimer _burst;
     private readonly Func<ICustomerSocketClient?>? _customers;
     private bool _disposed;
 
@@ -70,7 +69,7 @@ public sealed partial class DealStagesScreen : IDisposable
         _customers = customers;
         this.Names = names;
         this.Pipelines = new DealPipelineCatalog(me);
-        _gather = time.CreateTimer(_ => _ = this.FlushAsync(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _burst = new(time, this.FlushAsync);
         _push = new(pushing => pushing.SubscribeDealStagesChanged(this.OnStagesChanged));
     }
 
@@ -507,7 +506,7 @@ public sealed partial class DealStagesScreen : IDisposable
     {
         _disposed = true;
         _push.Dispose();
-        _gather.Dispose();
+        _burst.Dispose();
         this.CancelPipeline();
     }
 
@@ -528,18 +527,10 @@ public sealed partial class DealStagesScreen : IDisposable
     private DealStageSnapshot? Find(Guid stageId) => this.Pipelines.FindStage(stageId);
 
     // The event is only a signal: one read for a burst, and one more for a signal that comes during it.
-    private void OnStagesChanged(IReadOnlyList<DealStageSnapshot> stages)
-    {
-        if (!_gathering && !_disposed)
-        {
-            _gathering = true;
-            _ = _gather.Change(CustomerListScreen.Gather, Timeout.InfiniteTimeSpan);
-        }
-    }
+    private void OnStagesChanged(IReadOnlyList<DealStageSnapshot> stages) => _burst.Signal();
 
     private async Task FlushAsync()
     {
-        _gathering = false;
         if (!_disposed)
         {
             await this.LoadAsync().ConfigureAwait(false);
