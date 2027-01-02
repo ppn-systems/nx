@@ -38,7 +38,7 @@ public sealed class TasksPageTests : CrmHarness
 
         IReadOnlyList<DomNode> nodes = await page.NodesAsync().ConfigureAwait(true);
 
-        Assert.Equal(["tasks-Overdue", "tasks-Today", "tasks-Later"], nodes.Where(static n => n.HasClass("task-list")).Select(static n => n.Attribute("id")));
+        Assert.Equal(["tasks-Overdue", "tasks-Today", "tasks-Later"], nodes.Where(static n => n.Tag == "tbody").Select(static n => n.Attribute("id")));
         Assert.Equal(["Khách An", "Khách Dũng", "Khách Chi"], nodes.Where(static n => n.HasClass("task-row__name")).Select(static n => n.Text.Trim()));
         Assert.Contains("gọi lại buổi sáng", nodes[0].Text, StringComparison.Ordinal);
         Assert.DoesNotContain("Khách Bình", nodes[0].Text, StringComparison.Ordinal);
@@ -56,6 +56,19 @@ public sealed class TasksPageTests : CrmHarness
         _ = await this.Data.FollowUps.Received(1).FinishFollowUpAsync(this.Data.Chi.FollowUp!.FollowUpId, 1, null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.DoesNotContain("Khách Chi", (await page.NodesAsync().ConfigureAwait(true))[0].Text, StringComparison.Ordinal);
         Assert.Equal(["Toast_TaskDone"], this.Toasts);
+    }
+
+    // The row and its buttons are gone: the focus goes on to the next task instead of being lost.
+    [Fact]
+    public async Task Done_LeavesTheFocusOnThePage()
+    {
+        DomRenderer page = await this.ShowAsync<Tasks>(Handler, "tasks").ConfigureAwait(true);
+        int focused = this.Js.Focused.Count;
+        DomNode done = (await RowAsync(page, "Khách An").ConfigureAwait(true)).All().Single(static n => n.HasClass("act-done"));
+
+        await page.ClickAsync(done).ConfigureAwait(true);
+
+        Assert.True(this.Js.Focused.Count > focused);
     }
 
     [Fact]
@@ -127,7 +140,7 @@ public sealed class TasksPageTests : CrmHarness
     }
 
     private static async Task<DomNode> RowAsync(DomRenderer page, string name)
-        => (await page.NodesAsync().ConfigureAwait(false)).Single(n => n.HasClass("task-row") && n.Text.Contains(name, StringComparison.Ordinal));
+        => (await page.NodesAsync().ConfigureAwait(false)).Single(n => n.HasClass("tasks__row") && n.Text.Contains(name, StringComparison.Ordinal));
 
     private static async Task SubmitAsync(DomRenderer page)
         => await page.RaiseAsync((await page.FindAsync(static n => n.Tag == "form").ConfigureAwait(false))!, "onsubmit", EventArgs.Empty).ConfigureAwait(false);

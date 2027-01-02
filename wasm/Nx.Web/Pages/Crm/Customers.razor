@@ -15,77 +15,62 @@
     <button id="crm-list-back" type="button" class="back-link" @onclick="() => Show(false)">@L["Crm_Board"]</button>
 }
 
-<div class="page-header">
-    <h1>@L["Nav_Customers"]</h1>
-    <div class="page-header__actions">
-        <span class="segmented" role="group" aria-label="@L["Crm_View"]">
-            <button id="crm-view-board" type="button" aria-pressed="@(_isBook ? "false" : "true")" @onclick="() => Show(false)">@L["Crm_Board"]</button>
-            <button id="crm-view-book" type="button" aria-pressed="@(_isBook ? "true" : "false")" @onclick="ShowBook">@L["Book_View"]</button>
-        </span>
-    </div>
-</div>
-
-@if (_isBook)
-{
-    <CustomerBookView Address="View.Book" />
-}
-else
-{
-
-<ListToolbar ButtonId="crm-more-filters" PanelId="crm-filter-panel" ActiveCount="Chips.Count" Chips="Chips" OnClear="() => Ask(View.Query with { StageId = Guid.Empty, Mine = false })">
-    <Quick Context="place">
-        <span class="segmented segmented--wrap" role="group" aria-label="@L["Crm_Filter"]">
-            @foreach ((CustomerListFilter filter, string key, int? number) in Filters)
-            {
-                <button @key="filter" type="button" id="@("crm-filter-" + filter + place)" aria-pressed="@(_screen.Query.Filter == filter ? "true" : "false")" @onclick="() => Ask(View.Query with { Filter = filter })">@L[key]@(number is { } n ? " " + n.ToString(CultureInfo.InvariantCulture) : string.Empty)</button>
-            }
-        </span>
-        @if (_screen.Pipelines.HasSeveral)
+<CustomerBookView Address="View.Book" IsBook="_isBook" OnBoard="() => Show(false)" OnBook="ShowBook" BoardCount="_screen.Totals?.All"
+                  Aside="Outside(string.Empty)" BoardChips="Chips" OnClearBoard="() => Ask(View.Query with { StageId = Guid.Empty, Mine = false })">
+<Title><h1>@L["Nav_Customers"]</h1></Title>
+<BoardQuick Context="place">
+    <span class="segmented segmented--wrap" role="group" aria-label="@L["Crm_Filter"]">
+        @foreach ((CustomerListFilter filter, string key, int? number) in Filters)
         {
-            <select id="@("crm-pipeline" + place)" aria-label="@L["Crm_Pipeline"]" value="@_screen.Query.PipelineId" @onchange="ChoosePipeline">
-                @if (View.ShowsList)
-                {
-                    <option value="@Guid.Empty">@L["Crm_AllPipelines"]</option>
-                }
+            <button @key="filter" type="button" id="@("crm-filter-" + filter + place)" aria-pressed="@(_screen.Query.Filter == filter ? "true" : "false")" @onclick="() => Ask(View.Query with { Filter = filter })">@L[key]@(number is { } n ? " " + n.ToString(CultureInfo.InvariantCulture) : string.Empty)</button>
+        }
+    </span>
+    @if (_screen.Pipelines.HasSeveral)
+    {
+        <select id="@("crm-pipeline" + place)" aria-label="@L["Crm_Pipeline"]" value="@_screen.Query.PipelineId" @onchange="ChoosePipeline">
+            @if (View.ShowsList)
+            {
+                <option value="@Guid.Empty">@L["Crm_AllPipelines"]</option>
+            }
+            @foreach (DealPipelineSnapshot pipeline in _screen.Pipelines.Active)
+            {
+                <option @key="pipeline.PipelineId" value="@pipeline.PipelineId">@NameOf(pipeline)</option>
+            }
+        </select>
+    }
+</BoardQuick>
+<BoardPanel>
+    <div class="field">
+        <label class="field__label" for="crm-step">@L["Crm_Step"]</label>
+        <select id="crm-step" value="@_screen.Query.StageId" @onchange="ChooseStep">
+            <option value="@Guid.Empty">@L["Crm_AllSteps"]</option>
+            @if (_screen.Query.PipelineId == Guid.Empty && _screen.Pipelines.HasSeveral)
+            {
                 @foreach (DealPipelineSnapshot pipeline in _screen.Pipelines.Active)
                 {
-                    <option @key="pipeline.PipelineId" value="@pipeline.PipelineId">@NameOf(pipeline)</option>
+                    <optgroup @key="pipeline.PipelineId" label="@NameOf(pipeline)">
+                        @foreach (DealStageSnapshot stage in _screen.Pipelines.ActiveStagesOf(pipeline.PipelineId))
+                        {
+                            <option @key="stage.StageId" value="@stage.StageId">@StepOption(stage)</option>
+                        }
+                    </optgroup>
                 }
-            </select>
-        }
-    </Quick>
-    <Panel>
-        <div class="field">
-            <label class="field__label" for="crm-step">@L["Crm_Step"]</label>
-            <select id="crm-step" value="@_screen.Query.StageId" @onchange="ChooseStep">
-                <option value="@Guid.Empty">@L["Crm_AllSteps"]</option>
-                @if (_screen.Query.PipelineId == Guid.Empty && _screen.Pipelines.HasSeveral)
+            }
+            else
+            {
+                @foreach (DealStageSnapshot stage in _screen.Stages)
                 {
-                    @foreach (DealPipelineSnapshot pipeline in _screen.Pipelines.Active)
-                    {
-                        <optgroup @key="pipeline.PipelineId" label="@NameOf(pipeline)">
-                            @foreach (DealStageSnapshot stage in _screen.Pipelines.ActiveStagesOf(pipeline.PipelineId))
-                            {
-                                <option @key="stage.StageId" value="@stage.StageId">@StepOption(stage)</option>
-                            }
-                        </optgroup>
-                    }
+                    <option @key="stage.StageId" value="@stage.StageId">@StepOption(stage)</option>
                 }
-                else
-                {
-                    @foreach (DealStageSnapshot stage in _screen.Stages)
-                    {
-                        <option @key="stage.StageId" value="@stage.StageId">@StepOption(stage)</option>
-                    }
-                }
-            </select>
-        </div>
-        <label class="check">
-            <input id="crm-mine" type="checkbox" checked="@_screen.Query.Mine" @onchange="e => Ask(View.Query with { Mine = e.Value is true })" />
-            <span>@L["Crm_Mine"]</span>
-        </label>
-    </Panel>
-</ListToolbar>
+            }
+        </select>
+    </div>
+    <label class="check">
+        <input id="crm-mine" type="checkbox" checked="@_screen.Query.Mine" @onchange="e => Ask(View.Query with { Mine = e.Value is true })" />
+        <span>@L["Crm_Mine"]</span>
+    </label>
+</BoardPanel>
+<ChildContent>
 
 @if (_screen.ActionErrorKey is not null)
 {
@@ -118,7 +103,7 @@ else
                 <ul class="board__cards">
                     @foreach (CustomerSnapshot row in _screen.Column(stage.StageId))
                     {
-                        <CustomerCard @key="row.ContactId" @ref="_cards[row.ContactId]" Row="row" Stages="_screen.Pipelines.ActiveStagesOf(_screen.ShownPipelineId)" Names="_screen.Names"
+                        <CustomerCard @key="row.ContactId" @ref="_cards[row.ContactId]" Row="row" MeId="Session.MemberId" Stages="_screen.Pipelines.ActiveStagesOf(_screen.ShownPipelineId)" Names="_screen.Names"
                                       CanMove="_screen.CanHandle" CanMoveAway="_screen.Pipelines.Targets(stage.StageId).Count > 0"
                                       OnDrag="id => _dragged = id" OnMove="target => MoveAsync(row.ContactId, target)"
                                       OnClose="outcome => _screen.AskClose(row.ContactId, outcome)" OnMoveAway="() => _screen.AskMoveAway(row.ContactId)" />
@@ -148,12 +133,6 @@ else
             </section>
         }
     </div>
-    @if (_screen.WithoutStage > 0 && _screen.Query.StageId == Guid.Empty && _screen.Query.PipelineId == Guid.Empty)
-    {
-        <p class="muted">
-            <button id="crm-without-step" type="button" class="btn btn--link" @onclick="ShowList">@string.Format(CultureInfo.CurrentCulture, L["Crm_WithoutStep"].Value, _screen.WithoutStage)</button>
-        </p>
-    }
 }
 
 @if (_screen.IsLoaded && View.ShowsList && _screen.Customers.Count > 0)
@@ -194,12 +173,8 @@ else
     </div>
 }
 
-@if (_screen.IsLoaded && _screen.HasElsewhere)
-{
-    <p class="muted">
-        <button id="crm-elsewhere" type="button" class="btn btn--link" @onclick="ShowEvery">@(_screen.Elsewhere is { } others ? $"{others.ToString(CultureInfo.InvariantCulture)} {L["Crm_Elsewhere"]}" : L["Crm_ElsewhereSome"].Value)</button>
-    </p>
-}
+@* On a phone the customers outside the pipeline are named under the board, not beside the title. *@
+<div class="board-other">@Outside("-below")</div>
 
 <ListState IsLoading="_screen.IsLoading && !_screen.IsLoaded" SkeletonRows="4" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync"
            IsEmpty="_screen.IsLoaded && _screen.Customers.Count == 0" EmptyText="@L["Crm_Empty"]" />
@@ -217,7 +192,8 @@ else
 {
     <CustomerMoveDialog Draft="moving" Pipelines="_screen.Pipelines" Names="_screen.Names" ErrorKey="@_screen.DialogErrorKey" IsBusy="_screen.IsBusy" OnConfirm="MovePipelineAsync" OnCancel="_screen.CancelDialog" />
 }
-}
+</ChildContent>
+</CustomerBookView>
 
 @code {
     private readonly Dictionary<Guid, CustomerCard> _cards = [];
@@ -257,7 +233,7 @@ else
 
         if (!View.ShowsList && View.ShowsBook && Nav.ToBaseRelativePath(Nav.Uri) == "customers")
         {
-            Nav.NavigateTo(View.Book.ToAddress(), replace: true);
+            Nav.NavigateTo(View.BookAddress, replace: true);
             return;
         }
 
@@ -311,6 +287,18 @@ else
         => View.ShownOutcome != DealOutcome.Open ? Guid.Empty
             : Columns.Any(s => s.StageId == View.ShownStageId) ? View.ShownStageId : Columns.FirstOrDefault()?.StageId ?? Guid.Empty;
 
+    // The customers the board cannot show: those in other pipelines, and those with a task and no step.
+    private RenderFragment Outside(string place) => @<text>
+        @if (_screen.IsLoaded && !View.ShowsList && _screen.WithoutStage > 0 && _screen.Query.StageId == Guid.Empty && _screen.Query.PipelineId == Guid.Empty)
+        {
+            <button id="@("crm-without-step" + place)" type="button" class="btn btn--link board-aside" @onclick="ShowList">@string.Format(CultureInfo.CurrentCulture, L["Crm_WithoutStep"].Value, _screen.WithoutStage)</button>
+        }
+        @if (_screen.IsLoaded && _screen.HasElsewhere)
+        {
+            <button id="@("crm-elsewhere" + place)" type="button" class="btn btn--link board-aside" @onclick="ShowEvery">@(_screen.Elsewhere is { } others ? $"{others.ToString(CultureInfo.InvariantCulture)} {L["Crm_Elsewhere"]}" : L["Crm_ElsewhereSome"].Value)</button>
+        }
+    </text>;
+
     // The sum of a step is shown here and nowhere else.
     private string StepOption(DealStageSnapshot stage)
         => _screen.TotalOf(stage.StageId) is { } total
@@ -346,6 +334,7 @@ else
         if (_isBook)
         {
             View.Book = CustomerBookQuery.Parse(Nav.Uri);
+            View.BookAddress = Nav.ToBaseRelativePath(Nav.Uri);
 
             // The board holds its customers only while it is shown.
             _screen.Changed -= OnScreenChanged;
@@ -395,7 +384,7 @@ else
     {
         if (!_isBook)
         {
-            Nav.NavigateTo(View.Book.ToAddress());
+            Nav.NavigateTo(View.BookAddress);
         }
     }
 

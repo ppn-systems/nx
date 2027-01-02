@@ -11,10 +11,4 @@ public enum CustomerRecordEditor
 
     /// <summary>The need and the amount.</summary>
     Need = 1,
-
-    /// <summary>The amount of a won deal.</summary>
-    Won = 2,
-
-    /// <summary>The reason a deal was lost.</summary>
-    Lost = 3,
 }

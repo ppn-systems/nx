@@ -27,17 +27,12 @@ public sealed record CustomerBookClients(
     IConversationSocketClient Conversations);
 
 /// <summary>
-/// The table of all customers. It holds them and the search text in memory only and drops them when the page is left or
-/// the right to read them is lost. An answer to an older question never lands. A change push updates a row where it
-/// stands: no row is moved or added by one.
+/// The table of all customers, a numbered page at a time. It holds them and the search text in memory only and drops them
+/// when the page is left or the right to read them is lost. An answer to an older question never lands. A change push
+/// updates a row where it stands: no row is moved or added by one, and the page shown stays the page shown.
 /// </summary>
 public sealed class CustomerBookScreen : IDisposable
 {
-    /// <summary>Most pages read again after a change.</summary>
-    public const int PagesRefreshed = 10;
-
-    private const int PageSize = 50;
-
     /// <summary>How long typing has to pause before a search is sent.</summary>
     public static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(300);
 
@@ -62,7 +57,6 @@ public sealed class CustomerBookScreen : IDisposable
     private IReadOnlyList<TagSnapshot> _tags = [];
     private IReadOnlyList<ChannelAccountSnapshot> _accounts = [];
     private CustomerBookFilter _asked = new();
-    private CustomerBookPageKey? _next;
     private int _generation;
     private bool _gathering;
     private bool _changed;
@@ -101,10 +95,13 @@ public sealed class CustomerBookScreen : IDisposable
     /// <summary>Gets the filters and the order asked for.</summary>
     public CustomerBookQuery Address { get; private set; } = new();
 
+    /// <summary>Gets the page and size shown.</summary>
+    public PageState Pages { get; } = new();
+
     /// <summary>Gets the search text. Kept here only.</summary>
     public string Text { get; private set; } = string.Empty;
 
-    /// <summary>Gets the customers read, in the order they arrived.</summary>
+    /// <summary>Gets the customers of the page shown, in the server's order.</summary>
     public IReadOnlyList<CustomerBookEntry> Customers => _rows;
 
     /// <summary>Gets how many match, or null while not known.</summary>
@@ -131,12 +128,6 @@ public sealed class CustomerBookScreen : IDisposable
     /// <summary>Gets the localization key of why the rows could not be read, or null.</summary>
     public string? ErrorKey { get; private set; }
 
-    /// <summary>Gets the localization key of why the next page could not be read, or null.</summary>
-    public string? MoreErrorKey { get; private set; }
-
-    /// <summary>Gets a value indicating whether more customers can be read.</summary>
-    public bool HasMore => _next is not null;
-
     /// <summary>Returns the name of a tag, or null.</summary>
     public string? TagName(Guid tagId) => _tags.FirstOrDefault(t => t.TagId == tagId)?.Name;
 
@@ -147,7 +138,14 @@ public sealed class CustomerBookScreen : IDisposable
         return [.. _tags.Where(t => row.TagIds.Contains(t.TagId))];
     }
 
-    /// <summary>Reads the first page of <paramref name="address"/>.</summary>
+    /// <summary>Takes the filters to search in without reading anything, for a search typed before the table is shown.</summary>
+    public void Use(CustomerBookQuery address)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        this.Address = address;
+    }
+
+    /// <summary>Reads the page of <paramref name="address"/> that <see cref="Pages"/> says.</summary>
     public async Task LoadAsync(CustomerBookQuery address, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(address);
@@ -167,11 +165,9 @@ public sealed class CustomerBookScreen : IDisposable
 
         // A search that waits for typing to pause is sent with this read.
         _ = _typing.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        CustomerBookFilter asked = address.ToFilter(this.Text, _time);
+        CustomerBookFilter asked = address.ToFilter(this.Text, _time) with { Page = this.Pages.Page, Limit = this.Pages.Size };
         _generation++;
-        _next = null;
         _changed = false;
-        this.MoreErrorKey = null;
         await _sequence.RunAsync(
             v => this.IsLoading = v,
             k => this.ErrorKey = k,
@@ -187,6 +183,13 @@ public sealed class CustomerBookScreen : IDisposable
                 ListTagsOutcome tags = await tagsRead.ConfigureAwait(false);
                 ListChannelAccountsOutcome accounts = await accountsRead.ConfigureAwait(false);
                 CustomerBookOutcome read = await bookRead.ConfigureAwait(false);
+
+                // A page past the end: ask again for one that exists.
+                while (_sequence.IsCurrent(ticket) && read.Status == OpStatus.Ok && this.Pages.Correct(read.Customers.Count, read.Total))
+                {
+                    asked = asked with { Page = this.Pages.Page };
+                    read = await clients.Book.ListAsync(asked, null, ct).ConfigureAwait(false);
+                }
 
                 IEnumerable<Guid> inCharge = read.Status == OpStatus.Ok
                     ? read.Customers.SelectMany(static r => r.AssigneeMemberIds).Append(address.AssigneeMemberId)
@@ -225,7 +228,6 @@ public sealed class CustomerBookScreen : IDisposable
 
                 _asked = asked;
                 _rows = [.. read.Customers];
-                _next = read.Next;
                 this.Total = read.Total;
                 this.TotalIsMore = read.TotalIsMore;
                 this.IsLoaded = true;
@@ -259,54 +261,12 @@ public sealed class CustomerBookScreen : IDisposable
             return;
         }
 
-        // What is on its way answers the text before.
+        // What is on its way answers the text before, and another text is another question: it starts at page 1.
         _ = _sequence.Begin();
         _generation++;
-        _next = null;
+        this.Pages.Restart();
         this.IsLoading = true;
         _ = _typing.Change(Debounce, Timeout.InfiniteTimeSpan);
-    }
-
-    /// <summary>Reads the next page.</summary>
-    public async Task LoadMoreAsync(CancellationToken ct = default)
-    {
-        CustomerBookClients? clients = _clients();
-        if (clients is null || _next is not { } after || this.IsLoading)
-        {
-            return;
-        }
-
-        CustomerBookFilter asked = _asked;
-        this.MoreErrorKey = null;
-        await _sequence.RunAsync(
-            v => this.IsLoading = v,
-            k => this.MoreErrorKey = k,
-            async ticket =>
-            {
-                CustomerBookOutcome read = await clients.Book.ListAsync(asked, after, ct).ConfigureAwait(false);
-                if (read.Status != OpStatus.Ok)
-                {
-                    this.MoreErrorKey = ScreenErrors.ForStatus(read.Status);
-                    return;
-                }
-
-                await this.Names.ReadAsync(read.Customers.SelectMany(static r => r.AssigneeMemberIds), ct).ConfigureAwait(false);
-                if (!_sequence.IsCurrent(ticket))
-                {
-                    return;
-                }
-
-                HashSet<Guid> held = [.. _rows.Select(static r => r.ContactId)];
-                _rows = [.. _rows, .. read.Customers.Where(r => held.Add(r.ContactId))];
-                _next = read.Next;
-            },
-            ct).ConfigureAwait(false);
-
-        // A change arrived while this read was under way.
-        if (_changed)
-        {
-            this.Gathered();
-        }
     }
 
     /// <summary>Drops every customer, the search text and every name from memory.</summary>
@@ -317,6 +277,7 @@ public sealed class CustomerBookScreen : IDisposable
         _ = _typing.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         this.Drop();
         this.Text = string.Empty;
+        this.Pages.Restart();
         _asked = new CustomerBookFilter();
         this.Pipelines.Clear();
         _signalled = false;
@@ -325,7 +286,6 @@ public sealed class CustomerBookScreen : IDisposable
         _removed.Clear();
         this.IsLoading = false;
         this.ErrorKey = null;
-        this.MoreErrorKey = null;
         this.Names.Clear();
     }
 
@@ -348,7 +308,6 @@ public sealed class CustomerBookScreen : IDisposable
     private void Drop()
     {
         _rows = [];
-        _next = null;
         this.Total = null;
         this.TotalIsMore = false;
         this.IsLoaded = false;
@@ -448,7 +407,7 @@ public sealed class CustomerBookScreen : IDisposable
         }
     }
 
-    // The rows held are read again and each is replaced where it stands.
+    // The page shown is read again and each of its rows is replaced where it stands.
     private async Task RefreshAsync()
     {
         _gathering = false;
@@ -460,34 +419,22 @@ public sealed class CustomerBookScreen : IDisposable
 
         _changed = false;
         int generation = _generation;
-        int pages = Math.Clamp((_rows.Count + PageSize - 1) / PageSize, 1, PagesRefreshed);
         Dictionary<Guid, CustomerBookEntry> fresh = [];
-        CustomerBookOutcome? first = null;
+        CustomerBookOutcome read;
         ListDealPipelinesOutcome? pipelines = null;
         bool signalled = _signalled;
         _signalled = false;
         try
         {
-            CustomerBookPageKey? after = null;
-            for (int page = 0; page < pages && generation == _generation; page++)
+            read = await clients.Book.ListAsync(_asked, null, default).ConfigureAwait(false);
+            if (read.Status != OpStatus.Ok)
             {
-                CustomerBookOutcome read = await clients.Book.ListAsync(_asked, after, default).ConfigureAwait(false);
-                if (read.Status != OpStatus.Ok)
-                {
-                    return;
-                }
+                return;
+            }
 
-                first ??= read;
-                foreach (CustomerBookEntry row in read.Customers)
-                {
-                    fresh[row.ContactId] = row;
-                }
-
-                after = read.Next;
-                if (after is null)
-                {
-                    break;
-                }
+            foreach (CustomerBookEntry row in read.Customers)
+            {
+                fresh[row.ContactId] = row;
             }
 
             // A step not listed yet is one of a pipeline that appeared without an event.
@@ -511,7 +458,7 @@ public sealed class CustomerBookScreen : IDisposable
             return;
         }
 
-        if (generation != _generation || first is null)
+        if (generation != _generation)
         {
             return;
         }
@@ -526,8 +473,8 @@ public sealed class CustomerBookScreen : IDisposable
             .Where(r => fresh.ContainsKey(r.ContactId) || !_removed.Contains(r.ConversationId))
             .Select(r => fresh.GetValueOrDefault(r.ContactId) ?? r)];
         _removed.Clear();
-        this.Total = first.Total;
-        this.TotalIsMore = first.TotalIsMore;
+        this.Total = read.Total;
+        this.TotalIsMore = read.TotalIsMore;
         this.RaiseChanged();
     }
 

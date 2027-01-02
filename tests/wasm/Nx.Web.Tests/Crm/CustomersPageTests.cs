@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -42,11 +43,33 @@ public sealed class CustomersPageTests : CrmHarness
         Assert.Equal("Khách An", link.Text.Trim());
         Assert.Equal($"customers/{this.Data.An.ContactId}", link.Attribute("href"));
         Assert.Equal("false", link.Attribute("draggable"));
-        Assert.Contains("Crm_Overdue", card.Text, StringComparison.Ordinal);
+        Assert.Contains("Crm_LateSince", card.Text, StringComparison.Ordinal);
         Assert.Contains("Crm_Kind_Call", card.Text, StringComparison.Ordinal);
-        Assert.Contains("11:00", card.Text, StringComparison.Ordinal);
         Assert.Contains("Đồng Nghiệp", card.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("₫", string.Concat(columns.Select(static c => c.Text)), StringComparison.Ordinal);
+    }
+
+    // The next task is what a card says first: since when it is late, or how many days.
+    [Fact]
+    public async Task ACard_SaysSinceWhenTheTaskIsLate()
+    {
+        CultureInfo previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("vi-VN");
+        try
+        {
+            this.Translated = true;
+            DomRenderer page = await this.ShowAsync<Customers>(Lead, arrange: static data => data.AddCustomer("Khách Dũng", New, -3 * 24 * 60 * 60_000L))
+                .ConfigureAwait(true);
+
+            IReadOnlyList<DomNode> nodes = await page.NodesAsync().ConfigureAwait(true);
+
+            Assert.Contains(nodes, static n => n.HasClass("crm-card__line") && n.Text.Trim() == "Gọi · quá hạn từ 11:00");
+            Assert.Contains(nodes, static n => n.HasClass("crm-card__line") && n.Text.Trim() == "Gọi · quá hạn 3 ngày");
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
     }
 
     [Fact]

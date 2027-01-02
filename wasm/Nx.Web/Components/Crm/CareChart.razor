@@ -13,7 +13,20 @@
 else
 {
     <figure class="chart">
-        <p class="chart__scale" aria-hidden="true">@MaxText</p>
+        @if (ShowsValues)
+        {
+            @* A week or less has room for each day's value over its bar; the buttons say the same to a screen reader. *@
+            <div class="chart__values" aria-hidden="true">
+                @for (int i = 0; i < Points.Count; i++)
+                {
+                    <span>@Points[i].Text</span>
+                }
+            </div>
+        }
+        else
+        {
+            <p class="chart__scale" aria-hidden="true">@MaxText</p>
+        }
         <div class="chart__plot">
             <div class="chart__cols" role="group" aria-label="@Caption">
                 @for (int i = 0; i < Points.Count; i++)
@@ -54,6 +67,11 @@ else
 
     [Parameter, EditorRequired]
     public string Caption { get; set; } = string.Empty;
+
+    // The most days whose values fit over their bars.
+    private const int DaysWithValues = 7;
+
+    private bool ShowsValues => Points.Count <= DaysWithValues;
 
     private long Max => Points.Count == 0 ? 0 : Points.Max(static p => p.Value);
 

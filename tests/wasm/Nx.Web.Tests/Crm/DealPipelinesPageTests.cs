@@ -327,7 +327,9 @@ public sealed class DealPipelinesPageTests : CrmHarness
 
         await SubmitAsync(page).ConfigureAwait(true);
 
-        Assert.Contains(key, (await page.ByIdAsync("pipeline-error").ConfigureAwait(true)).Text, StringComparison.Ordinal);
+        // A name already taken stands under the name.
+        string under = status == OpStatus.Conflict ? "pipeline-name-error" : "pipeline-error";
+        Assert.Contains(key, (await page.ByIdAsync(under).ConfigureAwait(true)).Text, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -424,7 +426,7 @@ public sealed class DealPipelinesPageTests : CrmHarness
         await SubmitAsync(page).ConfigureAwait(true);
 
         _ = await this.Data.Deals.ReceivedWithAnyArgs(1).UpsertDealPipelineAsync(default!, default).ConfigureAwait(true);
-        Assert.Contains("Pipelines_Error_Duplicate", (await page.ByIdAsync("pipeline-error").ConfigureAwait(true)).Text, StringComparison.Ordinal);
+        Assert.Contains("Pipelines_Error_Duplicate", (await page.ByIdAsync("pipeline-name-error").ConfigureAwait(true)).Text, StringComparison.Ordinal);
     }
 
     [Theory]

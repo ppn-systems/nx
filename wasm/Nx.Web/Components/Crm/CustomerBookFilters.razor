@@ -2,51 +2,9 @@
 @using Nx.Contracts.Omnichannel.Conversations
 @using Nx.Contracts.Omnichannel.Customers
 @using Nx.Contracts.Omnichannel.Customers.C2S
-@using Nx.Contracts.Omnichannel.Deals
 
 <section class="book-filters" aria-label="@L["Book_Filter"]">
     <div class="book-filters__fields">
-        <div class="field">
-            <label class="field__label" for="book-step">@L["Crm_Step"]</label>
-            <select id="book-step" value="@Address.StageId" @onchange="e => Set(Address with { StageId = Id(e) })">
-                <option value="@Guid.Empty">@L["Crm_AllSteps"]</option>
-                @if (Screen.Pipelines.HasSeveral)
-                {
-                    @foreach (DealPipelineSnapshot pipeline in Screen.Pipelines.Active)
-                    {
-                        <optgroup @key="pipeline.PipelineId" label="@DealPipelineText.Name(L, pipeline, Screen.Pipelines, Screen.Names)">
-                            @foreach (DealStageSnapshot stage in Screen.Pipelines.ActiveStagesOf(pipeline.PipelineId))
-                            {
-                                <option @key="stage.StageId" value="@stage.StageId">@stage.Name</option>
-                            }
-                        </optgroup>
-                    }
-                }
-                else if (Screen.Pipelines.Default is { } only)
-                {
-                    @foreach (DealStageSnapshot stage in Screen.Pipelines.ActiveStagesOf(only.PipelineId))
-                    {
-                        <option @key="stage.StageId" value="@stage.StageId">@stage.Name</option>
-                    }
-                }
-            </select>
-        </div>
-        <div class="field">
-            <label class="field__label" for="book-person">@L["Crm_Assignee"]</label>
-            <select id="book-person" value="@Person" @onchange="ChoosePerson">
-                <option value="">@L["Book_Anyone"]</option>
-                <option value="none">@L["Book_Nobody"]</option>
-                <option value="@MeId">@L["Crm_Me"]</option>
-                @if (Address.AssigneeMemberId != Guid.Empty && Address.AssigneeMemberId != MeId)
-                {
-                    <option value="@Address.AssigneeMemberId">@Screen.Names.NameOrDash(Address.AssigneeMemberId)</option>
-                }
-            </select>
-        </div>
-        @if (CanSearchMembers)
-        {
-            <MemberSearchBox Id="book-member" Label="@L["Book_ChooseMember"]" Search="Members" OnPick="PickAsync" />
-        }
         <div class="field">
             <label class="field__label" for="book-phone">@L["Crm_Phone"]</label>
             <select id="book-phone" value="@Address.Phone" @onchange="e => Set(Address with { Phone = Choice<InboxPhoneFilter>(e) })">
@@ -63,6 +21,11 @@
                 <option value="@CustomerBoughtFilter.NotBought">@L["Book_NeverBought"]</option>
             </select>
         </div>
+        @* Not first: the panel puts the focus on its first field, and a search box keeps the first Escape for its list. *@
+        @if (CanSearchMembers)
+        {
+            <MemberSearchBox Id="book-member" Label="@L["Book_ChooseMember"]" Search="Members" OnPick="PickAsync" />
+        }
         <div class="field">
             <label class="field__label" for="book-from">@L["Book_AddedFrom"]</label>
             <input id="book-from" type="date" value="@CustomerBookQuery.Text(Address.From)" @onchange="e => Set(Address with { From = CustomerBookQuery.Day(e.Value as string) })" />
@@ -136,27 +99,18 @@
 
     [Parameter] public bool CanSearchMembers { get; set; }
 
-    [Parameter] public Guid MeId { get; set; }
-
     [Parameter] public EventCallback<CustomerBookQuery> Ask { get; set; }
 
     private CustomerBookQuery Address => Screen.Address;
-
-    private string Person => Address.Unassigned ? "none" : Address.AssigneeMemberId == Guid.Empty ? string.Empty : Address.AssigneeMemberId.ToString();
 
     // A list the wire takes no more of takes no further tick.
     private static bool Full(IReadOnlyList<Guid> ids, Guid id, int most) => ids.Count >= most && !ids.Contains(id);
 
     private Task Set(CustomerBookQuery address) => Ask.InvokeAsync(address);
 
-    private Task ChoosePerson(ChangeEventArgs e)
-        => Set(Address with { Unassigned = e.Value as string == "none", AssigneeMemberId = Id(e) });
-
     private Task ChooseDirection(ChangeEventArgs e) => Set(Address with { Ascending = e.Value as string == "asc" });
 
     private Task PickAsync(Guid memberId) => Set(Address with { Unassigned = false, AssigneeMemberId = memberId });
-
-    private static Guid Id(ChangeEventArgs e) => Guid.TryParse(e.Value as string, out Guid id) ? id : Guid.Empty;
 
     private static T Choice<T>(ChangeEventArgs e)
         where T : struct, Enum

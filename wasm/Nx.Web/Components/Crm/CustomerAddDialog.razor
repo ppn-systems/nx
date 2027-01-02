@@ -6,29 +6,29 @@
         <div class="dialog__body">
             <div class="field">
                 <label class="field__label" for="book-add-name">@L["Book_Name"]</label>
-                <input id="book-add-name" type="text" maxlength="100" @bind="Screen.Name" />
+                <FieldError For="book-add-name" Error="@(Screen.ErrorKey == NameKey ? L[NameKey].Value : null)" Context="wrong">
+                    <input id="book-add-name" type="text" maxlength="100" @attributes="wrong" @bind="Screen.Name" />
+                </FieldError>
             </div>
             <div class="field">
-                <label class="field__label" for="book-add-phone">@L["Crm_Phone"]</label>
-                <input id="book-add-phone" type="tel" maxlength="20" @bind="Screen.Phone" />
+                <label class="field__label" for="book-add-phone">@L["Crm_Phone"] <span class="field__optional">@L["Crm_Optional"]</span></label>
+                <input id="book-add-phone" type="tel" maxlength="20" aria-invalid="@(Screen.ErrorKey == PhoneKey ? "true" : null)" aria-describedby="@(Screen.ErrorKey == PhoneKey ? "book-add-error" : null)" @bind="Screen.Phone" />
+                @if (Screen.ErrorKey == PhoneKey)
+                {
+                    @Refusal
+                }
             </div>
             @if (Screen.ShowsMore)
             {
-                <CustomerDetailFields Prefix="book-add" Form="Screen.Details" />
+                <CustomerDetailFields Prefix="book-add" Form="Screen.Details" BirthdayError="@(Screen.ErrorKey == BirthdayKey ? L[BirthdayKey].Value : null)" />
             }
             else
             {
                 <button id="book-add-more" type="button" class="btn btn--link" @onclick="() => Screen.ShowsMore = true">@L["Book_More"]</button>
             }
-            @if (Screen.ErrorKey is not null)
+            @if (Screen.ErrorKey is not null && Screen.ErrorKey is not (NameKey or PhoneKey or BirthdayKey))
             {
-                <p id="book-add-error" class="error" role="alert">
-                    @L[Screen.ErrorKey]
-                    @if (Screen.HolderId != Guid.Empty)
-                    {
-                        <a id="book-add-holder" href="@($"customers/{Screen.HolderId}")">@L["Book_SeeHolder"]</a>
-                    }
-                </p>
+                @Refusal
             }
         </div>
         <div class="dialog__footer">
@@ -39,6 +39,19 @@
 </div>
 
 @code {
+    private const string NameKey = "Crm_Error_Name";
+    private const string PhoneKey = "Crm_Error_PhoneInUse";
+    private const string BirthdayKey = "Crm_Error_Birthday";
+
+    // A number in use names where its customer is, when the member may see them.
+    private RenderFragment Refusal => @<p id="book-add-error" class="error" role="alert">
+        @L[Screen.ErrorKey!]
+        @if (Screen.HolderId != Guid.Empty)
+        {
+            <a id="book-add-holder" href="@($"customers/{Screen.HolderId}")">@L["Book_SeeHolder"]</a>
+        }
+    </p>;
+
     [Parameter, EditorRequired] public CustomerAddScreen Screen { get; set; } = default!;
 
     [Parameter] public EventCallback<Guid> OnAdded { get; set; }

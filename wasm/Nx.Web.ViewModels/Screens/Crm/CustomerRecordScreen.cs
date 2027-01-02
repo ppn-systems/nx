@@ -169,7 +169,10 @@ public sealed class CustomerRecordScreen : IDisposable
     /// <summary>Gets the move to another pipeline being asked for, or null.</summary>
     public DealMoveDraft? Moving { get; private set; }
 
-    /// <summary>Gets the localization key of why the move dialog or the start dialog was refused, or null.</summary>
+    /// <summary>Gets the deal being closed, asked for in the same dialog as on the board, or null.</summary>
+    public DealCloseDraft? Closing { get; private set; }
+
+    /// <summary>Gets the localization key of why a dialog of this record was refused, or null.</summary>
     public string? DialogErrorKey { get; private set; }
 
     /// <summary>Gets a value indicating whether the deal can move to another pipeline.</summary>
@@ -296,9 +299,10 @@ public sealed class CustomerRecordScreen : IDisposable
         }
     }
 
-    /// <summary>Closes the move dialog or the start dialog; nothing is sent.</summary>
+    /// <summary>Closes the open dialog; nothing is sent.</summary>
     public void CancelDialog()
     {
+        this.Closing = null;
         this.Moving = null;
         this.Starting = null;
         this.DialogErrorKey = null;
@@ -332,7 +336,7 @@ public sealed class CustomerRecordScreen : IDisposable
             ? Task.FromResult(false)
             : this.WriteDealAsync(client => client.MoveDealStageAsync(deal.DealId, deal.Version, stageId, ct), ct);
 
-    /// <summary>Opens the form of the need, the won amount or the lost reason.</summary>
+    /// <summary>Opens the form of the need and the amount.</summary>
     public void Edit(CustomerRecordEditor editor)
     {
         if (!this.CanHandle || this.Deal is not { } deal)
@@ -377,41 +381,75 @@ public sealed class CustomerRecordScreen : IDisposable
             return false;
         }
 
-        return this.Closing(await this.WriteDealAsync(client => client.UpdateDealAsync(deal.DealId, deal.Version, need, amount, ct), ct).ConfigureAwait(false));
+        bool saved = await this.WriteDealAsync(client => client.UpdateDealAsync(deal.DealId, deal.Version, need, amount, ct), ct).ConfigureAwait(false);
+        if (saved)
+        {
+            this.Editor = CustomerRecordEditor.None;
+            _edited = null;
+        }
+
+        return saved;
     }
 
-    /// <summary>Closes the deal as won; the amount is needed.</summary>
-    public async Task<bool> WinAsync(CancellationToken ct = default)
+    /// <summary>Asks for the order value or the reason that closes the open deal.</summary>
+    public void AskClose(DealOutcome outcome)
     {
-        if (this.Editor != CustomerRecordEditor.Won || _edited is not { } deal)
+        if (this.CanHandle && !this.IsBusy && this.Deal is { } deal)
         {
-            return false;
+            this.Closing = new DealCloseDraft(this.Name, deal, outcome);
+            this.DialogErrorKey = null;
         }
-
-        if (!CrmText.TryReadAmount(this.AmountInput, out long? amount) || amount is not { } won)
-        {
-            this.ActionErrorKey = "Crm_Error_Amount";
-            return false;
-        }
-
-        return this.Closing(await this.WriteDealAsync(client => client.CloseDealAsWonAsync(deal.DealId, deal.Version, won, ct), ct).ConfigureAwait(false));
     }
 
-    /// <summary>Closes the deal as lost; "not now" then offers a task a month ahead.</summary>
-    public async Task<bool> LoseAsync(DealLostReason reason, CancellationToken ct = default)
+    /// <summary>
+    /// Closes the deal as the dialog says: won needs the amount, lost needs the reason, and "not now" then offers a task a
+    /// month ahead.
+    /// </summary>
+    public async Task<bool> ConfirmCloseAsync(CancellationToken ct = default)
     {
-        if (this.Editor != CustomerRecordEditor.Lost || _edited is not { } deal)
+        if (this.Closing is not { } draft)
         {
             return false;
         }
 
-        bool lost = this.Closing(await this.WriteDealAsync(client => client.CloseDealAsLostAsync(deal.DealId, deal.Version, reason, ct), ct).ConfigureAwait(false));
-        if (lost && reason == DealLostReason.NotNow && this.OpenTask is null && this.CanStart)
+        DealSnapshot deal = draft.Deal;
+        DealLostReason reason = draft.Reason;
+        bool written;
+        if (draft.Outcome == DealOutcome.Won)
+        {
+            if (!CrmText.TryReadAmount(draft.AmountInput, out long? amount) || amount is not { } won)
+            {
+                this.DialogErrorKey = "Crm_Error_Amount";
+                return false;
+            }
+
+            written = await this.WriteDealAsync(
+                client => client.CloseDealAsWonAsync(deal.DealId, deal.Version, won, ct), ct, error: k => this.DialogErrorKey = k).ConfigureAwait(false);
+        }
+        else
+        {
+            if (reason == DealLostReason.None)
+            {
+                this.DialogErrorKey = "Crm_Error_Reason";
+                return false;
+            }
+
+            written = await this.WriteDealAsync(
+                client => client.CloseDealAsLostAsync(deal.DealId, deal.Version, reason, ct), ct, error: k => this.DialogErrorKey = k).ConfigureAwait(false);
+        }
+
+        if (!written)
+        {
+            return false;
+        }
+
+        this.CancelDialog();
+        if (draft.Outcome == DealOutcome.Lost && reason == DealLostReason.NotNow && this.OpenTask is null && this.CanStart)
         {
             this.TaskDraft = new CrmTaskDraft { Due = CrmText.InputTime(_time, NotNowDays, 9) };
         }
 
-        return lost;
+        return true;
     }
 
     /// <summary>Opens a closed deal again.</summary>
@@ -724,17 +762,6 @@ public sealed class CustomerRecordScreen : IDisposable
         }
     }
 
-    private bool Closing(bool written)
-    {
-        if (written)
-        {
-            this.Editor = CustomerRecordEditor.None;
-            _edited = null;
-        }
-
-        return written;
-    }
-
     private async Task<bool> OpenInAsync(Guid pipelineId, CancellationToken ct)
     {
         Guid contact = this.ContactId;
@@ -825,6 +852,19 @@ public sealed class CustomerRecordScreen : IDisposable
             else if (_edited is not null)
             {
                 _edited = this.Deal;
+            }
+
+            if (this.Closing is { } closing)
+            {
+                if (this.Deal is { } present)
+                {
+                    closing.Deal = present;
+                }
+                else
+                {
+                    this.ActionErrorKey = last;
+                    this.CancelDialog();
+                }
             }
 
             if (this.Moving is { } moving)

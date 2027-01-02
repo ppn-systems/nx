@@ -55,13 +55,18 @@ public sealed class CrmViewState
     public CustomerBookQuery Book { get; set; } = new();
 
     /// <summary>
+    /// Gets or sets the address that table was last at, its page and size included. Ids, words and numbers only.
+    /// </summary>
+    public string BookAddress { get; set; } = new CustomerBookQuery().ToAddress();
+
+    /// <summary>
     /// Gets or sets the conversation of the row opened from the table: a record finds no conversation on its own for a
     /// customer who is not in care. Ids only.
     /// </summary>
     public (Guid ContactId, Guid ConversationId) Opened { get; set; }
 
     /// <summary>Gets the address of the view looked at last.</summary>
-    public string Address => this.ShowsBook ? this.Book.ToAddress() : this.Query.ToAddress();
+    public string Address => this.ShowsBook ? this.BookAddress : this.Query.ToAddress();
 
     private void OnSessionChanged()
     {
@@ -79,6 +84,7 @@ public sealed class CrmViewState
         this.BoardPipelineId = Guid.Empty;
         this.ShowsBook = false;
         this.Book = new CustomerBookQuery();
+        this.BookAddress = this.Book.ToAddress();
         this.Opened = default;
     }
 }

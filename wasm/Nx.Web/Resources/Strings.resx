@@ -1686,7 +1686,7 @@
   <data name="Book_Export_Confirm" xml:space="preserve"><value>Lưu tệp</value></data>
   <data name="Book_Export_TooMany" xml:space="preserve"><value>Quá 10.000 khách. Hãy lọc bớt rồi thử lại</value></data>
   <data name="Toast_CustomersSaved" xml:space="preserve"><value>Đã lưu tệp</value></data>
-  <data name="Crm_Details" xml:space="preserve"><value>Thông tin thêm</value></data>
+  <data name="Crm_Details" xml:space="preserve"><value>Liên hệ</value></data>
   <data name="Crm_Birthday" xml:space="preserve"><value>Ngày sinh</value></data>
   <data name="Crm_Day" xml:space="preserve"><value>Ngày</value></data>
   <data name="Crm_Month" xml:space="preserve"><value>Tháng</value></data>
@@ -1854,6 +1854,26 @@
   <data name="Crm_ElsewhereSome" xml:space="preserve"><value>Có thể còn khách ở quy trình khác hoặc chưa vào quy trình</value></data>
   <data name="Crm_Error_Target" xml:space="preserve"><value>Nơi chuyển đến đã lưu trữ hoặc bạn không còn được dùng. Hãy chọn lại.</value></data>
   <data name="Crm_Error_Reason" xml:space="preserve"><value>Hãy chọn lý do</value></data>
+  <data name="Crm_NoMatch" xml:space="preserve"><value>Không tìm thấy khách nào</value></data>
+  <data name="Crm_Noun" xml:space="preserve"><value>khách</value></data>
+  <data name="Crm_Nouns" xml:space="preserve"><value>khách</value></data>
+  <data name="Crm_Nobody" xml:space="preserve"><value>Chưa có ai</value></data>
+  <data name="Crm_YourTask" xml:space="preserve"><value>việc của bạn</value></data>
+  <data name="Crm_LateDays" xml:space="preserve"><value>quá hạn {0} ngày</value></data>
+  <data name="Crm_LateSince" xml:space="preserve"><value>quá hạn từ {0}</value></data>
+  <data name="Crm_TodayAt" xml:space="preserve"><value>hôm nay {0}</value></data>
+  <data name="Crm_InCharge" xml:space="preserve"><value>{0} phụ trách</value></data>
+  <data name="Crm_LateBadge" xml:space="preserve"><value>Quá hạn {0} ngày</value></data>
+  <data name="Crm_ShowAmount" xml:space="preserve"><value>Hiện giá trị</value></data>
+  <data name="Crm_ClosedDeals" xml:space="preserve"><value>Đơn đã chốt</value></data>
+  <data name="Crm_LastClosed" xml:space="preserve"><value>gần nhất ngày {0}</value></data>
+  <data name="Crm_ArchiveStanding" xml:space="preserve"><value>{0} khách đang ở bước này sẽ chuyển sang bước bạn chọn.</value></data>
+  <data name="Crm_ArchiveNone" xml:space="preserve"><value>Bạn không thấy khách nào đang ở bước này.</value></data>
+  <data name="Crm_ArchiveUnknown" xml:space="preserve"><value>Khách đang ở bước này, nếu có, sẽ phải chuyển sang bước khác.</value></data>
+  <data name="Crm_Optional" xml:space="preserve"><value>(không bắt buộc)</value></data>
+  <data name="Crm_ArchiveMayRefuse" xml:space="preserve"><value>Nếu bước còn khách bạn không xem được, bạn không lưu trữ được bước này.</value></data>
+  <data name="Crm_ArchiveBlocked" xml:space="preserve"><value>Ở bước này còn khách mà bạn không được xem, nên bạn chưa lưu trữ được. Nhờ người xem được mọi khách làm việc này.</value></data>
+  <data name="Crm_ArchiveStandingSeen" xml:space="preserve"><value>Trong số khách bạn xem được, {0} khách đang ở bước này sẽ chuyển sang bước bạn chọn.</value></data>
   <data name="Toast_DealMoved" xml:space="preserve"><value>Đã chuyển sang quy trình khác</value></data>
   <data name="Toast_PipelineSaved" xml:space="preserve"><value>Đã lưu quy trình</value></data>
   <data name="Toast_PipelineDefault" xml:space="preserve"><value>Đã đặt quy trình mặc định</value></data>

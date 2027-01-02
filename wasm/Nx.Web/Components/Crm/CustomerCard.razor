@@ -2,6 +2,7 @@
 @inject IStringLocalizer<Strings> L
 @using System.Globalization
 @using Nx.Contracts.Omnichannel.Deals
+@using Nx.Contracts.Omnichannel.FollowUps
 
 <li class="crm-card" draggable="@(CanMove ? "true" : "false")" data-contact="@Row.ContactId" @ondragstart="() => OnDrag.InvokeAsync(Row.ContactId)" @ondragend="() => OnDrag.InvokeAsync(Guid.Empty)">
     <div class="crm-card__head">
@@ -29,22 +30,16 @@
             </ActionMenu>
         }
     </div>
-    <p class="crm-card__line muted">@L[ChannelPresentationTable.For(Row.ChannelKind).KindLabelKey]</p>
     @if (Row.FollowUp is { } task)
     {
         CrmDueState day = CrmText.DayOf(task.DueAtUnixMs, Time);
-        <p class="crm-card__line">
-            @if (day == CrmDueState.Overdue)
-            {
-                <span class="badge badge--danger">@L["Crm_Overdue"]</span>
-            }
-            @L[CrmText.KindKey(task.Kind)] · @CrmText.Due(task.DueAtUnixMs, Time)
-        </p>
+        <p class="@("crm-card__line" + (day == CrmDueState.Overdue ? " crm-card__line--late" : string.Empty))">@Next(task, day)</p>
     }
-    @if (Row.AssigneeMemberIds.Count > 0)
+    else
     {
-        <p class="crm-card__line muted">@Names.NamesOrDashes(Row.AssigneeMemberIds)</p>
+        <p class="crm-card__line muted">@L["Crm_Filter_None"]</p>
     }
+    <p class="crm-card__line muted">@L[ChannelPresentationTable.For(Row.ChannelKind).KindLabelKey] · @People</p>
 </li>
 
 @code {
@@ -65,6 +60,36 @@
     [Parameter] public EventCallback<DealOutcome> OnClose { get; set; }
 
     [Parameter] public EventCallback OnMoveAway { get; set; }
+
+    /// <summary>The member looking at the board.</summary>
+    [Parameter] public Guid MeId { get; set; }
+
+    // "Mine" also holds a customer somebody else is in charge of but whose task is the member's: the card says so.
+    private string People
+    {
+        get
+        {
+            string people = Row.AssigneeMemberIds.Count > 0 ? Names.NamesOrDashes(Row.AssigneeMemberIds) : L["Crm_Nobody"].Value;
+            return Row.FollowUp is { } task && task.MemberId == MeId && !Row.AssigneeMemberIds.Contains(MeId)
+                ? $"{people} · {L["Crm_YourTask"]}"
+                : people;
+        }
+    }
+
+    private string Next(FollowUpSnapshot task, CrmDueState day)
+    {
+        string kind = L[CrmText.KindKey(task.Kind)];
+        string due = CrmText.Due(task.DueAtUnixMs, Time);
+        int late = CrmText.DaysLate(task.DueAtUnixMs, Time);
+        string when = day switch
+        {
+            CrmDueState.Overdue when late > 0 => string.Format(CultureInfo.CurrentCulture, L["Crm_LateDays"].Value, late),
+            CrmDueState.Overdue => string.Format(CultureInfo.CurrentCulture, L["Crm_LateSince"].Value, due),
+            CrmDueState.Today => string.Format(CultureInfo.CurrentCulture, L["Crm_TodayAt"].Value, due),
+            _ => due,
+        };
+        return $"{kind} · {when}";
+    }
 
     /// <summary>The link to the record, which takes the focus back after a move.</summary>
     public ElementReference Link { get; private set; }

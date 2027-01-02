@@ -6,7 +6,7 @@
 @using System.Globalization
 
 <div class="page-header">
-    <h1>@L["Nav_Tasks"]</h1>
+    <h1 @ref="_title" tabindex="-1">@L["Nav_Tasks"]</h1>
 </div>
 
 @if (_screen.ActionErrorKey is not null && _moving == Guid.Empty)
@@ -17,36 +17,42 @@
 @{
     List<CustomerSnapshot> mine = [.. Mine];
 }
-@foreach ((CrmDueState day, string key) in Days)
+@if (mine.Count > 0)
 {
-    List<CustomerSnapshot> rows = [.. mine.Where(r => CrmText.DayOf(r.FollowUp!.DueAtUnixMs, Time) == day)];
-    if (rows.Count > 0)
-    {
-        <h2 class="section-title">@L[key]</h2>
-        <ul class="task-list" id="@("tasks-" + day)">
-            @foreach (CustomerSnapshot row in rows)
+    <div class="table-wrap table-wrap--fit">
+        <table class="grid tasks" id="tasks-table">
+            <thead>
+                <tr><th scope="col">@L["Crm_Customer"]</th><th scope="col">@L["Crm_NextTask"]</th><th scope="col">@L["Crm_Due"]</th><th scope="col">@L["Crm_Note"]</th><th scope="col"><span class="visually-hidden">@L["Crm_MoreTaskActions"]</span></th></tr>
+            </thead>
+            @foreach ((CrmDueState day, string key) in Days)
             {
-                FollowUpSnapshot task = row.FollowUp!;
-                <li @key="row.ContactId" class="task-row">
-                    <div class="task-row__text">
-                        <a class="task-row__name" href="@($"customers/{row.ContactId}")">@row.DisplayName</a>
-                        <span>@L[CrmText.KindKey(task.Kind)] · @CrmText.Due(task.DueAtUnixMs, Time)</span>
-                        @if (task.Note.Length > 0)
+                List<CustomerSnapshot> rows = [.. mine.Where(r => CrmText.DayOf(r.FollowUp!.DueAtUnixMs, Time) == day)];
+                if (rows.Count > 0)
+                {
+                    <tbody @key="day" id="@("tasks-" + day)">
+                        <tr class="tasks__day"><th scope="rowgroup" colspan="5">@L[key] <span class="board__count">@rows.Count</span></th></tr>
+                        @foreach (CustomerSnapshot row in rows)
                         {
-                            <span class="muted">@task.Note</span>
+                            FollowUpSnapshot task = row.FollowUp!;
+                            <tr @key="row.ContactId" class="tasks__row">
+                                <td class="cell-name"><a class="task-row__name" href="@($"customers/{row.ContactId}")">@row.DisplayName</a></td>
+                                <td class="tasks__kind">@L[CrmText.KindKey(task.Kind)]</td>
+                                <td class="@("cell-date tasks__due" + (day == CrmDueState.Overdue ? " crm-card__line--late" : string.Empty))">@CrmText.Due(task.DueAtUnixMs, Time)</td>
+                                <td class="tasks__note">@task.Note</td>
+                                <td class="actions">
+                                    @if (_screen.CanHandle)
+                                    {
+                                        <button @ref="_doneButtons[row.ContactId]" type="button" class="btn btn--secondary btn--sm act-done" aria-disabled="@(_screen.IsBusy ? "true" : null)" aria-label="@Named("Crm_DoneName", row)" @onclick="() => DoneAsync(row.ContactId)">@L["Crm_Done"]</button>
+                                        <button type="button" class="btn btn--secondary btn--sm act-reschedule" aria-disabled="@(_screen.IsBusy ? "true" : null)" aria-label="@Named("Crm_RescheduleName", row)" @onclick="() => AskMove(row.ContactId)">@L["Crm_Reschedule"]</button>
+                                    }
+                                </td>
+                            </tr>
                         }
-                    </div>
-                    @if (_screen.CanHandle)
-                    {
-                        <div class="cluster">
-                            <button type="button" class="btn btn--primary btn--sm act-done" disabled="@_screen.IsBusy" aria-label="@Named("Crm_DoneName", row)" @onclick="() => DoneAsync(row.ContactId)">@L["Crm_Done"]</button>
-                            <button type="button" class="btn btn--secondary btn--sm act-reschedule" disabled="@_screen.IsBusy" aria-label="@Named("Crm_RescheduleName", row)" @onclick="() => AskMove(row.ContactId)">@L["Crm_Reschedule"]</button>
-                        </div>
-                    }
-                </li>
+                    </tbody>
+                }
             }
-        </ul>
-    }
+        </table>
+    </div>
 }
 
 <ListState IsLoading="_screen.IsLoading && (!_screen.IsLoaded || mine.Count == 0)" SkeletonRows="3" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync"
@@ -65,9 +71,13 @@
             <div class="dialog__body">
                 <div class="field">
                     <label class="field__label" for="move-due">@L["Crm_Due"]</label>
-                    <input id="move-due" type="datetime-local" value="@_due" @onchange="e => _due = e.Value as string ?? string.Empty" />
+                    <FieldError For="move-due" Error="@(_error is null ? null : L[_error].Value)">
+                        <ChildContent Context="field">
+                            <input id="move-due" type="datetime-local" @attributes="field" value="@_due" @onchange="e => _due = e.Value as string ?? string.Empty" />
+                        </ChildContent>
+                    </FieldError>
                 </div>
-                @if ((_error ?? _screen.ActionErrorKey) is { } error)
+                @if (_screen.ActionErrorKey is { } error)
                 {
                     <p class="error" role="alert">@L[error]</p>
                 }
@@ -83,6 +93,10 @@
 @code {
     private static readonly (CrmDueState, string)[] Days = [(CrmDueState.Overdue, "Crm_Overdue"), (CrmDueState.Today, "Crm_Today"), (CrmDueState.Later, "Crm_Later")];
 
+    private readonly Dictionary<Guid, ElementReference> _doneButtons = [];
+    private ElementReference _title;
+    private Guid _focus;
+    private bool _focusTitle;
     private CustomerListScreen _screen = default!;
     private Guid _moving;
     private string _due = string.Empty;
@@ -122,12 +136,39 @@
         _due = CrmText.InputTime(Time, 1, 9);
     }
 
+    // The row of a finished task goes: the focus goes to the next one, or to the title when it was the last.
     private async Task DoneAsync(Guid contactId)
     {
+        if (_screen.IsBusy)
+        {
+            return;
+        }
+
+        List<Guid> shown = [.. Days.SelectMany(d => Mine.Where(r => CrmText.DayOf(r.FollowUp!.DueAtUnixMs, Time) == d.Item1)).Select(static r => r.ContactId)];
+        int at = shown.IndexOf(contactId);
+        Guid next = at >= 0 && at + 1 < shown.Count ? shown[at + 1] : at > 0 ? shown[at - 1] : Guid.Empty;
         if (await _screen.FinishAsync(contactId))
         {
+            _focus = next;
+            _focusTitle = next == Guid.Empty;
             Toasts.Show("Toast_TaskDone");
         }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focus != Guid.Empty && !_screen.IsBusy && _doneButtons.TryGetValue(_focus, out ElementReference button))
+        {
+            _focus = Guid.Empty;
+            await button.FocusAsync();
+        }
+        else if (_focusTitle && !_screen.IsBusy)
+        {
+            _focusTitle = false;
+            await _title.FocusAsync();
+        }
+
+        await base.OnAfterRenderAsync(firstRender);
     }
 
     private async Task MoveAsync()
