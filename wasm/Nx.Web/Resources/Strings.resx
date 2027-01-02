@@ -140,8 +140,6 @@
   <data name="Perm_Text_organization_member_read" xml:space="preserve"><value>Xem danh sách thành viên trong tổ chức.</value></data>
   <data name="Perm_Name_organization_member_create" xml:space="preserve"><value>Thêm thành viên</value></data>
   <data name="Perm_Text_organization_member_create" xml:space="preserve"><value>Tạo tài khoản mới cho thành viên. Chỉ có tác dụng khi vai trò được quản lý tài khoản của người khác.</value></data>
-  <data name="Perm_Name_organization_member_invite" xml:space="preserve"><value>Mời thành viên</value></data>
-  <data name="Perm_Text_organization_member_invite" xml:space="preserve"><value>Chưa được dùng: đánh dấu hay không cũng không thay đổi gì.</value></data>
   <data name="Perm_Name_organization_member_update" xml:space="preserve"><value>Sửa tài khoản thành viên</value></data>
   <data name="Perm_Text_organization_member_update" xml:space="preserve"><value>Sửa họ tên, email và đặt lại mật khẩu cho thành viên khác. Chỉ với thành viên cấp thấp hơn mình và chỉ có những quyền mình cũng có. Chỉ có tác dụng khi vai trò được quản lý tài khoản của người khác.</value></data>
   <data name="Perm_Risk_organization_member_update" xml:space="preserve"><value>Đặt lại mật khẩu của người khác có thể mở đường đăng nhập vào tài khoản của họ.</value></data>
@@ -171,8 +169,6 @@
   <data name="Perm_Text_chat_channel_create_private" xml:space="preserve"><value>Tạo kênh chỉ người được mời mới vào được.</value></data>
   <data name="Perm_Name_chat_room_manage_members" xml:space="preserve"><value>Quản lý người trong kênh</value></data>
   <data name="Perm_Text_chat_room_manage_members" xml:space="preserve"><value>Thêm hoặc đưa người ra khỏi kênh mà mình là chủ kênh hoặc người kiểm duyệt.</value></data>
-  <data name="Perm_Name_chat_room_manage_settings" xml:space="preserve"><value>Đổi cài đặt kênh</value></data>
-  <data name="Perm_Text_chat_room_manage_settings" xml:space="preserve"><value>Chưa được dùng: đánh dấu hay không cũng không thay đổi gì.</value></data>
   <data name="Perm_Name_chat_message_post" xml:space="preserve"><value>Gửi tin nhắn</value></data>
   <data name="Perm_Text_chat_message_post" xml:space="preserve"><value>Gửi tin nhắn và thả cảm xúc trong nơi mình tham gia.</value></data>
   <data name="Perm_Name_chat_message_edit_own" xml:space="preserve"><value>Sửa tin nhắn của mình</value></data>
