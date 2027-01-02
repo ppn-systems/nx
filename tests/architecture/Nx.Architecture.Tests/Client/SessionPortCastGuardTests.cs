@@ -11,9 +11,9 @@ using Xunit;
 namespace Nx.Architecture.Tests.Client;
 
 /// <summary>
-/// A session has all its ports: <c>IWorkspaceSession</c> and <c>ISocketSession</c> inherit them, so the client never asks
-/// a session what it is. A port that only some sessions would have is a feature that silently is not there in the others,
-/// and its other branch is run by tests alone. A new port is inherited; a question that is real (a right, a platform, the
+/// A session has all its ports: <c>IWorkspaceSession</c> and <c>ISocketSession</c> inherit them or hand them out as a
+/// property, so the client never asks a session, or a port of one, what it is. A port that only some sessions would have is a feature that silently is not there in the others,
+/// and its other branch is run by tests alone. A new port is handed out; a question that is real (a right, a platform, the
 /// local data closed, no connection) is a member of the port.
 /// </summary>
 public sealed class SessionPortCastGuardTests
@@ -43,7 +43,7 @@ public sealed class SessionPortCastGuardTests
 
         Assert.True(
             found.Length == 0,
-            "A session has this interface already: use its member, or inherit the port in the session's interface.\n"
+            "A session has this interface already: use its member, or hand the port out from the session's interface.\n"
             + string.Join('\n', found));
     }
 
@@ -60,6 +60,8 @@ public sealed class SessionPortCastGuardTests
     [InlineData("if (scope is { Session: IRateLimitWorkspaceSession })")]
     [InlineData("sessions.OfType<IMemberNameWorkspaceSession>()")]
     [InlineData("if (socket is IRateLimitSignal signal)")]
+    [InlineData("if (session.Announcements is IAnnouncementWorkspaceSession own)")]
+    [InlineData("_oversee = session.Oversee as IOverseeWorkspaceSession;")]
     public void AQuestionIsFound(string line)
         => Assert.Matches(Asks(Ports()), line);
 
@@ -80,6 +82,10 @@ public sealed class SessionPortCastGuardTests
             .. s_sessions
                 .Select(name => types.Single(type => type.FullName == name))
                 .SelectMany(static session => session.GetInterfaces().Append(session))
+                .SelectMany(static port => port.GetProperties()
+                    .Select(static handedOut => handedOut.PropertyType)
+                    .Where(static type => type.IsInterface)
+                    .Prepend(port))
                 .Where(static port => port.Namespace?.StartsWith("Nx.", StringComparison.Ordinal) == true)
                 .Select(static port => port.Name)
                 .Distinct(StringComparer.Ordinal),
