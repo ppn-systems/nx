@@ -184,7 +184,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _forwarder.Open,
             actionBanner,
             _room.IsRoomSharingBlocked,
-            roomId => _cache.FindRoom(roomId) is null,
+            _cache.FindRoom,
             _dispatcher,
             _cache.IsOver,
             _cache.RemovedFileOf);

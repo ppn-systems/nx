@@ -2,6 +2,8 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
+using System.Threading;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading.Tasks;
@@ -352,7 +354,7 @@ public sealed class MessageMenuListHeadlessTests
     // only oversees the same room (D13).
     [Theory]
     [InlineData("text", "Reply Share Picker Chip Copy Pin Edit Star Details Recall! Delete!", "Share Copy Star Details")]
-    [InlineData("file", "Reply Share Picker Chip Download Copy Pin Star Details Recall! Delete!", "Download Copy Star Details")]
+    [InlineData("file", "Reply Share Picker Chip Download Copy Pin Star Details Recall! Delete! | list: Forward Save Delete BulkDelete", "Download Copy Star Details | list: Save")]
     [InlineData("poll", "Reply Picker Chip Vote ClosePoll Voters Copy Pin Star Details Recall! Delete!", "Copy Star Details")]
     [InlineData("unsent", "SendAgain Remove Copy Pin Star Details Delete!", "Remove Copy Star Details")]
     [InlineData("link", "Reply Share Picker Chip Copy Pin Edit Star Details Recall! Delete! | list: Copy Forward Delete BulkDelete", "Share Copy Star Details | list: Copy Forward")]
@@ -394,13 +396,11 @@ public sealed class MessageMenuListHeadlessTests
         }
     }
 
-    // A file in the list of files is listed too, but only the links and pictures of these scenes are told here: the
-    // file row offers what a picture does.
     private static string InTheList(ConversationViewHost host)
     {
         RoomSharedMediaViewModel media = host.Workspace.MessageTimeline.SharedMedia;
         media.Rebuild(PhoneRoom.Room);
-        SharedMediaEntryViewModel[] entries = [.. media.PhotosVideos.Concat(media.Links)];
+        SharedMediaEntryViewModel[] entries = [.. media.PhotosVideos.Concat(media.Files).Concat(media.Links)];
         if (entries.Length == 0)
         {
             return string.Empty;
@@ -443,6 +443,43 @@ public sealed class MessageMenuListHeadlessTests
 
     private static string Acts(params (string Act, bool Offered)[] acts)
         => string.Join(' ', acts.Where(static a => a.Offered).Select(static a => a.Act));
+
+    // The viewer outlives a change of the room: the member leaves it, or an overseer is added to it.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnOpenViewer_FollowsWhetherTheRoomIsOnlyOverseen(bool overseenAtFirst)
+    {
+        ChatMessageItem message = Message(1, mine: false) with
+        {
+            Attachment = ChatAttachmentPreview.Create(Guid.CreateVersion7(), "anh.png", "image/png", 2048),
+        };
+        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        ConversationRoomItem? room = null;
+
+        await ConversationViewHost.RunAsync(
+            () => PhoneRoom.OpenAsync([message], session: session, shape: given => room = given with { IsOverseeReadOnly = overseenAtFirst }),
+            host =>
+            {
+                host.Workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single().OpenImagePreviewCommand!.Execute(null);
+                PhotoViewerViewModel viewer = host.Workspace.MessageTimeline.PhotoViewer;
+
+                foreach (bool overseen in new[] { !overseenAtFirst, overseenAtFirst })
+                {
+                    // The room list is read again, as after a push, and answers the same room with the other flag.
+                    _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>())
+                        .Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room! with { IsOverseeReadOnly = overseen }]));
+                    session.ContactsChanged += Raise.Event<Action>();
+                    host.Pump();
+
+                    Assert.True(viewer.IsOpen);
+                    Assert.Equal(!overseen, viewer.ToggleLikeCommand.CanExecute(null));
+                    Assert.Equal(!overseen, viewer.SharePhotoCommand.CanExecute(null));
+                }
+
+                return Task.CompletedTask;
+            }).ConfigureAwait(true);
+    }
 
     // What the buttons of a row and of its cards offer, then the lines of its menu. A row held on the device shows no
     // buttons beside its bubble, only its own two under it.
