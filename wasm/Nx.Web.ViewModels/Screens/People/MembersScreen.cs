@@ -35,6 +35,7 @@ public sealed class MembersScreen
     private readonly AccountReader? _accounts;
     private IReadOnlyList<string> _selfRoles = [];
     private IReadOnlyList<MemberRow> _members = [];
+    private readonly LoadSequence _counts = new();
     private int _activeOwnerCount;
     private MemberRow? _pinned;
 
@@ -349,8 +350,8 @@ public sealed class MembersScreen
                     return;
                 }
 
-                (string? error, IReadOnlyList<MemberRow> rows) = await this.ReadAsync([.. _members.Select(static m => m.MemberId), _selfId()], ct)
-                    .ConfigureAwait(false);
+                HashSet<Guid> asked = [.. _members.Select(static m => m.MemberId), _selfId()];
+                (string? error, IReadOnlyList<MemberRow> rows) = await this.ReadAsync(asked, ct).ConfigureAwait(false);
                 if (!_loads.IsCurrent(ticket))
                 {
                     return;
@@ -365,18 +366,20 @@ public sealed class MembersScreen
                 this.IsAdminList = true;
                 Guid self = _selfId();
                 Dictionary<Guid, MemberRow> present = rows.ToDictionary(static r => r.MemberId);
-                // A page may have turned meanwhile: a row not asked for stays as it was given.
-                this.SetMembers([.. _members.Select(m => present.GetValueOrDefault(m.MemberId) ?? m)]);
+                // A row asked for and not answered is gone. A page may have turned meanwhile: a row not asked for stays.
+                this.SetMembers([.. _members.Where(m => present.ContainsKey(m.MemberId) || !asked.Contains(m.MemberId))
+                    .Select(m => present.GetValueOrDefault(m.MemberId) ?? m)]);
                 if (present.TryGetValue(self, out MemberRow? me))
                 {
                     this.KeepOwnRoles([me]);
                 }
 
-                await this.CountOwnersAsync(ticket, ct).ConfigureAwait(false);
+                await this.CountOwnersAsync(ct).ConfigureAwait(false);
             },
             ct);
 
-    private async Task CountOwnersAsync(long ticket, CancellationToken ct)
+    /// <summary>Counts the active owners, on a load and again after an account changed; the latest count wins.</summary>
+    public async Task CountOwnersAsync(CancellationToken ct = default)
     {
         if (_accounts is null || !_can(AdminPermissions.RoleRead)
             || this.Roles.FirstOrDefault(static r => r.Slug == OwnerSlug) is not { } owner)
@@ -384,11 +387,21 @@ public sealed class MembersScreen
             return;
         }
 
-        (OpStatus status, int count) = await _accounts.CountActiveOwnersAsync(owner.RoleId, ct).ConfigureAwait(false);
-        if (_loads.IsCurrent(ticket))
+        long ticket = _counts.Begin();
+        // Unknown counts as the last one: the erase of an owner is then not offered.
+        int owners = 0;
+        try
         {
-            // Unknown counts as the last one: the erase of an owner is then not offered.
-            _activeOwnerCount = status == OpStatus.Ok ? count : 0;
+            (OpStatus status, int count) = await _accounts.CountActiveOwnersAsync(owner.RoleId, ct).ConfigureAwait(false);
+            owners = status == OpStatus.Ok ? count : 0;
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+        {
+        }
+
+        if (_counts.IsCurrent(ticket))
+        {
+            _activeOwnerCount = owners;
         }
     }
 

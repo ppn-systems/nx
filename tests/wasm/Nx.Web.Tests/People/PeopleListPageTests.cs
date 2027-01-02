@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 using NSubstitute;
+using NSubstitute.Extensions;
 using Nx.Contracts.Common;
 using Nx.Web.ViewModels.Session;
 using Nx.Contracts.Identity.Members;
@@ -171,6 +172,60 @@ public sealed class PeopleListPageTests : CrmHarness
         await this.SwitchAsync(page, true).ConfigureAwait(true);
 
         Assert.Equal(string.Empty, (await page.ByIdAsync("pa-email").ConfigureAwait(true)).Attribute("value") ?? string.Empty);
+    }
+
+    [Fact]
+    public async Task AnErasedAccount_IsNotCalledALockedOne()
+    {
+        DomRenderer page = await this.OpenAsync(s_accounts, static staff => staff.Accounts.Add(
+            new AdminMemberSnapshot(Guid.CreateVersion7(), string.Empty, string.Empty, MemberStatus.Disabled, false, [], 1, 0, 0))).ConfigureAwait(true);
+
+        DomNode cell = (await page.NodesAsync().ConfigureAwait(true)).Single(static n => n.Tag == "td" && n.HasClass("person-sign-in"));
+
+        Assert.Equal("Bulk_Block_Erased", cell.Text.Trim());
+    }
+
+    [Fact]
+    public async Task ASecondPressOnAllWhoMatch_ReadsOnce()
+    {
+        DomRenderer page = await this.OpenAsync(s_accounts, static staff =>
+        {
+            for (int i = 0; i < 60; i++)
+            {
+                staff.Accounts.Add(Account("Nguoi " + i.ToString("00", CultureInfo.InvariantCulture), "member"));
+            }
+        }).ConfigureAwait(true);
+        await page.RaiseAsync(await page.ByIdAsync("members-select-all").ConfigureAwait(true), "onchange", new ChangeEventArgs { Value = true }).ConfigureAwait(true);
+        DomNode everybody = await page.ByIdAsync("members-select-everybody").ConfigureAwait(true);
+        TaskCompletionSource<(OpStatus, PeoplePage?)> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = this.Session.StaffRecords.Configure().ListPeopleAsync(default!, default).ReturnsForAnyArgs(answer.Task);
+        int before = this.Questions().Count();
+
+        Task first = page.ClickAsync(everybody);
+        Task second = page.ClickAsync(everybody);
+
+        Assert.Equal(before + 1, this.Questions().Count());
+        answer.SetResult((OpStatus.Ok, new PeoplePage(default, [], null)));
+        await Task.WhenAll(first, second).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task CancelWaits_WhileAPersonIsBeingAdded()
+    {
+        this.SignsInAsAdmin = true;
+        DomRenderer page = await this.OpenAsync([AdminPermissions.StaffRecordRead, AdminPermissions.StaffRecordManage], static _ => { }).ConfigureAwait(true);
+        TaskCompletionSource<OpStatus> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = this.Session.StaffRecords.Configure().CreateAsync(default, default!, default!, default).ReturnsForAnyArgs(answer.Task);
+        await page.ClickAsync(await page.ByIdAsync("members-add").ConfigureAwait(true)).ConfigureAwait(true);
+        await page.RaiseAsync(await page.ByIdAsync("pa-name").ConfigureAwait(true), "oninput", new ChangeEventArgs { Value = "Lan" }).ConfigureAwait(true);
+
+        Task sent = page.RaiseAsync(
+            (await page.FindAsync(static n => n.Tag == "form" && n.Attribute("aria-labelledby") == "pa-title").ConfigureAwait(true))!, "onsubmit", EventArgs.Empty);
+
+        DomNode cancel = (await page.NodesAsync().ConfigureAwait(true))[0].All().Single(static n => n.Tag == "button" && n.Attribute("data-dialog-cancel") is not null);
+        Assert.NotNull(cancel.Attribute("disabled"));
+        answer.SetResult(OpStatus.Fault);
+        await sent.ConfigureAwait(true);
     }
 
     private async Task SwitchAsync(DomRenderer page, bool on)

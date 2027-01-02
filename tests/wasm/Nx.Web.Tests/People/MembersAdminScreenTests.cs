@@ -202,4 +202,33 @@ public sealed class MembersAdminScreenTests
         Assert.False(screen.CanEdit(row));
         _ = await client.Members.DidNotReceive().ListMembersForAdminAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task AnAccountGoneAtAReload_IsNoLongerAmongTheRows()
+    {
+        FakeMembers fake = new();
+        Guid an = fake.Add("An", "an@acme.vn");
+        MembersScreen screen = await fake.ScreenAsync();
+
+        fake.Remove(an);
+        await screen.LoadAsync();
+
+        Assert.Null(screen.Find(an));
+        Assert.NotNull(screen.Find(FakeMembers.Self));
+    }
+
+    [Fact]
+    public async Task ACountOfOwnersAfterALock_StopsOfferingToEraseTheLastOne()
+    {
+        FakeMembers fake = new();
+        Guid first = fake.Add("Chu", "chu@acme.vn", roles: ["owner"]);
+        Guid second = fake.Add("Pho", "pho@acme.vn", roles: ["owner"]);
+        MembersScreen screen = await fake.ScreenAsync();
+        Assert.True(screen.CanErase(screen.Find(first)!));
+
+        fake.Change(second, MemberStatus.Disabled, ["owner"]);
+        await screen.CountOwnersAsync();
+
+        Assert.False(screen.CanErase(screen.Find(first)!));
+    }
 }

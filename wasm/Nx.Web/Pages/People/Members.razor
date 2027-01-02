@@ -91,10 +91,12 @@
         await _retention.LoadAsync();
     }
 
-    private Task ReloadPeopleAsync()
+    private async Task ReloadPeopleAsync()
     {
         Portraits.Refresh();
-        return _people.LoadAsync();
+        await _people.LoadAsync();
+        // A lock or a new account changes who the last active owner is.
+        await _screen.CountOwnersAsync();
     }
 
     // A reload would replace the rows under an open run or result.

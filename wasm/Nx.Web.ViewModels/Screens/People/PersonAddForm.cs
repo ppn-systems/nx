@@ -171,13 +171,13 @@ public sealed class PersonAddForm
         }
 
         this.DropSignIn();
-        this.Email = string.Empty;
     }
 
-    /// <summary>Drops the choice of a sign-in, on purpose.</summary>
+    /// <summary>Drops the choice of a sign-in, on purpose, with what was typed into the fields it takes away.</summary>
     public void DropSignIn()
     {
         this.ChoseSignIn = false;
+        this.Email = string.Empty;
         this.Password = string.Empty;
         this.ErrorKey = null;
     }

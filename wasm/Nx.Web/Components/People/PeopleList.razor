@@ -160,6 +160,11 @@
                             {
                                 <span class="badge badge--neutral">@L["People_NoSignIn"]</span>
                             }
+                            else if (erased)
+                            {
+                                @* An erased account is disabled on the server; it is not a locked one. *@
+                                <span class="badge badge--neutral">@L["Bulk_Block_Erased"]</span>
+                            }
                             else if (member is not null)
                             {
                                 <PersonSignIn Member="member" />
@@ -460,6 +465,12 @@
 
     private async Task SelectEverybodyAsync()
     {
+        // The button is disabled only once drawn again: a second quick press must not read a second time.
+        if (_reading)
+        {
+            return;
+        }
+
         _reading = true;
         try
         {

@@ -106,7 +106,7 @@
                 }
             </div>
             <div class="dialog__footer">
-                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="Flow.Close">@L["Common_Cancel"]</button>
+                <button type="button" class="btn btn--secondary" data-dialog-cancel disabled="@Flow.IsBusy" @onclick="Flow.Close">@L["Common_Cancel"]</button>
                 <button id="pa-submit" class="@("btn btn--primary" + (Flow.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@(Flow.IsBusy || Flow.Name.Trim().Length == 0)" aria-busy="@(Flow.IsBusy ? "true" : "false")">@L["Members_Add"]</button>
             </div>
         </form>

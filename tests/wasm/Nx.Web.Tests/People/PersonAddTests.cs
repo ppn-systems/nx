@@ -105,6 +105,18 @@ public sealed class PersonAddTests
     }
 
     [Fact]
+    public async Task ChoosingNoSignInByTheLink_LeavesTheTypedEmailOut()
+    {
+        PersonAddForm form = this.Open("Lan", "lan@acme.test");
+
+        form.DropSignIn();
+        PersonAdded? added = await form.SubmitAsync().ConfigureAwait(true);
+
+        Assert.NotNull(added);
+        Assert.Equal(string.Empty, Assert.Single(this._staff.Records).Personal.Email);
+    }
+
+    [Fact]
     public async Task ALostAnswerWithoutAPassword_SentAgain_LeavesOnePersonWithTheLastValues()
     {
         int sends = 0;

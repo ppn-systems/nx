@@ -83,6 +83,8 @@ internal sealed class FakeMembers
         return memberId;
     }
 
+    public void Remove(Guid memberId) => _ = _members.RemoveAll(m => m.MemberId == memberId);
+
     public void Change(Guid memberId, MemberStatus status = MemberStatus.Active, string[]? roles = null)
     {
         int index = _members.FindIndex(m => m.MemberId == memberId);
