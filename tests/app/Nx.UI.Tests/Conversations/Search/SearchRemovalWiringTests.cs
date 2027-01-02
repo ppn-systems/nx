@@ -109,7 +109,7 @@ public sealed class SearchRemovalWiringTests
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await scene.SearchBothAsync().ConfigureAwait(true);
         TaskCompletionSource<MessageSearchPage> page = new();
-        _ = scene.Server.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+        _ = scene.Server.Session.Search.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
             .ReturnsForAnyArgs(page.Task);
         scene.Sidebar.SetQuery("newer");
         scene.InRoom.Query = "newer";
@@ -133,7 +133,7 @@ public sealed class SearchRemovalWiringTests
         Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await scene.SearchBothAsync().ConfigureAwait(true);
-        _ = scene.Server.Session.HideMessageForMeAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+        _ = scene.Server.Session.MessageActions.HideMessageForMeAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
 
         scene.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()
             .Single(m => m.MessageId == scene.Id(Shown))
@@ -175,7 +175,7 @@ public sealed class SearchRemovalWiringTests
         Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await scene.SearchBothAsync().ConfigureAwait(true);
-        _ = scene.Server.Session.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+        _ = scene.Server.Session.RoomPreferences.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
 
         await scene.Vm.Room.RoomActions.ClearHistoryCommand.ThenConfirmAsync(scene.Vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
 
@@ -206,12 +206,12 @@ public sealed class SearchRemovalWiringTests
         switch (how)
         {
             case Gone.LeftHere:
-                _ = scene.Server.Session.LeaveRoomAsync(default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+                _ = scene.Server.Session.RoomPreferences.LeaveRoomAsync(default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
                 await scene.Vm.Room.RoomActions.LeaveCommand.ThenConfirmAsync(scene.Vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
                 break;
             case Gone.RemovedByOthers:
             case Gone.Deleted:
-                scene.Server.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(FakeHistoryServer.Room, how == Gone.Deleted);
+                scene.Server.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(FakeHistoryServer.Room, how == Gone.Deleted);
                 break;
             case Gone.MissingFromTheList:
             default:
@@ -233,7 +233,7 @@ public sealed class SearchRemovalWiringTests
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await scene.SearchBothAsync().ConfigureAwait(true);
 
-        scene.Server.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(FakeHistoryServer.OtherRoom, false);
+        scene.Server.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(FakeHistoryServer.OtherRoom, false);
 
         Assert.Equal([scene.Id(Old), scene.Id(Shown)], scene.SidebarHits);
     }
@@ -261,7 +261,7 @@ public sealed class SearchRemovalWiringTests
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         TaskCompletionSource<MessageSearchPage> sidebar = new();
         TaskCompletionSource<MessageSearchPage> inRoom = new();
-        _ = scene.Server.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+        _ = scene.Server.Session.Search.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
             .ReturnsForAnyArgs(call => (Guid)call[0] == Guid.Empty ? sidebar.Task : inRoom.Task);
         scene.Sidebar.SetQuery("older");
         scene.Server.Time.Advance(SidebarMessageSearchViewModel.Debounce);
@@ -316,7 +316,7 @@ public sealed class SearchRemovalWiringTests
         {
             ChatMessageItem old = this.Server.All[Old];
             ChatMessageItem shown = this.Server.All[Shown];
-            _ = this.Server.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+            _ = this.Server.Session.Search.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
                 .ReturnsForAnyArgs(call => Task.FromResult(new MessageSearchPage(
                     OpStatus.Ok,
                     (Guid)call[0] == Guid.Empty ? [old, shown, this.Elsewhere] : [old, shown])));

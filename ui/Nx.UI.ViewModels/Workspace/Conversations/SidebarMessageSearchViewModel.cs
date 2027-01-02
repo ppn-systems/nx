@@ -231,7 +231,7 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
             {
                 await Task.Delay(delay, _time, ct).ConfigureAwait(true);
                 return await _session
-                    .SearchRoomMessagesAsync(Guid.Empty, query, null, null, null, PageSize, before, ct)
+                    .Search.SearchRoomMessagesAsync(Guid.Empty, query, null, null, null, PageSize, before, ct)
                     .ConfigureAwait(true);
             },
             (page, more) => this.Show(page, more, query, append: before is not null));

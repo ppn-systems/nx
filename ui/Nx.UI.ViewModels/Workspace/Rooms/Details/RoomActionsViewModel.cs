@@ -70,7 +70,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         _historyCleared = historyCleared;
         _removeFromList = removeFromList;
         this.Confirmation = new DangerConfirmViewModel(localization);
-        this.NotifyLevel = new RoomNotifyLevelViewModel(session, localization, room, findRoom, applyRoom, refreshConversationList);
+        this.NotifyLevel = new RoomNotifyLevelViewModel(session.RoomPreferences, localization, room, findRoom, applyRoom, refreshConversationList);
         this.Disappearing = new RoomDisappearingViewModel(localization, room, findRoom, this.CommitDisappearingAsync);
         this.SharingBlocked = new RoomSharingBlockedViewModel(session.RoomManagement, localization, room, canManage, callerIsOrganizationAdmin, applyRoom);
     }
@@ -267,7 +267,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         // Up to the last message on screen now: what arrives while the question is open stays.
         this.Confirmation.AskClear(
             room,
-            () => _session.ClearRoomHistoryAsync(room.RoomId, room.LastSeq),
+            () => _session.RoomPreferences.ClearRoomHistoryAsync(room.RoomId, room.LastSeq),
             () =>
             {
                 _historyCleared(room);
@@ -292,7 +292,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
             ? new EveryoneClear(
                 direct ? _loc.DangerClearBothChoice : _loc.DangerClearEveryoneChoice,
                 _loc.Format(direct ? nameof(LocalizationService.DangerClearBothMessageFormat) : nameof(LocalizationService.DangerClearEveryoneMessageFormat), room.Title),
-                () => _session.ClearRoomHistoryForEveryoneAsync(room.RoomId, room.LastSeq))
+                () => _session.RoomPreferences.ClearRoomHistoryForEveryoneAsync(room.RoomId, room.LastSeq))
             : null;
     }
 
@@ -316,7 +316,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         // The members are those of the open room only. Without them no other owner is known.
         bool leavesNoLeader = room.MyRole == RoomMemberRole.Owner
             && !(_room.ActiveRoom?.RoomId == room.RoomId && _otherOwnerKnown());
-        this.Confirmation.AskLeave(room, leavesNoLeader, () => _session.LeaveRoomAsync(room.RoomId), left);
+        this.Confirmation.AskLeave(room, leavesNoLeader, () => _session.RoomPreferences.LeaveRoomAsync(room.RoomId), left);
     }
 
     [RelayCommand]

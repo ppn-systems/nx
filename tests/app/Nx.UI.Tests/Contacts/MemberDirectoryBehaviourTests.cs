@@ -38,7 +38,7 @@ public sealed class MemberDirectoryBehaviourTests
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_room)).ConfigureAwait(true);
 
             (OpStatus status, IReadOnlyList<Guid> ids, string summary) = await h.Session
-                .SetOmnichannelAssigneesAsync(s_room, [SessionHarness.Other, s_stranger]).ConfigureAwait(true);
+                .CustomerConversations.SetOmnichannelAssigneesAsync(s_room, [SessionHarness.Other, s_stranger]).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
             Assert.Equal([SessionHarness.Other], ids);

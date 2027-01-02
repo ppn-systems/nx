@@ -148,7 +148,7 @@ public sealed class DesktopShellHeadlessTests
                 Assert.Equal(["Open Nx", shell.L.MenuQuitLabel], Headers(tray));
                 Assert.Equal("Nx — you have unread messages", tray.ToolTipText);
 
-                _account.Session.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(room.RoomId, 6L, 0);
+                _account.Session.RoomPreferences.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(room.RoomId, 6L, 0);
 
                 Assert.Same(desktop.IdleIcon, tray.Icon);
                 Assert.Equal("Nx", tray.ToolTipText);

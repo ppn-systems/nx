@@ -392,14 +392,14 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         Guid roomId = this.ViewerRoomId;
         byte[]? bytes = null;
         _ = await this
-            .HoldingAsync(roomId, photo, () => TryAsync(async () => bytes = await Task.Run(() => _session.TryReadCachedObjectBytesAsync(photo.ObjectId)).ConfigureAwait(true)))
+            .HoldingAsync(roomId, photo, () => TryAsync(async () => bytes = await Task.Run(() => _session.Objects.TryReadCachedObjectBytesAsync(photo.ObjectId)).ConfigureAwait(true)))
             .ConfigureAwait(true);
         return this.IsGone(photo, roomId) ? null : bytes;
     }
 
     private async Task<byte[]?> ObjectBytesAsync(Guid objectId)
-        => await _session.TryReadCachedObjectBytesAsync(objectId).ConfigureAwait(true)
-            ?? await _session.DownloadObjectBytesAsync(objectId).ConfigureAwait(true);
+        => await _session.Objects.TryReadCachedObjectBytesAsync(objectId).ConfigureAwait(true)
+            ?? await _session.Objects.DownloadObjectBytesAsync(objectId).ConfigureAwait(true);
 
     private async Task<byte[]?> DownloadBytesAsync(Guid roomId, Guid messageId)
     {
@@ -446,7 +446,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         ActionNotice attempt = new(_loc);
         this.Viewer.Notice.Show(string.Empty);
         (bool done, (OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions) answer) = await this
-            .HoldingAsync(roomId, photo, () => attempt.RunAsync(() => _session.ToggleReactionAsync(roomId, photo.MessageId, "👍"), static a => a.Status))
+            .HoldingAsync(roomId, photo, () => attempt.RunAsync(() => _session.Reactions.ToggleReactionAsync(roomId, photo.MessageId, "👍"), static a => a.Status))
             .ConfigureAwait(true);
         if (!done)
         {

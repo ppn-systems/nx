@@ -12,6 +12,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
@@ -49,7 +50,7 @@ public sealed class PhoneDuplicateLineTests
         {
             PhoneDuplicateViewModel line = vm.CustomerInfo.PhoneDuplicates;
 
-            _ = session.Received().ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>());
+            _ = session.CustomerContacts.Received().ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>());
             Assert.True(line.HasLine);
             Assert.True(line.CanOpen);
             Assert.False(line.IsCount);
@@ -75,7 +76,7 @@ public sealed class PhoneDuplicateLineTests
 
             Assert.True(vm.Navigation.IsCrmSection);
             Assert.Equal((byHand.ContactId, "Chị Mai"), (vm.Customers.Record.ContactId, vm.Customers.Record.Name));
-            _ = session.DidNotReceive().MakeOmnichannelConversationKnownAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+            _ = session.CustomerConversations.DidNotReceive().MakeOmnichannelConversationKnownAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         }
     }
 
@@ -92,7 +93,7 @@ public sealed class PhoneDuplicateLineTests
             Assert.True(line.IsCount);
             Assert.False(line.CanOpen);
             await line.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-            _ = session.DidNotReceive().MakeOmnichannelConversationKnownAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+            _ = session.CustomerConversations.DidNotReceive().MakeOmnichannelConversationKnownAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         }
     }
 
@@ -159,8 +160,9 @@ public sealed class PhoneDuplicateLineTests
         {
             vm.Navigation.IsDetailsPaneOpen = false;
             session.ClearReceivedCalls();
+            session.CustomerContacts.ClearReceivedCalls();
             await vm.SelectRoomAsync(ChannelVmFixture.Room).ConfigureAwait(true);
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Card("0900000777"));
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Card("0900000777"));
             Assert.Equal(0, Questions(session));
 
             vm.Navigation.IsDetailsPaneOpen = true;
@@ -175,6 +177,7 @@ public sealed class PhoneDuplicateLineTests
             vm.Navigation.IsCompactLayout = true;
             Assert.True(vm.CustomerInfo.PhoneDuplicates.IsCompact);
             session.ClearReceivedCalls();
+            session.CustomerContacts.ClearReceivedCalls();
             vm.Navigation.IsMobileDetailsOpen = true;
             Assert.Equal(1, Questions(session));
         }
@@ -184,7 +187,7 @@ public sealed class PhoneDuplicateLineTests
     public async Task ACustomerWithoutANumber_IsNotAskedAbout()
     {
         IWorkspaceSession session = Session(FakeWorkspaceData.AllPermissions, s_hoa);
-        _ = session.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, string.Empty)));
+        _ = session.CustomerContacts.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, string.Empty)));
         IReadOnlyList<ConversationRoomItem> rooms = [Card(string.Empty)];
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
@@ -214,20 +217,22 @@ public sealed class PhoneDuplicateLineTests
     public async Task ANumberChangedByAPush_OrByASave_IsAskedAboutAgain()
     {
         IWorkspaceSession session = Session(FakeWorkspaceData.AllPermissions, s_hoa);
-        _ = session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             session.ClearReceivedCalls();
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Card("0900000777"));
+            session.CustomerContacts.ClearReceivedCalls();
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Card("0900000777"));
             Assert.Equal(1, Questions(session));
 
             // The same number again is no news.
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Card("0900000777"));
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Card("0900000777"));
             Assert.Equal(1, Questions(session));
 
             session.ClearReceivedCalls();
+            session.CustomerContacts.ClearReceivedCalls();
             vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
             vm.CustomerInfo.EditCustomerPhoneInput = "0900000888";
             await vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -235,6 +240,7 @@ public sealed class PhoneDuplicateLineTests
 
             // A save that leaves the number alone asks nothing.
             session.ClearReceivedCalls();
+            session.CustomerContacts.ClearReceivedCalls();
             vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
             vm.CustomerInfo.EditCustomerNameInput = "Lan Anh";
             await vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -247,7 +253,7 @@ public sealed class PhoneDuplicateLineTests
     {
         IWorkspaceSession session = Session(FakeWorkspaceData.AllPermissions, s_hoa);
         TaskCompletionSource<OpStatus> save = new();
-        _ = session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(save.Task);
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
@@ -255,8 +261,9 @@ public sealed class PhoneDuplicateLineTests
             vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
             vm.CustomerInfo.EditCustomerPhoneInput = "0900000888";
             Task saving = vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null);
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Card("0900000888"));
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Card("0900000888"));
             session.ClearReceivedCalls();
+            session.CustomerContacts.ClearReceivedCalls();
 
             save.SetResult(OpStatus.Ok);
             await saving.ConfigureAwait(true);
@@ -270,11 +277,11 @@ public sealed class PhoneDuplicateLineTests
     {
         IWorkspaceSession session = Session(FakeWorkspaceData.AllPermissions);
         TaskCompletionSource<IReadOnlyList<PhoneDuplicateItem>> late = new();
-        _ = session.ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>()).Returns(late.Task);
+        _ = session.CustomerContacts.ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>()).Returns(late.Task);
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Other(s_an));
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Other(s_an));
             await vm.SelectRoomAsync(s_an.RoomId).ConfigureAwait(true);
 
             late.SetResult([s_hoa]);
@@ -288,11 +295,11 @@ public sealed class PhoneDuplicateLineTests
     {
         IWorkspaceSession session = Session(FakeWorkspaceData.AllPermissions, s_hoa);
         TaskCompletionSource<IReadOnlyList<PhoneDuplicateItem>> pending = new();
-        _ = session.ListPhoneDuplicatesAsync(s_an.ContactId, Arg.Any<CancellationToken>()).Returns(pending.Task);
+        _ = session.CustomerContacts.ListPhoneDuplicatesAsync(s_an.ContactId, Arg.Any<CancellationToken>()).Returns(pending.Task);
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Other(s_an));
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Other(s_an));
             Assert.True(vm.CustomerInfo.PhoneDuplicates.HasLine);
 
             await vm.SelectRoomAsync(s_an.RoomId).ConfigureAwait(true);
@@ -308,9 +315,9 @@ public sealed class PhoneDuplicateLineTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Other(s_an));
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Other(s_an));
             TaskCompletionSource<(OpStatus, string)> read = new();
-            _ = session.LoadCustomerPhoneAsync(s_an.RoomId, Arg.Any<CancellationToken>()).Returns(read.Task);
+            _ = session.CustomerContacts.LoadCustomerPhoneAsync(s_an.RoomId, Arg.Any<CancellationToken>()).Returns(read.Task);
 
             Task opening = vm.SelectRoomAsync(s_an.RoomId);
             Assert.False(vm.CustomerInfo.PhoneDuplicates.HasLine);
@@ -337,11 +344,11 @@ public sealed class PhoneDuplicateLineTests
     public async Task AFirstNumberSaved_IsAskedAbout()
     {
         IWorkspaceSession session = Session(FakeWorkspaceData.AllPermissions, s_hoa);
-        _ = session.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, string.Empty)));
+        _ = session.CustomerContacts.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, string.Empty)));
         IReadOnlyList<ConversationRoomItem> rooms = [Card(string.Empty)];
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
-        _ = session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
@@ -361,7 +368,7 @@ public sealed class PhoneDuplicateLineTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Other(s_hoa));
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Other(s_hoa));
             OmnichannelMergeViewModel merge = vm.CustomerInfo.OmnichannelMerge;
             merge.OpenMergeCustomerCommand.Execute(null);
             Assert.Equal(0, merge.SelectedCount);
@@ -384,7 +391,7 @@ public sealed class PhoneDuplicateLineTests
         await using (vm.ConfigureAwait(true))
         {
             // An older conversation of the same customer, on the open conversation's account.
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(
                 Other(s_an) with { RoomId = Guid.CreateVersion7(), ChannelAccountId = open.ChannelAccountId });
 
             vm.CustomerInfo.PhoneDuplicates.MergeCommand.Execute(null);
@@ -398,7 +405,7 @@ public sealed class PhoneDuplicateLineTests
     {
         IWorkspaceSession session = Session(FakeWorkspaceData.AllPermissions, s_hoa, s_an);
         List<Guid[]> sent = [];
-        _ = session.MergeOmnichannelCustomersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        _ = session.CustomerContacts.MergeOmnichannelCustomersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 sent.Add([.. call.Arg<IReadOnlyList<Guid>>()]);
@@ -408,9 +415,9 @@ public sealed class PhoneDuplicateLineTests
         await using (vm.ConfigureAwait(true))
         {
             // Hoa's conversation is loaded, An's is not; a third customer, not offered, sorts before both.
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Other(s_hoa));
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Other(s_hoa));
             PhoneDuplicateItem third = new(Guid.CreateVersion7(), "Aaa", Guid.CreateVersion7(), Guid.CreateVersion7(), ChannelKind.ZaloPersonal);
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Other(third));
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Other(third));
             OmnichannelMergeViewModel merge = vm.CustomerInfo.OmnichannelMerge;
 
             vm.CustomerInfo.PhoneDuplicates.MergeCommand.Execute(null);
@@ -428,8 +435,9 @@ public sealed class PhoneDuplicateLineTests
             merge.RefreshLocalizedText();
             Assert.Equal([false, true, false], merge.MergeCandidates.Select(static c => c.IsSelected));
             session.ClearReceivedCalls();
+            session.CustomerContacts.ClearReceivedCalls();
             Assert.True(vm.CustomerInfo.PhoneDuplicates.HasLine);
-            _ = session.ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>())
+            _ = session.CustomerContacts.ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<IReadOnlyList<PhoneDuplicateItem>>([]));
             await merge.ConfirmMergeCustomersCommand.ExecuteAsync(null).ConfigureAwait(true);
             await merge.ConfirmMergeCustomersCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -447,7 +455,7 @@ public sealed class PhoneDuplicateLineTests
     {
         IWorkspaceSession session = Session(FakeWorkspaceData.AllPermissions, s_hoa, s_an);
         TaskCompletionSource<OpStatus> answer = new();
-        _ = session.MergeOmnichannelCustomersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        _ = session.CustomerContacts.MergeOmnichannelCustomersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(answer.Task);
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
@@ -511,10 +519,11 @@ public sealed class PhoneDuplicateLineTests
         await using (vm.ConfigureAwait(true))
         {
             session.ClearReceivedCalls();
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Other(s_hoa));
+            session.CustomerContacts.ClearReceivedCalls();
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Other(s_hoa));
             Assert.Equal(0, Questions(session));
 
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(
                 Other(s_hoa) with { ChannelContactId = ChannelVmFixture.Contact });
 
             Assert.Equal(1, Questions(session));
@@ -525,7 +534,7 @@ public sealed class PhoneDuplicateLineTests
     public async Task TappingTheName_OpensThatConversation_AndLeavesThePhonesCardScreen()
     {
         IWorkspaceSession session = Session(FakeWorkspaceData.AllPermissions, s_hoa);
-        _ = session.MakeOmnichannelConversationKnownAsync(s_hoa.RoomId, Arg.Any<CancellationToken>())
+        _ = session.CustomerConversations.MakeOmnichannelConversationKnownAsync(s_hoa.RoomId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus, ConversationRoomItem?)>((OpStatus.Ok, Other(s_hoa))));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
@@ -544,15 +553,15 @@ public sealed class PhoneDuplicateLineTests
     private static IWorkspaceSession Session(OmnichannelPermissionSet permissions, params PhoneDuplicateItem[] duplicates)
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(permissions);
-        _ = session.ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>())
+        _ = session.CustomerContacts.ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<PhoneDuplicateItem>>(duplicates));
-        _ = session.ListPhoneDuplicatesAsync(Arg.Is<Guid>(static id => id != ChannelVmFixture.Contact), Arg.Any<CancellationToken>())
+        _ = session.CustomerContacts.ListPhoneDuplicatesAsync(Arg.Is<Guid>(static id => id != ChannelVmFixture.Contact), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<PhoneDuplicateItem>>([]));
         return session;
     }
 
     private static int Questions(IWorkspaceSession session)
-        => session.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == nameof(IWorkspaceSession.ListPhoneDuplicatesAsync));
+        => session.CustomerContacts.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == nameof(ICustomerContactWorkspaceSession.ListPhoneDuplicatesAsync));
 
     // The open conversation as the session pushes it.
     private static ConversationRoomItem Card(string phone) => new()

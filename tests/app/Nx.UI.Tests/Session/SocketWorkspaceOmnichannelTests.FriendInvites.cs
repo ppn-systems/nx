@@ -32,7 +32,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             List<ChatMessageItem> received = [];
             List<ConversationRoomItem> rooms = [];
             session.MessageReceived += received.Add;
-            session.OmnichannelConversationChanged += rooms.Add;
+            session.CustomerConversations.OmnichannelConversationChanged += rooms.Add;
 
             pushMsg(Msg(1, MessageDirection.Inbound) with
             {

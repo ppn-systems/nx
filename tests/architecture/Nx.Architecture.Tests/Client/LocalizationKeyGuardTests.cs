@@ -14,10 +14,18 @@ namespace Nx.Architecture.Tests.Client;
 
 /// <summary>
 /// The client names a text key with <c>nameof</c>, so that a wrong key fails the build. A key that is put together at run
-/// time is walked here instead: a missing key fails nothing else, the screen shows the key.
+/// time is walked here instead, and <see cref="s_walked"/> names the test that walks it: a missing key fails nothing else,
+/// the screen shows the key.
 /// </summary>
 public sealed partial class LocalizationKeyGuardTests
 {
+    // The families of composed keys, each by the text before its first hole, with the test that walks it.
+    private static readonly Dictionary<string, string> s_walked = new(StringComparer.Ordinal)
+    {
+        // CustomerPipelinesViewModel makes it from the place in the palette.
+        ["PipelineColor"] = nameof(EveryPipelineColourName_IsInBothResxFiles),
+    };
+
     [Fact]
     public void NoLiteralKey_IsGivenToGetOrFormat()
     {
@@ -28,14 +36,39 @@ public sealed partial class LocalizationKeyGuardTests
         ];
 
         Assert.Contains(sources, static source => CallPattern().IsMatch(source.Text));
-        string[] literal = [.. sources.SelectMany(static source => LiteralKeys(source.Text).Select(key => $"{source.File}: \"{key}\""))];
+        string[] literal =
+        [
+            .. sources.SelectMany(static source => Keys(source.Text)
+                .Where(static key => !key.Composed)
+                .Select(key => $"{source.File}: \"{key.Text}\"")),
+        ];
         Assert.True(literal.Length == 0, "A text key is written as a string. Write nameof(LocalizationService.<Key>), or read the property <Key> where the text is only read:\n" + string.Join('\n', literal));
+    }
+
+    [Fact]
+    public void EveryComposedKey_HasItsWalkTestNamed()
+    {
+        (string File, string Family)[] composed =
+        [
+            .. RepositoryLayout.SourceFiles("ui", "app")
+                .SelectMany(static file => Families(File.ReadAllText(file))
+                    .Select(family => (RepositoryLayout.Relative(file), family))),
+        ];
+
+        string[] unnamed =
+        [
+            .. composed.Where(static key => !s_walked.ContainsKey(key.Family)).Select(static key => $"{key.File}: $\"{key.Family}{{…}}\""),
+        ];
+        Assert.True(unnamed.Length == 0, "A composed text key has no walk test. Write a test that finds every key of the family in both resx files, and name it in s_walked:\n" + string.Join('\n', unnamed));
+        Assert.Empty(s_walked.Keys.Except(composed.Select(static key => key.Family), StringComparer.Ordinal));
+        Assert.All(s_walked.Values, static test => Assert.True(
+            typeof(LocalizationKeyGuardTests).GetMethod(test)?.IsDefined(typeof(FactAttribute), inherit: false),
+            $"{test} is no test of this class."));
     }
 
     [Fact]
     public void EveryPipelineColourName_IsInBothResxFiles()
     {
-        // The one key that is composed: CustomerPipelinesViewModel makes it from the place in the palette.
         string[] wanted = [.. Enumerable.Range(0, LabelPalette.Stored.Count).Select(static index => $"PipelineColor{index}")];
 
         Assert.NotEmpty(wanted);
@@ -50,7 +83,7 @@ public sealed partial class LocalizationKeyGuardTests
     }
 
     [Fact]
-    public void Scan_FindsEveryLiteralOfTheFirstArgument_AndNothingElse()
+    public void Scan_FindsEveryLiteralKey_AndNothingElse()
     {
         const string source = """
             a = _loc.Get("One");
@@ -59,15 +92,27 @@ public sealed partial class LocalizationKeyGuardTests
             c = this.L.Get(Pick(kind, "Four")) + string.Format("no {0}", x) + _loc.Get($"no_{kind}") + _loc.Get(key);
             d = loc.Get(kind switch { A => nameof(LocalizationService.No), B => "Five", _ => "Six" });
             e = loc.Format(nameof(LocalizationService.No), "no");
+            f = Get("Seven") + Format("Eight", 1) + loc.StartsWithInAnyLanguage("no", "Nine");
+            g = _loc.StartsWithInAnyLanguage(Body("no"), many ? "Ten" : nameof(LocalizationService.No));
+            h = loc.Get(string.Create(CultureInfo.InvariantCulture, $"Colour{index}")) + Get($"Shape{kind}");
             """;
 
-        Assert.Equal(["One", "Two", "Three", "Four", "Five", "Six"], LiteralKeys(source));
+        Assert.Equal(
+            ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"],
+            Keys(source).Where(static key => !key.Composed).Select(static key => key.Text));
+        Assert.Equal(["no_", "Colour", "Shape"], Families(source));
     }
 
-    private static IEnumerable<string> LiteralKeys(string source)
+    private static IEnumerable<string> Families(string source)
+        => Keys(source).Where(static key => key.Composed).Select(static key => key.Text.Split('{')[0]);
+
+    // Every string in the argument of a call that is its key: the second one of StartsWithInAnyLanguage, else the first.
+    private static IEnumerable<(string Text, bool Composed)> Keys(string source)
     {
         foreach (Match call in CallPattern().Matches(source))
         {
+            int key = call.Value.Contains("StartsWith", StringComparison.Ordinal) ? 1 : 0;
+            int argument = 0;
             int depth = 0;
             for (int at = call.Index + call.Length; at < source.Length; at++)
             {
@@ -75,10 +120,9 @@ public sealed partial class LocalizationKeyGuardTests
                 if (current == '"')
                 {
                     int end = source.IndexOf('"', at + 1);
-                    // A composed key is no literal; its family is walked by a test of its own.
-                    if (source[at - 1] != '$')
+                    if (argument == key)
                     {
-                        yield return source[(at + 1)..end];
+                        yield return (source[(at + 1)..end], source[at - 1] == '$');
                     }
 
                     at = end;
@@ -86,6 +130,10 @@ public sealed partial class LocalizationKeyGuardTests
                 else if (current is '(' or '{')
                 {
                     depth++;
+                }
+                else if (depth == 0 && current is ',' && argument < key)
+                {
+                    argument++;
                 }
                 else if (depth == 0 && current is ',' or ')')
                 {
@@ -99,7 +147,7 @@ public sealed partial class LocalizationKeyGuardTests
         }
     }
 
-    // Any receiver but string, so that a new name for the localization service is scanned too.
-    [GeneratedRegex(@"(?<!\bstring)\??\.(Get|Format)\(")]
+    // Any receiver but string, so that a new name for the localization service is scanned too, and no receiver at all.
+    [GeneratedRegex(@"(?<!\bstring)\??\.(Get|Format)\(|(?<![\w.])(Get|Format)\(|\bStartsWithInAnyLanguage\(")]
     private static partial Regex CallPattern();
 }

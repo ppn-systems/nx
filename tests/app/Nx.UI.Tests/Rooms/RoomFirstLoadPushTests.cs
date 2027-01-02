@@ -415,7 +415,7 @@ public sealed class RoomFirstLoadPushTests
 
         await this.RunAsync(async (vm, session) =>
         {
-            _ = session.HideMessageForMeAsync(s_roomB, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(hide.Task);
+            _ = session.MessageActions.HideMessageForMeAsync(s_roomB, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(hide.Task);
             Task open = vm.SelectRoomAsync(s_roomB);
             Row(vm, _second.MessageId).DeleteForMeCommand.Execute(null);
             await vm.SelectRoomAsync(s_roomA).ConfigureAwait(true);
@@ -508,7 +508,7 @@ public sealed class RoomFirstLoadPushTests
             _load.SetResult(_disk);
             await vm.SelectRoomAsync(s_roomB).ConfigureAwait(true);
             _ = session.LoadCachedMessagesAsync(s_roomB, Arg.Any<CancellationToken>()).Returns(caughtUp.Task);
-            session.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_roomB);
+            session.CustomerConversations.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_roomB);
             await vm.Room.RoomActions.ClearHistoryCommand.ThenConfirmAsync(vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
             caughtUp.SetResult(_disk);
 
@@ -629,13 +629,13 @@ public sealed class RoomFirstLoadPushTests
         _ = session.Labels.LoadLabelsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot()));
-        _ = session.LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>())
+        _ = session.ChannelAccounts.LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]));
         _ = session.Tags.LoadLabelsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
-        _ = session.ClearRoomHistoryAsync(s_roomB, Arg.Any<long>(), Arg.Any<CancellationToken>())
+        _ = session.RoomPreferences.ClearRoomHistoryAsync(s_roomB, Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
-        _ = session.HideMessageForMeAsync(s_roomB, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = session.MessageActions.HideMessageForMeAsync(s_roomB, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
         return session;
     }

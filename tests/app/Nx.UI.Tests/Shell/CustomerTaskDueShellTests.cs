@@ -168,7 +168,7 @@ public sealed class CustomerTaskDueShellTests
         ConversationRoomItem open = _account.AddRoom("Anh Minh", customer: true);
         ConversationRoomItem old = OutsideThePage();
         TaskCompletionSource<(OpStatus, ConversationRoomItem?)> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = _account.Session.MakeOmnichannelConversationKnownAsync(old.RoomId, Arg.Any<CancellationToken>()).Returns(answer.Task);
+        _ = _account.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(old.RoomId, Arg.Any<CancellationToken>()).Returns(answer.Task);
         AppShellViewModel shell = this.CreateShell();
         await using (shell.ConfigureAwait(true))
         {
@@ -190,7 +190,7 @@ public sealed class CustomerTaskDueShellTests
     {
         ConversationRoomItem old = OutsideThePage();
         TaskCompletionSource<(OpStatus, ConversationRoomItem?)> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = _account.Session.MakeOmnichannelConversationKnownAsync(old.RoomId, Arg.Any<CancellationToken>()).Returns(answer.Task);
+        _ = _account.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(old.RoomId, Arg.Any<CancellationToken>()).Returns(answer.Task);
         AppShellViewModel shell = this.CreateShell();
         Task opening;
         WorkspaceViewModel workspace;
@@ -415,7 +415,7 @@ public sealed class CustomerTaskDueShellTests
     private TaskCompletionSource<(OpStatus, ConversationRoomItem?)> Holds(ConversationRoomItem room)
     {
         TaskCompletionSource<(OpStatus, ConversationRoomItem?)> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = _account.Session.MakeOmnichannelConversationKnownAsync(room.RoomId, Arg.Any<CancellationToken>()).Returns(answer.Task);
+        _ = _account.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(room.RoomId, Arg.Any<CancellationToken>()).Returns(answer.Task);
         return answer;
     }
 
@@ -428,7 +428,7 @@ public sealed class CustomerTaskDueShellTests
     };
 
     private void Answers(Guid roomId, OpStatus status, ConversationRoomItem? room)
-        => _account.Session.MakeOmnichannelConversationKnownAsync(roomId, Arg.Any<CancellationToken>())
+        => _account.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(roomId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((status, room)));
 
     private async Task TapAsync(AppShellViewModel shell, bool fromTheOperatingSystem)

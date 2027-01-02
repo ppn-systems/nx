@@ -407,7 +407,7 @@ public sealed partial class UnansweredSendTests
             Answers answers = new(h);
             Task sending = h.TypeAndSendAsync("Xin chào");
 
-            h.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_internal, false);
+            h.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_internal, false);
             if (answered)
             {
                 answers.Deliver(0);

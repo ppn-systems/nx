@@ -44,14 +44,14 @@ public sealed class PhotoViewerOwnRoomTests
     public async Task Like_FromAnotherRoom_ReactsInTheViewersRoom()
     {
         Scene scene = new();
-        _ = scene.Session.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(
+        _ = scene.Session.Reactions.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(
             Task.FromResult<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)>((OpStatus.Ok, [new ReactionSummaryItem("👍", 3, true)])));
         WorkspaceViewModel vm = await scene.OpenViewerThenLeaveAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
         await Viewer(vm).ToggleLikeCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await scene.Session.Received(1).ToggleReactionAsync(s_room, s_first, "👍", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await scene.Session.Reactions.Received(1).ToggleReactionAsync(s_room, s_first, "👍", Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal(3, Viewer(vm).SelectedPhoto!.LikeCount);
         Assert.True(Viewer(vm).SelectedPhoto!.LikedByMe);
         await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
@@ -62,7 +62,7 @@ public sealed class PhotoViewerOwnRoomTests
     public async Task Like_RefusedFromAnotherRoom_KeepsTheCount_AndTellsTheViewer()
     {
         Scene scene = new();
-        _ = scene.Session.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(
+        _ = scene.Session.Reactions.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(
             Task.FromResult<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)>((OpStatus.Forbidden, [])));
         WorkspaceViewModel vm = await scene.OpenViewerThenLeaveAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
@@ -80,7 +80,7 @@ public sealed class PhotoViewerOwnRoomTests
     {
         Scene scene = new();
         TaskCompletionSource<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = scene.Session.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(_ => answer.Task);
+        _ = scene.Session.Reactions.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(_ => answer.Task);
         WorkspaceViewModel vm = await scene.OpenViewerThenLeaveAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
@@ -110,10 +110,10 @@ public sealed class PhotoViewerOwnRoomTests
     {
         Scene scene = new();
         // Nothing comes while the room is shown, so the second picture is still to be loaded afterwards.
-        _ = scene.Session.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(Task.FromResult<byte[]?>(null));
+        _ = scene.Session.Objects.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(Task.FromResult<byte[]?>(null));
         WorkspaceViewModel vm = await scene.OpenViewerThenLeaveAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
-        _ = scene.Session.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(Task.FromResult<byte[]?>(s_bytes));
+        _ = scene.Session.Objects.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(Task.FromResult<byte[]?>(s_bytes));
 
         Viewer(vm).NextPhotoCommand.Execute(null);
 
@@ -162,7 +162,7 @@ public sealed class PhotoViewerOwnRoomTests
     {
         Scene scene = new();
         TaskCompletionSource<byte[]?> download = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = scene.Session.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
+        _ = scene.Session.Objects.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
         WorkspaceViewModel vm = await scene.OpenViewerThenLeaveAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         Viewer(vm).SelectedPhoto!.ImageBytes = null;
@@ -272,7 +272,7 @@ public sealed class PhotoViewerOwnRoomTests
         WorkspaceViewModel vm = await scene.OpenViewerThenLeaveAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
-        scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_room, false);
+        scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_room, false);
 
         Assert.False(Viewer(vm).IsOpen);
     }
@@ -284,7 +284,7 @@ public sealed class PhotoViewerOwnRoomTests
         WorkspaceViewModel vm = await scene.OpenViewerAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
-        scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_room, false);
+        scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_room, false);
 
         Assert.False(Viewer(vm).IsOpen);
     }
@@ -296,7 +296,7 @@ public sealed class PhotoViewerOwnRoomTests
         WorkspaceViewModel vm = await scene.OpenViewerThenLeaveAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
-        scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_otherRoom, false);
+        scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_otherRoom, false);
 
         Assert.True(Viewer(vm).IsOpen);
     }
@@ -350,8 +350,8 @@ public sealed class PhotoViewerOwnRoomTests
         WorkspaceViewModel vm = await scene.OpenViewerAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         TaskCompletionSource<byte[]?> download = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = scene.Session.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
-        _ = scene.Session.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+        _ = scene.Session.Objects.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
+        _ = scene.Session.RoomPreferences.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         Viewer(vm).SelectedPhoto!.ImageBytes = null;
 
         Task running = action == "save"
@@ -371,7 +371,7 @@ public sealed class PhotoViewerOwnRoomTests
         switch (cause)
         {
             case "roomRemoved":
-                scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_room, false);
+                scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_room, false);
                 break;
             case "deletedForMe":
                 Row(vm, s_first).DeleteForMeCommand.Execute(null);
@@ -399,11 +399,11 @@ public sealed class PhotoViewerOwnRoomTests
         Scene scene = new();
         WorkspaceViewModel vm = await scene.OpenViewerAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
-        _ = scene.Session.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+        _ = scene.Session.RoomPreferences.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         vm.Room.RoomActions.ClearHistoryCommand.Execute(null);
         await vm.SelectRoomAsync(s_otherRoom).ConfigureAwait(true);
         // A catch-up of a room that is not on screen drops its rows.
-        scene.Session.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_room);
+        scene.Session.CustomerConversations.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_room);
         Assert.True(Viewer(vm).IsOpen);
 
         await vm.Room.RoomActions.Confirmation.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -420,7 +420,7 @@ public sealed class PhotoViewerOwnRoomTests
         WorkspaceViewModel vm = await scene.OpenViewerAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         TaskCompletionSource<byte[]?> download = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = scene.Session.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
+        _ = scene.Session.Objects.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
         Viewer(vm).SelectedPhoto!.ImageBytes = null;
 
         Task running = Viewer(vm).SaveImageCommand.ExecuteAsync(null);
@@ -479,9 +479,9 @@ public sealed class PhotoViewerOwnRoomTests
         WorkspaceViewModel vm = await scene.OpenViewerAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         TaskCompletionSource<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = scene.Session.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(_ => answer.Task);
+        _ = scene.Session.Reactions.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(_ => answer.Task);
         TaskCompletionSource<byte[]?> download = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = scene.Session.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
+        _ = scene.Session.Objects.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
         Viewer(vm).SelectedPhoto!.ImageBytes = null;
 
         Task running = action == "like"
@@ -574,8 +574,8 @@ public sealed class PhotoViewerOwnRoomTests
             _ = this.Session.LoadMessagesAsync(s_otherRoom, Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Picture(s_otherRoom, s_elsewhere, 1, "other", s_bytes)]));
             _ = this.Session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot()));
-            _ = this.Session.TryReadCachedObjectBytesAsync(default).ReturnsForAnyArgs(Task.FromResult<byte[]?>(null));
-            _ = this.Session.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(Task.FromResult<byte[]?>(s_bytes));
+            _ = this.Session.Objects.TryReadCachedObjectBytesAsync(default).ReturnsForAnyArgs(Task.FromResult<byte[]?>(null));
+            _ = this.Session.Objects.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(Task.FromResult<byte[]?>(s_bytes));
             this.Serve(this.First, this.Second);
         }
 

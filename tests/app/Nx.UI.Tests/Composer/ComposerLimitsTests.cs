@@ -194,7 +194,7 @@ public sealed class ComposerLimitsTests
         Assert.False(vm.CanConfirm);
         Assert.True(vm.IsSelectionOverLimit);
         await vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
-        _ = session.DidNotReceiveWithAnyArgs().CreateChannelAsync(default!, default!, default, default, default);
+        _ = session.RoomDirectory.DidNotReceiveWithAnyArgs().CreateChannelAsync(default!, default!, default, default, default);
     }
 
     [Fact]

@@ -67,7 +67,7 @@ public sealed class GroupConversationComposerTests
 
             Assert.DoesNotContain(
                 h.Session.ReceivedCalls(),
-                c => c.GetMethodInfo().Name.StartsWith("Send", StringComparison.Ordinal) && c.GetMethodInfo().Name != "SendTypingAsync");
+                c => c.GetMethodInfo().Name.StartsWith("Send", StringComparison.Ordinal));
         }
     }
 

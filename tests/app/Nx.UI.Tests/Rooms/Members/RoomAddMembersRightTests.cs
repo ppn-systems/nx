@@ -193,7 +193,7 @@ public sealed class RoomAddMembersRightTests
 
             ServerAccountDescriptor account = list.Session.Account with { EffectivePermissions = new HashSet<string>() };
             _ = list.Session.Account.Returns(account);
-            list.Session.OrganizationProfileChanged += Raise.Event<Action>();
+            list.Session.OrganizationProfile.OrganizationProfileChanged += Raise.Event<Action>();
 
             Assert.False(vm.Room.CanAddMembers);
             Assert.Null(vm.MessageTimeline.TimelineEntries.OfType<GroupWelcomeEntryViewModel>().Single().InviteCommand);

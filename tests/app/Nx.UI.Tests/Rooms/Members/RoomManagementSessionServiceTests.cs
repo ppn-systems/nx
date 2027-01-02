@@ -11,6 +11,7 @@ using NSubstitute;
 using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
+using Nx.Shell.Services.Conversations;
 using Nx.Shell.Services.Rooms;
 using Nx.Shell.Services.Storage;
 using Nx.Socket.Chat.Rooms;
@@ -41,8 +42,11 @@ public sealed class RoomManagementSessionServiceTests
     {
         transfer = new WorkspaceObjectTransferService(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
         LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
-        return new RoomManagementSessionService(socket.Rooms, transfer, localization ?? new LocalizationService(), TimeProvider.System, store, static (_, _) => { }, static (_, removal) => removal());
+        return new RoomManagementSessionService(socket.Rooms, transfer, localization ?? new LocalizationService(), TimeProvider.System, store, static (_, _) => { }, RoomList(socket), static () => { });
     }
+
+    private static RoomListPushService RoomList(ISocketSession socket)
+        => new(socket.Rooms, new LocalizationService(), TimeProvider.System, static () => Guid.Empty, static (_, _, _) => { });
 
     [Fact]
     public async Task LoadMutualGroups_EmptyOrFailed_ReturnsEmpty()

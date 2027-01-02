@@ -566,7 +566,7 @@ public sealed class CustomerCareCardHeadlessTests
         Assert.Empty(view.Steps());
         ConversationRoomItem merged = this._rooms[0] with { ChannelContactId = s_otherContact };
 
-        this._session!.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(merged);
+        this._session!.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(merged);
         await WaitAsync(() => view.Steps().Count > 0).ConfigureAwait(true);
 
         Assert.Equal(2, view.Steps().Count);

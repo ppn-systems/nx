@@ -298,7 +298,7 @@ public sealed class LiveReadTests
             h.Push(Incoming(s_room, 2));
             h.Push(Incoming(s_room, 3));
 
-            h.Session.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(s_room, 3L, 0);
+            h.Session.RoomPreferences.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(s_room, 3L, 0);
             h.Time.Advance(s_interval);
 
             Assert.Equal([(s_room, 2L)], Marks(h));
@@ -348,7 +348,7 @@ public sealed class LiveReadTests
         {
             h.Push(Incoming(s_room, 2));
             h.Push(Incoming(s_room, 3));
-            h.Session.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(s_room, 3L, 0);
+            h.Session.RoomPreferences.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(s_room, 3L, 0);
             h.Time.Advance(s_interval);
 
             h.Push(Incoming(s_room, 4));
@@ -699,11 +699,11 @@ public sealed class LiveReadTests
             ListReports(h, Room(s_room));
             if (removal is Removal.RemovedByPush or Removal.LeftByThisDevice)
             {
-                h.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_other, removal == Removal.LeftByThisDevice);
+                h.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_other, removal == Removal.LeftByThisDevice);
             }
             else if (removal == Removal.CustomerConversationGone)
             {
-                h.Session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(s_other);
+                h.Session.CustomerConversations.OmnichannelConversationGone += Raise.Event<Action<Guid>>(s_other);
             }
             else
             {
@@ -735,7 +735,7 @@ public sealed class LiveReadTests
             // Ends only with the reply.
             Task opening = h.Vm.SelectRoomAsync(s_other);
 
-            h.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_other, false);
+            h.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_other, false);
             h.Time.Advance(s_interval);
             ListReports(h, Room(s_room), other);
             Reconnect(h);
@@ -763,7 +763,7 @@ public sealed class LiveReadTests
             await h.Vm.SelectRoomAsync(s_other).ConfigureAwait(true);
             Answer(h, OpStatus.Ok);
 
-            h.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_other, false);
+            h.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_other, false);
             h.Time.Advance(s_interval);
             h.Vm.Navigation.IsInView = false;
 

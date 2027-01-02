@@ -67,7 +67,7 @@ public sealed class RefusedRequestTests
             Assert.Equal(OpStatus.Forbidden, (await session.Profile.UpdateOwnProfileAsync("Me", "", default, 1, 1, 2000, "", Guid.Empty, Guid.Empty).ConfigureAwait(true)).Status);
             Assert.Equal(OpStatus.Forbidden, (await session.Profile.UploadProfileImageAsync(StorageObjectPurpose.UserAvatar, file).ConfigureAwait(true)).Status);
             Assert.Equal(OpStatus.Forbidden, (await session.RoomBoard.UpsertRoomBoardItemAsync(Guid.Empty, SessionHarness.Room, default, "T", "", null, true).ConfigureAwait(true)).Status);
-            Assert.Null(await session.OpenDirectConversationAsync(SessionHarness.Other).ConfigureAwait(true));
+            Assert.Null(await session.RoomDirectory.OpenDirectConversationAsync(SessionHarness.Other).ConfigureAwait(true));
             Assert.Equal(OpStatus.Forbidden, await session.MarkReadAsync(SessionHarness.Room, 1).ConfigureAwait(true));
         }
     }
@@ -97,14 +97,14 @@ public sealed class RefusedRequestTests
             Guid message = Guid.CreateVersion7();
             Func<Task<OpStatus>>[] calls =
             [
-                () => session.EditMessageAsync(room, message, "x"),
-                () => session.RecallMessageAsync(room, message),
-                () => session.HideMessageForMeAsync(room, message),
-                () => session.SetMessagePinnedAsync(room, message, true),
+                () => session.MessageActions.EditMessageAsync(room, message, "x"),
+                () => session.MessageActions.RecallMessageAsync(room, message),
+                () => session.MessageActions.HideMessageForMeAsync(room, message),
+                () => session.MessageActions.SetMessagePinnedAsync(room, message, true),
                 () => session.Contacts.RemoveFriendAsync(SessionHarness.Other),
                 () => session.Contacts.RespondRoomInvitationAsync(message, true),
-                async () => (await session.SetOmnichannelAssigneesAsync(room, []).ConfigureAwait(true)).Status,
-                async () => (await session.ListOverseeRoomsAsync(Guid.Empty).ConfigureAwait(true)).Status,
+                async () => (await session.CustomerConversations.SetOmnichannelAssigneesAsync(room, []).ConfigureAwait(true)).Status,
+                async () => (await session.Oversee.ListRoomsAsync(Guid.Empty).ConfigureAwait(true)).Status,
             ];
 
             foreach (Func<Task<OpStatus>> call in calls)
@@ -138,8 +138,8 @@ public sealed class RefusedRequestTests
         {
             OmnichannelPermissions = OmnichannelPermissionSet.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle, OmnichannelPermissions.Assign),
         };
-        ChannelContactMergeService service = new(socket.ChannelContacts, state, rooms);
-        Task<OpStatus> Merge() => service.MergeAsync(room, [Guid.CreateVersion7()], CancellationToken.None);
+        ChannelContactSessionService service = new(socket.ChannelContacts, state, rooms);
+        Task<OpStatus> Merge() => service.MergeOmnichannelCustomersAsync(room, [Guid.CreateVersion7()], CancellationToken.None);
 
         if (timesOut)
         {
@@ -177,9 +177,9 @@ public sealed class RefusedRequestTests
                 await session.RoomManagement.AddRoomMembersAsync(room, [member]).ConfigureAwait(true),
                 await session.RoomManagement.RemoveRoomMemberAsync(room, member).ConfigureAwait(true),
                 await session.RoomManagement.SetRoomMemberRoleAsync(room, member, default).ConfigureAwait(true),
-                await session.LeaveRoomAsync(room).ConfigureAwait(true),
+                await session.RoomPreferences.LeaveRoomAsync(room).ConfigureAwait(true),
                 await session.RoomManagement.DeleteRoomAsync(room).ConfigureAwait(true),
-                await session.ClearRoomHistoryAsync(room, 1).ConfigureAwait(true),
+                await session.RoomPreferences.ClearRoomHistoryAsync(room, 1).ConfigureAwait(true),
                 await session.RoomBoard.DeleteRoomBoardItemAsync(room, member).ConfigureAwait(true),
                 await session.Contacts.RespondFriendRequestAsync(member, accept: true).ConfigureAwait(true),
                 await session.Contacts.CancelFriendRequestAsync(member).ConfigureAwait(true),

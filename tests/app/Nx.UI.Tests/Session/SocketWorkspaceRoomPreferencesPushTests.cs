@@ -34,7 +34,7 @@ public sealed class SocketWorkspaceRoomPreferencesPushTests
         ISocketSession socket = CreateSocket(out Action<ChatRoomListPush> push);
         await using SocketWorkspaceSession session = CreateSession(socket, time);
         TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> raised = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        session.RoomPreferencesChanged += rooms => raised.TrySetResult(rooms);
+        session.RoomPreferences.RoomPreferencesChanged += rooms => raised.TrySetResult(rooms);
 
         push(new ChatRoomListPush(s_room, RoomListChangeKind.MetadataUpdated, 0, 0));
         time.Advance(RoomListPushService.CoalesceDelay);
@@ -52,7 +52,7 @@ public sealed class SocketWorkspaceRoomPreferencesPushTests
         ISocketSession socket = CreateSocket(out Action<ChatRoomListPush> push);
         await using SocketWorkspaceSession session = CreateSession(socket, time);
         List<(Guid, long, int)> raised = [];
-        session.RoomReadStateUpdated += (id, seq, mentions) => raised.Add((id, seq, mentions));
+        session.RoomPreferences.RoomReadStateUpdated += (id, seq, mentions) => raised.Add((id, seq, mentions));
 
         push(new ChatRoomListPush(s_room, RoomListChangeKind.ReadStateUpdated, 7, 3));
 
@@ -72,13 +72,13 @@ public sealed class SocketWorkspaceRoomPreferencesPushTests
         _ = socket.Rooms.DeleteRoomAsync(s_room, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         await using SocketWorkspaceSession session = CreateSession(socket, time);
         List<(Guid, bool)> removed = [];
-        session.RoomRemoved += (id, own) => removed.Add((id, own));
+        session.RoomPreferences.RoomRemoved += (id, own) => removed.Add((id, own));
 
         if (askedHere)
         {
             _ = dissolved
                 ? await session.RoomManagement.DeleteRoomAsync(s_room).ConfigureAwait(true)
-                : await session.LeaveRoomAsync(s_room).ConfigureAwait(true);
+                : await session.RoomPreferences.LeaveRoomAsync(s_room).ConfigureAwait(true);
         }
 
         push(new ChatRoomListPush(s_room, RoomListChangeKind.Left, 0, 0));

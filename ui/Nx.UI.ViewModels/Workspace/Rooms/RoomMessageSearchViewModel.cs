@@ -343,7 +343,7 @@ public sealed partial class RoomMessageSearchViewModel : ObservableObject
     {
         this.HasFailed = false;
         return _run.RunAsync(
-            ct => _session.SearchRoomMessagesAsync(request.RoomId, request.Query, request.SenderId, request.FromUtc, request.ToUtc, PageSize, before, ct),
+            ct => _session.Search.SearchRoomMessagesAsync(request.RoomId, request.Query, request.SenderId, request.FromUtc, request.ToUtc, PageSize, before, ct),
             (page, more) => this.Show(page, more, append));
     }
 

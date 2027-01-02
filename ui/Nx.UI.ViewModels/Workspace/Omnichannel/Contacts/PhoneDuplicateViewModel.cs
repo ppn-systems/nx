@@ -19,7 +19,7 @@ namespace Nx.UI.ViewModels.Workspace.Omnichannel.Contacts;
 /// </summary>
 public sealed partial class PhoneDuplicateViewModel : ObservableObject
 {
-    private readonly IOmnichannelWorkspaceSession _session;
+    private readonly ICustomerContactWorkspaceSession _session;
     private readonly LocalizationService _loc;
     private readonly Func<bool> _canMerge;
     private readonly Func<PhoneDuplicateItem, Task> _openCustomer;
@@ -33,7 +33,7 @@ public sealed partial class PhoneDuplicateViewModel : ObservableObject
     private int _turn;
 
     internal PhoneDuplicateViewModel(
-        IOmnichannelWorkspaceSession session,
+        ICustomerContactWorkspaceSession session,
         LocalizationService localization,
         Func<bool> canMerge,
         Func<PhoneDuplicateItem, Task> openCustomer,

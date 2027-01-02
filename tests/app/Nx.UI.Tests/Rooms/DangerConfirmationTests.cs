@@ -89,16 +89,16 @@ public sealed class DangerConfirmationTests
 
         public void AssertNothingSent()
         {
-            _ = this.Session.DidNotReceiveWithAnyArgs().ClearRoomHistoryAsync(default, default);
-            _ = this.Session.DidNotReceiveWithAnyArgs().LeaveRoomAsync(default);
+            _ = this.Session.RoomPreferences.DidNotReceiveWithAnyArgs().ClearRoomHistoryAsync(default, default);
+            _ = this.Session.RoomPreferences.DidNotReceiveWithAnyArgs().LeaveRoomAsync(default);
             _ = this.Session.RoomManagement.DidNotReceiveWithAnyArgs().DeleteRoomAsync(default);
         }
 
-        public int Sent(Ask ask) => this.Session.ReceivedCalls().Concat(this.Session.RoomManagement.ReceivedCalls()).Count(call => call.GetMethodInfo().Name == ask switch
+        public int Sent(Ask ask) => this.Session.RoomPreferences.ReceivedCalls().Concat(this.Session.RoomManagement.ReceivedCalls()).Count(call => call.GetMethodInfo().Name == ask switch
         {
-            Ask.Clear => nameof(IWorkspaceSession.ClearRoomHistoryAsync),
+            Ask.Clear => nameof(IRoomPreferenceWorkspaceSession.ClearRoomHistoryAsync),
             Ask.Dissolve => nameof(IRoomManagementWorkspaceSession.DeleteRoomAsync),
-            Ask.Leave or Ask.LeaveFromContacts or _ => nameof(IWorkspaceSession.LeaveRoomAsync),
+            Ask.Leave or Ask.LeaveFromContacts or _ => nameof(IRoomPreferenceWorkspaceSession.LeaveRoomAsync),
         });
 
         public Task ConfirmAsync()
@@ -129,9 +129,9 @@ public sealed class DangerConfirmationTests
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
         _ = session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>(members ?? []));
-        _ = session.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
-        _ = session.ClearRoomHistoryForEveryoneAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
-        _ = session.LeaveRoomAsync(default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+        _ = session.RoomPreferences.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+        _ = session.RoomPreferences.ClearRoomHistoryForEveryoneAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+        _ = session.RoomPreferences.LeaveRoomAsync(default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         _ = session.RoomManagement.DeleteRoomAsync(default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         arrange?.Invoke(session);
         WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), new FakeTimeProvider(), static () => { });
@@ -241,8 +241,8 @@ public sealed class DangerConfirmationTests
         Assert.False(scene.Question.NeedsAcknowledgement);
         Assert.Equal(loc.Format("DangerClearMessageFormat", "Team"), scene.Question.Message);
         await scene.Question.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
-        _ = scene.Session.Received(1).ClearRoomHistoryAsync(s_room, 5);
-        _ = scene.Session.DidNotReceiveWithAnyArgs().ClearRoomHistoryForEveryoneAsync(default, default);
+        _ = scene.Session.RoomPreferences.Received(1).ClearRoomHistoryAsync(s_room, 5);
+        _ = scene.Session.RoomPreferences.DidNotReceiveWithAnyArgs().ClearRoomHistoryForEveryoneAsync(default, default);
     }
 
     [Theory]
@@ -261,8 +261,8 @@ public sealed class DangerConfirmationTests
         Assert.Equal(kind == ConversationKind.Direct ? loc.DangerClearBothChoice : loc.DangerClearEveryoneChoice, scene.Question.EveryoneChoiceText);
         Assert.False(scene.Question.ConfirmCommand.CanExecute(null));
         await scene.ConfirmAsync().ConfigureAwait(true);
-        _ = scene.Session.Received(1).ClearRoomHistoryForEveryoneAsync(s_room, 5);
-        _ = scene.Session.DidNotReceiveWithAnyArgs().ClearRoomHistoryAsync(default, default);
+        _ = scene.Session.RoomPreferences.Received(1).ClearRoomHistoryForEveryoneAsync(s_room, 5);
+        _ = scene.Session.RoomPreferences.DidNotReceiveWithAnyArgs().ClearRoomHistoryAsync(default, default);
         Assert.False(scene.Question.IsOpen);
     }
 
@@ -270,7 +270,7 @@ public sealed class DangerConfirmationTests
     public async Task ATickForOneChoice_DoesNotStandForTheNext_AndARefusalStaysInTheDialog()
     {
         Scene scene = await OpenAsync(
-            arrange: s => _ = s.ClearRoomHistoryForEveryoneAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Forbidden))).ConfigureAwait(true);
+            arrange: s => _ = s.RoomPreferences.ClearRoomHistoryForEveryoneAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Forbidden))).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         scene.Command(Ask.Clear).Execute(null);
         scene.Question.ForEveryone = true;
@@ -334,9 +334,9 @@ public sealed class DangerConfirmationTests
         await scene.Vm.SelectRoomAsync(opened).ConfigureAwait(true);
         await scene.ConfirmAsync().ConfigureAwait(true);
 
-        object?[] arguments = scene.Session.ReceivedCalls().Concat(scene.Session.RoomManagement.ReceivedCalls())
-            .Single(call => call.GetMethodInfo().Name is nameof(IWorkspaceSession.ClearRoomHistoryAsync)
-                or nameof(IWorkspaceSession.LeaveRoomAsync) or nameof(IRoomManagementWorkspaceSession.DeleteRoomAsync))
+        object?[] arguments = scene.Session.RoomPreferences.ReceivedCalls().Concat(scene.Session.RoomManagement.ReceivedCalls())
+            .Single(call => call.GetMethodInfo().Name is nameof(IRoomPreferenceWorkspaceSession.ClearRoomHistoryAsync)
+                or nameof(IRoomPreferenceWorkspaceSession.LeaveRoomAsync) or nameof(IRoomManagementWorkspaceSession.DeleteRoomAsync))
             .GetArguments();
         Assert.Equal(s_room, arguments[0]);
         Assert.Equal(opened, scene.Vm.Room.ActiveRoomId);
@@ -354,7 +354,7 @@ public sealed class DangerConfirmationTests
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         scene.Command(ask).Execute(null);
 
-        scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_room, false);
+        scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_room, false);
         await scene.ConfirmAsync().ConfigureAwait(true);
 
         Assert.False(scene.Question.IsOpen);
@@ -368,7 +368,7 @@ public sealed class DangerConfirmationTests
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         scene.Vm.Room.RoomActions.LeaveCommand.Execute(null);
 
-        scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_other, false);
+        scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_other, false);
 
         Assert.True(scene.Question.IsOpen);
     }
@@ -392,7 +392,7 @@ public sealed class DangerConfirmationTests
     {
         Scene scene = await OpenAsync().ConfigureAwait(true);
         TaskCompletionSource<OpStatus> answer = new();
-        _ = scene.Session.LeaveRoomAsync(default).ReturnsForAnyArgs(answer.Task);
+        _ = scene.Session.RoomPreferences.LeaveRoomAsync(default).ReturnsForAnyArgs(answer.Task);
         scene.Vm.Room.RoomActions.LeaveCommand.Execute(null);
         Task leave = scene.ConfirmAsync();
 
@@ -424,7 +424,7 @@ public sealed class DangerConfirmationTests
         Assert.Equal(6, ((IActiveRoomContext)scene.Vm.Room).ActiveRoom!.LastSeq);
         await scene.ConfirmAsync().ConfigureAwait(true);
 
-        _ = await scene.Session.Received(1).ClearRoomHistoryAsync(s_room, 5, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await scene.Session.RoomPreferences.Received(1).ClearRoomHistoryAsync(s_room, 5, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Theory]
@@ -437,8 +437,8 @@ public sealed class DangerConfirmationTests
         Scene scene = await OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         TaskCompletionSource<OpStatus> answer = new();
-        _ = scene.Session.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(answer.Task);
-        _ = scene.Session.LeaveRoomAsync(default).ReturnsForAnyArgs(answer.Task);
+        _ = scene.Session.RoomPreferences.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(answer.Task);
+        _ = scene.Session.RoomPreferences.LeaveRoomAsync(default).ReturnsForAnyArgs(answer.Task);
         _ = scene.Session.RoomManagement.DeleteRoomAsync(default).ReturnsForAnyArgs(answer.Task);
         scene.Command(ask).Execute(null);
 
@@ -474,7 +474,7 @@ public sealed class DangerConfirmationTests
         Scene scene = await OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         TaskCompletionSource<OpStatus> answer = new();
-        _ = scene.Session.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(answer.Task);
+        _ = scene.Session.RoomPreferences.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(answer.Task);
         scene.Vm.Room.RoomActions.ClearHistoryCommand.Execute(null);
         Task first = scene.ConfirmAsync();
         scene.Question.CloseCommand.Execute(null);
@@ -502,8 +502,8 @@ public sealed class DangerConfirmationTests
         Scene scene = await OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         Task<OpStatus> failure = timesOut ? Task.FromException<OpStatus>(new TimeoutException()) : Task.FromResult(OpStatus.Forbidden);
-        _ = scene.Session.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(failure);
-        _ = scene.Session.LeaveRoomAsync(default).ReturnsForAnyArgs(failure);
+        _ = scene.Session.RoomPreferences.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(failure);
+        _ = scene.Session.RoomPreferences.LeaveRoomAsync(default).ReturnsForAnyArgs(failure);
         _ = scene.Session.RoomManagement.DeleteRoomAsync(default).ReturnsForAnyArgs(failure);
         scene.Command(ask).Execute(null);
 

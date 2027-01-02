@@ -104,7 +104,7 @@ public sealed class DirectRoomNameTests
         scene.Serves(Direct(s_room, s_lan));
         await scene.StartAsync().ConfigureAwait(true);
         await scene.Vm.SelectRoomAsync(s_room).ConfigureAwait(true);
-        _ = await scene.Harness.Session.ResolveMemberNamesAsync([s_lan]).ConfigureAwait(true);
+        _ = await scene.Harness.Session.MemberDirectory.ResolveMemberNamesAsync([s_lan]).ConfigureAwait(true);
         scene.Ui.RunAll();
         scene.AssertOpen(s_standIn);
         Assert.Equal(s_standIn, scene.Title(s_room));
@@ -121,7 +121,7 @@ public sealed class DirectRoomNameTests
         else
         {
             scene.Lists(("Lan", s_lan));
-            _ = await scene.Harness.Session.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
+            _ = await scene.Harness.Session.MemberDirectory.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
         }
 
         await scene.UntilAsync(() => scene.Title(s_room) == "Lan").ConfigureAwait(true);
@@ -196,7 +196,7 @@ public sealed class DirectRoomNameTests
 
         // The name is learnt, and the news of it still waits when a contacts change replaces the list and names the rows.
         scene.Lists(("Lan", s_lan));
-        _ = await scene.Harness.Session.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
+        _ = await scene.Harness.Session.MemberDirectory.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
         _ = scene.Harness.Socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>())
             .Returns(new SyncContactsOutcome(OpStatus.Ok, true, [], [], [], []));
         await scene.Vm.Contacts.RefreshAsync().ConfigureAwait(true);
@@ -218,7 +218,7 @@ public sealed class DirectRoomNameTests
         await scene.Vm.SelectRoomAsync(s_room).ConfigureAwait(true);
 
         scene.Lists(("Bảo Ngọc", s_lan));
-        _ = await scene.Harness.Session.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
+        _ = await scene.Harness.Session.MemberDirectory.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
         await scene.UntilAsync(() => scene.Title(s_room) == "Bảo Ngọc").ConfigureAwait(true);
 
         scene.AssertOpen("Bảo Ngọc");
@@ -366,7 +366,7 @@ public sealed class DirectRoomNameTests
         if (known)
         {
             directory.SetResult(NameDirectory.Page(OpStatus.Ok, [Member("Lan", s_lan)]));
-            _ = await scene.Harness.Session.ResolveMemberNamesAsync([s_lan]).ConfigureAwait(true);
+            _ = await scene.Harness.Session.MemberDirectory.ResolveMemberNamesAsync([s_lan]).ConfigureAwait(true);
         }
 
         await scene.Vm.OpenDirectConversationWithMemberAsync(s_lan).ConfigureAwait(true);
@@ -441,7 +441,7 @@ public sealed class DirectRoomNameTests
                 onIncomingNotificationCandidate: message => this.Notified.Add(message.RoomTitle));
             _vm.Navigation.IsCompactLayout = compact;
             this.Harness.Session.MemberNamesChanged += () => _ = _changed.Release();
-            this.Harness.Session.RoomPreferencesChanged += rooms => _ = _changed.Release();
+            this.Harness.Session.RoomPreferences.RoomPreferencesChanged += rooms => _ = _changed.Release();
             await _vm.InitializeAsync().ConfigureAwait(true);
             this.Ui.RunAll();
         }
@@ -455,7 +455,7 @@ public sealed class DirectRoomNameTests
             this.Serves(Direct(s_room, s_lan));
             await this.StartAsync().ConfigureAwait(true);
             await this.Vm.SelectRoomAsync(s_room).ConfigureAwait(true);
-            _ = await this.Harness.Session.ResolveMemberNamesAsync([s_lan]).ConfigureAwait(true);
+            _ = await this.Harness.Session.MemberDirectory.ResolveMemberNamesAsync([s_lan]).ConfigureAwait(true);
             this.Ui.RunAll();
             this.AssertOpen(s_standIn);
             Assert.Equal(s_standIn, this.Title(s_room));

@@ -117,7 +117,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.RemovedRoomNotice = new(_time);
         this.RateLimit = new(_time);
         this.StrangerMessages = new StrangerMessagesSetting(_session.Contacts);
-        _muteCoordinator = new RoomMuteCoordinator(_session, _cache.RoomList, _time, _dispatcher.Post, () => _refresher!.OnRoomPreferencesApplied());
+        _muteCoordinator = new RoomMuteCoordinator(_session.RoomPreferences, _cache.RoomList, _time, _dispatcher.Post, () => _refresher!.OnRoomPreferencesApplied());
 
         _cache.Held += kept => _ = _session.SaveKeptMessageAsync(kept, CancellationToken.None);
         _cache.Released += kept => _ = _session.RemoveKeptMessageAsync(kept.Message.RoomId, kept.Message.ClientMessageId, CancellationToken.None);
@@ -141,7 +141,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             },
             isOrganizationScoped: true,
             saveFailureText: this.OmnichannelTagErrorFor);
-        _avatars = new AvatarBytesHydrator(_session, _dispatcher);
+        _avatars = new AvatarBytesHydrator(_session.Objects, _dispatcher);
         this.Contacts = new ContactsViewModel(
             _session.Contacts,
             _loc,
@@ -377,7 +377,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Room.HistoryCleared += room => _refresher!.ApplyRoomHistoryCleared(room);
         this.Room.RoomLeft += this.RemoveActiveRoomFromListAsync;
         this.CreateGroupDialog = new CreateGroupDialogViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), (created, ct) => _contactConversations!.OpenCreatedGroupAsync(created, ct), _ => _loader!.ReloadFromPushAsync(), _time);
-        this.BrowseGroupsDialog = new BrowseGroupsDialogViewModel(_session, _loc, _ => _loader!.ReloadFromPushAsync(), this.OpenBrowsedGroupAsync, _time);
+        this.BrowseGroupsDialog = new BrowseGroupsDialogViewModel(_session.RoomDirectory, _loc, _ => _loader!.ReloadFromPushAsync(), this.OpenBrowsedGroupAsync, _time);
         this.NewDirectChatDialog = new NewDirectChatDialogViewModel(_session, _loc, () => this.Account, (id, stillWanted) => _contactConversations!.StartDirectAsync(id, stillWanted), id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.Relationship.SendFriendRequestToPeerAsync(this.NewDirectChatDialog!.Notice, id, greeting, "directory"), () => this.Contacts.RefreshAsync(), _time);
         this.ForwardLateNotices();
         _closer = new RoomCloser(_cache, this.Navigation, this.Room, this.MessageTimeline, this.MessageComposer, this.ConversationList, this.RemovedRoomNotice, this.CustomerInfo);
@@ -404,7 +404,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.StrangerMessages.LoadAsync);
         _omnichannel.RightsChanged += this.CustomerInfo.NotifyCardRights;
         _contactConversations = new ContactConversations(
-            _session,
+            _session.RoomDirectory,
             _cache,
             this.Navigation,
             this.Contacts,
@@ -457,10 +457,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 return _loader.LoadNetworkAsync(true, ct);
             });
         _session.RateLimited += this.OnRateLimited;
-        _session.OrganizationProfileChanged += this.OnOrganizationProfileChanged;
+        _session.OrganizationProfile.OrganizationProfileChanged += this.OnOrganizationProfileChanged;
         this.ApplyOrganizationProfile();
-        this.Announcements = new AnnouncementsViewModel(_session, _dispatcher, _loc, _time);
-        this.DeviceSessions = new DeviceSessionsViewModel(_session, _loc, _time);
+        this.Announcements = new AnnouncementsViewModel(_session.Announcements, _dispatcher, _loc, _time);
+        this.DeviceSessions = new DeviceSessionsViewModel(_session.DeviceSessions, _loc, _time);
     }
 
     /// <summary>Where the shown account is signed in.</summary>
@@ -623,7 +623,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         _disposed = true;
         this.UnwireDangerConfirmation();
-        _session.OrganizationProfileChanged -= this.OnOrganizationProfileChanged;
+        _session.OrganizationProfile.OrganizationProfileChanged -= this.OnOrganizationProfileChanged;
         this.Announcements.Dispose();
         this.DeviceSessions.Dispose();
         this.Contacts.Close();
@@ -688,7 +688,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         if (_cache.FindRoom(roomId) is null)
         {
-            (OpStatus status, ConversationRoomItem? room) = await _session.MakeOmnichannelConversationKnownAsync(roomId).ConfigureAwait(true);
+            (OpStatus status, ConversationRoomItem? room) = await _session.CustomerConversations.MakeOmnichannelConversationKnownAsync(roomId).ConfigureAwait(true);
             if (_disposed || this.Customers.Record.Shown?.ConversationId != roomId)
             {
                 return;

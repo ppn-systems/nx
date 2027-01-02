@@ -13,12 +13,13 @@ using Nx.Shell.Services.Abstractions;
 using Nx.Socket.Omnichannel.Abstractions;
 using Nx.Socket.Omnichannel.Accounts;
 using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
 
 namespace Nx.Shell.Services.Omnichannel;
 
 /// <summary>Known channel-account states: refresh from the server, apply pushes to the rooms and expose manager notices.</summary>
-internal sealed class ChannelAccountRegistry
+internal sealed class ChannelAccountRegistry : IChannelAccountWorkspaceSession
 {
     private readonly IChannelAccountSocketClient _socket;
     private readonly IWorkspaceSessionState _state;
@@ -40,10 +41,10 @@ internal sealed class ChannelAccountRegistry
     }
 
     /// <summary>Raised with the accounts that need a manager's attention after a refresh or a push.</summary>
-    internal event Action<IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged;
+    public event Action<IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged;
 
     /// <summary>Whether the server has listed the accounts and none is connected; a disabled account is not.</summary>
-    public bool HasNone => _listed && _accounts.Values.All(static a => a.State == ChannelAccountState.Disabled);
+    public bool HasNoChannelAccount => _listed && _accounts.Values.All(static a => a.State == ChannelAccountState.Disabled);
 
     /// <summary>Whether this server reads the results of provider polls; without it there is nothing to ask for.</summary>
     internal bool CanReadPolls => (_pollFeatures & ChannelPollFeatures.Read) != 0;
@@ -62,7 +63,7 @@ internal sealed class ChannelAccountRegistry
         => [.. _accounts.Select(static a => new CustomerChannelAccount(a.Key, a.Value.DisplayName)).OrderBy(static a => a.Name, StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>Returns the current notices without a server call.</summary>
-    public Task<IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync()
+    public Task<IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync(CancellationToken ct = default)
         => Task.FromResult(this.BuildNotices());
 
     /// <summary>Returns whether the signed-in member manages the account; both ids must be non-empty.</summary>
@@ -73,7 +74,7 @@ internal sealed class ChannelAccountRegistry
         && account.ManagerMemberId == _state.Account.MemberId;
 
     /// <summary>The display name of a known account, or <see langword="null"/>.</summary>
-    public string? FindName(Guid channelAccountId)
+    public string? FindChannelAccountName(Guid channelAccountId)
         => _accounts.TryGetValue(channelAccountId, out (ChannelKind Kind, string DisplayName, ChannelAccountState State, Guid ManagerMemberId) account)
             ? account.DisplayName
             : null;

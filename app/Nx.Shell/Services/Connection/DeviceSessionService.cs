@@ -6,21 +6,32 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Shell.Services.Session;
+using Nx.Socket.Identity.Abstractions;
 using Nx.Socket.Identity.Sessions;
 using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 
-namespace Nx.Shell.Services.Session;
+namespace Nx.Shell.Services.Connection;
 
-public sealed partial class SocketWorkspaceSession
+/// <summary>The device sessions of the signed-in member over the socket.</summary>
+internal sealed class DeviceSessionService : IDeviceSessionWorkspaceSession
 {
-    /// <inheritdoc />
+    private readonly IDeviceSessionSocketClient _sessions;
+
+    public DeviceSessionService(IDeviceSessionSocketClient sessions)
+    {
+        ArgumentNullException.ThrowIfNull(sessions);
+        _sessions = sessions;
+    }
+
     public Task<(OpStatus Status, IReadOnlyList<DeviceSessionItem> Sessions)> ListOwnDeviceSessionsAsync(CancellationToken ct = default)
         => SocketCallGuard.AnsweredAsync(
             async () =>
             {
                 // The empty member id stands for the caller.
                 (OpStatus status, IReadOnlyList<DeviceSessionSnapshot> rows) =
-                    await _socket.DeviceSessions.ListMemberDeviceSessionsAsync(Guid.Empty, ct).ConfigureAwait(false);
+                    await _sessions.ListMemberDeviceSessionsAsync(Guid.Empty, ct).ConfigureAwait(false);
                 List<DeviceSessionItem> items = new(rows.Count);
                 foreach (DeviceSessionSnapshot row in rows)
                 {
@@ -37,10 +48,9 @@ public sealed partial class SocketWorkspaceSession
             static status => (status, (IReadOnlyList<DeviceSessionItem>)[]),
             ct);
 
-    /// <inheritdoc />
     public Task<OpStatus> RevokeOwnDeviceSessionAsync(Guid deviceSessionId, CancellationToken ct = default)
         => SocketCallGuard.AnsweredAsync(
-            () => _socket.DeviceSessions.RevokeDeviceSessionAsync(Guid.Empty, deviceSessionId, ct),
+            () => _sessions.RevokeDeviceSessionAsync(Guid.Empty, deviceSessionId, ct),
             static status => status,
             ct);
 }

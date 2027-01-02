@@ -6,9 +6,9 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 
@@ -25,14 +25,14 @@ public sealed partial class SendContactDialogViewModel : ObservableObject
 
     /// <summary>Creates the dialog over the host callbacks.</summary>
     public SendContactDialogViewModel(
-        IWorkspaceSession session,
+        IMemberDirectoryWorkspaceSession directory,
         LocalizationService localization,
         Func<bool> isComposerVisible,
         Action closeMobileTools,
         Func<Func<string, Task>> bindPost,
         TimeProvider? time = null)
     {
-        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(directory);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(isComposerVisible);
         ArgumentNullException.ThrowIfNull(closeMobileTools);
@@ -41,7 +41,7 @@ public sealed partial class SendContactDialogViewModel : ObservableObject
         _isComposerVisible = isComposerVisible;
         _closeMobileTools = closeMobileTools;
         _bindPost = bindPost;
-        this.Search = new MemberSearch(session, localization, time ?? TimeProvider.System, this.ShowCandidates);
+        this.Search = new MemberSearch(directory, localization, time ?? TimeProvider.System, this.ShowCandidates);
     }
 
     /// <summary>The colleague search behind the list.</summary>

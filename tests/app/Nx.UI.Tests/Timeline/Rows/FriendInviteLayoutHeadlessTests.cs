@@ -41,7 +41,7 @@ public sealed class FriendInviteLayoutHeadlessTests
     {
         IWorkspaceSession session = TestSessions.Substitute();
         _ = session.OmnichannelPermissions.Returns(FakeWorkspaceData.AllPermissions);
-        _ = session.CanAnswerChannelFriendInvites.Returns(true);
+        _ = session.FriendInvites.CanAnswerChannelFriendInvites.Returns(true);
         ChatMessageItem asking = new()
         {
             MessageId = s_message,

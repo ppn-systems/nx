@@ -52,9 +52,9 @@ public sealed class OmnichannelAccountManagerAssignTests
         };
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
-        _ = session.LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]));
-        _ = session.IsChannelAccountManager(Arg.Any<Guid>()).Returns(call => isManager(call.Arg<Guid>()));
-        _ = session.SetOmnichannelAssigneesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        _ = session.ChannelAccounts.LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]));
+        _ = session.ChannelAccounts.IsChannelAccountManager(Arg.Any<Guid>()).Returns(call => isManager(call.Arg<Guid>()));
+        _ = session.CustomerConversations.SetOmnichannelAssigneesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult((OpStatus.Ok, call.Arg<IReadOnlyList<Guid>>(), "Tôi")));
         return session;
     }
@@ -91,7 +91,7 @@ public sealed class OmnichannelAccountManagerAssignTests
 
             manager = false;
             IReadOnlyList<ChannelAccountNoticeItem> none = [];
-            session.ChannelAccountNoticesChanged += Raise.Event<Action<IReadOnlyList<ChannelAccountNoticeItem>>>(none);
+            session.ChannelAccounts.ChannelAccountNoticesChanged += Raise.Event<Action<IReadOnlyList<ChannelAccountNoticeItem>>>(none);
 
             Assert.False(vm.CustomerInfo.OmnichannelAssignment.CanAssignActiveRoom);
             Assert.Contains(nameof(OmnichannelAssignmentViewModel.CanAssignActiveRoom), raised);
@@ -109,7 +109,7 @@ public sealed class OmnichannelAccountManagerAssignTests
             await vm.CustomerInfo.OmnichannelAssignment.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
             await vm.CustomerInfo.OmnichannelAssignment.UnassignAllCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.DidNotReceive().SetOmnichannelAssigneesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.CustomerConversations.DidNotReceive().SetOmnichannelAssigneesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -122,7 +122,7 @@ public sealed class OmnichannelAccountManagerAssignTests
         {
             await vm.CustomerInfo.OmnichannelAssignment.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.Received(1).SetOmnichannelAssigneesAsync(
+            _ = await session.CustomerConversations.Received(1).SetOmnichannelAssigneesAsync(
                 ChannelVmFixture.Room,
                 Arg.Is<IReadOnlyList<Guid>>(ids => ids.Count == 1 && ids[0] == ChannelSessionFixture.Me),
                 Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -140,16 +140,16 @@ public sealed class OmnichannelAccountManagerAssignTests
             _ = h.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(new ListChannelAccountsOutcome(OpStatus.Ok, [managed, other], false));
             await h.SeedChannelRoomsAsync().ConfigureAwait(true);
 
-            Assert.True(h.Session.IsChannelAccountManager(s_account));
-            Assert.False(h.Session.IsChannelAccountManager(s_otherAccount));
-            Assert.False(h.Session.IsChannelAccountManager(Guid.CreateVersion7()));
-            Assert.False(h.Session.IsChannelAccountManager(Guid.Empty));
+            Assert.True(h.Session.ChannelAccounts.IsChannelAccountManager(s_account));
+            Assert.False(h.Session.ChannelAccounts.IsChannelAccountManager(s_otherAccount));
+            Assert.False(h.Session.ChannelAccounts.IsChannelAccountManager(Guid.CreateVersion7()));
+            Assert.False(h.Session.ChannelAccounts.IsChannelAccountManager(Guid.Empty));
 
             h.PushChannelAccount(managed with { ManagerMemberId = Guid.Empty });
-            Assert.False(h.Session.IsChannelAccountManager(s_account));
+            Assert.False(h.Session.ChannelAccounts.IsChannelAccountManager(s_account));
 
             h.PushChannelAccount(other with { ManagerMemberId = SessionHarness.Me });
-            Assert.True(h.Session.IsChannelAccountManager(s_otherAccount));
+            Assert.True(h.Session.ChannelAccounts.IsChannelAccountManager(s_otherAccount));
         }
     }
 }

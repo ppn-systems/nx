@@ -36,7 +36,8 @@ internal sealed class RoomSyncSessionService(
     TimeProvider time,
     IWorkspaceSessionState state,
     ChannelRoomStore channelRooms,
-    Func<List<ConversationRoomItem>, CancellationToken, Task> appendChannelRooms)
+    Func<List<ConversationRoomItem>, CancellationToken, Task> appendChannelRooms) : IRoomDirectoryWorkspaceSession
+
 {
     /// <summary>Number of cached messages kept per room and requested per sync page.</summary>
     internal const int CachedMessageLimit = 200;
@@ -391,9 +392,9 @@ internal sealed class RoomSyncSessionService(
     public async Task<ConversationRoomItem?> CreateChannelAsync(
         string name,
         string topic,
-        bool isPrivate,
-        IReadOnlyList<Guid>? initialMemberIds,
-        CancellationToken ct)
+        bool isPrivate = true,
+        IReadOnlyList<Guid>? initialMemberIds = null,
+        CancellationToken ct = default)
     {
         RoomKind kind = isPrivate ? RoomKind.PrivateChannel : RoomKind.PublicChannel;
         Guid[]? initialIds = initialMemberIds is { Count: > 0 } ? [.. initialMemberIds] : null;
@@ -419,7 +420,7 @@ internal sealed class RoomSyncSessionService(
     }
 
     /// <summary>Reads one page of the public groups; nothing of it is stored.</summary>
-    public async Task<PublicChannelPage> ListPublicChannelsAsync(string query, Guid afterRoomId, CancellationToken ct)
+    public async Task<PublicChannelPage> ListPublicChannelsAsync(string query, Guid afterRoomId, CancellationToken ct = default)
     {
         PublicChannelsOutcome outcome = await SocketCallGuard
             .RefusableAsync(
@@ -438,11 +439,11 @@ internal sealed class RoomSyncSessionService(
     }
 
     /// <summary>Joins a public group; a refusal is its status.</summary>
-    public Task<OpStatus> JoinPublicChannelAsync(Guid roomId, CancellationToken ct)
+    public Task<OpStatus> JoinPublicChannelAsync(Guid roomId, CancellationToken ct = default)
         => SocketCallGuard.RefusableAsync(() => roomClient.JoinPublicChannelAsync(roomId, ct), static status => status);
 
     /// <summary>Opens (or creates) the direct room with a peer; returns null when the server refuses.</summary>
-    public async Task<ConversationRoomItem?> OpenDirectAsync(Guid peerMemberId, CancellationToken ct)
+    public async Task<ConversationRoomItem?> OpenDirectConversationAsync(Guid peerMemberId, CancellationToken ct = default)
     {
         OpenRoomOutcome outcome = await SocketCallGuard
             .RefusableAsync(

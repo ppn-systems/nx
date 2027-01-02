@@ -26,7 +26,7 @@ public sealed class MessageSearchSessionServiceTests
     {
         Guid room = SessionHarness.Room;
         ISocketSession socket = Substitute.For<ISocketSession>();
-        MessageSearchSessionService service = new(socket.Messages, new LocalizationService(), new FakeWorkspaceSessionState());
+        MessageSearchSessionService service = new(socket.Messages, new LocalizationService(), new FakeWorkspaceSessionState(), static (messages, _, _) => Task.FromResult(messages), static (_, _) => { });
         ChatMessageSnapshot one = new(Guid.CreateVersion7(), room, 1, 1, SessionHarness.Other, Guid.Empty, MessageKind.User, Guid.Empty, "x", [], false, 1, 0, false);
         _ = socket.Messages.SearchRoomMessagesAsync(
                 Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())

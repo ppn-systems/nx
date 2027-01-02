@@ -110,7 +110,7 @@ public sealed class WorkspaceRoomListReloadTests
         await using (vm.ConfigureAwait(true))
         {
             this.BeginReload();
-            _session.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(s_second, readSeq, mentions);
+            _session.RoomPreferences.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(s_second, readSeq, mentions);
             this.EndReload(First(), unreadRoom);
 
             Assert.Equal((unread, mentions), (Shown(vm, s_second).UnreadCount, Shown(vm, s_second).MentionCount));
@@ -124,7 +124,7 @@ public sealed class WorkspaceRoomListReloadTests
         await using (vm.ConfigureAwait(true))
         {
             this.BeginReload();
-            _session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(
+            _session.RoomPreferences.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(
                 new List<ConversationRoomItem> { Second() with { IsPinned = true, IsMuted = true, MutedUntilUtc = DateTimeOffset.MaxValue } });
             this.EndReload(First(), Second());
 
@@ -142,7 +142,7 @@ public sealed class WorkspaceRoomListReloadTests
         await using (vm.ConfigureAwait(true))
         {
             this.BeginReload();
-            _session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(customer with
+            _session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(customer with
             {
                 Title = "Khách mới",
                 LastSeq = 2,
@@ -218,7 +218,7 @@ public sealed class WorkspaceRoomListReloadTests
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
             this.BeginReload();
             // The conversation arrives first: its head is ahead of what its count covers.
-            _session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(customer with { LastSeq = 2 });
+            _session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(customer with { LastSeq = 2 });
             this.Push(Message(s_second, 2) with { IsFromCustomer = true });
             this.EndReload(First(), customer);
 
@@ -455,7 +455,7 @@ public sealed class WorkspaceRoomListReloadTests
     public async Task AChatOpenedHere_IsOrderedByTheServersTimes_NotThisClock(int clockOffsetHours)
     {
         Guid opened = Guid.Parse("01930000-0000-7000-8000-00000000e004");
-        _ = _session.OpenDirectConversationAsync(s_peer, Arg.Any<CancellationToken>()).Returns(Task.FromResult<ConversationRoomItem?>(
+        _ = _session.RoomDirectory.OpenDirectConversationAsync(s_peer, Arg.Any<CancellationToken>()).Returns(Task.FromResult<ConversationRoomItem?>(
             Room(opened, "trò chuyện", s_now.AddHours(clockOffsetHours)) with { Kind = ConversationKind.Direct, PeerMemberId = s_peer }));
         _messages[opened] = [];
         _ = _session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot
@@ -607,7 +607,7 @@ public sealed class WorkspaceRoomListReloadTests
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            _session.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(s_second, 3L, 0);
+            _session.RoomPreferences.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(s_second, 3L, 0);
 
             this.BeginReload();
             this.EndReload(First(), unread);

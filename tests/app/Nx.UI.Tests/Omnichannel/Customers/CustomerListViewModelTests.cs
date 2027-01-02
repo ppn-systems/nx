@@ -454,7 +454,7 @@ public sealed partial class CustomerListViewModelTests
     {
         Show(vm);
         this.Hear(Conversation(1));
-        this._session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(ChannelVmFixture.Room);
+        this._session.CustomerConversations.OmnichannelConversationGone += Raise.Event<Action<Guid>>(ChannelVmFixture.Room);
         // Taking the row away reads the totals itself: that read is over before counting.
         int held = this._care.TotalsRequests.Count;
         this._time.Advance(TimeSpan.FromSeconds(5));
@@ -806,7 +806,7 @@ public sealed partial class CustomerListViewModelTests
         this._care.Customers.Add(Entry("Xa", Guid.NewGuid()) with { ConversationId = room });
         Show(vm);
         TaskCompletionSource<(OpStatus, ConversationRoomItem?)> answer = new();
-        _ = this._session.MakeOmnichannelConversationKnownAsync(room, Arg.Any<CancellationToken>()).Returns(answer.Task);
+        _ = this._session.CustomerConversations.MakeOmnichannelConversationKnownAsync(room, Arg.Any<CancellationToken>()).Returns(answer.Task);
         vm.Customers.OpenCommand.Execute(vm.Customers.Rows[2]);
         switch (newer)
         {
@@ -872,7 +872,7 @@ public sealed partial class CustomerListViewModelTests
     private void Hear(ConversationRoomItem room)
     {
         this._time.Advance(TimeSpan.FromSeconds(5));
-        this._session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room);
+        this._session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room);
     }
 
     // The list, whatever the width would choose.
@@ -990,7 +990,7 @@ public sealed partial class CustomerListViewModelTests
         ];
         _ = this._session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(System.Threading.Tasks.Task.FromResult(rooms));
         _ = this._session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(System.Threading.Tasks.Task.FromResult(rooms));
-        _ = this._session.MakeOmnichannelConversationKnownAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call => System.Threading.Tasks.Task.FromResult(
+        _ = this._session.CustomerConversations.MakeOmnichannelConversationKnownAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call => System.Threading.Tasks.Task.FromResult(
             rooms.FirstOrDefault(r => r.RoomId == call.Arg<Guid>()) is { } found
                 ? (OpStatus.Ok, (ConversationRoomItem?)found)
                 : (OpStatus.NotFound, null)));

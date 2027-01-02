@@ -283,7 +283,7 @@ public sealed class CustomerCareSessionTests
     private static Func<ConversationRoomItem> Raised(ChannelSessionFixture f)
     {
         ConversationRoomItem? last = null;
-        f.Session.OmnichannelConversationChanged += room => last = room;
+        f.Session.CustomerConversations.OmnichannelConversationChanged += room => last = room;
         return () => last!;
     }
 }

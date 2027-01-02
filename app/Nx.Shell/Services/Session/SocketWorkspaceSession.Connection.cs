@@ -111,11 +111,10 @@ public sealed partial class SocketWorkspaceSession
             };
         }
 
-        _canManageOrganizationProfile = GrantsOrganizationSettings(principal.EffectivePermissions);
-        this.OrganizationProfileChanged?.Invoke();
+        _organizationProfile.Apply(principal.EffectivePermissions);
 
         // What started, ended or was closed on another device while this one was away.
-        this.OnAnnouncementsPush();
+        _announcements.RaiseChanged();
         if (previousOrganizationAdmin != principal.IsOrganizationAdmin)
         {
             this.OrganizationAdminChanged?.Invoke(principal.IsOrganizationAdmin);

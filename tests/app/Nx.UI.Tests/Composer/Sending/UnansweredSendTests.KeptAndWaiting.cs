@@ -103,7 +103,7 @@ public sealed partial class UnansweredSendTests
         Task first = h.TypeAndSendAsync("một");
         Task second = asFiles ? Task.CompletedTask : h.TypeAndSendAsync("hai");
 
-        h.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_internal, false);
+        h.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_internal, false);
         answers.Deliver(0);
         await Task.WhenAll(first, second).WaitAsync(s_wait).ConfigureAwait(true);
 
@@ -117,7 +117,7 @@ public sealed partial class UnansweredSendTests
         Task first = h.TypeAndSendAsync("một");
         h.Vm.MessageComposer.StickerEmojiPicker.FilteredStickers[0].SelectCommand.Execute(null);
 
-        h.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_internal, false);
+        h.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_internal, false);
         answers.Deliver(0);
         await first.WaitAsync(s_wait).ConfigureAwait(true);
         await Task.Yield();

@@ -128,7 +128,7 @@ public sealed class ChatSearchFilterHeadlessTests
                 _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
                 _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
                 _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
-                _ = session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+                _ = session.Search.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
                     .ReturnsForAnyArgs(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [hit])));
 
                 WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), new FakeTimeProvider(now));

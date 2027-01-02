@@ -266,7 +266,7 @@ internal sealed class AttachmentActions(
         if (objectId != Guid.Empty)
         {
             (byte[]? bytes, failure) = await AttachmentFetch
-                .RunAsync(() => session.DownloadObjectBytesAsync(objectId), sizeBytes, session, loc)
+                .RunAsync(() => session.Objects.DownloadObjectBytesAsync(objectId), sizeBytes, session, loc)
                 .ConfigureAwait(true);
             if (bytes is not null)
             {

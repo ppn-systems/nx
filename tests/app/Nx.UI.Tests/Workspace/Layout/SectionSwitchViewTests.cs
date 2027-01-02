@@ -212,7 +212,7 @@ public sealed class SectionSwitchViewTests
                 Pump();
 
                 _ = scene.Rooms.RemoveAll(static r => r.RoomId == SectionScene.CustomerId(0));
-                scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(SectionScene.CustomerId(0), byThisDevice);
+                scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(SectionScene.CustomerId(0), byThisDevice);
                 // Removed by another device closes the pane; opened again, it has nothing to show either.
                 vm.Navigation.IsDetailsPaneOpen = true;
                 Pump();
@@ -293,7 +293,7 @@ public sealed class SectionSwitchViewTests
             AssigneeMemberIds = [Guid.CreateVersion7()],
             AssigneeName = "Người phụ trách",
         };
-        _ = scene.Session.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = scene.Session.CustomerContacts.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, Handle)));
     }
 

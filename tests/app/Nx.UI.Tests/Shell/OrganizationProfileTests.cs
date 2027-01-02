@@ -120,7 +120,7 @@ public sealed class OrganizationProfileTests
         FakeWorkspaceSession inner = new(_time);
         IWorkspaceSession session = TestSessions.Substitute();
         _ = session.Account.Returns(inner.Account);
-        _ = session.UploadOrganizationLogoAsync(Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>()).Returns((refusal, Guid.Empty));
+        _ = session.OrganizationProfile.UploadOrganizationLogoAsync(Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>()).Returns((refusal, Guid.Empty));
         WorkspaceViewModel workspace = new(session, new FakeSynchronousUIDispatcher(), loc, picker, _time);
         await using (workspace.ConfigureAwait(true))
         {
@@ -129,7 +129,7 @@ public sealed class OrganizationProfileTests
             await logo.ChangeCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Equal(loc.Get(key), logo.ErrorText);
-            _ = await session.DidNotReceive().SetOrganizationLogoAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.OrganizationProfile.DidNotReceive().SetOrganizationLogoAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -183,8 +183,8 @@ public sealed class OrganizationProfileTests
                 {
                     FakeWorkspaceSession session = new(_time);
                     session.RenameOrganization("Trường Lê Lợi");
-                    (_, Guid logo) = await session.UploadOrganizationLogoAsync(Image(Convert.FromBase64String(base64))).ConfigureAwait(true);
-                    _ = await session.SetOrganizationLogoAsync(logo).ConfigureAwait(true);
+                    (_, Guid logo) = await session.OrganizationProfile.UploadOrganizationLogoAsync(Image(Convert.FromBase64String(base64))).ConfigureAwait(true);
+                    _ = await session.OrganizationProfile.SetOrganizationLogoAsync(logo).ConfigureAwait(true);
                     await shell.AttachSessionAsync(session).ConfigureAwait(true);
                     await shell.AttachSessionAsync(new ConnectedSessionProbe("second-scope", WorkspaceConnectionState.Connected, organizationId: Guid.Parse("01930000-0000-7000-8000-000000000002"), organization: "Second Organization").Session).ConfigureAwait(true);
 
@@ -240,7 +240,7 @@ public sealed class OrganizationProfileTests
                         Assert.False(remove.IsVisible);
 
                         // An object the session holds no bytes for: a logo that did not load.
-                        _ = await session.SetOrganizationLogoAsync(Guid.CreateVersion7()).ConfigureAwait(true);
+                        _ = await session.OrganizationProfile.SetOrganizationLogoAsync(Guid.CreateVersion7()).ConfigureAwait(true);
                         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
                         Assert.Null(shell.ActiveWorkspace!.OrganizationLogoBytes);

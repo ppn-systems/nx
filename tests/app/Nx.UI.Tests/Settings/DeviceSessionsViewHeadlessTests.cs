@@ -114,9 +114,9 @@ public sealed class DeviceSessionsViewHeadlessTests
                 TaskCompletionSource<OpStatus> revoke = new();
                 DeviceSessionItem here = new(Guid.CreateVersion7(), "Máy tính", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, true);
                 DeviceSessionItem away = new(Guid.CreateVersion7(), "Điện thoại", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, false);
-                _ = account.Session.ListOwnDeviceSessionsAsync(Arg.Any<CancellationToken>())
+                _ = account.Session.DeviceSessions.ListOwnDeviceSessionsAsync(Arg.Any<CancellationToken>())
                     .Returns(list.Task, Task.FromResult<(OpStatus, IReadOnlyList<DeviceSessionItem>)>((OpStatus.Ok, [here, away])));
-                _ = account.Session.RevokeOwnDeviceSessionAsync(away.DeviceSessionId, Arg.Any<CancellationToken>()).Returns(revoke.Task);
+                _ = account.Session.DeviceSessions.RevokeOwnDeviceSessionAsync(away.DeviceSessionId, Arg.Any<CancellationToken>()).Returns(revoke.Task);
                 AppShellView view = new();
                 AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false);
                 await using (shell.ConfigureAwait(true))

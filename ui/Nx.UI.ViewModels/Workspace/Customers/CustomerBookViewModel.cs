@@ -533,7 +533,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         _subscriptions.Add(_session.CustomerCareClient.SubscribeDealChanged(deal => _dispatcher.Post(() => this.OnDealPush(deal))));
 
         _subscriptions.Add(_book.SubscribeContactChanged((id, name, phone) => _dispatcher.Post(() => this.OnContactPush(id, name, phone))));
-        _session.OmnichannelConversationChanged += this.OnConversationPushedOffThread;
+        _session.CustomerConversations.OmnichannelConversationChanged += this.OnConversationPushedOffThread;
         _session.Tags.LabelsChanged += this.OnLabelsOffThread;
         _stages.EnsureLoaded();
         this.ShowFilterChoices();
@@ -555,7 +555,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         }
 
         _subscriptions.Clear();
-        _session.OmnichannelConversationChanged -= this.OnConversationPushedOffThread;
+        _session.CustomerConversations.OmnichannelConversationChanged -= this.OnConversationPushedOffThread;
         _session.Tags.LabelsChanged -= this.OnLabelsOffThread;
         _typingCall.Cancel();
         _rereadCall.Cancel();

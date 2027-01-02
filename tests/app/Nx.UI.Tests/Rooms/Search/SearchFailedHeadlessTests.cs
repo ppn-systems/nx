@@ -154,7 +154,7 @@ public sealed class SearchFailedHeadlessTests
                 _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
                 _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
                 int calls = 0;
-                _ = session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+                _ = session.Search.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
                     .ReturnsForAnyArgs(_ => Task.FromResult(new MessageSearchPage(++calls == 1 ? OpStatus.Unavailable : OpStatus.Ok, [])));
 
                 WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);

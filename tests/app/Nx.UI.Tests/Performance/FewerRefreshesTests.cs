@@ -250,7 +250,7 @@ public sealed class FewerRefreshesTests
         ChatAttachmentPreview file = PictureScene.Picture();
         scene.Change(s_other, 1, m => m with { Attachment = file });
         int reads = 0;
-        _ = scene.Session.TryReadCachedObjectBytesAsync(file.ObjectId, Arg.Any<CancellationToken>()).Returns(call =>
+        _ = scene.Session.Objects.TryReadCachedObjectBytesAsync(file.ObjectId, Arg.Any<CancellationToken>()).Returns(call =>
         {
             _ = Interlocked.Increment(ref reads);
             return Task.FromResult<byte[]?>([4, 2]);
@@ -309,7 +309,7 @@ public sealed class FewerRefreshesTests
         scene.Rooms[0] = scene.Rooms[0] with { LastSeq = 5, LastReadSeq = 5 };
         ChatAttachmentPreview file = PictureScene.Picture();
         scene.Change(s_open, 2, m => m with { Attachment = file });
-        _ = scene.Session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(null));
+        _ = scene.Session.Objects.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(null));
         await scene.Workspace.InitializeAsync().ConfigureAwait(true);
         MessageEntryViewModel Row() => scene.Workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().ElementAt(2);
         await PictureScene.UntilAsync(() => Row().Card is { IsPictureFailed: true }).ConfigureAwait(true);
@@ -372,7 +372,7 @@ public sealed class FewerRefreshesTests
         }
 
         int downloads = 0;
-        _ = scene.Session.DownloadObjectBytesAsync(file.ObjectId, Arg.Any<CancellationToken>()).Returns(call =>
+        _ = scene.Session.Objects.DownloadObjectBytesAsync(file.ObjectId, Arg.Any<CancellationToken>()).Returns(call =>
         {
             _ = Interlocked.Increment(ref downloads);
             return Task.FromResult<byte[]?>(null);
@@ -535,8 +535,8 @@ public sealed class FewerRefreshesTests
                 .Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>(members));
             _ = scene.Session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>(members));
-            _ = scene.Session.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(call => !missing.Contains(call.Arg<Guid>()));
-            _ = scene.Session.TryReadCachedObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call =>
+            _ = scene.Session.Objects.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(call => !missing.Contains(call.Arg<Guid>()));
+            _ = scene.Session.Objects.TryReadCachedObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call =>
             {
                 if (!waiting.Contains(call.Arg<Guid>()))
                 {
@@ -547,7 +547,7 @@ public sealed class FewerRefreshesTests
                 pictures._reads.Enqueue(read);
                 return read.Task;
             });
-            _ = scene.Session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(s_picture));
+            _ = scene.Session.Objects.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(s_picture));
             scene.Workspace.ApplyPreferences(new UserPreferences { AutoPreloadMediaOnSync = notOnDevice == 0 });
 
             await scene.Workspace.InitializeAsync().ConfigureAwait(true);

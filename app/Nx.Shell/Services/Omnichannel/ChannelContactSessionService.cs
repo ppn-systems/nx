@@ -7,17 +7,19 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.Contacts.C2S;
 using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Omnichannel.Abstractions;
 using Nx.Socket.Omnichannel.Contacts;
 using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
 
 namespace Nx.Shell.Services.Omnichannel;
 
 /// <summary>Edits and loads the external customer contact behind an omnichannel room and applies contact pushes to the rooms.</summary>
-internal sealed class ChannelContactSessionService
+internal sealed class ChannelContactSessionService : ICustomerContactWorkspaceSession
 {
     private readonly IChannelContactSocketClient _socket;
     private readonly IWorkspaceSessionState _state;
@@ -125,6 +127,29 @@ internal sealed class ChannelContactSessionService
         return outcome.Status == OpStatus.Ok
             ? [.. outcome.Duplicates.Select(static d => new PhoneDuplicateItem(d.ContactId, d.DisplayName, d.ConversationId, d.ChannelAccountId, d.ChannelKind))]
             : [];
+    }
+
+    /// <summary>The room's contact is the survivor; the gates run in the order forbidden, invalid, not found.</summary>
+    public async Task<OpStatus> MergeOmnichannelCustomersAsync(Guid roomId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default)
+    {
+        if (!_state.OmnichannelPermissions.CanHandle)
+        {
+            return OpStatus.Forbidden;
+        }
+
+        if (sourceContactIds is null || sourceContactIds.Count is 0 or > MergeContacts.MaxSourceContactIds)
+        {
+            return OpStatus.Invalid;
+        }
+
+        if (!_rooms.TryGet(roomId, out ConversationRoomItem? room) || room.ChannelContactId == Guid.Empty)
+        {
+            return OpStatus.NotFound;
+        }
+
+        Guid target = room.ChannelContactId;
+        Guid[] sources = [.. sourceContactIds];
+        return await SocketCallGuard.RefusableAsync(() => _socket.MergeChannelContactsAsync(target, sources, ct), static status => status).ConfigureAwait(false);
     }
 
     /// <summary>Applies a contact push to every room of that contact: write, persist, raise, in that order.</summary>

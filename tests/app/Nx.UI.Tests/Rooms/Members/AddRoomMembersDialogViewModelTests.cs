@@ -86,7 +86,7 @@ public sealed class AddRoomMembersDialogViewModelTests
         await h.OpenAsync();
 
         Assert.False(h.Vm.IsOpen);
-        _ = await h.Session.DidNotReceive().SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<MemberSearchCursor?>(), Arg.Any<CancellationToken>());
+        _ = await h.Session.MemberDirectory.DidNotReceive().SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<MemberSearchCursor?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

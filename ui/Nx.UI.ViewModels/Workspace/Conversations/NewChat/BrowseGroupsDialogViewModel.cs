@@ -10,7 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Notices;
@@ -29,7 +29,7 @@ public sealed partial class BrowseGroupsDialogViewModel : ObservableObject
     /// <summary>Longest text one search can carry.</summary>
     public const int MaxQueryLength = ComposerLimits.RoomName;
 
-    private readonly IWorkspaceSession _session;
+    private readonly IRoomDirectoryWorkspaceSession _directory;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly Func<CancellationToken, Task> _reloadRooms;
@@ -41,23 +41,23 @@ public sealed partial class BrowseGroupsDialogViewModel : ObservableObject
     private bool _hasMore;
 
     /// <summary>Initializes a new <see cref="BrowseGroupsDialogViewModel"/>.</summary>
-    /// <param name="session">Workspace session used to list and join.</param>
+    /// <param name="directory">Lists the open groups and joins one.</param>
     /// <param name="localization">Localized resource accessor.</param>
     /// <param name="reloadRooms">Reads the room list again after a join.</param>
     /// <param name="openGroup">Navigates into a group the member is in.</param>
     /// <param name="time">Clock of the search delay; the system clock when null.</param>
     public BrowseGroupsDialogViewModel(
-        IWorkspaceSession session,
+        IRoomDirectoryWorkspaceSession directory,
         LocalizationService localization,
         Func<CancellationToken, Task> reloadRooms,
         Func<Guid, Task> openGroup,
         TimeProvider? time = null)
     {
-        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(directory);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(reloadRooms);
         ArgumentNullException.ThrowIfNull(openGroup);
-        _session = session;
+        _directory = directory;
         _loc = localization;
         _reloadRooms = reloadRooms;
         _openGroup = openGroup;
@@ -170,7 +170,7 @@ public sealed partial class BrowseGroupsDialogViewModel : ObservableObject
         bool refused = false;
         bool joined = await this.Notice
             .RunAsync(
-                () => _session.JoinPublicChannelAsync(group.RoomId, CancellationToken.None),
+                () => _directory.JoinPublicChannelAsync(group.RoomId, CancellationToken.None),
                 status =>
                 {
                     refused = true;
@@ -249,7 +249,7 @@ public sealed partial class BrowseGroupsDialogViewModel : ObservableObject
                 await Task.Delay(MemberSearch.Debounce, _time, current.Token).ConfigureAwait(true);
             }
 
-            PublicChannelPage page = await _session
+            PublicChannelPage page = await _directory
                 .ListPublicChannelsAsync(query, after, current.Token)
                 .ConfigureAwait(true);
             if (!ReferenceEquals(_inFlight, current))

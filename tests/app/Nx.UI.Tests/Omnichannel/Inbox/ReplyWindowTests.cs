@@ -76,7 +76,7 @@ public sealed class ReplyWindowTests
             Assert.True(vm.MessageComposer.CanSendMessage);
             vm.MessageComposer.SetPublicReplyModeCommand.Execute(null);
 
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Room(time.GetUtcNow().AddHours(24)));
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Room(time.GetUtcNow().AddHours(24)));
 
             Assert.False(vm.MessageComposer.IsSendBlocked);
             Assert.True(vm.MessageComposer.CanSendMessage);
@@ -93,7 +93,7 @@ public sealed class ReplyWindowTests
         IWorkspaceSession session = CreateSession(room);
         _ = session.SendMessageAsync(default, default, default!, default, default, default!, default, default!).ReturnsForAnyArgs(call =>
         {
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room with { IsReplyRefusedAsLate = true });
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room with { IsReplyRefusedAsLate = true });
             return Task.FromResult(Refused(call.ArgAt<Guid>(0), call.ArgAt<Guid>(1), call.ArgAt<string>(2)));
         });
         // Posted work waits, as on a real UI thread where the send continues before the room's update runs.
@@ -141,6 +141,7 @@ public sealed class ReplyWindowTests
             Task send = vm.MessageComposer.SendMessageCommand.ExecuteAsync(null);
             await vm.SelectRoomAsync(other.RoomId).ConfigureAwait(true);
             session.ClearReceivedCalls();
+            session.Attachments.ClearReceivedCalls();
 
             reply.SetResult(Refused(room.RoomId, clientMessageId, "chào anh"));
             await send.ConfigureAwait(true);
@@ -160,7 +161,7 @@ public sealed class ReplyWindowTests
     {
         ConversationRoomItem room = Room(s_now.AddHours(5));
         IWorkspaceSession session = CreateSession(room);
-        _ = session.SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ReturnsForAnyArgs(call =>
+        _ = session.Attachments.SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ReturnsForAnyArgs(call =>
             Task.FromResult(Refused(room.RoomId, call.ArgAt<Guid>(1), "gửi anh")));
         WorkspaceViewModel vm = await OpenAsync(session, new FakeTimeProvider(s_now), picker: PickerWithImage()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
@@ -170,7 +171,7 @@ public sealed class ReplyWindowTests
 
             await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.ReceivedWithAnyArgs(1).SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ConfigureAwait(true);
+            _ = await session.Attachments.ReceivedWithAnyArgs(1).SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ConfigureAwait(true);
             Assert.Equal("gửi anh", vm.MessageComposer.ComposerText);
             Assert.Equal("báo giá.png", Assert.Single(vm.MessageComposer.Attachments.PendingAttachments).FileName);
         }
@@ -203,7 +204,7 @@ public sealed class ReplyWindowTests
     {
         ConversationRoomItem room = Room(s_now.AddHours(5));
         IWorkspaceSession session = CreateSession(room);
-        _ = session.SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ReturnsForAnyArgs(call =>
+        _ = session.Attachments.SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ReturnsForAnyArgs(call =>
             Task.FromResult(Refused(room.RoomId, call.ArgAt<Guid>(1), string.Empty)));
         FakeFilePickerService picker = new();
         string[] names = [.. Enumerable.Range(1, AttachmentBatch.MaxFiles).Select(static i => $"{i}.png")];
@@ -260,7 +261,7 @@ public sealed class ReplyWindowTests
         IWorkspaceSession session = CreateSession(room, other);
         TaskCompletionSource<ChatMessageItem> reply = new();
         Guid clientMessageId = Guid.Empty;
-        _ = session.SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ReturnsForAnyArgs(call =>
+        _ = session.Attachments.SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ReturnsForAnyArgs(call =>
         {
             clientMessageId = call.ArgAt<Guid>(1);
             return reply.Task;
@@ -358,7 +359,7 @@ public sealed class ReplyWindowTests
             };
             f.PushConversation(conversation);
             List<ConversationRoomItem> changes = [];
-            f.Session.OmnichannelConversationChanged += changes.Add;
+            f.Session.CustomerConversations.OmnichannelConversationChanged += changes.Add;
             _ = f.Socket.ChannelMessages.SendChannelMessageAsync(default, default, default!, default, default!, default)
                 .ReturnsForAnyArgs(_ =>
                 {
@@ -388,7 +389,7 @@ public sealed class ReplyWindowTests
             };
             f.PushConversation(conversation);
             List<ConversationRoomItem> changes = [];
-            f.Session.OmnichannelConversationChanged += changes.Add;
+            f.Session.CustomerConversations.OmnichannelConversationChanged += changes.Add;
             _ = f.Socket.ChannelMessages.SendChannelMessageAsync(default, default, default!, default, default!, default)
                 .ReturnsForAnyArgs(new SendChannelMessageOutcome(OpStatus.Conflict, Guid.Empty, 0, 0, ReplyWindowClosed: true));
 
@@ -489,7 +490,7 @@ public sealed class ReplyWindowTests
             new HashSet<string> { "omnichannel.conversation.read", "omnichannel.conversation.handle", "omnichannel.note.write" }));
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
-        _ = session.LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]));
+        _ = session.ChannelAccounts.LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]));
         return session;
     }
 }

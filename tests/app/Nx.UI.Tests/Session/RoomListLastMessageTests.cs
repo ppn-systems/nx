@@ -82,7 +82,7 @@ public sealed class RoomListLastMessageTests
                 int reloads = 0;
                 harness.Session.Contacts.ContactsChanged += () => reloads++;
 
-                Assert.Equal(OpStatus.Ok, await harness.Session.ClearRoomHistoryAsync(s_older, 90).ConfigureAwait(true));
+                Assert.Equal(OpStatus.Ok, await harness.Session.RoomPreferences.ClearRoomHistoryAsync(s_older, 90).ConfigureAwait(true));
 
                 ConversationRoomItem stored = Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true));
                 Assert.Equal((string.Empty, 1), (stored.LastMessagePreview, reloads));

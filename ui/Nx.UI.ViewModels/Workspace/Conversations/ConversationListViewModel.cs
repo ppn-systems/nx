@@ -286,7 +286,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
         await this.ChangeMarkerAsync(
                 OmnichannelAction.Unread,
                 room.RoomId,
-                () => _session.SetOmnichannelManualUnreadAsync(room.RoomId, !room.IsMarkedUnread))
+                () => _session.CustomerConversations.SetOmnichannelManualUnreadAsync(room.RoomId, !room.IsMarkedUnread))
             .ConfigureAwait(true);
     }
 
@@ -319,7 +319,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
             return false;
         }
 
-        if (!ThreadMarkerPolicy.Allows(room, _omnichannel.Permissions, _session.IsChannelAccountManager(room.ChannelAccountId)))
+        if (!ThreadMarkerPolicy.Allows(room, _omnichannel.Permissions, _session.ChannelAccounts.IsChannelAccountManager(room.ChannelAccountId)))
         {
             _omnichannel.Fail(action, room.RoomId, OpStatus.Forbidden);
             return false;
@@ -331,11 +331,11 @@ public sealed partial class ConversationListViewModel : ObservableObject
     /// <summary>Clears the shared manual-unread marker of a room the member just opened, when the member may.</summary>
     internal async Task ClearManualUnreadOnOpenAsync(ConversationRoomItem room, CancellationToken ct)
     {
-        if (room.IsMarkedUnread && ThreadMarkerPolicy.Allows(room, _omnichannel.Permissions, _session.IsChannelAccountManager(room.ChannelAccountId)))
+        if (room.IsMarkedUnread && ThreadMarkerPolicy.Allows(room, _omnichannel.Permissions, _session.ChannelAccounts.IsChannelAccountManager(room.ChannelAccountId)))
         {
             // Nobody asked for this: a failure is recorded and the marker stays until the room is opened again.
             _ = await SessionCallGuard
-                .RunAsync(() => _session.SetOmnichannelManualUnreadAsync(room.RoomId, false, ct), OpStatus.Unavailable)
+                .RunAsync(() => _session.CustomerConversations.SetOmnichannelManualUnreadAsync(room.RoomId, false, ct), OpStatus.Unavailable)
                 .ConfigureAwait(true);
         }
     }
