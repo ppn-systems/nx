@@ -177,9 +177,15 @@ internal sealed class OmnichannelInboundWorker : IDisposable
                 _logger.InboundListenerEnded("none");
             }
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException && !(ex is OperationCanceledException && ct.IsCancellationRequested))
+        catch (Exception ex) when (!(ex is OperationCanceledException && ct.IsCancellationRequested))
         {
             _logger.InboundListenerEnded(ex.GetType().Name);
+
+            // The only error PostgresNotificationListener lets out. It is told here like any other and still fails the run.
+            if (ex is OutOfMemoryException)
+            {
+                throw;
+            }
         }
     }
 

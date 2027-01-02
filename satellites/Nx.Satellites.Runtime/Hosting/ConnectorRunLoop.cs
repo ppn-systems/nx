@@ -125,9 +125,15 @@ public sealed class ConnectorRunLoop
                 _logger.ListenerEnded("none");
             }
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException && !(ex is OperationCanceledException && ct.IsCancellationRequested))
+        catch (Exception ex) when (!(ex is OperationCanceledException && ct.IsCancellationRequested))
         {
             _logger.ListenerEnded(ErrorDescription.Of(ex));
+
+            // The only error PostgresNotificationListener lets out. It is told here like any other and still fails the run.
+            if (ex is OutOfMemoryException)
+            {
+                throw;
+            }
         }
     }
 }

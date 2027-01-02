@@ -474,6 +474,24 @@ public sealed class OmnichannelInboundWorkerIsolationTests
         Assert.Null(entry.Exception);
     }
 
+    [Fact]
+    public async Task Run_ListenerRunsOutOfMemory_IsLoggedAtOnce_AndStillFailsTheRunAtTheStop()
+    {
+        IPostgresNotificationListener listener = Substitute.For<IPostgresNotificationListener>();
+        _ = listener.RunAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<Func<string, string, CancellationToken, Task>>(), Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new InsufficientMemoryException()));
+        using CancellationTokenSource cts = new();
+        using OmnichannelInboundWorker worker = this.CreateWorker(listener);
+        Task running = worker.RunAsync(cts.Token);
+
+        await WaitForLogAsync(this._logger, 3115).ConfigureAwait(true);
+        Assert.False(running.IsCompleted);
+
+        await cts.CancelAsync().ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<InsufficientMemoryException>(() => running.WaitAsync(TimeSpan.FromSeconds(10))).ConfigureAwait(true);
+        _ = Assert.Single(this._logger.Entries, e => e.EventId.Id == 3115);
+    }
+
     private static async Task WaitForLogAsync(RecordingLogger logger, int eventId)
     {
         // Failure guard only: the entry is written by the scheduled run right after the claim fault.
