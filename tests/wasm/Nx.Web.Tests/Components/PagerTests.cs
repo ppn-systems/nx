@@ -100,6 +100,25 @@ public sealed class PagerTests : IDisposable
     }
 
     [Fact]
+    public async Task ThePageAlreadyTurnedTo_IsNotAskedForAgain()
+    {
+        await this.ShowAsync(this.Numbers(1, 5120)).ConfigureAwait(true);
+        async Task<DomNode> ThreeAsync() => (await this._page.NodesAsync().ConfigureAwait(true))
+            .Single(static n => n.HasClass("pager__page") && n.Text == "3");
+
+        await this._page.ClickAsync(await ThreeAsync().ConfigureAwait(true)).ConfigureAwait(true);
+        // The list turns at once and reads: its foot shows page 3 while the rows are on their way.
+        Dictionary<string, object?> reading = this.Numbers(3, 5120);
+        reading[nameof(Pager.IsLoading)] = true;
+        await this._page.SetAsync(reading).ConfigureAwait(true);
+        await this._page.ClickAsync(await ThreeAsync().ConfigureAwait(true)).ConfigureAwait(true);
+        DomNode jump = (await this._page.NodesAsync().ConfigureAwait(true)).First(static n => n.Tag == "input");
+        await this._page.RaiseAsync(jump, "onchange", new ChangeEventArgs { Value = "3" }).ConfigureAwait(true);
+
+        Assert.Equal([3], this._turned);
+    }
+
+    [Fact]
     public async Task ASize_IsGivenToThePage()
     {
         await this.ShowAsync(this.Numbers(1, 5120)).ConfigureAwait(true);

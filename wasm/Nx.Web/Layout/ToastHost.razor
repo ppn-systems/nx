@@ -12,7 +12,7 @@
             {
                 <button type="button" class="btn btn--link btn--sm" @onclick="() => Run(toast.Id, act)">@L[act.Key]</button>
             }
-            <button type="button" class="btn btn--link btn--sm" aria-label="@L["Common_Close"]" @onclick="() => Toasts.Dismiss(toast.Id)">&times;</button>
+            <button type="button" class="btn btn--secondary btn--sm btn--icon" aria-label="@L["Common_Close"]" @onclick="() => Toasts.Dismiss(toast.Id)"><span class="btn__glyph btn__glyph--close" aria-hidden="true"></span></button>
         </div>
     }
 </div>
