@@ -142,11 +142,11 @@ public sealed class OmnichannelServiceTests
     [InlineData(true, "{\"channelKind\":1,\"warningVersion\":4,\"channelAccountId\":\"01930000-0000-7000-8000-00000000c201\"}")]
     public async Task StartQrLogin_RecordsWhoAcceptedWhichWarning_AndTheAccountOnlyWhenItIsKnown(bool known, string detail)
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         Guid account = known ? s_accountId : Guid.Empty;
 
         _ = await service
-            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, account, Guid.Empty)
+            .Accounts.StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, account, Guid.Empty)
             .ConfigureAwait(true);
 
         Assert.Equal(

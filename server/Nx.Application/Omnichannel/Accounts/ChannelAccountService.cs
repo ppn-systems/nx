@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,6 +11,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel.Accounts;
 using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
+using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel;
@@ -148,13 +148,12 @@ public sealed class ChannelAccountService : IChannelAccountService
     private static AuditLogEntry WarningAccepted(RequestContext context, ChannelKind kind, Guid channelAccountId, DateTimeOffset now)
     {
         Guid? account = channelAccountId == Guid.Empty ? null : channelAccountId;
-        string known = account is { } id ? $",\"channelAccountId\":\"{id:D}\"" : string.Empty;
         return AuditLogEntry.Create(
             context.OrganizationId,
             context.MemberId,
             AuditAction.ChannelAccountWarningAccepted,
             now,
-            detailJson: string.Create(CultureInfo.InvariantCulture, $"{{\"channelKind\":{(int)kind},\"warningVersion\":{QrLoginWarningVersion}{known}}}"),
+            detailJson: AuditDetail.ChannelAccountWarning(kind, QrLoginWarningVersion, account),
             targetKind: account is null ? AuditTargetKind.None : AuditTargetKind.ChannelAccount,
             targetId: account);
     }
