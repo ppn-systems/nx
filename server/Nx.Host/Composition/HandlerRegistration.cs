@@ -153,12 +153,13 @@ internal static class HandlerRegistration
 
     private static void MapOmnichannel(INetworkApplicationBuilder builder, ConnectionRegistry registry, HostServices services)
     {
-        if (services.Omnichannel is { } omnichannelService)
+        if (services.Omnichannel is { } omnichannel)
         {
-            _ = builder.MapHandlers(() => new OmnichannelHandlers(omnichannelService, registry));
-            _ = builder.MapHandlers(() => new OmnichannelMessageActionHandlers(omnichannelService, registry));
-            _ = builder.MapHandlers(() => new OmnichannelGroupParticipantHandlers(omnichannelService, registry));
-            _ = builder.MapHandlers(() => new OmnichannelHistoryHandlers(omnichannelService, registry));
+            _ = builder.MapHandlers(() => new OmnichannelAccountHandlers(omnichannel.Accounts, omnichannel.AccountManager, omnichannel.TokenAccounts, registry));
+            _ = builder.MapHandlers(() => new OmnichannelConversationHandlers(omnichannel.Sync, omnichannel.Outbound, omnichannel.Assignment, omnichannel.Markers, omnichannel.MessageActions, registry));
+            _ = builder.MapHandlers(() => new OmnichannelMessageActionHandlers(omnichannel.MessageActions, registry));
+            _ = builder.MapHandlers(() => new OmnichannelGroupParticipantHandlers(omnichannel.Sync, registry));
+            _ = builder.MapHandlers(() => new OmnichannelHistoryHandlers(omnichannel.History, registry));
         }
 
         if (services.CareReports is { } careReportService)
@@ -191,7 +192,7 @@ internal static class HandlerRegistration
             _ = builder.MapHandlers(() => new OmnichannelQuickReplyHandlers(omniQuickReplyService, registry));
         }
 
-        if (services.OmnichannelInbox is { } contactService)
+        if (services.OmnichannelContacts is { } contactService)
         {
             _ = builder.MapHandlers(() => new OmnichannelContactHandlers(contactService, registry));
         }

@@ -30,6 +30,7 @@ using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Messaging;
 using Nx.Domain.Omnichannel.Routing;
+using Nx.Host.Composition;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
@@ -75,10 +76,10 @@ public sealed class GroupParticipantsServiceTests
     [Fact]
     public async Task Gate_InactiveCaller_IsUnauthorized()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
         GroupParticipantsResult result = await service
-            .GetGroupParticipantsAsync(Context(s_organizationA, s_stranger, Permissions.OmnichannelConversationRead), s_groupA)
+            .Sync.GetGroupParticipantsAsync(Context(s_organizationA, s_stranger, Permissions.OmnichannelConversationRead), s_groupA)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Unauthorized, result.Status);
@@ -88,9 +89,9 @@ public sealed class GroupParticipantsServiceTests
     [Fact]
     public async Task EmptyConversationId_IsInvalid()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
-        GroupParticipantsResult result = await service.GetGroupParticipantsAsync(Reader(), Guid.Empty).ConfigureAwait(true);
+        GroupParticipantsResult result = await service.Sync.GetGroupParticipantsAsync(Reader(), Guid.Empty).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, result.Status);
     }
@@ -98,9 +99,9 @@ public sealed class GroupParticipantsServiceTests
     [Fact]
     public async Task UnknownConversation_IsNotFound()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
-        GroupParticipantsResult result = await service.GetGroupParticipantsAsync(Reader(), Guid.CreateVersion7()).ConfigureAwait(true);
+        GroupParticipantsResult result = await service.Sync.GetGroupParticipantsAsync(Reader(), Guid.CreateVersion7()).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, result.Status);
         Assert.Empty(result.Participants);
@@ -109,15 +110,15 @@ public sealed class GroupParticipantsServiceTests
     [Fact]
     public async Task ConversationOfAnotherOrganization_IsNotFound_AndEqualToUnknown()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         this.Say(s_organizationA, s_groupA, "uid-a", "Tên của A", 1);
         this.Say(s_organizationB, s_groupB, "uid-b", "Tên của B", 1);
 
         GroupParticipantsResult foreign = await service
-            .GetGroupParticipantsAsync(Context(s_organizationB, s_agentB, Permissions.OmnichannelConversationRead), s_groupA)
+            .Sync.GetGroupParticipantsAsync(Context(s_organizationB, s_agentB, Permissions.OmnichannelConversationRead), s_groupA)
             .ConfigureAwait(true);
         GroupParticipantsResult unknown = await service
-            .GetGroupParticipantsAsync(Context(s_organizationB, s_agentB, Permissions.OmnichannelConversationRead), Guid.CreateVersion7())
+            .Sync.GetGroupParticipantsAsync(Context(s_organizationB, s_agentB, Permissions.OmnichannelConversationRead), Guid.CreateVersion7())
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, foreign.Status);
@@ -130,9 +131,9 @@ public sealed class GroupParticipantsServiceTests
     [Fact]
     public async Task DirectConversation_IsInvalid()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
-        GroupParticipantsResult result = await service.GetGroupParticipantsAsync(Reader(), s_direct).ConfigureAwait(true);
+        GroupParticipantsResult result = await service.Sync.GetGroupParticipantsAsync(Reader(), s_direct).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, result.Status);
         Assert.Empty(result.Participants);
@@ -141,7 +142,7 @@ public sealed class GroupParticipantsServiceTests
     [Fact]
     public async Task InvisibleConversation_ForACallerWithoutAssign_IsNotFound()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         this.Say(s_organizationA, s_groupA, "uid-1", "Lan", 1);
         _ = await _routing
             .SaveSettingsAsync(
@@ -152,7 +153,7 @@ public sealed class GroupParticipantsServiceTests
                 s_agentA)
             .ConfigureAwait(true);
 
-        GroupParticipantsResult result = await service.GetGroupParticipantsAsync(Reader(), s_groupA).ConfigureAwait(true);
+        GroupParticipantsResult result = await service.Sync.GetGroupParticipantsAsync(Reader(), s_groupA).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, result.Status);
         Assert.Empty(result.Participants);
@@ -161,13 +162,13 @@ public sealed class GroupParticipantsServiceTests
     [Fact]
     public async Task OwnEchoAndOutboundAndNotes_AreNotListed()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         this.Say(s_organizationA, s_groupA, "uid-1", "Lan", 1);
         _ = _store.SeedMessage(Message(s_organizationA, s_groupA, "uid-self", string.Empty, 2, MessageDirection.Inbound));
         _ = _store.SeedMessage(Message(s_organizationA, s_groupA, "uid-out", "Nhân viên", 3, MessageDirection.Outbound));
         _ = _store.SeedMessage(Message(s_organizationA, s_groupA, string.Empty, "Không id", 4, MessageDirection.Inbound));
 
-        GroupParticipantsResult result = await service.GetGroupParticipantsAsync(Reader(), s_groupA).ConfigureAwait(true);
+        GroupParticipantsResult result = await service.Sync.GetGroupParticipantsAsync(Reader(), s_groupA).ConfigureAwait(true);
 
         Assert.Equal(["uid-1"], [.. result.Participants.Select(static p => p.ProviderUserId)]);
     }
@@ -175,13 +176,13 @@ public sealed class GroupParticipantsServiceTests
     [Fact]
     public async Task MoreThanMaxListed_IsTruncatedAndFlagged()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         for (int i = 0; i < GroupParticipant.MaxListed + 1; i++)
         {
             this.Say(s_organizationA, s_groupA, "uid-" + i.ToString("D4", System.Globalization.CultureInfo.InvariantCulture), "Người " + i, i + 1);
         }
 
-        GroupParticipantsResult result = await service.GetGroupParticipantsAsync(Reader(), s_groupA).ConfigureAwait(true);
+        GroupParticipantsResult result = await service.Sync.GetGroupParticipantsAsync(Reader(), s_groupA).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
         Assert.True(result.Truncated);
@@ -191,13 +192,13 @@ public sealed class GroupParticipantsServiceTests
     [Fact]
     public async Task ExactlyMaxListed_IsNotTruncated()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         for (int i = 0; i < GroupParticipant.MaxListed; i++)
         {
             this.Say(s_organizationA, s_groupA, "uid-" + i.ToString("D4", System.Globalization.CultureInfo.InvariantCulture), "Người " + i, i + 1);
         }
 
-        GroupParticipantsResult result = await service.GetGroupParticipantsAsync(Reader(), s_groupA).ConfigureAwait(true);
+        GroupParticipantsResult result = await service.Sync.GetGroupParticipantsAsync(Reader(), s_groupA).ConfigureAwait(true);
 
         Assert.False(result.Truncated);
         Assert.Equal(GroupParticipant.MaxListed, result.Participants.Count);
@@ -206,10 +207,10 @@ public sealed class GroupParticipantsServiceTests
     [Fact]
     public async Task Reply_CarriesTheConversationsGroupMemberCount()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         this.Say(s_organizationA, s_groupA, "uid-1", "Lan", 1);
 
-        GroupParticipantsResult result = await service.GetGroupParticipantsAsync(Reader(), s_groupA).ConfigureAwait(true);
+        GroupParticipantsResult result = await service.Sync.GetGroupParticipantsAsync(Reader(), s_groupA).ConfigureAwait(true);
 
         Assert.Equal(42, result.GroupMemberCount);
         GroupParticipant participant = Assert.Single(result.Participants);
@@ -262,7 +263,7 @@ public sealed class GroupParticipantsServiceTests
     private void Say(OrganizationId organization, Guid conversationId, string senderId, string senderName, int second)
         => _ = _store.SeedMessage(Message(organization, conversationId, senderId, senderName, second, MessageDirection.Inbound));
 
-    private async Task<OmnichannelService> CreateAsync()
+    private async Task<OmnichannelServices> CreateAsync()
     {
         await this.SeedAsync().ConfigureAwait(false);
         return OmnichannelServiceComposer.Create(_store, _identity, _realtime, _time, _routing);

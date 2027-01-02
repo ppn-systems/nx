@@ -28,7 +28,6 @@ using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Application.Identity.Members;
 using Nx.Application.Identity.Roles;
 using Nx.Application.Identity.Sessions;
-using Nx.Application.Omnichannel;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
@@ -488,7 +487,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         _ = await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
         (_, ChannelMessageRecord inbound) = Assert.Single(_realtime.Messages);
         MemberId agent = MemberId.NewVersion7();
-        OmnichannelService service = await this.CreateServiceAsync(organization, agent).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateServiceAsync(organization, agent).ConfigureAwait(true);
 
         using SendChannelMessage sent = new()
         {
@@ -499,7 +498,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         };
         using SendChannelMessage received = SendChannelMessage.Deserialize(sent.Serialize());
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Assigner(organization, agent), OmnichannelWireMapper.ToSendChannelMessageCommand(received))
+            .Outbound.SendChannelMessageAsync(Assigner(organization, agent), OmnichannelWireMapper.ToSendChannelMessageCommand(received))
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, result.Status);
 
@@ -526,7 +525,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         (_, ChannelMessageRecord inbound) = Assert.Single(_realtime.Messages);
         MemberId agent = MemberId.NewVersion7();
         AppendMessageResult result = await (await this.CreateServiceAsync(organization, agent).ConfigureAwait(true))
-            .SendChannelMessageAsync(Assigner(organization, agent), new SendChannelMessageCommand(inbound.ConversationId, Guid.CreateVersion7(), "dạ", Guid.Empty, inbound.Id, []))
+            .Outbound.SendChannelMessageAsync(Assigner(organization, agent), new SendChannelMessageCommand(inbound.ConversationId, Guid.CreateVersion7(), "dạ", Guid.Empty, inbound.Id, []))
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, result.Status);
 
@@ -554,13 +553,13 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         _ = await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
         (_, ChannelMessageRecord inbound) = Assert.Single(_realtime.Messages);
         MemberId agent = MemberId.NewVersion7();
-        OmnichannelService service = await this.CreateServiceAsync(organization, agent).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateServiceAsync(organization, agent).ConfigureAwait(true);
         SendChannelMessageCommand command = new(inbound.ConversationId, Guid.CreateVersion7(), "dạ", Guid.Empty, inbound.Id, []);
-        AppendMessageResult first = await service.SendChannelMessageAsync(Assigner(organization, agent), command).ConfigureAwait(true);
+        AppendMessageResult first = await service.Outbound.SendChannelMessageAsync(Assigner(organization, agent), command).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, first.Status);
 
         await this.ExecAsync($"UPDATE omni_message SET {change} WHERE id = '{inbound.Id}';").ConfigureAwait(true);
-        AppendMessageResult repeat = await service.SendChannelMessageAsync(Assigner(organization, agent), command).ConfigureAwait(true);
+        AppendMessageResult repeat = await service.Outbound.SendChannelMessageAsync(Assigner(organization, agent), command).ConfigureAwait(true);
 
         Assert.Equal((OpStatus.Ok, first.MessageId, first.Seq), (repeat.Status, repeat.MessageId, repeat.Seq));
         PostgresOutboundJobStore jobs = new(_runtimeDataSource!);
@@ -569,7 +568,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         Assert.Equal(content, quote?.QuoteContent);
     }
 
-    private async Task<OmnichannelService> CreateServiceAsync(OrganizationId organization, MemberId agent)
+    private async Task<OmnichannelServices> CreateServiceAsync(OrganizationId organization, MemberId agent)
     {
         InMemoryIdentityStore directory = new();
         await directory.CreateProvisionedMemberAsync(
@@ -596,12 +595,12 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
                 CreatedAt = _time.GetUtcNow(),
             }).ConfigureAwait(true);
         InMemoryOmnichannelStore unused = new();
-        return OmnichannelComposition.CreateOmnichannelService(
+        return OmnichannelComposition.CreateOmnichannelServices(
             _stores!,
             directory,
             _realtime,
             _time,
-            NullLogger<OmnichannelService>.Instance,
+            NullLogger.Instance,
             new RoutingStores { Settings = new InMemoryRoutingStore(unused, _time), Availability = new InMemoryRoutingStore(unused, _time), AutoAssign = new InMemoryRoutingStore(unused, _time), Queue = new InMemoryRoutingStore(unused, _time) },
             null,
             unused);
@@ -710,7 +709,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             Conversations = x,
             Messages = x,
             OutboundMessages = x,
-            MessageActions = x,
+            ReactionJobs = x,
             Media = x,
             Proxies = x,
             Markers = _markers = new InMemoryConversationMarkerStore(x, x),
@@ -806,12 +805,12 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
             },
-            omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelService(
+            omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelServices(
                 this.AllStores(_omniStore),
                 _identityStore,
                 notifiers.Conversations,
                 _time,
-                NullLogger<OmnichannelService>.Instance,
+                NullLogger.Instance,
                 new RoutingStores { Settings = routing, Availability = routing, AutoAssign = routing, Queue = routing },
                 null,
                 new InMemoryOmnichannelStore()),

@@ -11,7 +11,7 @@ namespace Nx.Host.Composition;
 internal sealed record StorageServices
 {
     /// <summary>Gets the optional stored-object client.</summary>
-    public IStoredObjectClient? Inspector { get; init; }
+    public IStoredObjectClient? ObjectClient { get; init; }
 
     /// <summary>Gets the storage service (fail-closed when no signer is available).</summary>
     public required IStorageService Service { get; init; }

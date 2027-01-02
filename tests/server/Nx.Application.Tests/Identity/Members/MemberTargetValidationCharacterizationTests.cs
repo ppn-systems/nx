@@ -15,7 +15,6 @@ using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Abstractions.Realtime;
-using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Application.Tests.Chat;
 using Nx.Application.Tests.Omnichannel;
@@ -41,6 +40,7 @@ using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Routing;
+using Nx.Host.Composition;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
@@ -216,7 +216,7 @@ public sealed class MemberTargetValidationCharacterizationTests
         private RoomId _room;
         private ChatTestServices? _chat;
         private RoutingService? _routing;
-        private OmnichannelService? _omnichannel;
+        private OmnichannelServices? _omnichannel;
 
         private Env()
         {
@@ -286,7 +286,7 @@ public sealed class MemberTargetValidationCharacterizationTests
                 case Target.ConversationAssignees:
                     List<Guid> assignees = [.. ids.Select(static i => i.Value)];
                     return await _omnichannel!
-                        .SetAssigneesAsync(OmniCtx(Permissions.OmnichannelConversationAssign), s_conversation, assignees)
+                        .Assignment.SetAssigneesAsync(OmniCtx(Permissions.OmnichannelConversationAssign), s_conversation, assignees)
                         .ConfigureAwait(false);
                 default:
                     throw new ArgumentOutOfRangeException(nameof(target));
@@ -294,7 +294,7 @@ public sealed class MemberTargetValidationCharacterizationTests
         }
 
         public Task<OpStatus> SetManagerAsync(MemberId manager)
-            => _omnichannel!.SetChannelAccountManagerAsync(OmniCtx(Permissions.OmnichannelChannelAccountManage), s_account, manager.Value);
+            => _omnichannel!.AccountManager.SetChannelAccountManagerAsync(OmniCtx(Permissions.OmnichannelChannelAccountManage), s_account, manager.Value);
 
         public async Task<MemberId?> ManagerAsync()
             => (await _omniStore.GetChannelAccountAsync(s_organization, s_account).ConfigureAwait(false))!.ManagerMemberId;

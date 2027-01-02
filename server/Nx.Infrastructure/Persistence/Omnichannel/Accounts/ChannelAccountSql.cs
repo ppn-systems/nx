@@ -11,7 +11,7 @@ internal static class ChannelAccountSql
     private const string AccountColumns = $"""
         organization_id, id, channel_kind, display_name, external_account_uid, state, state_reason, egress_proxy_id,
                created_by_member_id, created_at, updated_at, last_connected_at, manager_member_id, down_since,
-        {ChannelAccountHealthFragments.UnservedSince} AS unserved_since
+        {ChannelAccountHealthSqlColumns.UnservedSince} AS unserved_since
         """;
 
     internal const string UpsertChannelAccount = $"""
@@ -50,8 +50,8 @@ internal static class ChannelAccountSql
             state_reason = $4,
             updated_at = now(),
             last_connected_at = CASE WHEN $3 = {ChannelAccountStateActive} THEN now() ELSE last_connected_at END,
-            down_since = CASE $3 {ChannelAccountHealthFragments.DownSinceArms} END,
-            served_at = CASE $3 {ChannelAccountHealthFragments.ServedAtArms} END
+            down_since = CASE $3 {ChannelAccountHealthSqlColumns.DownSinceArms} END,
+            served_at = CASE $3 {ChannelAccountHealthSqlColumns.ServedAtArms} END
         WHERE organization_id = $1 AND id = $2;
         """;
 
@@ -60,8 +60,8 @@ internal static class ChannelAccountSql
         SET state = $3::smallint,
             state_reason = $4,
             updated_at = now(),
-            down_since = CASE $3::smallint {ChannelAccountHealthFragments.DownSinceArms} END,
-            served_at = CASE $3::smallint {ChannelAccountHealthFragments.ServedAtArms} END
+            down_since = CASE $3::smallint {ChannelAccountHealthSqlColumns.DownSinceArms} END,
+            served_at = CASE $3::smallint {ChannelAccountHealthSqlColumns.ServedAtArms} END
         WHERE organization_id = $1 AND id = $2 AND state = {ChannelAccountStateActive}
           AND last_connected_at IS NOT DISTINCT FROM $5::timestamptz;
         """;

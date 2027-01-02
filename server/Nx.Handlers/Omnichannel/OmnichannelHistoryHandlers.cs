@@ -5,7 +5,6 @@ using System;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
-using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
@@ -22,14 +21,14 @@ namespace Nx.Handlers.Omnichannel;
 [PacketHandler("Nx.OmnichannelHistory")]
 public sealed class OmnichannelHistoryHandlers
 {
-    private readonly IOmnichannelService _service;
+    private readonly IConversationHistoryService _history;
     private readonly ConnectionRegistry _registry;
 
-    internal OmnichannelHistoryHandlers(IOmnichannelService service, ConnectionRegistry registry)
+    internal OmnichannelHistoryHandlers(IConversationHistoryService history, ConnectionRegistry registry)
     {
-        ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(history);
         ArgumentNullException.ThrowIfNull(registry);
-        _service = service;
+        _history = history;
         _registry = registry;
     }
 
@@ -50,8 +49,8 @@ public sealed class OmnichannelHistoryHandlers
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
             _registry,
-            (_service, conversationId, beforeSeq, limit),
-            static (rc, state, ct) => state._service.LoadOlderHistoryAsync(rc, state.conversationId, state.beforeSeq, state.limit, ct),
+            (_history, conversationId, beforeSeq, limit),
+            static (rc, state, ct) => state._history.LoadOlderAsync(rc, state.conversationId, state.beforeSeq, state.limit, ct),
             static (LoadOlderConversationHistoryReply reply, LoadOlderHistoryResult state) =>
             {
                 reply.Status = state.Status;
