@@ -14,7 +14,7 @@ using Nx.UI.Core.SignIn;
 namespace Nx.UI.Core.Messages.Abstractions;
 
 /// <summary>
-/// Segregated workspace session port for internal chat rooms, messages, reactions, typing, and read cursors.
+/// Segregated workspace session port for the rooms, the messages and the read cursors.
 /// </summary>
 public interface IChatWorkspaceSession : IAsyncDisposable
 {

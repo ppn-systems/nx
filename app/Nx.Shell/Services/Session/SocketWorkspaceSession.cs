@@ -75,6 +75,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     private readonly CustomerExportSessionService _customerExport;
     private readonly AnnouncementSessionService _announcements;
     private readonly OrganizationProfileSessionService _organizationProfile;
+    private readonly MessageActionSessionService _messageActions;
     private readonly DeviceSessionService _deviceSessions;
     private readonly OverseeSessionService _oversee;
     private bool _disposed;
