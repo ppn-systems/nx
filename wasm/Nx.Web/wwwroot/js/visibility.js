@@ -27,3 +27,19 @@
         unsubscribe: unsubscribe
     };
 })();
+
+// boot.js says on the splash what did not load. This is the one case it cannot say itself: boot.js did not.
+(function () {
+    'use strict';
+
+    if (!window.nxBoot) {
+        var boot = document.getElementById('boot');
+        var retry = document.getElementById('boot-retry');
+        if (boot && retry) {
+            boot.classList.add('boot-failed');
+            document.documentElement.classList.add('boot-visible');
+            retry.hidden = false;
+            retry.addEventListener('click', function () { window.location.reload(); });
+        }
+    }
+})();

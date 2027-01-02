@@ -1,8 +1,13 @@
-// First-load splash driver, service-worker registration and Blazor start.
+// First-load splash driver, service-worker registration and Blazor start. It is the first script of the page, so that it
+// hears every later script that does not load; what needs the page itself waits for DOMContentLoaded, when the parser has
+// run them all.
 (function () {
     'use strict';
 
     var root = document.documentElement;
+    var painting = true;
+    var broken = false;
+    var text = null;
 
     function language() {
         var stored = null;
@@ -10,22 +15,6 @@
         if (stored === 'vi' || stored === 'en') { return stored; }
         return (navigator.language || '').toLowerCase().indexOf('vi') === 0 ? 'vi' : 'en';
     }
-
-    var text = language() === 'vi'
-        ? { loading: 'Đang tải…', starting: 'Đang khởi động…', failed: 'Không tải được ứng dụng', retry: 'Tải lại' }
-        : { loading: 'Loading…', starting: 'Starting…', failed: 'Could not load the app', retry: 'Reload' };
-
-    root.lang = language();
-
-    if (window.nxBrand && window.nxBrand.domain()) {
-        var bootLogo = document.getElementById('boot-logo-img');
-        if (bootLogo) { bootLogo.setAttribute('src', window.nxBrand.logo()); }
-    }
-
-    // Reveal the splash only after 300 ms so a boot served from cache never flashes it.
-    window.setTimeout(function () { root.classList.add('boot-visible'); }, 300);
-
-    var painting = true;
 
     function percentage() {
         var raw = window.getComputedStyle(root).getPropertyValue('--blazor-load-percentage');
@@ -48,16 +37,19 @@
         window.requestAnimationFrame(paint);
     }
 
+    // Says on the splash that the app did not load, with a way to try again. Once the app has drawn itself there is no
+    // splash and nothing happens.
     function fail() {
+        broken = true;
         painting = false;
         var boot = document.getElementById('boot');
-        if (!boot) { return; }
+        if (!boot || !text) { return; }
         boot.classList.add('boot-failed');
         root.classList.add('boot-visible');
         var label = document.getElementById('boot-text');
         if (label) { label.textContent = text.failed; }
         var retry = document.getElementById('boot-retry');
-        if (retry) {
+        if (retry && retry.hidden) {
             retry.textContent = text.retry;
             retry.hidden = false;
             retry.addEventListener('click', function () { window.location.reload(); });
@@ -83,15 +75,43 @@
         } catch (e) { /* the app runs without a service worker */ }
     }
 
-    window.requestAnimationFrame(paint);
+    function start() {
+        text = language() === 'vi'
+            ? { loading: 'Đang tải…', starting: 'Đang khởi động…', failed: 'Không tải được ứng dụng', retry: 'Tải lại' }
+            : { loading: 'Loading…', starting: 'Starting…', failed: 'Could not load the app', retry: 'Reload' };
 
-    try {
-        window.Blazor.start().then(function () {
-            painting = false;
-        }, fail);
-    } catch (e) {
-        fail();
+        root.lang = language();
+
+        if (window.nxBrand && window.nxBrand.domain()) {
+            var bootLogo = document.getElementById('boot-logo-img');
+            if (bootLogo) { bootLogo.setAttribute('src', window.nxBrand.logo()); }
+        }
+
+        // A script of ours that did not load: the app would start without it and stand still.
+        if (broken) {
+            fail();
+        } else {
+            // Reveal the splash only after 300 ms so a boot served from cache never flashes it.
+            window.setTimeout(function () { root.classList.add('boot-visible'); }, 300);
+            window.requestAnimationFrame(paint);
+            try {
+                window.Blazor.start().then(function () {
+                    painting = false;
+                }, fail);
+            } catch (e) {
+                fail();
+            }
+        }
+
+        registerWorker();
     }
 
-    registerWorker();
+    // A script that cannot be fetched says so on its own element only: caught on the way down.
+    window.addEventListener('error', function (event) {
+        if (event.target && event.target.tagName === 'SCRIPT') { fail(); }
+    }, true);
+    document.addEventListener('DOMContentLoaded', start);
+
+    // Program.cs calls this when the start throws after Blazor has begun it.
+    window.nxBoot = { fail: fail };
 })();
