@@ -205,6 +205,26 @@ public sealed class RequiredPasswordShellTests
     }
 
     [Fact]
+    public async Task ARateLimitedChange_IsSaidOnTheScreen()
+    {
+        Held held = Held.Create(WorkspaceConnectionState.Connected);
+        _ = ((IAccountWorkspaceSession)held.Session)
+            .ChangeOwnPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.RateLimited, 0)));
+        AppShellViewModel shell = this.CreateShell(held.Session);
+        await using (shell.ConfigureAwait(true))
+        {
+            await SignInAsync(shell).ConfigureAwait(true);
+
+            Fill(shell, Chosen);
+            await shell.RequiredPassword.Form.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal(shell.L.SettingsPasswordChangeFailedError, shell.RequiredPassword.Form.PasswordChangeFeedback);
+            Assert.True(shell.RequiredPassword.IsBlocking);
+        }
+    }
+
+    [Fact]
     public async Task TheScreen_IsShownAndEscapeDoesNotCloseIt()
     {
         Held held = Held.Create(WorkspaceConnectionState.Connected);
