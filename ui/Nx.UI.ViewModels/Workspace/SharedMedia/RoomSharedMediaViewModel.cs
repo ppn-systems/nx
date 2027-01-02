@@ -54,7 +54,8 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         Func<Guid, Guid, string, Task<AttachmentDownloadOutcome>>? bulkDownload = null,
         Action<int>? onBulkDownloadSaved = null,
         Func<bool>? showsLinks = null,
-        Func<ConversationRoomItem?>? activeRoom = null)
+        Func<ConversationRoomItem?>? activeRoom = null,
+        Func<Guid, Guid, bool>? isFileHeld = null)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
@@ -76,6 +77,7 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
             IsSharingBlocked = _isSharingBlocked,
             Items = itemActions,
             ActiveRoom = activeRoom,
+            IsFileHeld = isFileHeld,
             SelectionToggled = this.OnEntrySelectionToggled,
         };
         _onBulkDownloadFailed = onBulkDownloadFailed;
@@ -410,7 +412,7 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         int saved = 0;
         foreach (SharedMediaEntryViewModel entry in snapshot)
         {
-            if (entry.IsLink)
+            if (!entry.CanDownloadAttachment)
             {
                 continue;
             }

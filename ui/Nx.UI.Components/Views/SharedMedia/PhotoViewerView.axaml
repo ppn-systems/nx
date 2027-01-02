@@ -444,13 +444,18 @@
                     <Button Classes="pv-btn"
                             Command="{Binding SaveImageCommand}"
                             IsEnabled="{Binding !SelectedPhoto.IsRemoved, FallbackValue=True}"
-                            IsVisible="{Binding !IsSharingBlocked}"
                             AutomationProperties.Name="{Binding L.PhotoViewerSaveTooltip}"
                             ToolTip.Tip="{Binding L.PhotoViewerSaveTooltip}"
                             Width="34"
                             Height="34"
                             Padding="0"
                             CornerRadius="{DynamicResource Nx.RadiusMedium}">
+                        <Button.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="!IsSharingBlocked" />
+                                <Binding Path="CanSave" />
+                            </MultiBinding>
+                        </Button.IsVisible>
                         <PathIcon Data="{DynamicResource Nx.Icon.Download}" Width="15" Height="15" />
                     </Button>
                     <Button Classes="pv-btn"

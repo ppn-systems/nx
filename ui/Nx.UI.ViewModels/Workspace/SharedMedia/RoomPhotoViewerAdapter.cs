@@ -197,6 +197,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     {
         this.Viewer.CanLike = !MessageActionPolicy.IsReadOnly(room);
         this.Viewer.CanForward = MessageActionPolicy.CanForward(room, hasFile: true);
+        this.Viewer.SavesHeldOnly = !MessageActionPolicy.OffersFile(MessageActionPolicy.IsReadOnly(room), isHeldOnDevice: false);
     }
 
     // What the timeline holds now: recalled and expired pictures leave the viewer; with its room gone it closes.

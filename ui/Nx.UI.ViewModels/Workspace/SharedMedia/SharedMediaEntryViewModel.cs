@@ -49,7 +49,10 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     private bool Blocked => _actions.IsSharingBlocked?.Invoke() ?? false;
 
     /// <summary>False while the active room blocks sharing, hiding the download button (the download choke point refuses as well).</summary>
-    public bool CanDownload => !this.Blocked;
+    public bool CanDownload => !this.Blocked && (this.IsLink || this.OffersFile);
+
+    private bool OffersFile => _actions.ActiveRoom?.Invoke() is not { } room
+        || MessageActionPolicy.OffersFile(MessageActionPolicy.IsReadOnly(room), _actions.IsFileHeld?.Invoke(this.MessageId, this.ObjectId) == true);
 
     /// <summary>Row opacity: dimmed while the room blocks sharing (the row stays hittable so its context menu still opens).</summary>
     public double FileRowOpacity => this.CanDownload ? 1.0 : 0.5;
@@ -70,7 +73,7 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
         && (_actions.ActiveRoom?.Invoke() is not { } room || MessageActionPolicy.CanForward(room, _messageHasFile));
 
     /// <summary>True when Save to device is available (attachments only) and the room does not block sharing.</summary>
-    public bool CanSaveToDevice => !this.Blocked && !this.IsLink && _actions.Items?.SaveToDevice is not null;
+    public bool CanSaveToDevice => !this.Blocked && !this.IsLink && this.OffersFile && _actions.Items?.SaveToDevice is not null;
 
     /// <summary>True when the attachment can be downloaded (attachments only) and the room does not block sharing.</summary>
     public bool CanDownloadAttachment => !this.IsLink && this.CanDownload;

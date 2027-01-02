@@ -523,10 +523,14 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
     public IRelayCommand? OpenImagePreviewCommand { get; }
 
     /// <summary>True when the Download action button should be shown.</summary>
-    public bool HasDownloadAttachmentAction => !this.IsSharingBlocked && this.DownloadAttachmentCommand is not null;
+    public bool HasDownloadAttachmentAction => !this.IsSharingBlocked && this.OffersFile && this.DownloadAttachmentCommand is not null;
+
+    private bool OffersFile => MessageActionPolicy.OffersFile(
+        this.Model.Rights.IsReadOnly,
+        this.Card is { IsAttachmentSavedLocally: true } or { IsAttachmentCachedOnDevice: true });
 
     /// <summary>True when the Open Folder action button should be shown.</summary>
-    public bool HasOpenAttachmentFolderAction => this.OpenAttachmentFolderCommand is not null;
+    public bool HasOpenAttachmentFolderAction => this.OffersFile && this.OpenAttachmentFolderCommand is not null;
 
     /// <summary>True when this message carries an image or file attachment.</summary>
     public bool HasAttachment => this.Attachment is not null;
@@ -630,12 +634,12 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
             return;
         }
 
-        if (this.IsVideoAttachment && card.CanOpenVideo && await card.TryOpenVideoAsync(_isHandoffBlocked).ConfigureAwait(true))
+        if (this.IsVideoAttachment && this.OffersFile && card.CanOpenVideo && await card.TryOpenVideoAsync(_isHandoffBlocked).ConfigureAwait(true))
         {
             return;
         }
 
-        ((this.IsImageUndecodable ? null : this.OpenImagePreviewCommand) ?? this.OpenAttachmentCommand)?.Execute(null);
+        ((this.IsImageUndecodable ? null : this.OpenImagePreviewCommand) ?? (this.OffersFile ? this.OpenAttachmentCommand : null))?.Execute(null);
     }
 
     /// <summary>Called by the preview when the image bytes could not be decoded.</summary>
@@ -661,6 +665,13 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
         if (e.PropertyName is nameof(this.IsAttachmentPreviewLoaded) or nameof(AttachmentCardViewModel.IsPictureFailed))
         {
             this.OnPropertyChanged(nameof(this.ShowsPhotoAlone));
+        }
+
+        // A file that arrives on the device can be saved and opened also where the room is only read.
+        if (e.PropertyName is nameof(AttachmentCardViewModel.IsAttachmentCachedOnDevice) or nameof(AttachmentCardViewModel.IsAttachmentSavedLocally))
+        {
+            this.OnPropertyChanged(nameof(this.HasDownloadAttachmentAction));
+            this.OnPropertyChanged(nameof(this.HasOpenAttachmentFolderAction));
         }
     }
 }

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using CommunityToolkit.Mvvm.Input;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -351,15 +352,15 @@ public sealed class MessageMenuListHeadlessTests
     }
 
     // Every act of a message, on its row, in the media list and in the photo viewer, as a member and as somebody who
-    // only oversees the same room (D13).
+    // only oversees the same room (D13). The server gives the overseer no file: only one the device holds can be saved.
     [Theory]
     [InlineData("text", "Reply Share Picker Chip Copy Pin Edit Star Details Recall! Delete!", "Share Copy Star Details")]
-    [InlineData("file", "Reply Share Picker Chip Download Copy Pin Star Details Recall! Delete! | list: Forward Save Delete BulkDelete", "Download Copy Star Details | list: Save")]
+    [InlineData("file", "Reply Share Picker Chip Download Copy Pin Star Details Recall! Delete! | list: Forward Save Download Delete BulkDelete", "Download Copy Star Details | list: Save Download", "Copy Star Details | list: ")]
     [InlineData("poll", "Reply Picker Chip Vote ClosePoll Voters Copy Pin Star Details Recall! Delete!", "Copy Star Details")]
     [InlineData("unsent", "SendAgain Remove Copy Pin Star Details Delete!", "Remove Copy Star Details")]
     [InlineData("link", "Reply Share Picker Chip Copy Pin Edit Star Details Recall! Delete! | list: Copy Forward Delete BulkDelete", "Share Copy Star Details | list: Copy Forward")]
-    [InlineData("picture", "Reply Share Picker Chip Download Copy Pin Star Details Recall! Delete! | list: Forward Save Delete BulkDelete | viewer: Like Forward Copy Save", "Download Copy Star Details | list: Save | viewer: Copy Save")]
-    public async Task InAnOverseenRoom_AMessageOffersOnlyWhatReadsCopiesOrStaysOnTheDevice(string scene, string asMember, string asOverseer)
+    [InlineData("picture", "Reply Share Picker Chip Download Copy Pin Star Details Recall! Delete! | list: Forward Save Download Delete BulkDelete | viewer: Like Forward Copy Save", "Download Copy Star Details | list: Save Download | viewer: Copy Save", "Copy Star Details | list:  | viewer: Copy")]
+    public async Task InAnOverseenRoom_AMessageOffersOnlyWhatReadsCopiesOrStaysOnTheDevice(string scene, string asMember, string asOverseer, string? withoutTheFile = null)
     {
         // The overseer may have written here before they left the room, so the message is their own.
         ChatMessageItem message = Message(1, mine: true) with
@@ -382,10 +383,22 @@ public sealed class MessageMenuListHeadlessTests
             message = message with { Body = "Xem https://example.test/lich-hop" };
         }
 
-        foreach ((bool overseen, string expected) in new[] { (false, asMember), (true, asOverseer) })
+        foreach ((bool overseen, bool held, string expected) in new[]
         {
+            (false, false, asMember),
+            (true, true, asOverseer),
+            (true, false, withoutTheFile ?? asOverseer),
+        })
+        {
+            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+            _ = session.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(held);
+
             await ConversationViewHost.RunAsync(
-                () => PhoneRoom.OpenAsync([message], shape: room => room with { IsOverseeReadOnly = overseen }),
+                () => PhoneRoom.OpenAsync(
+                    [message],
+                    session: session,
+                    shape: room => room with { IsOverseeReadOnly = overseen },
+                    download: overseen && !held ? Task.FromResult<byte[]?>(null) : null),
                 host =>
                 {
                     MessageEntryViewModel row = host.Workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single();
@@ -394,6 +407,34 @@ public sealed class MessageMenuListHeadlessTests
                     return Task.CompletedTask;
                 }).ConfigureAwait(true);
         }
+    }
+
+    // A tap on the card opens the file, which the server hands to a member only.
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, true)]
+    public async Task ATapOnAFileCard_AsksForTheFileOnlyWhereItCanBeHad(bool overseen, bool held, bool asks)
+    {
+        ChatMessageItem message = Message(1, mine: false) with
+        {
+            Attachment = ChatAttachmentPreview.Create(Guid.CreateVersion7(), "ke-hoach.pdf", "application/pdf", 2048),
+        };
+        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        _ = session.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(held);
+
+        await ConversationViewHost.RunAsync(
+            () => PhoneRoom.OpenAsync([message], session: session, shape: room => room with { IsOverseeReadOnly = overseen }),
+            async host =>
+            {
+                MessageEntryViewModel row = host.Workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single();
+                session.ClearReceivedCalls();
+
+                await row.PrimaryAttachmentCardActionCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await (row.OpenAttachmentCommand is IAsyncRelayCommand { ExecutionTask: { } opening } ? opening : Task.CompletedTask).ConfigureAwait(true);
+
+                Assert.Equal(asks, session.ReceivedCalls().Any(static c => c.GetMethodInfo().Name.Contains("ObjectBytes", StringComparison.Ordinal)));
+            }).ConfigureAwait(true);
     }
 
     private static string InTheList(ConversationViewHost host)
@@ -416,6 +457,7 @@ public sealed class MessageMenuListHeadlessTests
             ("Copy", entries[0].CanCopy),
             ("Forward", entries[0].CanForward),
             ("Save", entries[0].CanSaveToDevice),
+            ("Download", entries[0].CanDownloadAttachment),
             ("Delete", entries[0].CanDeleteForMe),
             ("BulkDelete", media.CanBulkDeleteForMe));
         media.ClearSelection();
@@ -436,7 +478,7 @@ public sealed class MessageMenuListHeadlessTests
             ("Like", viewer.ToggleLikeCommand.CanExecute(null)),
             ("Forward", viewer.SharePhotoCommand.CanExecute(null)),
             ("Copy", viewer.CopyImageCommand.CanExecute(null)),
-            ("Save", viewer.SaveImageCommand.CanExecute(null)));
+            ("Save", viewer.CanSave));
         viewer.IsOpen = false;
         return " | viewer: " + said;
     }
