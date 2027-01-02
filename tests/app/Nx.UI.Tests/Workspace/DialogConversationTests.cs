@@ -239,8 +239,8 @@ public sealed class DialogConversationTests
             await vm.SelectRoomAsync(s_groupB).ConfigureAwait(true);
             await vm.MessageComposer.PollDialog.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.Received(1).CreatePollAsync(s_groupA, Arg.Any<Guid>(), Arg.Any<NewPoll>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            _ = await session.ReceivedWithAnyArgs(1).CreatePollAsync(default, default, default!, default).ConfigureAwait(true);
+            _ = await session.Polls.Received(1).CreatePollAsync(s_groupA, Arg.Any<Guid>(), Arg.Any<NewPoll>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.Polls.ReceivedWithAnyArgs(1).CreatePollAsync(default, default, default!, default).ConfigureAwait(true);
             _ = await session.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default!, default, default!).ConfigureAwait(true);
         });
 
@@ -254,7 +254,7 @@ public sealed class DialogConversationTests
 
             await poll.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.DidNotReceiveWithAnyArgs().CreatePollAsync(default, default, default!, default).ConfigureAwait(true);
+            _ = await session.Polls.DidNotReceiveWithAnyArgs().CreatePollAsync(default, default, default!, default).ConfigureAwait(true);
             Assert.True(poll.IsOpen);
             Assert.Equal(vm.L.PollCreateFailed, poll.ErrorText);
         });
@@ -266,7 +266,7 @@ public sealed class DialogConversationTests
         => RunAsync(s_groupA, async (vm, session) =>
         {
             List<Guid> ids = [];
-            _ = session.CreatePollAsync(s_groupA, Arg.Any<Guid>(), Arg.Any<NewPoll>(), Arg.Any<CancellationToken>()).Returns(call =>
+            _ = session.Polls.CreatePollAsync(s_groupA, Arg.Any<Guid>(), Arg.Any<NewPoll>(), Arg.Any<CancellationToken>()).Returns(call =>
             {
                 ids.Add(call.ArgAt<Guid>(1));
                 return ids.Count > 1 ? Task.FromResult(OpStatus.Ok)
@@ -303,7 +303,7 @@ public sealed class DialogConversationTests
         => RunAsync(s_groupA, async (vm, session) =>
         {
             List<Guid> ids = [];
-            _ = session.CreatePollAsync(s_groupA, Arg.Any<Guid>(), Arg.Any<NewPoll>(), Arg.Any<CancellationToken>()).Returns(call =>
+            _ = session.Polls.CreatePollAsync(s_groupA, Arg.Any<Guid>(), Arg.Any<NewPoll>(), Arg.Any<CancellationToken>()).Returns(call =>
             {
                 ids.Add(call.ArgAt<Guid>(1));
                 return Task.FromException<OpStatus>(new TimeoutException());
@@ -338,7 +338,7 @@ public sealed class DialogConversationTests
 
             await poll.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.DidNotReceiveWithAnyArgs().CreatePollAsync(default, default, default!, default).ConfigureAwait(true);
+            _ = await session.Polls.DidNotReceiveWithAnyArgs().CreatePollAsync(default, default, default!, default).ConfigureAwait(true);
         });
 
     private static CreatePollDialogViewModel FilledPoll(WorkspaceViewModel vm)

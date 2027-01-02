@@ -241,7 +241,7 @@ public sealed class OneRebuildPerBurstTests
             change();
         };
 
-        scene.Session.PollChanged += Raise.Event<Action<Guid, Guid, PollItem>>(open, asked.MessageId, poll with { Version = 9 });
+        scene.Session.Polls.PollChanged += Raise.Event<Action<Guid, Guid, PollItem>>(open, asked.MessageId, poll with { Version = 9 });
         _ = Push(scene, Message(open, 6, "mới"));
         ui.RunAll();
 
@@ -598,7 +598,7 @@ public sealed class OneRebuildPerBurstTests
 
         foreach (ChatMessageItem asked in new[] { page[1], page[2] })
         {
-            scene.Session.PollChanged += Raise.Event<Action<Guid, Guid, PollItem>>(open, asked.MessageId, poll with { Version = 9 });
+            scene.Session.Polls.PollChanged += Raise.Event<Action<Guid, Guid, PollItem>>(open, asked.MessageId, poll with { Version = 9 });
         }
 
         ui.RunAll();

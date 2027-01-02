@@ -24,6 +24,7 @@ using Nx.Socket.Sessions;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
+using Nx.UI.Core.Messages.Abstractions;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
@@ -111,8 +112,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
             _store,
             _loc,
             this,
-            message => this.MessageReceived?.Invoke(message),
-            (roomId, messageId, poll) => this.PollChanged?.Invoke(roomId, messageId, poll));
+            message => this.MessageReceived?.Invoke(message));
         _channelRecall = new ChannelRecallSessionService(socket.ChannelMessages, _channelRoomStore, _time);
         _channelPolls = new ChannelPollSessionService(
             socket.ChannelMessages,
@@ -239,6 +239,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
     /// <inheritdoc />
     public IQuickReplyWorkspaceSession QuickReplies => _quickReplies;
+
+    /// <inheritdoc />
+    public IPollWorkspaceSession Polls => _polls;
 
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
@@ -420,9 +423,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         => _reactions.ToggleAsync(roomId, messageId, emoji, ct);
 
     /// <inheritdoc />
-    public event Action<Guid, Guid, PollItem>? PollChanged;
-
-    /// <inheritdoc />
     public event Action<Guid, Guid, ChannelPollItem>? ChannelPollChanged;
 
     /// <inheritdoc />
@@ -478,31 +478,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
         return name;
     }
-
-    /// <inheritdoc />
-    public Task<OpStatus> CreatePollAsync(Guid roomId, Guid clientMessageId, NewPoll poll, CancellationToken ct = default)
-        => _polls.CreateAsync(roomId, clientMessageId, poll, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> VotePollAsync(Guid roomId, Guid messageId, int optionMask, CancellationToken ct = default)
-        => _polls.VoteAsync(roomId, messageId, optionMask, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> ClosePollAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
-        => _polls.CloseAsync(roomId, messageId, ct);
-
-    /// <inheritdoc />
-    public Task RefreshPollsAsync(Guid roomId, IReadOnlyList<Guid> messageIds, CancellationToken ct = default)
-        => _polls.RefreshAsync(roomId, messageIds, ct);
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, IReadOnlyList<PollVoterItem> Voters, bool HasMore)> ListPollVotersAsync(
-        Guid roomId,
-        Guid messageId,
-        int optionIndex,
-        Guid afterMemberId,
-        CancellationToken ct = default)
-        => _polls.ListVotersAsync(roomId, messageId, optionIndex, afterMemberId, ct);
 
     /// <inheritdoc />
     public Task<OpStatus> MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)

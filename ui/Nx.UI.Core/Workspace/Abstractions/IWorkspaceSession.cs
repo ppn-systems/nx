@@ -37,7 +37,6 @@ public interface IWorkspaceSession
       ILocalCacheWorkspaceSession,
       IChatMessageActionWorkspaceSession,
       IChannelMessageRecallWorkspaceSession,
-      IPollWorkspaceSession,
       IChannelPollWorkspaceSession,
       ISessionConnectionWorkspaceSession,
       IConnectionCheckWorkspaceSession,
@@ -59,6 +58,9 @@ public interface IWorkspaceSession
 
     /// <summary>The quick replies of customer conversations.</summary>
     IQuickReplyWorkspaceSession QuickReplies { get; }
+
+    /// <summary>The polls of internal rooms.</summary>
+    IPollWorkspaceSession Polls { get; }
 
     /// <summary>Takes the overseen rooms and their messages out of memory; answers still out are dropped.</summary>
     void CloseOverseeRooms();

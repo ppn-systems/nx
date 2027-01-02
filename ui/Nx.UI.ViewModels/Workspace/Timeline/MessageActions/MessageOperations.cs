@@ -173,12 +173,12 @@ internal sealed class MessageOperations(
     }
 
     internal Task<bool> VotePollAsync(Guid roomId, Guid messageId, int optionMask)
-        => this.ChangePollAsync(roomId, messageId, () => session.VotePollAsync(roomId, messageId, optionMask));
+        => this.ChangePollAsync(roomId, messageId, () => session.Polls.VotePollAsync(roomId, messageId, optionMask));
 
     /// <summary>Closes a poll. The question that asked says why one was refused, so no banner does.</summary>
     internal async Task<OpStatus> ClosePollAsync(Guid roomId, Guid messageId)
     {
-        OpStatus status = await session.ClosePollAsync(roomId, messageId).ConfigureAwait(true);
+        OpStatus status = await session.Polls.ClosePollAsync(roomId, messageId).ConfigureAwait(true);
         if (status != OpStatus.Ok)
         {
             await this.RefreshPollsAsync(roomId, [messageId]).ConfigureAwait(true);
@@ -191,7 +191,7 @@ internal sealed class MessageOperations(
     internal async Task<(IReadOnlyList<PollVoterItem> Voters, bool HasMore)?> ListPollVotersAsync(Guid roomId, Guid messageId, int option, Guid afterMemberId)
     {
         (bool done, (OpStatus Status, IReadOnlyList<PollVoterItem> Voters, bool HasMore) answer) = await actionBanner
-            .RunAsync(() => session.ListPollVotersAsync(roomId, messageId, option, afterMemberId), static a => a.Status)
+            .RunAsync(() => session.Polls.ListPollVotersAsync(roomId, messageId, option, afterMemberId), static a => a.Status)
             .ConfigureAwait(true);
         return done ? (answer.Voters, answer.HasMore) : null;
     }
@@ -213,7 +213,7 @@ internal sealed class MessageOperations(
     {
         try
         {
-            await session.RefreshPollsAsync(roomId, messageIds).ConfigureAwait(true);
+            await session.Polls.RefreshPollsAsync(roomId, messageIds).ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
