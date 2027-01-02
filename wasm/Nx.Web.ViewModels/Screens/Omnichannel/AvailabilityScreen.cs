@@ -275,6 +275,15 @@ public sealed class AvailabilityScreen : IDisposable
             .ThenBy(static r => VietnameseText.Fold(r.Name), StringComparer.Ordinal)
             .ThenBy(static r => r.MemberId)];
 
+    /// <summary>
+    /// Gets the state the rows are narrowed to: none while the reading may be old and the chosen state depends on who was
+    /// online at it, because the list would go on saying who that was.
+    /// </summary>
+    public DutyState? ActiveStateFilter => this.IsStale && this.StateFilter is { } state && SaysWhoIsOnline(state) ? null : this.StateFilter;
+
+    /// <summary>Tells whether a state is read from who is online, so that an old reading may not show it.</summary>
+    public static bool SaysWhoIsOnline(DutyState state) => state is DutyState.Ready or DutyState.NotOnline or DutyState.Full;
+
     /// <summary>Gets <see cref="Rows"/> narrowed by the filters.</summary>
     public IReadOnlyList<AvailabilityRow> VisibleRows
     {
@@ -284,15 +293,16 @@ public sealed class AvailabilityScreen : IDisposable
             HashSet<Guid>? onList = this.ListFilter is { } id && _settings.TryGetValue(id, out RoutingSettingsSnapshot? list)
                 ? [.. list.Agents.Select(static a => a.MemberId)]
                 : null;
+            DutyState? state = this.ActiveStateFilter;
             return [.. this.Rows.Where(r =>
-                (this.StateFilter is null || StateOf(r) == this.StateFilter)
+                (state is null || StateOf(r) == state)
                 && (onList is null || onList.Contains(r.MemberId))
                 && VietnameseText.ContainsPrefolded(VietnameseText.Fold(r.Name), query))];
         }
     }
 
     /// <summary>Gets the text of an empty table: filters that match nobody are not an organization without agents.</summary>
-    public string EmptyKey => this.Query.Trim().Length > 0 || this.StateFilter is not null || this.ListFilter is not null
+    public string EmptyKey => this.Query.Trim().Length > 0 || this.ActiveStateFilter is not null || this.ListFilter is not null
         ? "Availability_Empty"
         : "Availability_NoAgents";
 

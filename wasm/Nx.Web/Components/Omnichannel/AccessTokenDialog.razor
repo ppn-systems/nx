@@ -33,13 +33,7 @@
                                 </FieldError>
                                 <p class="field__help">@L[texts.ExternalIdHelp]</p>
                             </div>
-                            <div class="@Marked(AccessTokenConnectField.DisplayName)">
-                                <label class="field__label" for="access-token-name">@L[texts.Name]</label>
-                                <FieldError For="access-token-name" Error="@ErrorOf(AccessTokenConnectField.DisplayName)" Context="wrong">
-                                    <input id="access-token-name" type="text" @attributes="wrong" autocomplete="off" maxlength="@AccessTokenConnectFlow.MaxNameLength" value="@_name" @onchange="OnName" />
-                                </FieldError>
-                                <p class="field__help">@L[texts.NameHelp]</p>
-                            </div>
+                            @NameField(texts)
                         </li>
                     }
                     <li>
@@ -51,6 +45,10 @@
                             </FieldError>
                             <p class="field__help">@L[texts.TokenHelp]</p>
                         </div>
+                        @if (!adding)
+                        {
+                            @NameField(texts)
+                        }
                     </li>
                     </ol>
                     @if (Flow.ErrorKey is not null)
@@ -79,6 +77,15 @@
     private bool _wasOpen;
 
     protected override void OnInitialized() => Flow.Changed += OnChanged;
+
+    // Optional on an update: a name typed there renames the account.
+    private RenderFragment NameField(AccessTokenTextKeys texts) => @<div class="@Marked(AccessTokenConnectField.DisplayName)">
+        <label class="field__label" for="access-token-name">@L[texts.Name]</label>
+        <FieldError For="access-token-name" Error="@ErrorOf(AccessTokenConnectField.DisplayName)" Context="wrong">
+            <input id="access-token-name" type="text" @attributes="wrong" autocomplete="off" maxlength="@AccessTokenConnectFlow.MaxNameLength" value="@_name" @onchange="OnName" />
+        </FieldError>
+        <p class="field__help">@L[texts.NameHelp]</p>
+    </div>;
 
     private string Marked(AccessTokenConnectField field) => ErrorOf(field) is null ? "field" : "field field--invalid";
 

@@ -100,7 +100,7 @@
                 <div class="@(NameError is null ? "field" : "field field--invalid")">
                     <label class="field__label" for="tag-name">@L["Tags_Name"]</label>
                     <FieldError For="tag-name" Error="@NameError" Context="wrong">
-                        <input id="tag-name" type="text" maxlength="@TagsScreen.MaxNameLength" aria-describedby="tag-name-help" @attributes="wrong" @bind="draft.Name" @bind:event="oninput" />
+                        <input id="tag-name" type="text" maxlength="@TagsScreen.MaxNameLength" @attributes="wrong" aria-describedby="@FieldDescription.With(wrong, "tag-name-help")" @bind="draft.Name" @bind:event="oninput" />
                     </FieldError>
                     <p id="tag-name-help" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["Tags_Name_Help"].Value, TagsScreen.MaxNameLength)</p>
                 </div>

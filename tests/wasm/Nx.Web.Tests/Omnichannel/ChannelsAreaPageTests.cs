@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
@@ -76,6 +77,27 @@ public sealed class ChannelsAreaPageTests : CrmHarness
         await page.ClickAsync(away).ConfigureAwait(true);
 
         Assert.Equal(1, await CountAsync(page, static n => n.HasClass("agent-state")).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Duty_FiltersNobodyByWhoWasOnline_OnceTheReadingMayBeOld()
+    {
+        DomRenderer page = await this.ShowDutyAsync(
+        [
+            new(Guid.CreateVersion7(), AgentAvailability.Available, true, 0),
+            new(Guid.CreateVersion7(), AgentAvailability.Available, false, 0),
+        ]).ConfigureAwait(true);
+        await page.ClickAsync(await page.FindAsync(static n => n.HasClass("duty-figure")).ConfigureAwait(true)
+            ?? throw new InvalidOperationException("no figure")).ConfigureAwait(true);
+        Assert.Equal(1, await CountAsync(page, static n => n.HasClass("agent-state")).ConfigureAwait(true));
+        // The page makes its screen itself; the connection drop reaches it as the session would pass it on.
+        Availability component = await page.ComponentAsync<Availability>().ConfigureAwait(true) ?? throw new InvalidOperationException("no page");
+        AvailabilityScreen screen = (AvailabilityScreen)typeof(Availability).GetField("_screen", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(component)!;
+
+        await page.Dispatcher.InvokeAsync(() => screen.SetOffline(true)).ConfigureAwait(true);
+
+        Assert.Equal(2, await CountAsync(page, static n => n.HasClass("agent-state")).ConfigureAwait(true));
+        Assert.Null(screen.ActiveStateFilter);
     }
 
     [Fact]
@@ -171,7 +193,8 @@ public sealed class ChannelsAreaPageTests : CrmHarness
             new ChannelAccountSnapshot(s_account, ChannelKind.FacebookPage, "Trang", ChannelAccountState.NeedsRelogin, string.Empty, 0))).ConfigureAwait(true);
 
         _ = await page.ByIdAsync("access-token-value").ConfigureAwait(true);
-        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "access-token-name").ConfigureAwait(true));
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "access-token-external-id").ConfigureAwait(true));
+        _ = await page.ByIdAsync("access-token-name").ConfigureAwait(true);
     }
 
     [Fact]
@@ -185,6 +208,7 @@ public sealed class ChannelsAreaPageTests : CrmHarness
         await page.RaiseAsync(form, "onsubmit", EventArgs.Empty).ConfigureAwait(true);
 
         Assert.Equal("true", (await page.ByIdAsync("tag-name").ConfigureAwait(true)).Attribute("aria-invalid"));
+        Assert.Equal("tag-name-error tag-name-help", (await page.ByIdAsync("tag-name").ConfigureAwait(true)).Attribute("aria-describedby"));
         Assert.Equal("Tags_Error_Name", (await page.ByIdAsync("tag-name-error").ConfigureAwait(true)).Text.Trim());
     }
 

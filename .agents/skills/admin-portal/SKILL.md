@@ -43,7 +43,7 @@ description: >-
 - Audit detail is untrusted text: parse it as JSON, never render it as markup.
 - An accepted channel-account command means "queued". State always comes from the server; reason codes are mapped to localized strings, never printed. The periodic refresh on the channels screen is deliberate (a manager without conversation access gets no status events); do not remove it.
 - The portal names a platform only in its `ChannelPresentationTable`.
-- The duty page draws no number of who can receive now while its reading is loading or may be old, and a row then says nothing about who is online.
+- The duty page draws no number of who can receive now while its reading has not arrived yet or may be old, and a row then says nothing about who is online.
 
 ## Dialogs
 

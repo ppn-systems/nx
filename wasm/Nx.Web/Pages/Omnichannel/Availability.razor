@@ -289,10 +289,10 @@ else
     private DutyState? StateShown(AvailabilityRow row)
     {
         DutyState state = AvailabilityScreen.StateOf(row);
-        return _screen.IsStale && state is DutyState.Ready or DutyState.NotOnline or DutyState.Full ? null : state;
+        return _screen.IsStale && AvailabilityScreen.SaysWhoIsOnline(state) ? null : state;
     }
 
-    private string Pressed(DutyState state) => _screen.StateFilter == state ? "true" : "false";
+    private string Pressed(DutyState state) => _screen.ActiveStateFilter == state ? "true" : "false";
 
     private void Filter(DutyState state)
     {
@@ -324,7 +324,7 @@ else
         get
         {
             List<(string, Action)> inUse = [];
-            if (_screen.StateFilter is { } state)
+            if (_screen.ActiveStateFilter is { } state)
             {
                 inUse.Add((L["Availability_Duty_" + state].Value, () => _screen.StateFilter = null));
             }

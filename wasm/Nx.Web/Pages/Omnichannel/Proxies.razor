@@ -119,7 +119,7 @@ else
                 <div class="@Marked(HostError)">
                     <label class="field__label" for="proxy-host">@L["Proxy_Host"]</label>
                     <FieldError For="proxy-host" Error="@HostError" Context="wrong">
-                        <input id="proxy-host" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="@ProxyDraft.MaxPasteLength" aria-describedby="proxy-host-help" @attributes="wrong" @bind:get="draft.Host" @bind:set="value => draft.TypeHost(value)" @bind:event="oninput" @onpaste="draft.MarkPaste" @onchange="draft.CommitHost" />
+                        <input id="proxy-host" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="@ProxyDraft.MaxPasteLength" @attributes="wrong" aria-describedby="@FieldDescription.With(wrong, "proxy-host-help")" @bind:get="draft.Host" @bind:set="value => draft.TypeHost(value)" @bind:event="oninput" @onpaste="draft.MarkPaste" @onchange="draft.CommitHost" />
                     </FieldError>
                     <p id="proxy-host-help" class="field__help">@L["Proxy_Host_Help"]</p>
                     @if (draft.PasteNoteKey is not null)
@@ -136,7 +136,7 @@ else
                 <div class="@Marked(NameError)">
                     <label class="field__label" for="proxy-name">@L["Proxy_Name"]</label>
                     <FieldError For="proxy-name" Error="@NameError" Context="wrong">
-                        <input id="proxy-name" type="text" autocomplete="off" maxlength="@ProxyDraft.MaxNameLength" aria-describedby="proxy-name-help" @attributes="wrong" @bind="draft.Name" @bind:event="oninput" />
+                        <input id="proxy-name" type="text" autocomplete="off" maxlength="@ProxyDraft.MaxNameLength" @attributes="wrong" aria-describedby="@FieldDescription.With(wrong, "proxy-name-help")" @bind="draft.Name" @bind:event="oninput" />
                     </FieldError>
                     <p id="proxy-name-help" class="field__help">@L["Proxy_Name_Help"]</p>
                 </div>
