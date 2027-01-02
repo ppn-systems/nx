@@ -40,6 +40,7 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
 {
     private readonly IWorkspaceSession _session;
     private readonly IUIDispatcher _dispatcher;
+    private readonly Func<OmnichannelPermissionSet> _permissions;
     private readonly Dictionary<Guid, AgentAvailabilityItem> _items = [];
     private readonly Dictionary<Guid, string> _names = [];
     private readonly HashSet<Guid> _unresolved = [];
@@ -52,12 +53,14 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
     private int _generation;
 
     /// <summary>Creates the view model over the session.</summary>
-    public AgentAvailabilityViewModel(IWorkspaceSession session, IUIDispatcher dispatcher)
+    public AgentAvailabilityViewModel(IWorkspaceSession session, IUIDispatcher dispatcher, Func<OmnichannelPermissionSet> permissions)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(dispatcher);
+        ArgumentNullException.ThrowIfNull(permissions);
         _session = session;
         _dispatcher = dispatcher;
+        _permissions = permissions;
     }
 
     /// <summary>Gets a value indicating whether the member may see and change the own status.</summary>
@@ -106,7 +109,7 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
     [ObservableProperty]
     public partial bool IsDialogOpen { get; set; }
 
-    private OmnichannelPermissionSet Permissions => _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty;
+    private OmnichannelPermissionSet Permissions => _permissions();
 
     private Guid SelfId => _session.Account?.MemberId ?? Guid.Empty;
 

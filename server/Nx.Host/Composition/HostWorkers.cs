@@ -2,6 +2,8 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -18,26 +20,44 @@ using Nx.Handlers.Session;
 using Nx.Host.Announcements;
 using Nx.Host.Configuration;
 using Nx.Host.DataSubjects;
+using Nx.Host.Internal;
 using Nx.Host.Omnichannel;
 using Nx.Host.Reminders;
 using Nx.Host.Retention;
 using Nx.Host.Sessions;
+using Nx.Host.Storage;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel.Friends;
 using Nx.Infrastructure.Persistence.Retention;
 
 namespace Nx.Host.Composition;
 
-/// <summary>Starts and owns the eleven background workers of the PostgreSQL-backed host.</summary>
+/// <summary>
+/// Starts and owns the eleven background workers of the PostgreSQL-backed host, and logs at once when one ends before the
+/// stop. Such a worker is not started again and the host goes on.
+/// </summary>
 internal sealed class HostWorkers : IDisposable
 {
-    private readonly OmnichannelInboundWorker _inboundWorker;
-    private readonly Task[] _tasks;
+    private readonly IDisposable? _owned;
+    private readonly List<Task> _tasks = [];
+    private readonly List<Task> _watches = [];
 
-    private HostWorkers(OmnichannelInboundWorker inboundWorker, Task[] tasks)
+    /// <summary>Takes over workers that were started, each with its name; a switched-off worker has no task.</summary>
+    /// <param name="owned">What is disposed with the workers.</param>
+    /// <param name="logger">Where a worker that ends before the stop is told.</param>
+    /// <param name="stop">The token that stops the workers.</param>
+    /// <param name="workers">The names and tasks, in the order the workers were started.</param>
+    internal HostWorkers(IDisposable? owned, ILogger logger, CancellationToken stop, params ReadOnlySpan<(string Name, Task? Run)> workers)
     {
-        _inboundWorker = inboundWorker;
-        _tasks = tasks;
+        _owned = owned;
+        foreach ((string name, Task? run) in workers)
+        {
+            if (run is not null)
+            {
+                _tasks.Add(run);
+                _watches.Add(WatchAsync(name, run, logger, stop));
+            }
+        }
     }
 
     /// <summary>Creates and starts the workers in the order inbound, relay, routing, action expiry, storage sweep, retention, data subject, open session, announcement, reminder, follow-up.</summary>
@@ -117,19 +137,20 @@ internal sealed class HostWorkers : IDisposable
         Task relayTask = eventRelay.RunAsync(ct);
         Task routingTask = routingWorker.RunAsync(ct);
         Task actionExpiryTask = actionExpiryWorker.RunAsync(ct);
-        Task storageSweepTask = storage.Inspector is null or UnavailableStoredObjectClient
-            ? Task.CompletedTask
-            : new StoragePendingObjectSweeper(
-                stores.StorageObjectDeletions,
-                stores.OrganizationDirectory,
-                storage.Inspector,
-                TimeProvider.System,
-                TimeSpan.FromMinutes(10),
-                StorageDomainPolicy.PendingUploadRetention,
-                100,
-                loggerFactory.CreateLogger<StoragePendingObjectSweeper>()).RunAsync(ct);
-        Task retentionTask = !options.Retention.Enabled
-            ? Task.CompletedTask
+        Task? storageSweepTask = storage.Inspector is null or UnavailableStoredObjectClient
+            ? null
+            : new StoragePendingSweepWorker(
+                new StoragePendingObjectSweeper(
+                    stores.StorageObjectDeletions,
+                    stores.OrganizationDirectory,
+                    storage.Inspector,
+                    TimeProvider.System,
+                    StorageDomainPolicy.PendingUploadRetention,
+                    100,
+                    loggerFactory.CreateLogger<StoragePendingObjectSweeper>()),
+                TimeProvider.System).RunAsync(ct);
+        Task? retentionTask = !options.Retention.Enabled
+            ? null
             : new RetentionPurgeWorker(
                 new RetentionPurgeService(
                     new PostgresRetentionStore(dataSource),
@@ -191,12 +212,53 @@ internal sealed class HostWorkers : IDisposable
             TimeProvider.System,
             loggerFactory.CreateLogger<FollowUpWorker>()).RunAsync(ct);
 
-        return new HostWorkers(inboundWorker, [inboundTask, relayTask, routingTask, actionExpiryTask, storageSweepTask, retentionTask, dataSubjectTask, openSessionTask, announcementTask, reminderTask, followUpTask]);
+        return new HostWorkers(
+            inboundWorker,
+            loggerFactory.CreateLogger<HostWorkers>(),
+            ct,
+            ("inbound", inboundTask),
+            ("relay", relayTask),
+            ("routing", routingTask),
+            ("action expiry", actionExpiryTask),
+            ("storage sweep", storageSweepTask),
+            ("retention", retentionTask),
+            ("data subject", dataSubjectTask),
+            ("open session", openSessionTask),
+            ("announcement", announcementTask),
+            ("reminder", reminderTask),
+            ("follow-up", followUpTask));
     }
 
-    /// <summary>Awaits every worker task in the order inbound, relay, routing, action expiry, storage sweep, retention, data subject, open session, announcement, reminder, follow-up.</summary>
-    internal Task WhenAllAsync() => Task.WhenAll(_tasks);
+    /// <summary>Awaits every worker; the first error of one is thrown to the caller.</summary>
+    internal async Task WhenAllAsync()
+    {
+        // A watch never fails; waiting for them first means every line is written before the host goes on to stop.
+        await Task.WhenAll(_watches).ConfigureAwait(false);
+        await Task.WhenAll(_tasks).ConfigureAwait(false);
+    }
 
     /// <inheritdoc />
-    public void Dispose() => _inboundWorker.Dispose();
+    public void Dispose() => _owned?.Dispose();
+
+    // The type of an error only: its message can quote a row.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "The error is logged here and thrown again by WhenAllAsync.")]
+    private static async Task WatchAsync(string name, Task run, ILogger logger, CancellationToken stop)
+    {
+        try
+        {
+            await run.ConfigureAwait(false);
+            if (!stop.IsCancellationRequested)
+            {
+                logger.WorkerEnded(name);
+            }
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            // Shutdown requested.
+        }
+        catch (Exception ex)
+        {
+            logger.WorkerFailed(name, ex.GetType().Name);
+        }
+    }
 }

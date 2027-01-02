@@ -571,7 +571,7 @@
   "Nx.Host.Tests.Omnichannel.Inbound.OmnichannelInboundWorkerIsolationTests": 0.6,
   "Nx.Host.Tests.Omnichannel.OmnichannelOutboundMentionWireMapperTests": 0.0,
   "Nx.Host.Tests.Omnichannel.OmnichannelRoutingWebSocketIntegrationTests": {"seconds": 2.36, "serial": true},
-  "Nx.Host.Tests.Omnichannel.OmnichannelRoutingWorkerFriendExpiryTests": 0.01,
+  "Nx.Host.Tests.Omnichannel.ConnectorActionExpiryWorkerTests": 0.01,
   "Nx.Host.Tests.Omnichannel.OmnichannelTagsWebSocketIntegrationTests": {"seconds": 1.07, "serial": true},
   "Nx.Host.Tests.Omnichannel.OmnichannelWebSocketIntegrationTests": 30.15,
   "Nx.Host.Tests.Sessions.OpenSessionPassTests": 0.55,
