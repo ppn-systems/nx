@@ -8,6 +8,7 @@
 .panel-side__step { padding: var(--space-3) var(--space-5) 0; }
 .panel-side .dialog__body { flex: 1; }
 .panel-side .dialog__footer { justify-content: flex-start; padding-block: var(--space-3); border-top: 1px solid var(--border-subtle); }
+.panel-side .dialog__footer .menu__trigger { flex: none; }
 @keyframes panel-side { from { transform: translateX(32px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* What a page says about itself, on a line under its title. */
@@ -55,7 +56,8 @@
 
 @media (max-width: 899.98px) {
     .dialog.panel-side { width: 100%; height: 100%; border-width: 0; border-radius: 0; }
-    /* The box for every file takes a line of its own beside the order. */
+    /* The box for every file takes a line of its own beside the order, so the bar has to wrap. */
+    .toolbar:has(> .toolbar__end > .check) { flex-wrap: wrap; }
     .toolbar__end:has(> .check) { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 }
 
