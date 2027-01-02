@@ -31,7 +31,7 @@ public sealed partial class ContractNeutralityGuardTests
     }
 
     [Theory]
-    [InlineData("enum Failure { ZaloRefused = 3 }", "ZaloRefused")]
+    [InlineData("enum Failure { ZaloDeclined = 3 }", "ZaloDeclined")]
     [InlineData("public string facebookPageId;", "facebookPageId")]
     [InlineData("namespace Nx.Contracts.Messenger;", "Messenger")]
     [InlineData("/// <summary>Zalo said no.</summary>\n// Facebook\n/* Messenger */ int x;", null)]
