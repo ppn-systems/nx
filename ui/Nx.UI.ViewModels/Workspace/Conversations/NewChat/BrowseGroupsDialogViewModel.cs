@@ -294,7 +294,7 @@ public sealed partial class BrowseGroupsDialogViewModel : ObservableObject
             {
                 this.Groups.Add(new BrowseGroupItemViewModel(
                     channel,
-                    _loc.Format(channel.MemberCount == 1 ? "MemberCountSingularFormat" : "MemberCountFormat", channel.MemberCount),
+                    _loc.Format(channel.MemberCount == 1 ? nameof(LocalizationService.MemberCountSingularFormat) : nameof(LocalizationService.MemberCountFormat), channel.MemberCount),
                     channel.IsJoined ? _loc.BrowseGroupsOpen : _loc.BrowseGroupsJoin));
             }
         }

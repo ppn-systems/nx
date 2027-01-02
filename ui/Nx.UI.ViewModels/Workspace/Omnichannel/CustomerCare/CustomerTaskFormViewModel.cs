@@ -157,7 +157,7 @@ public sealed partial class CustomerTaskFormViewModel : ObservableObject
         this.Kinds.ReplaceAll(Enum.GetValues<FollowUpKind>().Select(
             kind => new CustomerChoice(kind, CustomerCareText.Kind(kind, _loc)) { IsSelected = kind == chosen }));
         this.Times.ReplaceAll(this.QuickTimes());
-        this.MemberName = _memberId == Guid.Empty ? _loc.Get("CareTaskForMe") : this.MemberName;
+        this.MemberName = _memberId == Guid.Empty ? _loc.CareTaskForMe : this.MemberName;
     }
 
     /// <summary>The day <paramref name="days"/> from today at 9:00 local.</summary>
@@ -170,10 +170,10 @@ public sealed partial class CustomerTaskFormViewModel : ObservableObject
     {
         (string Key, int Days, TimeSpan Time)[] choices =
         [
-            ("CareTimeAfternoon", 0, s_afternoon),
-            ("CareTimeMorning", 1, s_morning),
-            ("CareTimeThreeDays", 3, s_morning),
-            ("CareTimeNextWeek", 7, s_morning),
+            (nameof(LocalizationService.CareTimeAfternoon), 0, s_afternoon),
+            (nameof(LocalizationService.CareTimeMorning), 1, s_morning),
+            (nameof(LocalizationService.CareTimeThreeDays), 3, s_morning),
+            (nameof(LocalizationService.CareTimeNextWeek), 7, s_morning),
         ];
         DateTimeOffset now = _time.GetUtcNow();
         return choices
@@ -223,11 +223,11 @@ public sealed partial class CustomerTaskFormViewModel : ObservableObject
     {
         if (this.Own.Date is not { } date || this.Own.Time is not { } time)
         {
-            return "CareTaskTimeRequired";
+            return nameof(LocalizationService.CareTaskTimeRequired);
         }
 
         DateTime local = DateTime.SpecifyKind(date.Date + time, DateTimeKind.Unspecified);
-        return _time.LocalTimeZone.IsInvalidTime(local) ? "CareTaskTimeSkipped" : "CareTaskTimePast";
+        return _time.LocalTimeZone.IsInvalidTime(local) ? nameof(LocalizationService.CareTaskTimeSkipped) : nameof(LocalizationService.CareTaskTimePast);
     }
 
     // A one-tap time may have passed while the form was open.
@@ -235,7 +235,7 @@ public sealed partial class CustomerTaskFormViewModel : ObservableObject
     {
         if (at <= _time.GetUtcNow())
         {
-            this.Refusal = _loc.Get("CareTaskTimePast");
+            this.Refusal = _loc.CareTaskTimePast;
             this.Times.ReplaceAll(this.QuickTimes());
             return Task.CompletedTask;
         }
@@ -262,7 +262,7 @@ public sealed partial class CustomerTaskFormViewModel : ObservableObject
     private void ChooseMember(ConversationMemberItem? member)
     {
         _memberId = member?.MemberId ?? Guid.Empty;
-        this.MemberName = member?.DisplayName ?? _loc.Get("CareTaskForMe");
+        this.MemberName = member?.DisplayName ?? _loc.CareTaskForMe;
         this.IsChoosingMember = false;
         this.Search.Close();
     }

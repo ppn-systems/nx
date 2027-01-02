@@ -11,6 +11,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Nx.UI.Components.Services;
 using Nx.UI.Components.Views.Workspace;
+using Nx.UI.Core.Localization;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer.Panels;
 
@@ -89,7 +90,7 @@ public sealed partial class ConversationTimelineView : UserControl
         DropHint.IsVisible = target is not null;
         if (target is not null)
         {
-            DropHintText.Text = target.L.Format("ComposerDropFilesHintFormat", target.Room.ActiveRoomTitle);
+            DropHintText.Text = target.L.Format(nameof(LocalizationService.ComposerDropFilesHintFormat), target.Room.ActiveRoomTitle);
         }
     }
 

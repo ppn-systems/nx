@@ -65,8 +65,8 @@ public sealed partial class CustomerDueBadge : ObservableObject, IDisposable
 
     /// <summary>What a screen reader says for the tab.</summary>
     public string AccessibleName => this.HasAny
-        ? _loc.Format("CustomerTabDueFormat", this.Text)
-        : _loc.Get("CustomerSectionTitle");
+        ? _loc.Format(nameof(LocalizationService.CustomerTabDueFormat), this.Text)
+        : _loc.CustomerSectionTitle;
 
     /// <summary>Counts again; without the right to read, there is nothing to count.</summary>
     internal void Reload()

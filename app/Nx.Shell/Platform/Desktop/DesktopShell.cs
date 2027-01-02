@@ -182,12 +182,12 @@ internal sealed class DesktopShell : IDisposable
 
     private void ShowTrayState()
     {
-        _open.Header = _shell.L.Get("TrayOpenLabel");
+        _open.Header = _shell.L.TrayOpenLabel;
         _quit.Header = _shell.L.MenuQuitLabel;
         if (this.Tray is { } tray)
         {
             tray.Icon = _shell.HasUnread ? this.UnreadIcon : this.IdleIcon;
-            tray.ToolTipText = _shell.HasUnread ? _shell.L.Get("TrayUnreadTooltip") : AppName;
+            tray.ToolTipText = _shell.HasUnread ? _shell.L.TrayUnreadTooltip : AppName;
         }
     }
 

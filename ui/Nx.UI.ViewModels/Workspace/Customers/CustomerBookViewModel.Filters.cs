@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Filters;
 using Nx.Contracts.Omnichannel.Conversations;
@@ -28,15 +29,15 @@ public sealed partial class CustomerBookViewModel
     // The five orders with their two directions; the order by last message has one.
     private static readonly (CustomerBookOrder Order, bool Ascending, string Key)[] s_orders =
     [
-        (CustomerBookOrder.LastMessage, false, "BookOrderNewestMessage"),
-        (CustomerBookOrder.Name, true, "BookOrderNameAz"),
-        (CustomerBookOrder.Name, false, "BookOrderNameZa"),
-        (CustomerBookOrder.TimesBought, false, "BookOrderBoughtMost"),
-        (CustomerBookOrder.TimesBought, true, "BookOrderBoughtLeast"),
-        (CustomerBookOrder.LastPurchase, false, "BookOrderPurchaseNew"),
-        (CustomerBookOrder.LastPurchase, true, "BookOrderPurchaseOld"),
-        (CustomerBookOrder.Added, false, "BookOrderAddedNew"),
-        (CustomerBookOrder.Added, true, "BookOrderAddedOld"),
+        (CustomerBookOrder.LastMessage, false, nameof(LocalizationService.BookOrderNewestMessage)),
+        (CustomerBookOrder.Name, true, nameof(LocalizationService.BookOrderNameAz)),
+        (CustomerBookOrder.Name, false, nameof(LocalizationService.BookOrderNameZa)),
+        (CustomerBookOrder.TimesBought, false, nameof(LocalizationService.BookOrderBoughtMost)),
+        (CustomerBookOrder.TimesBought, true, nameof(LocalizationService.BookOrderBoughtLeast)),
+        (CustomerBookOrder.LastPurchase, false, nameof(LocalizationService.BookOrderPurchaseNew)),
+        (CustomerBookOrder.LastPurchase, true, nameof(LocalizationService.BookOrderPurchaseOld)),
+        (CustomerBookOrder.Added, false, nameof(LocalizationService.BookOrderAddedNew)),
+        (CustomerBookOrder.Added, true, nameof(LocalizationService.BookOrderAddedOld)),
     ];
 
     private readonly HashSet<Guid> _tagIds = [];
@@ -111,7 +112,7 @@ public sealed partial class CustomerBookViewModel
 
     /// <summary>The filter button's name.</summary>
     public string FilterName
-        => this.HasChoices ? _loc.Format("BookFilterChosenName", this.ChoiceCount) : _loc.Get("BookFilterButton");
+        => this.HasChoices ? _loc.Format(nameof(LocalizationService.BookFilterChosenName), this.ChoiceCount) : _loc.BookFilterButton;
 
     /// <summary>Head of the name column, with its direction for a screen reader.</summary>
     public string CustomerHeadName => this.HeadName(this.CustomerHead, CustomerBookOrder.Name);
@@ -138,34 +139,34 @@ public sealed partial class CustomerBookViewModel
     public string LastMessageArrow => this.Arrow(CustomerBookOrder.LastMessage);
 
     /// <summary>Titles of the parts of the panel.</summary>
-    public string OrderTitle => _loc.Get("BookOrderTitle");
+    public string OrderTitle => _loc.BookOrderTitle;
 
     /// <summary>Title of the steps.</summary>
-    public string StepTitle => _loc.Get("BookColumnStep");
+    public string StepTitle => _loc.BookColumnStep;
 
     /// <summary>Title of the tags.</summary>
-    public string TagsTitle => _loc.Get("BookColumnTags");
+    public string TagsTitle => _loc.BookColumnTags;
 
     /// <summary>Title of the phone filter.</summary>
-    public string PhoneTitle => _loc.Get("BookColumnPhone");
+    public string PhoneTitle => _loc.BookColumnPhone;
 
     /// <summary>Title of the bought filter.</summary>
-    public string BoughtTitle => _loc.Get("BookColumnBought");
+    public string BoughtTitle => _loc.BookColumnBought;
 
     /// <summary>Title of the channel accounts.</summary>
-    public string AccountTitle => _loc.Get("BookFilterAccount");
+    public string AccountTitle => _loc.BookFilterAccount;
 
     /// <summary>Title of the dates.</summary>
-    public string DateTitle => _loc.Get("BookFilterAdded");
+    public string DateTitle => _loc.BookFilterAdded;
 
     /// <summary>Label of the first day.</summary>
-    public string FromText => _loc.Get("BookFromDate");
+    public string FromText => _loc.BookFromDate;
 
     /// <summary>Label of the last day.</summary>
-    public string ToText => _loc.Get("BookToDate");
+    public string ToText => _loc.BookToDate;
 
     /// <summary>Text of the button that drops the filters.</summary>
-    public string ClearText => _loc.Get("BookClear");
+    public string ClearText => _loc.BookClear;
 
     /// <summary>The question the filters, the order and the search ask.</summary>
     internal CustomerBookRequest BuildRequest()
@@ -350,7 +351,7 @@ public sealed partial class CustomerBookViewModel
     }
 
     private void ShowRangeNotice()
-        => this.RangeNotice = this.Dates.IsBackwards ? _loc.Get("BookRangeBackwards") : string.Empty;
+        => this.RangeNotice = this.Dates.IsBackwards ? _loc.BookRangeBackwards : string.Empty;
 
     private CustomerBookChoiceViewModel Choice(Action choose, string text, bool selected, Guid id = default, uint color = 0)
         => new(choose, id, color) { Text = text, IsSelected = selected };
@@ -358,7 +359,7 @@ public sealed partial class CustomerBookViewModel
     // Any step, then those of each pipeline, under its name where there are several. The choice stays one step.
     private IEnumerable<CustomerBookChoiceViewModel> StepChoicesByPipeline()
     {
-        yield return this.Choice(() => this.Set(ref _stageId, Guid.Empty), _loc.Get("BookAny"), _stageId == Guid.Empty);
+        yield return this.Choice(() => this.Set(ref _stageId, Guid.Empty), _loc.BookAny, _stageId == Guid.Empty);
         bool several = _stages.Active.Count > 1;
         foreach (CustomerPipeline pipeline in _stages.Active)
         {
@@ -380,24 +381,24 @@ public sealed partial class CustomerBookViewModel
             () => this.ChangeOrder(o.Order, o.Ascending), _loc.Get(o.Key), o.Order == _order && o.Ascending == _ascending)));
         Replace(this.StepChoices, this.StepChoicesByPipeline());
         Replace(this.TagChoices, _tagNames.Select(t => this.Choice(
-            () => this.Toggle(_tagIds, t.Key, MaxTags, "BookTagLimit"), t.Value, _tagIds.Contains(t.Key), t.Key)));
+            () => this.Toggle(_tagIds, t.Key, MaxTags, nameof(LocalizationService.BookTagLimit)), t.Value, _tagIds.Contains(t.Key), t.Key)));
 
         this.Assignee.Show();
         this.Dates.Show();
         Replace(this.PhoneChoices,
         [
-            this.Choice(() => this.Set(ref _phone, InboxPhoneFilter.Any), _loc.Get("BookAny"), _phone == InboxPhoneFilter.Any),
-            this.Choice(() => this.Set(ref _phone, InboxPhoneFilter.WithPhone), _loc.Get("BookWithPhone"), _phone == InboxPhoneFilter.WithPhone),
-            this.Choice(() => this.Set(ref _phone, InboxPhoneFilter.WithoutPhone), _loc.Get("BookWithoutPhone"), _phone == InboxPhoneFilter.WithoutPhone),
+            this.Choice(() => this.Set(ref _phone, InboxPhoneFilter.Any), _loc.BookAny, _phone == InboxPhoneFilter.Any),
+            this.Choice(() => this.Set(ref _phone, InboxPhoneFilter.WithPhone), _loc.BookWithPhone, _phone == InboxPhoneFilter.WithPhone),
+            this.Choice(() => this.Set(ref _phone, InboxPhoneFilter.WithoutPhone), _loc.BookWithoutPhone, _phone == InboxPhoneFilter.WithoutPhone),
         ]);
         Replace(this.BoughtChoices,
         [
-            this.Choice(() => this.Set(ref _bought, CustomerBoughtFilter.Any), _loc.Get("BookAny"), _bought == CustomerBoughtFilter.Any),
-            this.Choice(() => this.Set(ref _bought, CustomerBoughtFilter.Bought), _loc.Get("BookBoughtYes"), _bought == CustomerBoughtFilter.Bought),
-            this.Choice(() => this.Set(ref _bought, CustomerBoughtFilter.NotBought), _loc.Get("BookBoughtNo"), _bought == CustomerBoughtFilter.NotBought),
+            this.Choice(() => this.Set(ref _bought, CustomerBoughtFilter.Any), _loc.BookAny, _bought == CustomerBoughtFilter.Any),
+            this.Choice(() => this.Set(ref _bought, CustomerBoughtFilter.Bought), _loc.BookBoughtYes, _bought == CustomerBoughtFilter.Bought),
+            this.Choice(() => this.Set(ref _bought, CustomerBoughtFilter.NotBought), _loc.BookBoughtNo, _bought == CustomerBoughtFilter.NotBought),
         ]);
         Replace(this.AccountChoices, _book.ChannelAccounts.Select(a => this.Choice(
-            () => this.Toggle(_accountIds, a.ChannelAccountId, MaxAccounts, "BookAccountLimit"),
+            () => this.Toggle(_accountIds, a.ChannelAccountId, MaxAccounts, nameof(LocalizationService.BookAccountLimit)),
             a.Name,
             _accountIds.Contains(a.ChannelAccountId),
             a.ChannelAccountId)));
@@ -442,7 +443,7 @@ public sealed partial class CustomerBookViewModel
     }
 
     private string HeadName(string head, CustomerBookOrder order)
-        => _order != order ? head : _loc.Format(_ascending ? "BookHeadAscending" : "BookHeadDescending", head);
+        => _order != order ? head : _loc.Format(_ascending ? nameof(LocalizationService.BookHeadAscending) : nameof(LocalizationService.BookHeadDescending), head);
 
     private string Arrow(CustomerBookOrder order) => _order != order ? string.Empty : _ascending ? "↑" : "↓";
 }

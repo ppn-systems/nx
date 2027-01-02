@@ -113,7 +113,7 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
     public bool HasNotice => this.Notice.Length > 0;
 
     /// <summary>A pasted amount that could not be taken as it is left the field alone.</summary>
-    public void RefuseAmount() => this.SetNotice("CareAmountRefused");
+    public void RefuseAmount() => this.SetNotice(nameof(LocalizationService.CareAmountRefused));
 
     internal void Open(DealOutcome outcome, Guid contactId, Guid conversationId, string name, CustomerDeal deal)
     {
@@ -155,7 +155,7 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
         }
 
         this.Close();
-        _tell(asked.Name, "CareStale");
+        _tell(asked.Name, nameof(LocalizationService.CareStale));
     }
 
     internal void OnConversationGone(Guid conversationId)
@@ -169,7 +169,7 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
     internal void ShowTexts()
     {
         string name = _asked?.Name ?? _remind?.Name ?? string.Empty;
-        this.Title = name.Length == 0 ? string.Empty : _loc.Format(this.IsLosing || this.IsReminding ? "CustomerCloseLostTitleFormat" : "CustomerCloseWonTitleFormat", name);
+        this.Title = name.Length == 0 ? string.Empty : _loc.Format(this.IsLosing || this.IsReminding ? nameof(LocalizationService.CustomerCloseLostTitleFormat) : nameof(LocalizationService.CustomerCloseWonTitleFormat), name);
         this.Notice = _noticeKey.Length == 0 ? string.Empty : _loc.Get(_noticeKey);
         if (this.Reasons.Count > 0)
         {
@@ -241,7 +241,7 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
             .ConfigureAwait(true);
         if (answer is null)
         {
-            this.SetNotice("CareBusy");
+            this.SetNotice(nameof(LocalizationService.CareBusy));
             return;
         }
 
@@ -283,7 +283,7 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
             return;
         }
 
-        this.SetNotice("CareWriteFailed");
+        this.SetNotice(nameof(LocalizationService.CareWriteFailed));
     }
 
     private async Task SaveReminderAsync(CustomerTaskDraft draft)
@@ -308,7 +308,7 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
 
         if (answer.Status != OpStatus.Ok)
         {
-            this.SetNotice("CareWriteFailed");
+            this.SetNotice(nameof(LocalizationService.CareWriteFailed));
             return;
         }
 

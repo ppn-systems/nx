@@ -99,7 +99,7 @@ public sealed partial class CreatePollDialogViewModel : ObservableObject
     public bool IsChannel => _channelSubmit is not null;
 
     /// <summary>Said above the button of such a poll; empty for an internal one.</summary>
-    public string ChannelNoticeText => this.IsChannel ? _loc.Format("ChannelPollCreateNotice", _platform) : string.Empty;
+    public string ChannelNoticeText => this.IsChannel ? _loc.Format(nameof(LocalizationService.ChannelPollCreateNotice), _platform) : string.Empty;
 
     /// <summary>True when a question and at least 2 non-empty, different options are filled.</summary>
     public bool CanCreate
@@ -154,8 +154,8 @@ public sealed partial class CreatePollDialogViewModel : ObservableObject
         this.Question = string.Empty;
         this.Options.ReplaceAll(
         [
-            new PollOptionInputViewModel(_loc.Format("PollOptionPlaceholderFormat", 1), false, this.NotifyValidity, this.RemoveOption),
-            new PollOptionInputViewModel(_loc.Format("PollOptionPlaceholderFormat", 2), false, this.NotifyValidity, this.RemoveOption),
+            new PollOptionInputViewModel(_loc.Format(nameof(LocalizationService.PollOptionPlaceholderFormat), 1), false, this.NotifyValidity, this.RemoveOption),
+            new PollOptionInputViewModel(_loc.Format(nameof(LocalizationService.PollOptionPlaceholderFormat), 2), false, this.NotifyValidity, this.RemoveOption),
         ]);
         this.EndChoices = [_loc.PollEndNever, _loc.PollEndInHour, _loc.PollEndInDay, _loc.PollEndInWeek];
         this.OnPropertyChanged(nameof(this.EndChoices));
@@ -182,7 +182,7 @@ public sealed partial class CreatePollDialogViewModel : ObservableObject
 
         int nextNumber = this.Options.Count + 1;
         this.Options.Add(new PollOptionInputViewModel(
-            _loc.Format("PollOptionPlaceholderFormat", nextNumber),
+            _loc.Format(nameof(LocalizationService.PollOptionPlaceholderFormat), nextNumber),
             canRemove: true,
             this.NotifyValidity,
             this.RemoveOption));
@@ -253,7 +253,7 @@ public sealed partial class CreatePollDialogViewModel : ObservableObject
                 this.IsOpen = false;
             }
 
-            tell?.Invoke(result == ChannelPollActResult.Done ? _loc.Get("ChannelPollCreateDone") : _loc.Get("ChannelPollCreateUnknown"));
+            tell?.Invoke(result == ChannelPollActResult.Done ? _loc.ChannelPollCreateDone : _loc.ChannelPollCreateUnknown);
         }
         else if (shown)
         {

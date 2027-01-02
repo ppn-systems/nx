@@ -108,7 +108,7 @@ public sealed partial class AddRoomMembersDialogViewModel : ObservableObject
     public bool IsSelectionOverLimit => !ComposerLimits.SelectionFits(this.SelectedCount, ComposerLimits.MaxMembersPerRequest);
 
     /// <summary>Localized inline message shown while <see cref="IsSelectionOverLimit"/> is true.</summary>
-    public string SelectionLimitText => _loc.Format("SelectionLimitExceededFormat", ComposerLimits.MaxMembersPerRequest);
+    public string SelectionLimitText => _loc.Format(nameof(LocalizationService.SelectionLimitExceededFormat), ComposerLimits.MaxMembersPerRequest);
 
     /// <summary>Filtered candidates inside the Add Members dialog.</summary>
     public ObservableRangeList<AddMemberCandidateViewModel> Candidates { get; } = [];

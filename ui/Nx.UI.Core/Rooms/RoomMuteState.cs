@@ -34,12 +34,12 @@ public static class RoomMuteState
 
         if (room.MutedUntilUtc is not { } until || IsIndefinite(until))
         {
-            return localization.Get("RoomMutedIndefinitely");
+            return localization.RoomMutedIndefinitely;
         }
 
         DateTime end = TimeZoneInfo.ConvertTime(until, zone).DateTime;
         bool today = end.Date == TimeZoneInfo.ConvertTime(nowUtc, zone).Date;
-        return localization.Format(today ? "RoomMutedUntilTimeFormat" : "RoomMutedUntilDayFormat", end);
+        return localization.Format(today ? nameof(LocalizationService.RoomMutedUntilTimeFormat) : nameof(LocalizationService.RoomMutedUntilDayFormat), end);
     }
 
     /// <summary>Wire <c>mutedUntilUnixMs</c> to send for the room: <c>0</c> once the mute has expired.</summary>

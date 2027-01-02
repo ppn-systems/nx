@@ -64,15 +64,15 @@ internal static class WorkspaceModelMapper
             IsDueReminder = s.Kind == MessageKind.System && s.Body == RoomSystemEventCodes.ReminderDue,
             IsHistoryCleared = isHistoryCleared,
             Body = s.IsRecalled ? string.Empty
-                : isHistoryCleared ? loc.Format("SystemEventHistoryCleared", senderName)
+                : isHistoryCleared ? loc.Format(nameof(LocalizationService.SystemEventHistoryCleared), senderName)
                 : s.Kind == MessageKind.System ? SystemEventText(s.Body, loc)
                 : s.Body,
             QuoteReply = s.ReplyToMessageId == Guid.Empty
                 ? null
                 : new QuoteReplyPreview(
                     s.ReplyToMessageId,
-                    loc.Get("QuoteOriginalAuthorFallback"),
-                    loc.Get("QuoteOriginalSnippetFallback")),
+                    loc.QuoteOriginalAuthorFallback,
+                    loc.QuoteOriginalSnippetFallback),
             MentionsMe = mentionsMe,
             MentionedMemberIds = mentionedIds,
             MentionAll = mentionAll,
@@ -104,14 +104,14 @@ internal static class WorkspaceModelMapper
     // A system message carries a code, never a sentence or a name; an unknown one is said in general words.
     private static string SystemEventText(string code, LocalizationService loc) => loc.Get(code switch
     {
-        RoomSystemEventCodes.AdministratorAppointedOwner => "SystemEventOwnerAppointed",
-        RoomSystemEventCodes.AdministratorRemovedOwner => "SystemEventOwnerRemoved",
-        RoomSystemEventCodes.AdministratorAddedMembers => "SystemEventMembersAdded",
-        RoomSystemEventCodes.AdministratorRemovedMember => "SystemEventMemberRemoved",
-        RoomSystemEventCodes.AdministratorClosedRoom => "SystemEventRoomClosed",
-        RoomSystemEventCodes.AdministratorReopenedRoom => "SystemEventRoomReopened",
-        RoomSystemEventCodes.ReminderDue => "SystemEventReminderDue",
-        _ => "SystemEventRoomChanged",
+        RoomSystemEventCodes.AdministratorAppointedOwner => nameof(LocalizationService.SystemEventOwnerAppointed),
+        RoomSystemEventCodes.AdministratorRemovedOwner => nameof(LocalizationService.SystemEventOwnerRemoved),
+        RoomSystemEventCodes.AdministratorAddedMembers => nameof(LocalizationService.SystemEventMembersAdded),
+        RoomSystemEventCodes.AdministratorRemovedMember => nameof(LocalizationService.SystemEventMemberRemoved),
+        RoomSystemEventCodes.AdministratorClosedRoom => nameof(LocalizationService.SystemEventRoomClosed),
+        RoomSystemEventCodes.AdministratorReopenedRoom => nameof(LocalizationService.SystemEventRoomReopened),
+        RoomSystemEventCodes.ReminderDue => nameof(LocalizationService.SystemEventReminderDue),
+        _ => nameof(LocalizationService.SystemEventRoomChanged),
     });
 
     public static PollItem MapPoll(ChatPollSnapshot s)
@@ -188,7 +188,7 @@ internal static class WorkspaceModelMapper
         ConversationKind kind = MapRoomKind(s.Kind);
 
         string title = s.Kind == RoomKind.Direct && string.IsNullOrWhiteSpace(s.Name)
-            ? loc.Format("FallbackMemberNameFormat", s.PeerMemberId.ToString("N")[..6])
+            ? loc.Format(nameof(LocalizationService.FallbackMemberNameFormat), s.PeerMemberId.ToString("N")[..6])
             : s.Name;
 
         return new ConversationRoomItem

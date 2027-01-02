@@ -3,6 +3,7 @@
 
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.FriendRequests;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Omnichannel;
 
 namespace Nx.UI.Core.Channels;
@@ -14,23 +15,23 @@ namespace Nx.UI.Core.Channels;
 public static class FriendRequestOutcomeText
 {
     /// <summary>Key used for every unknown outcome.</summary>
-    public const string Generic = "FriendRequestFailedGeneric";
+    public const string Generic = nameof(LocalizationService.FriendRequestFailedGeneric);
 
     /// <summary>Returns the resource key for a start packet answer; empty when it succeeded.</summary>
     public static string KeyForStart(OpStatus status, ChannelFriendRequestRefusal refusal)
         => refusal switch
         {
-            ChannelFriendRequestRefusal.KillSwitchOff => "FriendRequestUnavailable",
-            ChannelFriendRequestRefusal.CapabilityUnsupported => "FriendRequestUnsupported",
-            ChannelFriendRequestRefusal.AccountNotActive => "FriendRequestAccountInactive",
-            ChannelFriendRequestRefusal.AccountPaused => "FriendRequestAccountPaused",
-            ChannelFriendRequestRefusal.DailyCapReached => "FriendRequestDailyCap",
-            ChannelFriendRequestRefusal.CooldownActive => "FriendRequestCooldown",
-            ChannelFriendRequestRefusal.LookupMissing => "FriendRequestLookupExpired",
-            ChannelFriendRequestRefusal.InvalidPhone => "FriendRequestInvalidPhone",
-            ChannelFriendRequestRefusal.InvalidGreeting => "FriendRequestInvalidGreeting",
-            ChannelFriendRequestRefusal.UndoTargetMissing => "FriendRequestUndoTargetMissing",
-            ChannelFriendRequestRefusal.FriendRequestOpen => "FriendRequestAlreadyReceived",
+            ChannelFriendRequestRefusal.KillSwitchOff => nameof(LocalizationService.FriendRequestUnavailable),
+            ChannelFriendRequestRefusal.CapabilityUnsupported => nameof(LocalizationService.FriendRequestUnsupported),
+            ChannelFriendRequestRefusal.AccountNotActive => nameof(LocalizationService.FriendRequestAccountInactive),
+            ChannelFriendRequestRefusal.AccountPaused => nameof(LocalizationService.FriendRequestAccountPaused),
+            ChannelFriendRequestRefusal.DailyCapReached => nameof(LocalizationService.FriendRequestDailyCap),
+            ChannelFriendRequestRefusal.CooldownActive => nameof(LocalizationService.FriendRequestCooldown),
+            ChannelFriendRequestRefusal.LookupMissing => nameof(LocalizationService.FriendRequestLookupExpired),
+            ChannelFriendRequestRefusal.InvalidPhone => nameof(LocalizationService.FriendRequestInvalidPhone),
+            ChannelFriendRequestRefusal.InvalidGreeting => nameof(LocalizationService.FriendRequestInvalidGreeting),
+            ChannelFriendRequestRefusal.UndoTargetMissing => nameof(LocalizationService.FriendRequestUndoTargetMissing),
+            ChannelFriendRequestRefusal.FriendRequestOpen => nameof(LocalizationService.FriendRequestAlreadyReceived),
             ChannelFriendRequestRefusal.AnswerTooSoon => KeyForStatusOnly(status),
             ChannelFriendRequestRefusal.AnswerWaiting => KeyForStatusOnly(status),
             ChannelFriendRequestRefusal.AnswerAttemptsUsed => KeyForStatusOnly(status),
@@ -42,8 +43,8 @@ public static class FriendRequestOutcomeText
     public static string KeyForPoll(ChannelFriendRequestStatus status, string? errorCode)
         => status switch
         {
-            ChannelFriendRequestStatus.NotFound => "FriendRequestNotFound",
-            ChannelFriendRequestStatus.Blocked => "FriendRequestBlocked",
+            ChannelFriendRequestStatus.NotFound => nameof(LocalizationService.FriendRequestNotFound),
+            ChannelFriendRequestStatus.Blocked => nameof(LocalizationService.FriendRequestBlocked),
             ChannelFriendRequestStatus.Failed => KeyForFailureCode(errorCode),
             ChannelFriendRequestStatus.Found => string.Empty,
             ChannelFriendRequestStatus.Sent => string.Empty,
@@ -68,7 +69,7 @@ public static class FriendRequestOutcomeText
         string key = poll.Status == OpStatus.Ok
             ? KeyForPoll(poll.RequestStatus, poll.ErrorCode)
             : KeyForStart(poll.Status, ChannelFriendRequestRefusal.None);
-        return key is Generic or "FriendRequestExpired" ? KeyForUnknownChange(withdrawal) : key;
+        return key is Generic or nameof(LocalizationService.FriendRequestExpired) ? KeyForUnknownChange(withdrawal) : key;
     }
 
     /// <summary>
@@ -81,15 +82,15 @@ public static class FriendRequestOutcomeText
             : KeyForStart(status, refusal);
 
     private static string KeyForUnknownChange(bool withdrawal)
-        => withdrawal ? "FriendRequestWithdrawUnknown" : "FriendRequestSendUnknown";
+        => withdrawal ? nameof(LocalizationService.FriendRequestWithdrawUnknown) : nameof(LocalizationService.FriendRequestSendUnknown);
 
     private static string KeyForStatusOnly(OpStatus status)
         => status switch
         {
             OpStatus.Ok => string.Empty,
-            OpStatus.Forbidden => "FriendRequestForbidden",
-            OpStatus.Unavailable => "FriendRequestUnavailable",
-            OpStatus.RateLimited => "FriendRequestTooFast",
+            OpStatus.Forbidden => nameof(LocalizationService.FriendRequestForbidden),
+            OpStatus.Unavailable => nameof(LocalizationService.FriendRequestUnavailable),
+            OpStatus.RateLimited => nameof(LocalizationService.FriendRequestTooFast),
             OpStatus.Unauthorized => Generic,
             OpStatus.NotFound => Generic,
             OpStatus.Invalid => Generic,
@@ -102,13 +103,13 @@ public static class FriendRequestOutcomeText
     private static string KeyForFailureCode(string? errorCode)
         => errorCode switch
         {
-            "expired" => "FriendRequestExpired",
-            "already_friends" => "FriendRequestAlreadyFriends",
-            "already_requested" => "FriendRequestAlreadyRequested",
-            "rejected" => "FriendRequestRejected",
-            "not_found" => "FriendRequestNotFound",
-            "account_paused" => "FriendRequestAccountPaused",
-            "account_not_active" => "FriendRequestAccountInactive",
+            "expired" => nameof(LocalizationService.FriendRequestExpired),
+            "already_friends" => nameof(LocalizationService.FriendRequestAlreadyFriends),
+            "already_requested" => nameof(LocalizationService.FriendRequestAlreadyRequested),
+            "rejected" => nameof(LocalizationService.FriendRequestRejected),
+            "not_found" => nameof(LocalizationService.FriendRequestNotFound),
+            "account_paused" => nameof(LocalizationService.FriendRequestAccountPaused),
+            "account_not_active" => nameof(LocalizationService.FriendRequestAccountInactive),
             _ => Generic,
         };
 }

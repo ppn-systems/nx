@@ -116,7 +116,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
     public partial string RoomTitle { get; set; } = string.Empty;
 
     /// <summary>Localized window title.</summary>
-    public string WindowTitle => _loc.Format("PhotoViewerWindowTitleFormat", this.RoomTitle);
+    public string WindowTitle => _loc.Format(nameof(LocalizationService.PhotoViewerWindowTitleFormat), this.RoomTitle);
 
     /// <summary>Currently displayed photo entry.</summary>
     [ObservableProperty]

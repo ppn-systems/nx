@@ -329,7 +329,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
     string IWorkspaceSessionState.QuoteAuthorFallback => this.QuoteAuthorFallback;
 
-    private string QuoteAuthorFallback => _loc.Get("QuoteOriginalAuthorFallback");
+    private string QuoteAuthorFallback => _loc.QuoteOriginalAuthorFallback;
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
@@ -495,7 +495,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         // An erased member comes back with an empty name and is shown by the placeholder everywhere.
         return names.ToDictionary(
             static pair => pair.Key,
-            pair => pair.Value.Length == 0 ? _loc.Get("ErasedMemberName") : pair.Value);
+            pair => pair.Value.Length == 0 ? _loc.ErasedMemberName : pair.Value);
     }
 
     /// <inheritdoc />

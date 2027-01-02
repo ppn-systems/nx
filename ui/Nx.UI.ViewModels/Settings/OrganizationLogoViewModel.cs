@@ -93,14 +93,14 @@ public sealed partial class OrganizationLogoViewModel : ObservableObject
 
         if (status != OpStatus.Ok && ReferenceEquals(workspace, this.Workspace))
         {
-            string key = "OrganizationLogoFailed";
+            string key = nameof(LocalizationService.OrganizationLogoFailed);
             if (status == OpStatus.Forbidden)
             {
-                key = "OrganizationLogoRefused";
+                key = nameof(LocalizationService.OrganizationLogoRefused);
             }
             else if (status == OpStatus.Invalid)
             {
-                key = "OrganizationLogoInvalid";
+                key = nameof(LocalizationService.OrganizationLogoInvalid);
             }
 
             this.ErrorText = _loc.Get(key);

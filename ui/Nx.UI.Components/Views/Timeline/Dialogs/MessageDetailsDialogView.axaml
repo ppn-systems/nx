@@ -31,7 +31,7 @@
             <StackPanel Spacing="12">
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Grid.Column="0"
-                               Text="{Binding L.MessageDetailsModalTitle}"
+                               Text="{Binding L.MessageDetailsDialogTitle}"
                                FontSize="16"
                                FontWeight="Bold"
                                VerticalAlignment="Center"

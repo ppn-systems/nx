@@ -18,14 +18,14 @@ internal static class CustomerListText
         if (due <= now)
         {
             int days = (today - local.Date).Days;
-            return days <= 0 ? loc.Format("CustomerTaskOverdueTodayFormat", local)
-                : days == 1 ? loc.Get("CustomerTaskOverdueOneDay")
-                : loc.Format("CustomerTaskOverdueDaysFormat", days);
+            return days <= 0 ? loc.Format(nameof(LocalizationService.CustomerTaskOverdueTodayFormat), local)
+                : days == 1 ? loc.CustomerTaskOverdueOneDay
+                : loc.Format(nameof(LocalizationService.CustomerTaskOverdueDaysFormat), days);
         }
 
-        string key = local.Date == today ? "CustomerTaskTodayFormat"
-            : local.Date == today.AddDays(1) ? "CustomerTaskTomorrowFormat"
-            : "CustomerTaskDateFormat";
+        string key = local.Date == today ? nameof(LocalizationService.CustomerTaskTodayFormat)
+            : local.Date == today.AddDays(1) ? nameof(LocalizationService.CustomerTaskTomorrowFormat)
+            : nameof(LocalizationService.CustomerTaskDateFormat);
         return loc.Format(key, local);
     }
 

@@ -13,6 +13,6 @@ internal static class BoardRefusal
     /// <summary>The text for a full board, or <see langword="null"/> for a status the action notice words itself.</summary>
     internal static string? Text(LocalizationService localization, OpStatus status)
         => status == OpStatus.Conflict
-            ? localization.Format("BoardFullFormat", ComposerLimits.BoardItemsPerRoom)
+            ? localization.Format(nameof(LocalizationService.BoardFullFormat), ComposerLimits.BoardItemsPerRoom)
             : null;
 }

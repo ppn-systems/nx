@@ -17,7 +17,7 @@
             BorderThickness="0,0,1,0"
             Padding="12,16">
     <StackPanel Spacing="4">
-        <TextBlock Text="{Binding L.SettingsModalTitle}"
+        <TextBlock Text="{Binding L.SettingsDialogTitle}"
                    FontSize="17"
                    FontWeight="Bold"
                    Margin="10,2,0,12"

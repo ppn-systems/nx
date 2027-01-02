@@ -350,8 +350,8 @@ public sealed partial class GroupParticipantsViewModel : ObservableObject, IDisp
 
         int total = _total > 0 ? Math.Max(_total, _shown) : 0;
         this.CountText = total > 0
-            ? _loc.Format("GroupParticipantsCountFormat", _shown, total)
-            : _loc.Format("GroupParticipantsShownOnlyFormat", _shown);
+            ? _loc.Format(nameof(LocalizationService.GroupParticipantsCountFormat), _shown, total)
+            : _loc.Format(nameof(LocalizationService.GroupParticipantsShownOnlyFormat), _shown);
         this.IsPartial = _truncated || (total > 0 && _shown < total);
         this.PartialHint = this.IsPartial ? _loc.GroupParticipantsPartialHint : string.Empty;
     }

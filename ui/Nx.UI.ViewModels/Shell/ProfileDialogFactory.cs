@@ -24,7 +24,7 @@ internal static class ProfileDialogFactory
             return OpStatus.Unavailable;
         }
 
-        string greeting = loc.Format("ContactsDefaultGreetingFormat", ws.Account.DisplayName);
+        string greeting = loc.Format(nameof(LocalizationService.ContactsDefaultGreetingFormat), ws.Account.DisplayName);
         (OpStatus status, _, _) = await ws.Session.Contacts.SendFriendRequestAsync(memberId, greeting, "profile").ConfigureAwait(true);
         if (status == OpStatus.Ok)
         {

@@ -23,13 +23,13 @@ public static class RelativeTimeFormatter
 
         if (elapsed.TotalMinutes < 1)
         {
-            return localization.Get("TimeJustNow");
+            return localization.TimeJustNow;
         }
 
         if (elapsed.TotalMinutes < 60 && local.Date == localNow.Date)
         {
             int minutes = Math.Max(1, (int)elapsed.TotalMinutes);
-            return localization.Format("TimeMinutesAgoFormat", minutes);
+            return localization.Format(nameof(LocalizationService.TimeMinutesAgoFormat), minutes);
         }
 
         if (local.Date == localNow.Date)
@@ -39,10 +39,10 @@ public static class RelativeTimeFormatter
 
         if (local.Date == localNow.Date.AddDays(-1))
         {
-            return localization.Get("TimeYesterday");
+            return localization.TimeYesterday;
         }
 
-        string pattern = localization.Get("TimeShortDatePattern");
+        string pattern = localization.TimeShortDatePattern;
         return local.ToString(pattern, localization.ActiveCulture);
     }
 
@@ -53,20 +53,20 @@ public static class RelativeTimeFormatter
 
         DateTimeOffset local = timestampUtc.ToLocalTime();
         DateTimeOffset localNow = nowUtc.ToLocalTime();
-        string monthDayPattern = localization.Get("DateMonthDayPattern");
+        string monthDayPattern = localization.DateMonthDayPattern;
         string monthDay = local.ToString(monthDayPattern, localization.ActiveCulture);
 
         if (local.Date == localNow.Date)
         {
-            return localization.Format("DateTodayFormat", monthDay);
+            return localization.Format(nameof(LocalizationService.DateTodayFormat), monthDay);
         }
 
         if (local.Date == localNow.Date.AddDays(-1))
         {
-            return localization.Format("DateYesterdayFormat", monthDay);
+            return localization.Format(nameof(LocalizationService.DateYesterdayFormat), monthDay);
         }
 
-        string fullPattern = localization.Get("DateFullPattern");
+        string fullPattern = localization.DateFullPattern;
         return local.ToString(fullPattern, localization.ActiveCulture);
     }
 

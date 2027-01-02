@@ -654,7 +654,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IDisposabl
     public string ChannelAccountNoticeText => _channelAccountNotices.Count switch
     {
         0 => string.Empty,
-        1 => _loc.Format("ChannelAccountReloginNoticeFormat", _channelAccountNotices[0].DisplayName),
-        _ => _loc.Format("ChannelAccountReloginNoticeManyFormat", _channelAccountNotices.Count),
+        1 => _loc.Format(nameof(LocalizationService.ChannelAccountReloginNoticeFormat), _channelAccountNotices[0].DisplayName),
+        _ => _loc.Format(nameof(LocalizationService.ChannelAccountReloginNoticeManyFormat), _channelAccountNotices.Count),
     };
 }

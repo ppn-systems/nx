@@ -112,7 +112,7 @@ internal sealed class MessageForwarder : IDisposable
             this.Dialog.Dismiss();
             if (!sharing)
             {
-                _notice.Show(_loc.Get("ForwardSourceGoneNotice"));
+                _notice.Show(_loc.ForwardSourceGoneNotice);
             }
 
             return;
@@ -206,20 +206,20 @@ internal sealed class MessageForwarder : IDisposable
             // Asked before every target: each send is an await, and the message can change during it.
             if (_room.IsRoomSharingBlocked(sourceMessage.RoomId))
             {
-                _notice.Show(_loc.Get("SharingBlockedBanner"));
+                _notice.Show(_loc.SharingBlockedBanner);
                 return;
             }
 
             if (this.Current(sourceMessage) is not { } current)
             {
-                _notice.Show(_loc.Get(started ? "ForwardStoppedNotice" : "ForwardSourceGoneNotice"));
+                _notice.Show(_loc.Get(started ? nameof(LocalizationService.ForwardStoppedNotice) : nameof(LocalizationService.ForwardSourceGoneNotice)));
                 return;
             }
 
             // With a target that already has the message, "not forwarded" would be untrue.
             if (started && this.IsPlaceholder(current))
             {
-                _notice.Show(_loc.Get("ForwardStoppedNotice"));
+                _notice.Show(_loc.ForwardStoppedNotice);
                 return;
             }
 
@@ -275,7 +275,7 @@ internal sealed class MessageForwarder : IDisposable
     {
         if (this.Current(opened) is { } now && this.IsPlaceholder(now))
         {
-            return _loc.Get("ForwardPlaceholderStopped");
+            return _loc.ForwardPlaceholderStopped;
         }
 
         int? customerLimit = null;
@@ -303,11 +303,11 @@ internal sealed class MessageForwarder : IDisposable
 
             if (description.Length > most || (this.Current(opened) is { } current && ForwardedText(current).Length > most))
             {
-                return _loc.Format("TextLimitExceededFormat", most);
+                return _loc.Format(nameof(LocalizationService.TextLimitExceededFormat), most);
             }
         }
 
-        return toInternal && !ComposerLimits.ChatBodyFits(description) ? _loc.Get("ForwardTextTooLongNotice") : null;
+        return toInternal && !ComposerLimits.ChatBodyFits(description) ? _loc.ForwardTextTooLongNotice : null;
     }
 
     // Why a customer must not get this; null when nothing stands against it.
@@ -316,16 +316,16 @@ internal sealed class MessageForwarder : IDisposable
         ChatMessageItem? current = this.Current(opened);
         if (current is { IsInternalNote: true })
         {
-            return "InternalNoteForwardStopped";
+            return nameof(LocalizationService.InternalNoteForwardStopped);
         }
 
         if (_loc.StartsWithInAnyLanguage(current?.Body, nameof(LocalizationService.ContactCardPrefix)))
         {
-            return "ContactCardForwardStopped";
+            return nameof(LocalizationService.ContactCardForwardStopped);
         }
 
         return QuickReplyPlaceholders.Find(descriptionText).Length > 0 || QuickReplyPlaceholders.Find(current?.Body).Length > 0
-            ? "QuickReplyPlaceholderForwardStopped"
+            ? nameof(LocalizationService.QuickReplyPlaceholderForwardStopped)
             : null;
     }
 
