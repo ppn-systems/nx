@@ -399,7 +399,9 @@ public sealed partial class StaffFilesScreen
             : status == OpStatus.Conflict ? "StaffFile_Error_StorageFull"
             : status == OpStatus.NotFound ? "Staff_Error_SaveGone"
             : ScreenErrors.ForStatus(status);
-        this.Fail(upload, key, retry: status != OpStatus.Invalid && key != "StaffFile_Error_NotTaking");
+        // A store that does not encrypt takes nothing, so sending again is not offered.
+        bool notTaking = status == OpStatus.Unavailable && !this.StoreEncrypts;
+        this.Fail(upload, key, retry: status != OpStatus.Invalid && !notTaking);
     }
 
     private void Fail(StaffUpload upload, string key, bool retry = false)

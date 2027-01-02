@@ -46,7 +46,18 @@ public sealed class CustomerDetailsScreen
     public string? ErrorKey { get; private set; }
 
     /// <summary>Gets the localization key of why the last save was refused, or null.</summary>
-    public string? ActionErrorKey { get; private set; }
+    public string? ActionErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.FieldInError = FormField.None;
+        }
+    }
+
+    /// <summary>Gets the field <see cref="ActionErrorKey"/> is about.</summary>
+    public FormField FieldInError { get; private set; }
 
     /// <summary>Gets a value indicating whether a save is in flight.</summary>
     public bool IsBusy => _command.IsBusy;
@@ -128,6 +139,7 @@ public sealed class CustomerDetailsScreen
         if (!form.TryReadBirthday(out byte day, out byte month, out short year))
         {
             this.ActionErrorKey = "Crm_Error_Birthday";
+            this.FieldInError = FormField.Birthday;
             return false;
         }
 

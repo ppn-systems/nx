@@ -32,7 +32,7 @@
     </Head>
     <ChildContent>
     <div class="stack">
-        @if (_screen.ActionErrorKey is not null && _screen.TaskDraft is null && !(_screen.Editor == CustomerRecordEditor.Need && _screen.ActionErrorKey is NeedKey or AmountKey))
+        @if (_screen.ActionErrorKey is not null && _screen.TaskDraft is null && !(_screen.Editor == CustomerRecordEditor.Need && _screen.FieldInError is FormField.Need or FormField.Amount))
         {
             <p id="record-error" class="error" role="alert">@L[_screen.ActionErrorKey]</p>
         }
@@ -126,13 +126,13 @@
                         <form id="record-need-form" class="stack stack--sm" @onsubmit="() => _screen.SaveNeedAsync()" @onsubmit:preventDefault autocomplete="off">
                             <div class="field">
                                 <label class="field__label" for="record-need">@L["Crm_Need"] <span class="field__optional">@L["Crm_Optional"]</span></label>
-                                <FieldError For="record-need" Error="@Under(NeedKey)" Context="wrong">
+                                <FieldError For="record-need" Error="@Under(FormField.Need)" Context="wrong">
                                     <input id="record-need" type="text" maxlength="@CrmText.MaxNeedLength" @attributes="wrong" @bind="_screen.NeedInput" />
                                 </FieldError>
                             </div>
                             <div class="field">
                                 <label class="field__label" for="record-amount">@L["Crm_Amount"] <span class="field__optional">@L["Crm_Optional"]</span></label>
-                                <FieldError For="record-amount" Error="@Under(AmountKey)" Context="wrong">
+                                <FieldError For="record-amount" Error="@Under(FormField.Amount)" Context="wrong">
                                     <input id="record-amount" type="text" inputmode="numeric" @attributes="wrong" @bind="_screen.AmountInput" />
                                 </FieldError>
                             </div>
@@ -251,7 +251,7 @@
                 }
                 <div class="field">
                     <label class="field__label" for="task-due">@L["Crm_Due"]</label>
-                    <FieldError For="task-due" Error="@Under(DueKey)" Context="wrong">
+                    <FieldError For="task-due" Error="@Under(FormField.Due)" Context="wrong">
                         <input id="task-due" type="datetime-local" @attributes="wrong" value="@draft.Due" @onchange="e => draft.Due = e.Value as string ?? string.Empty" />
                     </FieldError>
                 </div>
@@ -259,7 +259,7 @@
                 {
                     <div class="field">
                         <label class="field__label" for="task-note">@L["Crm_Note"] <span class="field__optional">@L["Crm_Optional"]</span></label>
-                        <FieldError For="task-note" Error="@Under(NoteKey)" Context="wrong">
+                        <FieldError For="task-note" Error="@Under(FormField.Note)" Context="wrong">
                             <input id="task-note" type="text" maxlength="@CrmText.MaxNoteLength" @attributes="wrong" @bind="draft.Note" />
                         </FieldError>
                     </div>
@@ -269,7 +269,7 @@
                         <MemberSearchBox Id="task-member" Label="@L["Crm_ChooseMember"]" Search="_members" OnPick="PickAsync" />
                     }
                 }
-                @if (_screen.ActionErrorKey is not null && _screen.ActionErrorKey is not (DueKey or NoteKey))
+                @if (_screen.ActionErrorKey is not null && _screen.FieldInError is not (FormField.Due or FormField.Note))
                 {
                     <p class="error" role="alert">@L[_screen.ActionErrorKey]</p>
                 }
@@ -284,7 +284,7 @@
 
 @if (_screen.Closing is { } closing && _screen.CanHandle)
 {
-    <CustomerCloseDialog Draft="closing" ErrorKey="@_screen.DialogErrorKey" IsBusy="_screen.IsBusy" OnConfirm="CloseAsync" OnCancel="_screen.CancelDialog" />
+    <CustomerCloseDialog Draft="closing" ErrorKey="@_screen.DialogErrorKey" FieldInError="_screen.DialogFieldInError" IsBusy="_screen.IsBusy" OnConfirm="CloseAsync" OnCancel="_screen.CancelDialog" />
 }
 
 @if (_screen.Moving is { } moving && _screen.CanHandle)
@@ -326,10 +326,6 @@
     private const int LongStepName = 12;
 
     // The refusals that are about one field, and stand under it.
-    private const string NeedKey = "Crm_Error_Need";
-    private const string AmountKey = "Crm_Error_Amount";
-    private const string DueKey = "Crm_Error_Due";
-    private const string NoteKey = "Crm_Error_Note";
 
     private readonly HashSet<Guid> _opened = [];
     private Guid _valueOf;
@@ -401,7 +397,7 @@
         await base.OnAfterRenderAsync(firstRender);
     }
 
-    private string? Under(string key) => _screen.ActionErrorKey == key ? L[key].Value : null;
+    private string? Under(FormField field) => _screen.FieldInError == field ? L[_screen.ActionErrorKey!].Value : null;
 
     // The channel of the conversation and who is in charge, on one line under the name.
     private string Line

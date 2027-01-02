@@ -10,7 +10,7 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Socket.Omnichannel.Abstractions;
 using Nx.Socket.Omnichannel.Customers;
-using Nx.Web.ViewModels.Screens.Crm;
+using Nx.Web.ViewModels.Screens;
 
 namespace Nx.Web.Tests.Crm;
 
@@ -70,6 +70,6 @@ internal sealed class FakeDealStages
     public void Announce()
     {
         this.Signal!([]);
-        this.Time.Advance(CustomerListScreen.Gather);
+        this.Time.Advance(BurstTimer.Delay);
     }
 }

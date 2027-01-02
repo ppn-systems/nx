@@ -28,7 +28,18 @@ public sealed class GiveSignInForm
     public bool IsConfirmingLeft { get; internal set; }
 
     /// <summary>Gets the localization key of why the last send was refused, or null.</summary>
-    public string? ErrorKey { get; internal set; }
+    public string? ErrorKey
+    {
+        get;
+        internal set
+        {
+            field = value;
+            this.FieldInError = FormField.None;
+        }
+    }
+
+    /// <summary>Gets the field <see cref="ErrorKey"/> is about.</summary>
+    public FormField FieldInError { get; internal set; }
 
     /// <summary>Gets the length the last refused password needed, or <c>0</c>.</summary>
     public int MinPasswordLength { get; internal set; }

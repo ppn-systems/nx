@@ -36,7 +36,18 @@ public sealed class ChangePasswordScreen
     public bool IsBusy { get; private set; }
 
     /// <summary>Gets the localization key of the last error, or null.</summary>
-    public string? ErrorKey { get; private set; }
+    public string? ErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.FieldInError = FormField.None;
+        }
+    }
+
+    /// <summary>Gets the field <see cref="ErrorKey"/> is about.</summary>
+    public FormField FieldInError { get; private set; }
 
     /// <summary>Gets the length the last refused password needed, or <c>0</c>.</summary>
     public int MinPasswordLength { get; private set; }
@@ -53,12 +64,14 @@ public sealed class ChangePasswordScreen
         if (!string.Equals(this.NewPassword, this.Confirm, StringComparison.Ordinal))
         {
             this.ErrorKey = "ChangePassword_Error_Mismatch";
+            this.FieldInError = FormField.Repeat;
             return false;
         }
 
         if (string.Equals(this.NewPassword, this.CurrentPassword, StringComparison.Ordinal))
         {
             this.ErrorKey = "ChangePassword_Error_Same";
+            this.FieldInError = FormField.Password;
             return false;
         }
 
@@ -76,6 +89,7 @@ public sealed class ChangePasswordScreen
                 : minPasswordLength > 0 ? ScreenErrors.PasswordTooShort
                 : status == OpStatus.Conflict ? "ChangePassword_Error_Conflict"
                 : ScreenErrors.ForStatus(status);
+            this.FieldInError = status != OpStatus.Ok && minPasswordLength > 0 ? FormField.Password : FormField.None;
             return status == OpStatus.Ok;
         }
         finally

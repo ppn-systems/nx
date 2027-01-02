@@ -190,6 +190,7 @@ public sealed class StaffScreenTests
         await screen.SaveAsync().ConfigureAwait(true);
 
         Assert.Equal(key, screen.ActionErrorKey);
+        Assert.Equal(key == "Staff_Error_CodeTaken" ? "sw-code" : null, screen.ErrorFieldId);
         Assert.Equal(typedCode, screen.Work!.Draft.EmployeeCode);
     }
 

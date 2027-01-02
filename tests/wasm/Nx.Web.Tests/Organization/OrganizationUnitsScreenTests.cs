@@ -70,6 +70,7 @@ public sealed class OrganizationUnitsScreenTests
         Assert.False(saved);
         Assert.NotNull(screen.Draft);
         Assert.Equal("Units_Error_NameInUse", screen.EditorErrorKey);
+        Assert.Equal(FormField.Name, screen.FieldInError);
     }
 
     [Fact]

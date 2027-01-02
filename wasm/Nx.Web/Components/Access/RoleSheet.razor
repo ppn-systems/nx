@@ -305,9 +305,9 @@ else
         }
     }
 
-    private string? NameError => _screen.EditorErrorKey is "Roles_Error_Name" or "Roles_Error_SystemName" ? L[_screen.EditorErrorKey].Value : null;
+    private string? NameError => _screen.EditorFieldInError == FormField.Name ? L[_screen.EditorErrorKey!].Value : null;
 
-    private string? SlugError => _screen.EditorErrorKey is "Roles_Error_SlugTaken" ? L[_screen.EditorErrorKey].Value : null;
+    private string? SlugError => _screen.EditorFieldInError == FormField.Slug ? L[_screen.EditorErrorKey!].Value : null;
 
     // Drops what was changed and stays on the role; the bar goes with it, so the focus is given a place.
     private void Discard()

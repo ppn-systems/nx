@@ -198,7 +198,7 @@
 
     protected override string BusyKey => "units";
 
-    private string? NameError => _screen.EditorErrorKey is "Units_Error_NameRequired" or "Units_Error_NameInUse" ? L[_screen.EditorErrorKey].Value : null;
+    private string? NameError => _screen.FieldInError == FormField.Name ? L[_screen.EditorErrorKey!].Value : null;
 
     // The title says the name the unit has now, not the one being typed.
     private string EditorTitle(OrganizationUnitDraft draft)

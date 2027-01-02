@@ -144,7 +144,7 @@
     private TagsScreen _screen = default!;
 
     // What is wrong with the name stands under the name; anything else stands above the buttons.
-    private string? NameError => _screen.EditorErrorKey is "Tags_Error_Name" or "Tags_Error_Duplicate" ? L[_screen.EditorErrorKey].Value : null;
+    private string? NameError => _screen.FieldInError == FormField.Name ? L[_screen.EditorErrorKey!].Value : null;
 
     protected override Task ReloadAsync() => _screen.LoadAsync();
 

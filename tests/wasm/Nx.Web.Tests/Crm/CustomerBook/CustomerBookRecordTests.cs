@@ -96,6 +96,8 @@ public sealed class CustomerBookRecordTests : CustomerBookHarness
         Assert.StartsWith("Crm_Error_PhoneInUse", error.Text.Trim(), StringComparison.Ordinal);
         DomNode? link = error.All().SingleOrDefault(static n => n.Tag == "a");
         Assert.Equal(seen ? $"customers/{holder}" : null, link?.Attribute("href"));
+        // It stands under the number, which is marked as the field at fault.
+        Assert.Equal("true", (await page.ByIdAsync("book-add-phone").ConfigureAwait(true)).Attribute("aria-invalid"));
     }
 
     [Fact]

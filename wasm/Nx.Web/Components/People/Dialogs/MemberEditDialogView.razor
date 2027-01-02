@@ -12,13 +12,13 @@
                 </div>
                 <div class="field">
                     <label class="field__label" for="ed-email">@L["Provision_Email"]</label>
-                    <FieldError For="ed-email" Error="@(Dialog.ErrorKey == "MemberAdmin_Error_EmailInUse" ? L[Dialog.ErrorKey].Value : null)">
+                    <FieldError For="ed-email" Error="@(Dialog.FieldInError == FormField.Email ? L[Dialog.ErrorKey!].Value : null)">
                         <ChildContent Context="field">
                             <input id="ed-email" type="email" maxlength="@MemberEditDraft.MaxEmailLength" @attributes="field" @bind="Dialog.Draft.Email" @bind:event="oninput" />
                         </ChildContent>
                     </FieldError>
                 </div>
-                @if (Dialog.ErrorKey is not null and not ("MemberAdmin_Error_EmailInUse"))
+                @if (Dialog.ErrorKey is not null && Dialog.FieldInError == FormField.None)
                 {
                     <p class="error" role="alert">@L[Dialog.ErrorKey]</p>
                 }
