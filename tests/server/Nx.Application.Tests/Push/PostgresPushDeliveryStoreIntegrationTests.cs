@@ -10,6 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Abstractions.Persistence.Push;
 using Nx.Application.Tests.Fixtures;
+using Nx.Contracts.Identity.Push;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Push;
 using Nx.Infrastructure.Migrations;
@@ -143,6 +144,27 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
             relay.Reset();
             _ = Assert.Single(await store.ClaimPushJobsAsync(organization, 10).ConfigureAwait(true));
             Assert.Equal(3, relay.Turns);
+        }
+    }
+
+    [Fact]
+    public async Task UpsertDevice_EveryProviderAndPlatform_IsWrittenAsItsNumberAndReadBack()
+    {
+        (OrganizationId organization, MemberId member, _) = await this.SeedOrganizationAsync("push-numbers").ConfigureAwait(true);
+
+        foreach (PushProvider provider in Enum.GetValues<PushProvider>())
+        {
+            foreach (PushPlatform platform in Enum.GetValues<PushPlatform>())
+            {
+                // The store pairs no provider with a platform; only a WNS token has to be a channel address.
+                string token = $"https://db5.notify.windows.com/?token={provider}-{platform}";
+                PushDeviceRecord device = await _store!.UpsertDeviceAsync(NewDevice(organization, member, provider, platform, token)).ConfigureAwait(true);
+
+                Assert.Equal((provider, platform), (device.Provider, device.Platform));
+                Assert.Equal(
+                    $"{(int)provider}/{(int)platform}",
+                    await this.ScalarAsync<string>($"SELECT provider || '/' || platform FROM push_device WHERE id = '{device.Id}';").ConfigureAwait(true));
+            }
         }
     }
 

@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
-using Nx.Domain.Push;
+using Nx.Contracts.Identity.Push;
 
 namespace Nx.Abstractions.Push;
 

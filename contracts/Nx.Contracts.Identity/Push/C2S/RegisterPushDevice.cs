@@ -31,11 +31,11 @@ public sealed partial class RegisterPushDevice : PacketBase<RegisterPushDevice>,
 
     /// <summary>Delivery provider of <see cref="Token"/>.</summary>
     [SerializeOrder(0)]
-    public PushDeviceProvider Provider { get; set; }
+    public PushProvider Provider { get; set; }
 
     /// <summary>Client platform.</summary>
     [SerializeOrder(1)]
-    public PushDevicePlatform Platform { get; set; }
+    public PushPlatform Platform { get; set; }
 
     /// <summary>Provider token (FCM/APNs) or WNS channel URI.</summary>
     [SerializeOrder(2)]

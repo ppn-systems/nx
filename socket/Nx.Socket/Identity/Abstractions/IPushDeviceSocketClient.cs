@@ -16,8 +16,8 @@ public interface IPushDeviceSocketClient
 {
     /// <summary>Registers (or refreshes) the caller's push token for the current device session.</summary>
     Task<(OpStatus Status, Guid DeviceId)> RegisterPushDeviceAsync(
-        PushDeviceProvider provider,
-        PushDevicePlatform platform,
+        PushProvider provider,
+        PushPlatform platform,
         string token,
         string appId,
         string locale,

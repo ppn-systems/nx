@@ -32,10 +32,10 @@ public sealed class IosApnsTokenSource : IPushTokenSource
     public static bool IsDiscarded => NSUserDefaults.StandardUserDefaults.BoolForKey(DiscardedKey);
 
     /// <inheritdoc />
-    public PushDeviceProvider Provider => PushDeviceProvider.Apns;
+    public PushProvider Provider => PushProvider.Apns;
 
     /// <inheritdoc />
-    public PushDevicePlatform Platform => PushDevicePlatform.Ios;
+    public PushPlatform Platform => PushPlatform.Ios;
 
     /// <inheritdoc />
     public event EventHandler<string>? TokenChanged;
