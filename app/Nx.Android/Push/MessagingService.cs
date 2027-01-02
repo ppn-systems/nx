@@ -7,7 +7,7 @@ using Android.App;
 using Android.Content;
 using AndroidX.Core.App;
 using Firebase.Messaging;
-using Nx.UI.Core.Branding;
+using Nx.Releases.Branding;
 
 namespace Nx.Android.Push;
 

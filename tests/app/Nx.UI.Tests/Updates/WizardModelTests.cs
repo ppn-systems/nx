@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 using Nx.Install.Abstractions;
 using Nx.Install.Domain;
 using Nx.Install.Presentation;
-using Nx.UI.Core.Updates;
+using Nx.Releases;
 using Xunit;
 
 namespace Nx.UI.Tests.Updates;
