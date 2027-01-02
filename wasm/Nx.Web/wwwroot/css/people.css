@@ -217,7 +217,8 @@ table.grid.people-grid td .cluster > .badge + .badge { margin-left: 0; }
     .people-grid tr:has(> .person-work:empty) > .person-marks { grid-row: 2; margin: 0; }
     .people-grid .person-sign-in { grid-column: 3 / span 2; grid-row: 3; margin-top: var(--space-1); }
     .people-grid .person-marks { grid-column: 3 / span 2; grid-row: 4; margin-top: var(--space-1); }
-    table.grid.people-grid td.cell-name > a { padding-block: 0; }
+    /* A target of 44 px that takes no more room in the row than its words. */
+    table.grid.people-grid td.cell-name > a { padding-block: 12px; margin-block: -12px; }
     .people-grid .actions { grid-column: 5; }
     table.grid.people-grid tr:has(> td.actions > .menu__trigger) > td.cell-name { display: block; min-height: 0; padding: 0; }
     table.grid.people-grid td.actions > .menu__trigger { position: static; }

@@ -3197,6 +3197,7 @@ async function keyboardDialogs(page, pg) {
     check('add member: Escape cleared the typed password', (await page.inputValue('#pa-password')) === '');
 
     // An Escape that ends a composition is the input method's.
+    await page.locator('#pa-name').focus();
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Input.imeSetComposition', { text: 'ê', selectionStart: 1, selectionEnd: 1 });
     await page.keyboard.press('Escape');
