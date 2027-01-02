@@ -23,7 +23,7 @@ internal sealed class StorageSocketClient : IStorageSocketClient
     public StorageSocketClient(ISocketRequestChannel channel) => _channel = channel;
 
     /// <summary>Requests a short-lived upload ticket for private S3 storage.</summary>
-    public Task<ObjectUploadTicketOutcome> RequestObjectUploadAsync(
+    public Task<ObjectUploadTicketOutcome> RequestObjectUploadTicketAsync(
         StorageObjectPurpose purpose,
         Guid roomId,
         string originalFileName,
@@ -32,7 +32,7 @@ internal sealed class StorageSocketClient : IStorageSocketClient
         int imageWidth = 0,
         int imageHeight = 0,
         CancellationToken ct = default)
-        => _channel.RequestPooledAsync<RequestObjectUpload, RequestObjectUploadReply, ObjectUploadTicketOutcome>(
+        => _channel.RequestPooledAsync<RequestObjectUploadTicket, RequestObjectUploadTicketReply, ObjectUploadTicketOutcome>(
             packet =>
             {
                 packet.Purpose = purpose;
@@ -57,10 +57,10 @@ internal sealed class StorageSocketClient : IStorageSocketClient
             ct);
 
     /// <summary>Requests a short-lived download ticket for an authorized storage object.</summary>
-    public Task<ObjectDownloadTicketOutcome> RequestObjectDownloadAsync(
+    public Task<ObjectDownloadTicketOutcome> RequestObjectDownloadTicketAsync(
         Guid objectId,
         CancellationToken ct = default)
-        => _channel.RequestPooledAsync<RequestObjectDownload, RequestObjectDownloadReply, ObjectDownloadTicketOutcome>(
+        => _channel.RequestPooledAsync<RequestObjectDownloadTicket, RequestObjectDownloadTicketReply, ObjectDownloadTicketOutcome>(
             packet => packet.ObjectId = objectId,
             static reply => new ObjectDownloadTicketOutcome(
                 reply.Status,
@@ -101,7 +101,7 @@ internal sealed class StorageSocketClient : IStorageSocketClient
 
     /// <inheritdoc />
     public Task<StorageUsageSnapshot> GetStorageUsageAsync(CancellationToken ct = default)
-        => _channel.RequestPooledAsync<RequestStorageUsage, RequestStorageUsageReply, StorageUsageSnapshot>(
+        => _channel.RequestPooledAsync<GetStorageUsage, GetStorageUsageReply, StorageUsageSnapshot>(
             static _ => { },
             static reply => ToUsage(reply),
             ct,
@@ -109,7 +109,7 @@ internal sealed class StorageSocketClient : IStorageSocketClient
 
     /// <inheritdoc />
     public Task<StorageLevelSnapshot> GetStorageLevelAsync(CancellationToken ct = default)
-        => _channel.RequestPooledAsync<RequestStorageLevel, RequestStorageLevelReply, StorageLevelSnapshot>(
+        => _channel.RequestPooledAsync<GetStorageLevel, GetStorageLevelReply, StorageLevelSnapshot>(
             static _ => { },
             static reply => new StorageLevelSnapshot(reply.Status, reply.LimitBytes, reply.UsedBytes),
             ct,
@@ -119,7 +119,7 @@ internal sealed class StorageSocketClient : IStorageSocketClient
     public Task<OpStatus> SetStorageLimitAsync(long limitBytes, CancellationToken ct = default)
         => _channel.SendMutationAsync<SetStorageLimit>(packet => packet.LimitBytes = limitBytes, ct);
 
-    internal static StorageUsageSnapshot ToUsage(RequestStorageUsageReply reply)
+    internal static StorageUsageSnapshot ToUsage(GetStorageUsageReply reply)
         => reply.Status != OpStatus.Ok
             ? new StorageUsageSnapshot { Status = reply.Status }
             : new StorageUsageSnapshot

@@ -71,9 +71,9 @@ public sealed class StorageService : IStorageService
     }
 
     /// <inheritdoc />
-    public async Task<RequestObjectUploadOutcome> RequestUploadAsync(
+    public async Task<RequestObjectUploadTicketOutcome> RequestUploadAsync(
         RequestContext context,
-        RequestObjectUploadCommand command,
+        RequestObjectUploadTicketCommand command,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -81,18 +81,18 @@ public sealed class StorageService : IStorageService
         // Staff files go up only through their own audited operation, which holds the member's rights to them.
         if (command.Purpose == StorageObjectPurpose.StaffRecordFile)
         {
-            return new RequestObjectUploadOutcome { Status = OpStatus.Invalid };
+            return new RequestObjectUploadTicketOutcome { Status = OpStatus.Invalid };
         }
 
         StorageTransfer.PreparedUpload prepared = await this.PrepareUploadAsync(context, command, ct).ConfigureAwait(false);
         if (prepared.Record is not { } record)
         {
-            return new RequestObjectUploadOutcome { Status = prepared.Status };
+            return new RequestObjectUploadTicketOutcome { Status = prepared.Status };
         }
 
         await _transfer.CreatePendingAsync(context, prepared, ct).ConfigureAwait(false);
 
-        return new RequestObjectUploadOutcome
+        return new RequestObjectUploadTicketOutcome
         {
             Status = OpStatus.Ok,
             ObjectId = record.Id,
@@ -104,7 +104,7 @@ public sealed class StorageService : IStorageService
     /// <inheritdoc />
     public async Task<RequestObjectUploadLinkOutcome> RequestUploadLinkAsync(
         RequestContext context,
-        RequestObjectUploadCommand command,
+        RequestObjectUploadTicketCommand command,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -127,7 +127,7 @@ public sealed class StorageService : IStorageService
 
     private async Task<StorageTransfer.PreparedUpload> PrepareUploadAsync(
         RequestContext context,
-        RequestObjectUploadCommand command,
+        RequestObjectUploadTicketCommand command,
         CancellationToken ct)
     {
         if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
@@ -257,7 +257,7 @@ public sealed class StorageService : IStorageService
     }
 
     /// <inheritdoc />
-    public async Task<RequestObjectDownloadOutcome> RequestDownloadAsync(
+    public async Task<RequestObjectDownloadTicketOutcome> RequestDownloadAsync(
         RequestContext context,
         StorageObjectId objectId,
         CancellationToken ct = default)
@@ -265,10 +265,10 @@ public sealed class StorageService : IStorageService
         (OpStatus status, StorageObjectRecord? record) = await this.AuthorizeDownloadAsync(context, objectId, ct).ConfigureAwait(false);
         if (record is null)
         {
-            return new RequestObjectDownloadOutcome { Status = status };
+            return new RequestObjectDownloadTicketOutcome { Status = status };
         }
 
-        return new RequestObjectDownloadOutcome
+        return new RequestObjectDownloadTicketOutcome
         {
             Status = OpStatus.Ok,
             SidecarBaseUrl = _sidecarBaseUrl,

@@ -252,11 +252,11 @@ public sealed class PostgresRecalledAttachmentPurgeIntegrationTests : IAsyncLife
             _db.Time,
             "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
 
-        RequestObjectDownloadOutcome recalled = await storage.RequestDownloadAsync(_db.Context(organization, sender), new StorageObjectId(obj)).ConfigureAwait(true);
+        RequestObjectDownloadTicketOutcome recalled = await storage.RequestDownloadAsync(_db.Context(organization, sender), new StorageObjectId(obj)).ConfigureAwait(true);
         Assert.Equal(OpStatus.NotFound, recalled.Status);
 
         await _db.ExecAdminAsync($"UPDATE storage_object SET status = 3 WHERE organization_id = '{organization.Value}' AND id = '{obj}';").ConfigureAwait(true);
-        RequestObjectDownloadOutcome pending = await storage.RequestDownloadAsync(_db.Context(organization, sender), new StorageObjectId(obj)).ConfigureAwait(true);
+        RequestObjectDownloadTicketOutcome pending = await storage.RequestDownloadAsync(_db.Context(organization, sender), new StorageObjectId(obj)).ConfigureAwait(true);
         Assert.Equal(OpStatus.NotFound, pending.Status);
     }
 

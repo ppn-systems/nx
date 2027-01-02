@@ -52,7 +52,7 @@ public sealed class StorageUploadBindingTests
         StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
         RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
 
-        RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/png"), CancellationToken.None).ConfigureAwait(true);
+        RequestObjectUploadTicketOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/png"), CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, upload.Status);
 
         // No bytes are ever stored anywhere; a null inspector means "no verification".
@@ -66,7 +66,7 @@ public sealed class StorageUploadBindingTests
         StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
         RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
 
-        RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/svg+xml"), CancellationToken.None).ConfigureAwait(true);
+        RequestObjectUploadTicketOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/svg+xml"), CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, upload.Status);
         StorageObjectRecord? record = await _storageStore.GetObjectAsync(_organization, upload.ObjectId).ConfigureAwait(true);
@@ -77,7 +77,7 @@ public sealed class StorageUploadBindingTests
     private StorageService CreateWithInspector(FakeStoredObjectClient inspector)
         => new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), inspector, TestDependencies.Quota());
 
-    private static RequestObjectUploadCommand AttachmentCommand(string contentType, long size = 5) => new()
+    private static RequestObjectUploadTicketCommand AttachmentCommand(string contentType, long size = 5) => new()
     {
         Purpose = StorageObjectPurpose.ChatAttachment,
         OriginalFileName = "note.txt",
@@ -91,9 +91,9 @@ public sealed class StorageUploadBindingTests
         FakeStoredObjectClient inspector = new();
         StorageService storage = this.CreateWithInspector(inspector);
         RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
-        RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(
+        RequestObjectUploadTicketOutcome upload = await storage.RequestUploadAsync(
             ctx,
-            new RequestObjectUploadCommand
+            new RequestObjectUploadTicketCommand
             {
                 Purpose = StorageObjectPurpose.UserAvatar,
                 OriginalFileName = "a.png",
@@ -137,7 +137,7 @@ public sealed class StorageUploadBindingTests
 
         StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
         RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
-        RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AttachmentCommand(raw!), CancellationToken.None).ConfigureAwait(true);
+        RequestObjectUploadTicketOutcome upload = await storage.RequestUploadAsync(ctx, AttachmentCommand(raw!), CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, upload.Status);
         StorageObjectRecord? record = await _storageStore.GetObjectAsync(_organization, upload.ObjectId).ConfigureAwait(true);
         Assert.Equal("application/octet-stream", record!.ContentType);
@@ -164,7 +164,7 @@ public sealed class StorageUploadBindingTests
         StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
         RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
 
-        RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AttachmentCommand("Text/Plain; charset=utf-8"), CancellationToken.None).ConfigureAwait(true);
+        RequestObjectUploadTicketOutcome upload = await storage.RequestUploadAsync(ctx, AttachmentCommand("Text/Plain; charset=utf-8"), CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, upload.Status);
         Assert.True(_ticketSigner.TryVerify(upload.PresignTicket, _time.GetUtcNow(), out StoragePresignTicket? ticket));
@@ -179,9 +179,9 @@ public sealed class StorageUploadBindingTests
         StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
         RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
 
-        RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/png"), CancellationToken.None).ConfigureAwait(true);
+        RequestObjectUploadTicketOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/png"), CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await storage.CompleteUploadAsync(ctx, upload.ObjectId).ConfigureAwait(true));
-        RequestObjectDownloadOutcome download = await storage.RequestDownloadAsync(ctx, upload.ObjectId).ConfigureAwait(true);
+        RequestObjectDownloadTicketOutcome download = await storage.RequestDownloadAsync(ctx, upload.ObjectId).ConfigureAwait(true);
 
         Assert.True(_ticketSigner.TryVerify(upload.PresignTicket, _time.GetUtcNow(), out StoragePresignTicket? up));
         Assert.True(_ticketSigner.TryVerify(download.PresignTicket, _time.GetUtcNow(), out StoragePresignTicket? down));
@@ -249,7 +249,7 @@ public sealed class StorageUploadBindingTests
     {
         StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
         RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
-        RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/png"), CancellationToken.None).ConfigureAwait(true);
+        RequestObjectUploadTicketOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/png"), CancellationToken.None).ConfigureAwait(true);
         _time.Advance(StorageDomainPolicy.PendingUploadRetention + TimeSpan.FromSeconds(1));
 
         Assert.Equal(OpStatus.NotFound, await storage.CompleteUploadAsync(ctx, upload.ObjectId).ConfigureAwait(true));
@@ -286,13 +286,13 @@ public sealed class StorageUploadBindingTests
     {
         StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), new UnavailableStoredObjectClient(), TestDependencies.Quota());
         RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
-        RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/png"), CancellationToken.None).ConfigureAwait(true);
+        RequestObjectUploadTicketOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/png"), CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Unavailable, await storage.CompleteUploadAsync(ctx, upload.ObjectId).ConfigureAwait(true));
         await this.AssertPendingAsync(upload.ObjectId).ConfigureAwait(true);
     }
 
-    private static RequestObjectUploadCommand AvatarCommand(string contentType) => new()
+    private static RequestObjectUploadTicketCommand AvatarCommand(string contentType) => new()
     {
         Purpose = StorageObjectPurpose.UserAvatar,
         OriginalFileName = "avatar.png",

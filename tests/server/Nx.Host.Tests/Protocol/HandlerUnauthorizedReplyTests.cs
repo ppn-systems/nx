@@ -258,12 +258,12 @@ public sealed class HandlerUnauthorizedReplyTests
             x => (x.Status, x.PushDeviceId),
             (OpStatus.Unauthorized, Guid.Empty),
             static p => p.Token = "token"),
-        ["HandleRequestObjectUpload"] = Row<RequestObjectUpload, RequestObjectUploadReply>(
-            s => new StorageHandlers(s.Of<IStorageService>(), NewRegistry()).HandleRequestObjectUploadAsync,
+        ["HandleRequestObjectUploadTicket"] = Row<RequestObjectUploadTicket, RequestObjectUploadTicketReply>(
+            s => new StorageHandlers(s.Of<IStorageService>(), NewRegistry()).HandleRequestObjectUploadTicketAsync,
             x => (x.Status, x.ObjectId, x.SidecarBaseUrl, x.PresignTicket),
             (OpStatus.Unauthorized, Guid.Empty, string.Empty, string.Empty)),
-        ["HandleRequestObjectDownload"] = Row<RequestObjectDownload, RequestObjectDownloadReply>(
-            s => new StorageHandlers(s.Of<IStorageService>(), NewRegistry()).HandleRequestObjectDownloadAsync,
+        ["HandleRequestObjectDownloadTicket"] = Row<RequestObjectDownloadTicket, RequestObjectDownloadTicketReply>(
+            s => new StorageHandlers(s.Of<IStorageService>(), NewRegistry()).HandleRequestObjectDownloadTicketAsync,
             x => (x.Status, x.SidecarBaseUrl, x.PresignTicket),
             (OpStatus.Unauthorized, string.Empty, string.Empty),
             static p => p.ObjectId = Guid.CreateVersion7()),

@@ -14,10 +14,10 @@ namespace Nx.Contracts.Storage.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class RequestObjectDownload : PacketBase<RequestObjectDownload>, IPacketStaticOpcode
+public sealed partial class RequestObjectDownloadTicket : PacketBase<RequestObjectDownloadTicket>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => StorageOpCode.RequestObjectDownload;
+    public static ushort StaticOpCode => StorageOpCode.RequestObjectDownloadTicket;
 
     /// <summary>Target object identifier.</summary>
     [SerializeOrder(0)]

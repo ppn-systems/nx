@@ -93,9 +93,9 @@ public sealed class StorageAndManagementTests
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
         RequestContext malloryCtx = CreateContext(_organizationB, _malloryB, OrganizationRole.Owner, 201);
 
-        RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(
+        RequestObjectUploadTicketOutcome upload = await storage.RequestUploadAsync(
             aliceCtx,
-            new RequestObjectUploadCommand
+            new RequestObjectUploadTicketCommand
             {
                 Purpose = StorageObjectPurpose.UserAvatar,
                 OriginalFileName = "avatar.png",
@@ -118,10 +118,10 @@ public sealed class StorageAndManagementTests
         OpStatus okComplete = await storage.CompleteUploadAsync(aliceCtx, upload.ObjectId).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, okComplete);
 
-        RequestObjectDownloadOutcome crossDownload = await storage.RequestDownloadAsync(malloryCtx, upload.ObjectId).ConfigureAwait(true);
+        RequestObjectDownloadTicketOutcome crossDownload = await storage.RequestDownloadAsync(malloryCtx, upload.ObjectId).ConfigureAwait(true);
         Assert.Equal(OpStatus.NotFound, crossDownload.Status);
 
-        RequestObjectDownloadOutcome okDownload = await storage.RequestDownloadAsync(aliceCtx, upload.ObjectId).ConfigureAwait(true);
+        RequestObjectDownloadTicketOutcome okDownload = await storage.RequestDownloadAsync(aliceCtx, upload.ObjectId).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, okDownload.Status);
         Assert.False(string.IsNullOrEmpty(okDownload.PresignTicket));
     }
@@ -148,7 +148,7 @@ public sealed class StorageAndManagementTests
                 CreatedAt = _time.GetUtcNow(),
             }).ConfigureAwait(true);
 
-        RequestObjectDownloadOutcome download = await storage.RequestDownloadAsync(aliceCtx, id).ConfigureAwait(true);
+        RequestObjectDownloadTicketOutcome download = await storage.RequestDownloadAsync(aliceCtx, id).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, download.Status);
         Assert.Contains("data-exports", StorageDomainPolicy.BuildObjectKey(_organizationA, StorageObjectPurpose.DataExport, id), StringComparison.Ordinal);
@@ -160,9 +160,9 @@ public sealed class StorageAndManagementTests
         StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
 
-        RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(
+        RequestObjectUploadTicketOutcome upload = await storage.RequestUploadAsync(
             aliceCtx,
-            new RequestObjectUploadCommand { Purpose = StorageObjectPurpose.DataExport, OriginalFileName = "x.zip", ContentType = "application/zip", SizeBytes = 10 },
+            new RequestObjectUploadTicketCommand { Purpose = StorageObjectPurpose.DataExport, OriginalFileName = "x.zip", ContentType = "application/zip", SizeBytes = 10 },
             CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, upload.Status);
@@ -364,9 +364,9 @@ public sealed class StorageAndManagementTests
         StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
 
-        RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(
+        RequestObjectUploadTicketOutcome upload = await storage.RequestUploadAsync(
             aliceCtx,
-            new RequestObjectUploadCommand { Purpose = StorageObjectPurpose.OmniMedia, OriginalFileName = "a.png", ContentType = "image/png", SizeBytes = 10 },
+            new RequestObjectUploadTicketCommand { Purpose = StorageObjectPurpose.OmniMedia, OriginalFileName = "a.png", ContentType = "image/png", SizeBytes = 10 },
             CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, upload.Status);
@@ -377,12 +377,12 @@ public sealed class StorageAndManagementTests
     public async Task StorageService_RoomlessChatAttachment_RequiresTheOmnichannelHandlePermission()
     {
         StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
-        RequestObjectUploadCommand command = new() { Purpose = StorageObjectPurpose.ChatAttachment, OriginalFileName = "a.png", ContentType = "image/png", SizeBytes = 10 };
+        RequestObjectUploadTicketCommand command = new() { Purpose = StorageObjectPurpose.ChatAttachment, OriginalFileName = "a.png", ContentType = "image/png", SizeBytes = 10 };
 
-        RequestObjectUploadOutcome allowed = await storage
+        RequestObjectUploadTicketOutcome allowed = await storage
             .RequestUploadAsync(WithPermissions(_organizationA, _bob, Permissions.OmnichannelConversationHandle), command, CancellationToken.None)
             .ConfigureAwait(true);
-        RequestObjectUploadOutcome denied = await storage
+        RequestObjectUploadTicketOutcome denied = await storage
             .RequestUploadAsync(WithPermissions(_organizationA, _bob), command, CancellationToken.None)
             .ConfigureAwait(true);
 
@@ -412,13 +412,13 @@ public sealed class StorageAndManagementTests
         MemberId stranger = MemberId.NewVersion7();
         this.SeedMember(_organizationA, stranger, "Stranger", OrganizationRole.Member);
 
-        RequestObjectDownloadOutcome assignee = await storage.RequestDownloadAsync(WithPermissions(_organizationA, _bob, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true);
-        RequestObjectDownloadOutcome notAssigned = await storage.RequestDownloadAsync(WithPermissions(_organizationA, stranger, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true);
-        RequestObjectDownloadOutcome supervisor = await storage
+        RequestObjectDownloadTicketOutcome assignee = await storage.RequestDownloadAsync(WithPermissions(_organizationA, _bob, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true);
+        RequestObjectDownloadTicketOutcome notAssigned = await storage.RequestDownloadAsync(WithPermissions(_organizationA, stranger, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true);
+        RequestObjectDownloadTicketOutcome supervisor = await storage
             .RequestDownloadAsync(WithPermissions(_organizationA, stranger, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), photo)
             .ConfigureAwait(true);
-        RequestObjectDownloadOutcome noReadPermission = await storage.RequestDownloadAsync(WithPermissions(_organizationA, _bob), photo).ConfigureAwait(true);
-        RequestObjectDownloadOutcome otherOrganization = await storage
+        RequestObjectDownloadTicketOutcome noReadPermission = await storage.RequestDownloadAsync(WithPermissions(_organizationA, _bob), photo).ConfigureAwait(true);
+        RequestObjectDownloadTicketOutcome otherOrganization = await storage
             .RequestDownloadAsync(WithPermissions(_organizationB, _malloryB, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), photo)
             .ConfigureAwait(true);
 
@@ -438,7 +438,7 @@ public sealed class StorageAndManagementTests
         StorageService storage = new(
             _storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new MediaAccess(omni, new InMemoryRoutingStore(omni, _time)), null, TestDependencies.Quota());
 
-        RequestObjectDownloadOutcome outcome = await storage
+        RequestObjectDownloadTicketOutcome outcome = await storage
             .RequestDownloadAsync(WithPermissions(_organizationA, _bob, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), orphan)
             .ConfigureAwait(true);
 

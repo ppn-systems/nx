@@ -13,8 +13,8 @@ namespace Nx.Contracts.Storage.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class RequestStorageLevel : PacketBase<RequestStorageLevel>, IPacketStaticOpcode
+public sealed partial class GetStorageLevel : PacketBase<GetStorageLevel>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => StorageOpCode.RequestStorageLevel;
+    public static ushort StaticOpCode => StorageOpCode.GetStorageLevel;
 }

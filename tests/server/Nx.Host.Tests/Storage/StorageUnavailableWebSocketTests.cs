@@ -138,7 +138,7 @@ public sealed class StorageUnavailableWebSocketTests : IAsyncLifetime
                 "storage-off", "owner@storage.vn", "Test-Password-123!", Guid.NewGuid(), "Phone").ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, signIn.Status);
 
-            ObjectUploadTicketOutcome upload = await session.Storage.RequestObjectUploadAsync(
+            ObjectUploadTicketOutcome upload = await session.Storage.RequestObjectUploadTicketAsync(
                 StorageObjectPurpose.ChatAttachment, Guid.NewGuid(), "file.png", "image/png", 10).ConfigureAwait(true);
             Assert.Equal(OpStatus.Unavailable, upload.Status);
             Assert.Equal(Guid.Empty, upload.ObjectId);
@@ -146,7 +146,7 @@ public sealed class StorageUnavailableWebSocketTests : IAsyncLifetime
 
             Assert.Equal(OpStatus.Unavailable, await session.Storage.CompleteObjectUploadAsync(Guid.NewGuid()).ConfigureAwait(true));
 
-            ObjectDownloadTicketOutcome download = await session.Storage.RequestObjectDownloadAsync(Guid.NewGuid()).ConfigureAwait(true);
+            ObjectDownloadTicketOutcome download = await session.Storage.RequestObjectDownloadTicketAsync(Guid.NewGuid()).ConfigureAwait(true);
             Assert.Equal(OpStatus.Unavailable, download.Status);
             Assert.Empty(download.PresignTicket);
         }
@@ -159,10 +159,10 @@ public sealed class StorageUnavailableWebSocketTests : IAsyncLifetime
     [Fact]
     public async Task UnauthenticatedConnection_GetsUnauthorizedForEveryStorageRequest()
     {
-        await this.AssertUnauthorizedAsync(session => session.Storage.RequestObjectUploadAsync(
+        await this.AssertUnauthorizedAsync(session => session.Storage.RequestObjectUploadTicketAsync(
             StorageObjectPurpose.ChatAttachment, Guid.NewGuid(), "file.png", "image/png", 10)).ConfigureAwait(true);
         await this.AssertRefusedMutationAsync(session => session.Storage.CompleteObjectUploadAsync(Guid.NewGuid())).ConfigureAwait(true);
-        await this.AssertUnauthorizedAsync(session => session.Storage.RequestObjectDownloadAsync(Guid.NewGuid())).ConfigureAwait(true);
+        await this.AssertUnauthorizedAsync(session => session.Storage.RequestObjectDownloadTicketAsync(Guid.NewGuid())).ConfigureAwait(true);
     }
 
     // The pipeline refuses the connection before the storage service is reached, so no reply packet is produced.

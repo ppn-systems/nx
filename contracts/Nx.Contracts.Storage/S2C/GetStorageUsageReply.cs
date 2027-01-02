@@ -9,15 +9,15 @@ using Nx.Contracts.Common;
 namespace Nx.Contracts.Storage.S2C;
 
 /// <summary>
-/// Reply to <see cref="C2S.RequestStorageUsage"/>. It names no file and carries no link.
+/// Reply to <see cref="C2S.GetStorageUsage"/>. It names no file and carries no link.
 /// </summary>
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class RequestStorageUsageReply : PacketBase<RequestStorageUsageReply>, IPacketStaticOpcode
+public sealed partial class GetStorageUsageReply : PacketBase<GetStorageUsageReply>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => StorageOpCode.RequestStorageUsageReply;
+    public static ushort StaticOpCode => StorageOpCode.GetStorageUsageReply;
 
     /// <summary>Operation status.</summary>
     [SerializeOrder(0)]

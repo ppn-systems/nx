@@ -9,15 +9,15 @@ using Nx.Contracts.Common;
 namespace Nx.Contracts.Storage.S2C;
 
 /// <summary>
-/// Reply to <see cref="C2S.RequestLibraryFigures"/>. A file that several rows share is counted once.
+/// Reply to <see cref="C2S.GetLibraryFigures"/>. A file that several rows share is counted once.
 /// </summary>
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class RequestLibraryFiguresReply : PacketBase<RequestLibraryFiguresReply>, IPacketStaticOpcode
+public sealed partial class GetLibraryFiguresReply : PacketBase<GetLibraryFiguresReply>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => StorageOpCode.RequestLibraryFiguresReply;
+    public static ushort StaticOpCode => StorageOpCode.GetLibraryFiguresReply;
 
     /// <summary>Operation status.</summary>
     [SerializeOrder(0)]

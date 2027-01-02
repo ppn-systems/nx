@@ -14,7 +14,7 @@ public sealed class SocketSessionStorageUsageTests
     [Fact]
     public void Usage_KeepsEveryFigureInItsPlace()
     {
-        using RequestStorageUsageReply reply = new()
+        using GetStorageUsageReply reply = new()
         {
             Status = OpStatus.Ok,
             TotalBytes = 1,
@@ -46,7 +46,7 @@ public sealed class SocketSessionStorageUsageTests
     [Fact]
     public void Usage_WhenRefused_CarriesOnlyTheStatus()
     {
-        using RequestStorageUsageReply reply = new() { Status = OpStatus.Forbidden, TotalBytes = 1 };
+        using GetStorageUsageReply reply = new() { Status = OpStatus.Forbidden, TotalBytes = 1 };
 
         StorageUsageSnapshot usage = StorageSocketClient.ToUsage(reply);
 

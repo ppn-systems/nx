@@ -9,7 +9,7 @@ namespace Nx.Abstractions.Storage;
 /// <summary>
 /// Command requesting an S3 upload ticket.
 /// </summary>
-public sealed record RequestObjectUploadCommand
+public sealed record RequestObjectUploadTicketCommand
 {
     /// <summary>Object purpose.</summary>
     public StorageObjectPurpose Purpose { get; init; }

@@ -9,7 +9,7 @@ namespace Nx.Abstractions.Storage;
 /// <summary>
 /// Result of requesting an S3 upload ticket.
 /// </summary>
-public sealed record RequestObjectUploadOutcome
+public sealed record RequestObjectUploadTicketOutcome
 {
     /// <summary>Operation status.</summary>
     public OpStatus Status { get; init; }

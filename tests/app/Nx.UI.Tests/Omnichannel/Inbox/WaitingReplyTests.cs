@@ -484,7 +484,7 @@ public sealed class WaitingReplyTests
         public TaskCompletionSource<SendChannelMessageOutcome> ServerHoldsFile()
         {
             Guid objectId = this.UploadedObjectId;
-            _ = this.Harness.Socket.Storage.RequestObjectUploadAsync(
+            _ = this.Harness.Socket.Storage.RequestObjectUploadTicketAsync(
                     Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.example.test", "ticket"));
             _ = this.Harness.Socket.Storage.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);

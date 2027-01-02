@@ -51,7 +51,7 @@ internal sealed class FileLibrarySocketClient : IFileLibrarySocketClient
 
     /// <inheritdoc />
     public Task<LibraryFiguresSnapshot> GetFiguresAsync(CancellationToken ct = default)
-        => _channel.RequestPooledAsync<RequestLibraryFigures, RequestLibraryFiguresReply, LibraryFiguresSnapshot>(
+        => _channel.RequestPooledAsync<GetLibraryFigures, GetLibraryFiguresReply, LibraryFiguresSnapshot>(
             static _ => { },
             static reply => ToFigures(reply),
             ct,
@@ -126,7 +126,7 @@ internal sealed class FileLibrarySocketClient : IFileLibrarySocketClient
                 f.MayOpen))],
             reply.HasMore);
 
-    internal static LibraryFiguresSnapshot ToFigures(RequestLibraryFiguresReply reply)
+    internal static LibraryFiguresSnapshot ToFigures(GetLibraryFiguresReply reply)
         => new(
             reply.Status,
             [.. reply.Totals.Select(static t => new LibraryTotalSnapshot(

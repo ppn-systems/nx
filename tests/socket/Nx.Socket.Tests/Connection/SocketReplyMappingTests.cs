@@ -31,10 +31,10 @@ public sealed class SocketReplyMappingTests
     [Fact]
     public async Task ObjectDownloadTicket_KeepsTheAddressAndTheTicketApart()
     {
-        using RequestObjectDownloadReply reply = new() { Status = OpStatus.Ok, SidecarBaseUrl = "https://files.test", PresignTicket = "ticket-1" };
+        using RequestObjectDownloadTicketReply reply = new() { Status = OpStatus.Ok, SidecarBaseUrl = "https://files.test", PresignTicket = "ticket-1" };
         using CannedChannel channel = new(reply);
 
-        ObjectDownloadTicketOutcome ticket = await new StorageSocketClient(channel).RequestObjectDownloadAsync(Guid.CreateVersion7()).ConfigureAwait(true);
+        ObjectDownloadTicketOutcome ticket = await new StorageSocketClient(channel).RequestObjectDownloadTicketAsync(Guid.CreateVersion7()).ConfigureAwait(true);
 
         Assert.Equal(new ObjectDownloadTicketOutcome(OpStatus.Ok, "https://files.test", "ticket-1"), ticket);
     }

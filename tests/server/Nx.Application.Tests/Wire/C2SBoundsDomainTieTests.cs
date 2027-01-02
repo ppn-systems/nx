@@ -102,7 +102,7 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("RoutingSettingsWire.Agents", RoutingSettingsWire.MaxAgents, RoutingSettingsRules.MaxAgents, false);
         rows.Add("QuickReplyWire.Body", QuickReplyWire.MaxBody, QuickReplyRules.BodyMaxLength, false);
         rows.Add("QuickReplyWire.AttachmentObjectIds", QuickReplyWire.MaxAttachmentObjectIds, QuickReplyRules.MaxAttachments, false);
-        rows.Add("RequestObjectUpload.ContentType", RequestObjectUpload.MaxContentType, StorageDomainPolicy.MaxContentTypeLength, false);
+        rows.Add("RequestObjectUploadTicket.ContentType", RequestObjectUploadTicket.MaxContentType, StorageDomainPolicy.MaxContentTypeLength, false);
         rows.Add("SetOrganizationName.Name", SetOrganizationName.MaxName, OrganizationNamePolicy.MaxLength, true);
 
         // Trimmed text: wire == service + TextSlack.
@@ -139,7 +139,7 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("UpsertTag.Name", UpsertTag.MaxName, TagRules.NameMaxLength, true);
         rows.Add("QuickReplyWire.Shortcut", QuickReplyWire.MaxShortcut, QuickReplyRules.ShortcutMaxLength, true);
         rows.Add("QuickReplyWire.Title", QuickReplyWire.MaxTitle, QuickReplyService.TitleMaxLength, true);
-        rows.Add("RequestObjectUpload.OriginalFileName", RequestObjectUpload.MaxOriginalFileName, StorageDomainPolicy.MaxFileNameLength, true);
+        rows.Add("RequestObjectUploadTicket.OriginalFileName", RequestObjectUploadTicket.MaxOriginalFileName, StorageDomainPolicy.MaxFileNameLength, true);
         rows.Add("ChangeStaffFile.Name", ChangeStaffFile.MaxName, StaffFileLimits.MaxName, true);
         rows.Add("CompleteStaffFileUpload.Name", CompleteStaffFileUpload.MaxName, StaffFileLimits.MaxName, true);
         rows.Add("RequestStaffFileUpload.ContentType", RequestStaffFileUpload.MaxContentType, StorageDomainPolicy.MaxContentTypeLength, false);

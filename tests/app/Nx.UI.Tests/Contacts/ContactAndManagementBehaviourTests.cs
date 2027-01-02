@@ -216,7 +216,7 @@ public sealed class ContactAndManagementBehaviourTests
         SessionHarness h = new([]);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.Storage.RequestObjectUploadAsync(
+            _ = h.Socket.Storage.RequestObjectUploadTicketAsync(
                     Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                     Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(new ObjectUploadTicketOutcome(OpStatus.Fault, Guid.Empty, string.Empty, string.Empty));
@@ -241,7 +241,7 @@ public sealed class ContactAndManagementBehaviourTests
         SessionHarness h = new([], http);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.Storage.RequestObjectUploadAsync(
+            _ = h.Socket.Storage.RequestObjectUploadTicketAsync(
                     Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                     Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.example.test", "ticket"));

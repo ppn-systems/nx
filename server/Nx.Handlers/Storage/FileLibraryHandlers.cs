@@ -60,17 +60,17 @@ public sealed class FileLibraryHandlers
     }
 
     /// <summary>Opcode <c>0x6012</c>. Reads the figures of the file library.</summary>
-    [PacketOpcode(StorageOpCode.RequestLibraryFigures)]
+    [PacketOpcode(StorageOpCode.GetLibraryFigures)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(1, 10)]
     [PacketTimeout(5_000)]
     [PermissionCheckedByService(Permissions.ComplianceFileRead)]
-    public ValueTask HandleRequestLibraryFiguresAsync(IPacketContext<RequestLibraryFigures> context)
+    public ValueTask HandleGetLibraryFiguresAsync(IPacketContext<GetLibraryFigures> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<RequestLibraryFigures, RequestLibraryFiguresReply, IFileLibraryService, LibraryFiguresOutcome>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<GetLibraryFigures, GetLibraryFiguresReply, IFileLibraryService, LibraryFiguresOutcome>(
             context,
             _registry,
             _service,

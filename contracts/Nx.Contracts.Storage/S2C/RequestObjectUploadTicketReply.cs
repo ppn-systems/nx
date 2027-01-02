@@ -15,10 +15,10 @@ namespace Nx.Contracts.Storage.S2C;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class RequestObjectUploadReply : PacketBase<RequestObjectUploadReply>, IPacketStaticOpcode
+public sealed partial class RequestObjectUploadTicketReply : PacketBase<RequestObjectUploadTicketReply>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => StorageOpCode.RequestObjectUploadReply;
+    public static ushort StaticOpCode => StorageOpCode.RequestObjectUploadTicketReply;
 
     /// <summary>Operation status. <see cref="OpStatus.Conflict"/> means the organization's storage limit is reached.</summary>
     [SerializeOrder(0)]

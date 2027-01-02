@@ -82,7 +82,7 @@ internal static class LibraryWireMapper
         reply.HasMore = outcome.HasMore;
     }
 
-    public static void Fill(RequestLibraryFiguresReply reply, LibraryFiguresOutcome outcome)
+    public static void Fill(GetLibraryFiguresReply reply, LibraryFiguresOutcome outcome)
     {
         LibraryFigures? figures = outcome.Figures;
         reply.Status = outcome.Status;

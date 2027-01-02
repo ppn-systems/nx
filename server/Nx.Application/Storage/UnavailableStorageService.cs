@@ -17,11 +17,11 @@ namespace Nx.Application.Storage;
 public sealed class UnavailableStorageService : IStorageService
 {
     /// <inheritdoc />
-    public Task<RequestObjectUploadOutcome> RequestUploadAsync(
+    public Task<RequestObjectUploadTicketOutcome> RequestUploadAsync(
         RequestContext context,
-        RequestObjectUploadCommand command,
+        RequestObjectUploadTicketCommand command,
         CancellationToken ct = default)
-        => Task.FromResult(new RequestObjectUploadOutcome { Status = OpStatus.Unavailable });
+        => Task.FromResult(new RequestObjectUploadTicketOutcome { Status = OpStatus.Unavailable });
 
     /// <inheritdoc />
     public Task<OpStatus> CompleteUploadAsync(
@@ -31,16 +31,16 @@ public sealed class UnavailableStorageService : IStorageService
         => Task.FromResult(OpStatus.Unavailable);
 
     /// <inheritdoc />
-    public Task<RequestObjectDownloadOutcome> RequestDownloadAsync(
+    public Task<RequestObjectDownloadTicketOutcome> RequestDownloadAsync(
         RequestContext context,
         StorageObjectId objectId,
         CancellationToken ct = default)
-        => Task.FromResult(new RequestObjectDownloadOutcome { Status = OpStatus.Unavailable });
+        => Task.FromResult(new RequestObjectDownloadTicketOutcome { Status = OpStatus.Unavailable });
 
     /// <inheritdoc />
     public Task<RequestObjectUploadLinkOutcome> RequestUploadLinkAsync(
         RequestContext context,
-        RequestObjectUploadCommand command,
+        RequestObjectUploadTicketCommand command,
         CancellationToken ct = default)
         => Task.FromResult(new RequestObjectUploadLinkOutcome { Status = OpStatus.Unavailable });
 

@@ -40,7 +40,7 @@ public sealed class AttachmentForwardSessionServiceTests
         ChatMessageItem sent = await f.Service.ForwardAttachmentMessageAsync(s_room, clientId, Source(sourceObjectId), " cap ", default).ConfigureAwait(true);
 
         _ = await f.Socket.Messages.Received(1).SendMessageAsync(s_room, clientId, "cap", null, null, false, sourceObjectId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await f.Socket.Storage.DidNotReceiveWithAnyArgs().RequestObjectUploadAsync(default, default, default!, default!, default, default, default, default).ConfigureAwait(true);
+        _ = await f.Socket.Storage.DidNotReceiveWithAnyArgs().RequestObjectUploadTicketAsync(default, default, default!, default!, default, default, default, default).ConfigureAwait(true);
         Assert.Equal(clientId, sent.Attachment!.ObjectId);
         Assert.Equal("report.pdf", sent.Attachment.FileName);
         Assert.Equal("application/pdf", sent.Attachment.ContentType);

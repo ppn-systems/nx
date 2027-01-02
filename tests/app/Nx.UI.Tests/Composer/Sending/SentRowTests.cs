@@ -164,7 +164,7 @@ public sealed class SentRowTests : IAsyncDisposable
 
     private void ArrangeUpload(Guid objectId)
     {
-        _ = _socket.Storage.RequestObjectUploadAsync(
+        _ = _socket.Storage.RequestObjectUploadTicketAsync(
                 Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                 Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.example.test", "ticket"));

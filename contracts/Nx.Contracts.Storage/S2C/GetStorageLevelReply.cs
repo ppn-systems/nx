@@ -9,25 +9,25 @@ using Nx.Contracts.Common;
 namespace Nx.Contracts.Storage.S2C;
 
 /// <summary>
-/// Server reply containing a short-lived download ticket and object metadata.
+/// Reply to <see cref="C2S.GetStorageLevel"/>.
 /// </summary>
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class RequestObjectDownloadReply : PacketBase<RequestObjectDownloadReply>, IPacketStaticOpcode
+public sealed partial class GetStorageLevelReply : PacketBase<GetStorageLevelReply>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => StorageOpCode.RequestObjectDownloadReply;
+    public static ushort StaticOpCode => StorageOpCode.GetStorageLevelReply;
 
     /// <summary>Operation status.</summary>
     [SerializeOrder(0)]
     public OpStatus Status { get; set; }
 
-    /// <summary>HTTP base URL of the sidecar presign endpoint.</summary>
+    /// <summary>The lower of the organization's limit and the operator's ceiling, or <c>0</c> without a limit.</summary>
     [SerializeOrder(1)]
-    public string SidecarBaseUrl { get; set; } = string.Empty;
+    public long LimitBytes { get; set; }
 
-    /// <summary>HMAC-signed short-lived download ticket exchanged with the sidecar.</summary>
+    /// <summary>Stored bytes, unfinished uploads not included; <c>0</c> without a limit.</summary>
     [SerializeOrder(2)]
-    public string PresignTicket { get; set; } = string.Empty;
+    public long UsedBytes { get; set; }
 }

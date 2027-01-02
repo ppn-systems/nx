@@ -54,7 +54,7 @@ public sealed class RefusedRequestTests
             _ = socket.Contacts.SendFriendRequestAsync(default, default!, default!, default).ThrowsAsyncForAnyArgs(rejected);
             _ = socket.Members.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default, default)
                 .ThrowsAsyncForAnyArgs(rejected);
-            _ = socket.Storage.RequestObjectUploadAsync(default, default, default!, default!, default, default, default, default)
+            _ = socket.Storage.RequestObjectUploadTicketAsync(default, default, default!, default!, default, default, default, default)
                 .ThrowsAsyncForAnyArgs(rejected);
             _ = socket.Rooms.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default, default)
                 .ThrowsAsyncForAnyArgs(rejected);

@@ -17,11 +17,11 @@ namespace Nx.Contracts.Storage.C2S;
 [SerializePackable(SerializeLayout.Explicit)]
 public sealed partial class RequestObjectUploadLink : PacketBase<RequestObjectUploadLink>, IPacketStaticOpcode, IPacketValidatable
 {
-    /// <summary>Wire-level bound for <see cref="OriginalFileName"/>, as in <see cref="RequestObjectUpload"/>.</summary>
-    public const int MaxOriginalFileName = RequestObjectUpload.MaxOriginalFileName;
+    /// <summary>Wire-level bound for <see cref="OriginalFileName"/>, as in <see cref="RequestObjectUploadTicket"/>.</summary>
+    public const int MaxOriginalFileName = RequestObjectUploadTicket.MaxOriginalFileName;
 
-    /// <summary>Wire-level bound for <see cref="ContentType"/>, as in <see cref="RequestObjectUpload"/>.</summary>
-    public const int MaxContentType = RequestObjectUpload.MaxContentType;
+    /// <summary>Wire-level bound for <see cref="ContentType"/>, as in <see cref="RequestObjectUploadTicket"/>.</summary>
+    public const int MaxContentType = RequestObjectUploadTicket.MaxContentType;
 
     /// <inheritdoc />
     public static ushort StaticOpCode => StorageOpCode.RequestObjectUploadLink;

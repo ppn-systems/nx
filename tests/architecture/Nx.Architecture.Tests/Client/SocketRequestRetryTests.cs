@@ -42,7 +42,7 @@ public sealed partial class SocketRequestRetryTests
         "ListPhoneDuplicates", "SyncConversations",
 
         // Reads of storage.
-        "RequestObjectDownload", "RequestStorageLevel", "RequestStorageUsage",
+        "RequestObjectDownloadTicket", "GetStorageLevel", "GetStorageUsage",
     };
 
     // Never sent on a second connection.
@@ -81,7 +81,7 @@ public sealed partial class SocketRequestRetryTests
         ["ListOverseeRooms"] = "writes an audit row",
         ["OpenStaffFile"] = "writes an audit row",
         ["ReadOverseeRoomHistory"] = "writes an audit row",
-        ["RequestLibraryFigures"] = "writes an audit row",
+        ["GetLibraryFigures"] = "writes an audit row",
         ["RequestLibraryLinks"] = "writes an audit row and counts against the hourly limit of the member",
         ["RevealStaffValue"] = "writes an audit row",
         ["ListDealPipelines"] = "creates the first pipeline where there is none",
@@ -100,7 +100,7 @@ public sealed partial class SocketRequestRetryTests
         "CloseDeal", "CompleteStaffFileUpload", "CreateChannel", "CreateChannelPoll", "CreateCustomer",
         "CreateDataSubjectRequest", "DeleteLibraryFiles", "EndChannelPoll", "EnsureStaffRecord", "FindChannelFriendByPhone",
         "FinishFollowUp", "GiveSignIn", "LoadOlderConversationHistory", "MergeStaffRecords", "MoveDealStage", "OpenDeal",
-        "OpenDirectRoom", "ProvisionMember", "RefreshChannelPoll", "RegisterPushDevice", "ReopenDeal", "RequestObjectUpload",
+        "OpenDirectRoom", "ProvisionMember", "RefreshChannelPoll", "RegisterPushDevice", "ReopenDeal", "RequestObjectUploadTicket",
         "RequestObjectUploadLink", "RequestStaffFileUpload", "ResetMemberPassword", "SendChannelFriendRequest",
         "SendChannelMessage", "SendFriendRequest", "SetContactFollowUp", "SetCustomerDetails", "SetFollowUp",
         "SetOrganizationUnitMembers", "SignInWithPassword", "StartQrLogin", "UndoChannelFriendRequest",

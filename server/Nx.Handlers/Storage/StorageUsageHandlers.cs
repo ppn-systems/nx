@@ -42,7 +42,7 @@ public sealed class StorageUsageHandlers
     // Only the storage page sends it, on opening, after a save and on retry. The rate only stops a loop: the cost on the
     // database is bounded by the service, one query per organization a minute, however many ask. The timeout covers the
     // wait for that query (about 5 s at a million files).
-    [PacketOpcode(StorageOpCode.RequestStorageUsage)]
+    [PacketOpcode(StorageOpCode.GetStorageUsage)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(1, 10)]
@@ -50,11 +50,11 @@ public sealed class StorageUsageHandlers
     // No [RequirePermission]: the middleware would answer with MutationResult; the service enforces
     // organization.settings.manage and the reply carries Status = Forbidden.
     [PermissionCheckedByService(Permissions.OrganizationSettingsManage)]
-    public ValueTask HandleRequestStorageUsageAsync(IPacketContext<RequestStorageUsage> context)
+    public ValueTask HandleGetStorageUsageAsync(IPacketContext<GetStorageUsage> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<RequestStorageUsage, RequestStorageUsageReply, IStorageUsageService, StorageUsageOutcome>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<GetStorageUsage, GetStorageUsageReply, IStorageUsageService, StorageUsageOutcome>(
             context,
             _registry,
             _service,
@@ -64,18 +64,18 @@ public sealed class StorageUsageHandlers
     }
 
     /// <summary>Opcode <c>0x6009</c>. Reads the use against the limit for the overview.</summary>
-    [PacketOpcode(StorageOpCode.RequestStorageLevel)]
+    [PacketOpcode(StorageOpCode.GetStorageLevel)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(5, 10)]
     [PacketTimeout(5_000)]
     // No [RequirePermission], as above.
     [PermissionCheckedByService(Permissions.OrganizationSettingsManage)]
-    public ValueTask HandleRequestStorageLevelAsync(IPacketContext<RequestStorageLevel> context)
+    public ValueTask HandleGetStorageLevelAsync(IPacketContext<GetStorageLevel> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<RequestStorageLevel, RequestStorageLevelReply, IStorageUsageService, StorageLevelOutcome>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<GetStorageLevel, GetStorageLevelReply, IStorageUsageService, StorageLevelOutcome>(
             context,
             _registry,
             _service,

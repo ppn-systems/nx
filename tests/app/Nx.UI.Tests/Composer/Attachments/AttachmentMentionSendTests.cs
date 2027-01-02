@@ -244,7 +244,7 @@ public sealed class AttachmentMentionSendTests
                     call.ArgAt<Guid>(0), call.ArgAt<Guid>(1), call.ArgAt<PickedMediaFile>(2), call.ArgAt<string>(3),
                     call.ArgAt<QuoteReplyPreview?>(4), call.ArgAt<IReadOnlyList<Guid>>(5), call.ArgAt<bool>(6)).ConfigureAwait(true)));
 
-            _ = real.Socket.Storage.RequestObjectUploadAsync(
+            _ = real.Socket.Storage.RequestObjectUploadTicketAsync(
                     Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                     Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult(new ObjectUploadTicketOutcome(

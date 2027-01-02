@@ -218,7 +218,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         {
             _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
 
-            Nx.Socket.Storage.ObjectUploadTicketOutcome upload = await alice.Storage.RequestObjectUploadAsync(
+            Nx.Socket.Storage.ObjectUploadTicketOutcome upload = await alice.Storage.RequestObjectUploadTicketAsync(
                 Nx.Contracts.Storage.StorageObjectPurpose.UserAvatar,
                 roomId: Guid.Empty,
                 originalFileName: "avatar.png",
@@ -231,7 +231,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             OpStatus complete = await alice.Storage.CompleteObjectUploadAsync(upload.ObjectId).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, complete);
 
-            Nx.Socket.Storage.ObjectDownloadTicketOutcome download = await alice.Storage.RequestObjectDownloadAsync(upload.ObjectId).ConfigureAwait(true);
+            Nx.Socket.Storage.ObjectDownloadTicketOutcome download = await alice.Storage.RequestObjectDownloadTicketAsync(upload.ObjectId).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, download.Status);
             Assert.False(string.IsNullOrEmpty(download.PresignTicket));
 

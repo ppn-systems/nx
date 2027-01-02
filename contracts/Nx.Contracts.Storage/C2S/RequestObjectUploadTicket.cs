@@ -16,7 +16,7 @@ namespace Nx.Contracts.Storage.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class RequestObjectUpload : PacketBase<RequestObjectUpload>, IPacketStaticOpcode, IPacketValidatable
+public sealed partial class RequestObjectUploadTicket : PacketBase<RequestObjectUploadTicket>, IPacketStaticOpcode, IPacketValidatable
 {
     /// <summary>Wire-level bound for <see cref="OriginalFileName"/>; must equal <c>StorageDomainPolicy.MaxFileNameLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
     public const int MaxOriginalFileName = 200 + WireBounds.TextSlack;
@@ -25,7 +25,7 @@ public sealed partial class RequestObjectUpload : PacketBase<RequestObjectUpload
     public const int MaxContentType = 128;
 
     /// <inheritdoc />
-    public static ushort StaticOpCode => StorageOpCode.RequestObjectUpload;
+    public static ushort StaticOpCode => StorageOpCode.RequestObjectUploadTicket;
 
     /// <summary>Storage object purpose.</summary>
     [SerializeOrder(0)]

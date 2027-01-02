@@ -15,9 +15,9 @@ namespace Nx.Abstractions.Storage;
 public interface IStorageService
 {
     /// <summary>Authorizes and creates a pending storage object and short-lived upload ticket.</summary>
-    Task<RequestObjectUploadOutcome> RequestUploadAsync(
+    Task<RequestObjectUploadTicketOutcome> RequestUploadAsync(
         RequestContext context,
-        RequestObjectUploadCommand command,
+        RequestObjectUploadTicketCommand command,
         CancellationToken ct = default);
 
     /// <summary>Confirms that the uploader completed uploading <paramref name="objectId"/>.</summary>
@@ -27,7 +27,7 @@ public interface IStorageService
         CancellationToken ct = default);
 
     /// <summary>Authorizes and issues a short-lived download ticket for <paramref name="objectId"/>.</summary>
-    Task<RequestObjectDownloadOutcome> RequestDownloadAsync(
+    Task<RequestObjectDownloadTicketOutcome> RequestDownloadAsync(
         RequestContext context,
         StorageObjectId objectId,
         CancellationToken ct = default);
@@ -38,7 +38,7 @@ public interface IStorageService
     /// </summary>
     Task<RequestObjectUploadLinkOutcome> RequestUploadLinkAsync(
         RequestContext context,
-        RequestObjectUploadCommand command,
+        RequestObjectUploadTicketCommand command,
         CancellationToken ct = default);
 
     /// <summary>

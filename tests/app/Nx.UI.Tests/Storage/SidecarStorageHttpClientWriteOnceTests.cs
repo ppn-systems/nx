@@ -186,7 +186,7 @@ public sealed class SidecarStorageHttpClientWriteOnceTests
     {
         Guid objectId = Guid.CreateVersion7();
         IStorageSocketClient socket = Substitute.For<IStorageSocketClient>();
-        _ = socket.RequestObjectUploadAsync(default, default, default!, default!, default, default, default, default)
+        _ = socket.RequestObjectUploadTicketAsync(default, default, default!, default!, default, default, default, default)
             .ReturnsForAnyArgs(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, server.Url, "ticket"));
         _ = socket.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         using HttpClient http = new();

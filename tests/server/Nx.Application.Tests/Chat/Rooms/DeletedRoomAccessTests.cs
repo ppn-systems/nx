@@ -152,7 +152,7 @@ public sealed class DeletedRoomAccessTests
             ["IRoomSyncService.SyncRoomAsync"] = async s => (await _services.SyncRoomAsync(owner, s.Room, 0, 50).ConfigureAwait(false)).Status,
             ["IRoomSyncService.GetRoomHistoryAsync"] = async s => (await _services.GetRoomHistoryAsync(owner, s.Room, 0, 50).ConfigureAwait(false)).Status,
             ["IRoomSyncService.GetRoomHistoryAroundAsync"] = async s => (await _services.GetRoomHistoryAroundAsync(owner, s.Room, s.Message, 50).ConfigureAwait(false)).Status,
-            ["IStorageService.RequestUploadAsync"] = async s => (await _storage.RequestUploadAsync(owner, new RequestObjectUploadCommand
+            ["IStorageService.RequestUploadAsync"] = async s => (await _storage.RequestUploadAsync(owner, new RequestObjectUploadTicketCommand
             {
                 Purpose = StorageObjectPurpose.ChatAttachment,
                 RoomId = s.Room,
