@@ -715,7 +715,7 @@ internal static class RoomManagementPassThroughCases
                 break;
             case "SetMessagePinnedAsync":
                 _ = socket.Messages.SetMessagePinnedAsync(room, other, true, ct).Returns(expected);
-                actual = target.SetMessagePinnedAsync(room, other, true, ct);
+                actual = target.MessageActions.SetMessagePinnedAsync(room, other, true, ct);
                 _ = socket.Messages.Received(1).SetMessagePinnedAsync(room, other, true, ct);
                 break;
             case "DeleteRoomBoardItemAsync":

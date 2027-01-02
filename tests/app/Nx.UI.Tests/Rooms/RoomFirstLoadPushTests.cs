@@ -415,7 +415,7 @@ public sealed class RoomFirstLoadPushTests
 
         await this.RunAsync(async (vm, session) =>
         {
-            _ = session.HideMessageForMeAsync(s_roomB, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(hide.Task);
+            _ = session.MessageActions.HideMessageForMeAsync(s_roomB, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(hide.Task);
             Task open = vm.SelectRoomAsync(s_roomB);
             Row(vm, _second.MessageId).DeleteForMeCommand.Execute(null);
             await vm.SelectRoomAsync(s_roomA).ConfigureAwait(true);
@@ -635,7 +635,7 @@ public sealed class RoomFirstLoadPushTests
             .Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         _ = session.RoomPreferences.ClearRoomHistoryAsync(s_roomB, Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
-        _ = session.HideMessageForMeAsync(s_roomB, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = session.MessageActions.HideMessageForMeAsync(s_roomB, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
         return session;
     }

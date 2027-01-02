@@ -268,8 +268,8 @@ public sealed class MessageMenuListHeadlessTests
 
             Assert.False(flyout.IsOpen);
             Assert.False(timeline.MessageActions.IsRecallOpen);
-            _ = session.DidNotReceiveWithAnyArgs().HideMessageForMeAsync(default, default);
-            _ = session.DidNotReceiveWithAnyArgs().RecallMessageAsync(default, default);
+            _ = session.MessageActions.DidNotReceiveWithAnyArgs().HideMessageForMeAsync(default, default);
+            _ = session.MessageActions.DidNotReceiveWithAnyArgs().RecallMessageAsync(default, default);
             return Task.CompletedTask;
         }, width: 1280).ConfigureAwait(true);
     }
@@ -294,7 +294,7 @@ public sealed class MessageMenuListHeadlessTests
             host.Pump();
             await actions.ConfirmRecallCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = session.Received(1).RecallMessageAsync(PhoneRoom.Room, chosen);
+            _ = session.MessageActions.Received(1).RecallMessageAsync(PhoneRoom.Room, chosen);
         }, width: 1280).ConfigureAwait(true);
     }
 

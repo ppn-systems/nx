@@ -325,7 +325,7 @@ public sealed partial class UnansweredSendTests
         await h.Vm.SyncWorkspaceAsync().ConfigureAwait(true);
         await h.OpenAsync(s_internal).ConfigureAwait(true);
         Assert.Empty(h.Rows);
-        _ = await h.Session.DidNotReceive().HideMessageForMeAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Session.MessageActions.DidNotReceive().HideMessageForMeAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     });
 
     [Fact]

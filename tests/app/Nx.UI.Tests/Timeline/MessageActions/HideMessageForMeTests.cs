@@ -101,7 +101,7 @@ public sealed class HideMessageForMeTests
 
                 // The session no longer knows this message, so it answers NotFound and the entry must stay visible.
                 MessageEntryViewModel stale = entries[0];
-                Assert.Equal(OpStatus.Ok, await session.HideMessageForMeAsync(ws.Room.ActiveRoomId, stale.MessageId).ConfigureAwait(true));
+                Assert.Equal(OpStatus.Ok, await session.MessageActions.HideMessageForMeAsync(ws.Room.ActiveRoomId, stale.MessageId).ConfigureAwait(true));
                 stale.DeleteForMeCommand!.Execute(null);
                 Assert.Contains(ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(), m => m.MessageId == stale.MessageId);
 

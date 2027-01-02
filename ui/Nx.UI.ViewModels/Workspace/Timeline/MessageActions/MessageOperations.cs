@@ -50,7 +50,7 @@ internal sealed class MessageOperations(
         }
 
         Guid roomId = room.RoomId;
-        if (!await actionBanner.RunAsync(() => session.SetMessagePinnedAsync(roomId, messageId, isPinned)).ConfigureAwait(true))
+        if (!await actionBanner.RunAsync(() => session.MessageActions.SetMessagePinnedAsync(roomId, messageId, isPinned)).ConfigureAwait(true))
         {
             return;
         }
@@ -331,7 +331,7 @@ internal sealed class MessageOperations(
         }
 
         Guid roomId = room.RoomId;
-        if (!await actionBanner.RunAsync(() => session.HideMessageForMeAsync(roomId, messageId)).ConfigureAwait(true))
+        if (!await actionBanner.RunAsync(() => session.MessageActions.HideMessageForMeAsync(roomId, messageId)).ConfigureAwait(true))
         {
             return;
         }

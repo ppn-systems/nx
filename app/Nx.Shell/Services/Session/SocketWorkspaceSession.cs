@@ -307,6 +307,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     /// <inheritdoc />
     public ICustomerConversationWorkspaceSession CustomerConversations => _omnichannelRooms;
 
+    /// <inheritdoc />
+    public IChatMessageActionWorkspaceSession MessageActions => _messageActions;
+
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
         get => this.Account;

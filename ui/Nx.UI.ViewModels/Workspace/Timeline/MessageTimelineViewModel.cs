@@ -310,7 +310,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         => this.QuoteReplyRequested?.Invoke(messageId, senderId, authorName, body);
 
     /// <summary>Edit and recall dialogs of the message menu.</summary>
-    public MessageActionsViewModel MessageActions => field ??= new MessageActionsViewModel(_session, _session, _loc, () => _room.ActiveRoomId, id => _cache.FindRoom(id) is { ExternalChannel: not null });
+    public MessageActionsViewModel MessageActions => field ??= new MessageActionsViewModel(_session.MessageActions, _session, _loc, () => _room.ActiveRoomId, id => _cache.FindRoom(id) is { ExternalChannel: not null });
 
     private HashSet<Guid> GetAdminSenderIdSet()
     {

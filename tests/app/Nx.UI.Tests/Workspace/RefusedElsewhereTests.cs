@@ -90,8 +90,8 @@ public sealed class RefusedElsewhereTests
         _ = session.Contacts.RespondFriendRequestAsync(default, default).ReturnsForAnyArgs(_ => Answer());
         _ = session.Contacts.CancelFriendRequestAsync(default).ReturnsForAnyArgs(_ => Answer());
         _ = session.Contacts.RespondRoomInvitationAsync(default, default).ReturnsForAnyArgs(_ => Answer());
-        _ = session.SetMessagePinnedAsync(default, default, default).ReturnsForAnyArgs(_ => Answer());
-        _ = session.HideMessageForMeAsync(default, default).ReturnsForAnyArgs(_ => Answer());
+        _ = session.MessageActions.SetMessagePinnedAsync(default, default, default).ReturnsForAnyArgs(_ => Answer());
+        _ = session.MessageActions.HideMessageForMeAsync(default, default).ReturnsForAnyArgs(_ => Answer());
         _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(Contacts()));
         ServerAccountDescriptor account = session.Account with { EffectivePermissions = new HashSet<string> { OverseeViewModel.Permission } };
         _ = session.Account.Returns(account);
@@ -144,7 +144,7 @@ public sealed class RefusedElsewhereTests
     {
         IWorkspaceSession session = Session(Chat(s_room), Chat(s_otherRoom));
         TaskCompletionSource<OpStatus> answer = new();
-        _ = session.SetMessagePinnedAsync(default, default, default).ReturnsForAnyArgs(answer.Task);
+        _ = session.MessageActions.SetMessagePinnedAsync(default, default, default).ReturnsForAnyArgs(answer.Task);
         WorkspaceViewModel vm = await OpenAsync(session, s_room).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         Task pin = PinAsync(vm);
@@ -167,8 +167,8 @@ public sealed class RefusedElsewhereTests
     {
         ConversationRoomItem room = channel ? Customer(s_room, Guid.CreateVersion7(), "Lan") : Chat(s_room);
         IWorkspaceSession session = Session(room);
-        _ = session.EditMessageAsync(default, default, default!).ReturnsForAnyArgs(_ => Failing(timesOut));
-        _ = session.RecallMessageAsync(default, default).ReturnsForAnyArgs(_ => Failing(timesOut));
+        _ = session.MessageActions.EditMessageAsync(default, default, default!).ReturnsForAnyArgs(_ => Failing(timesOut));
+        _ = session.MessageActions.RecallMessageAsync(default, default).ReturnsForAnyArgs(_ => Failing(timesOut));
         _ = session.RecallChannelMessageAsync(default, default).ReturnsForAnyArgs(
             async _ => new ChannelRecallResult(await Failing(timesOut).ConfigureAwait(true), Task.FromResult(false)));
         WorkspaceViewModel vm = await OpenAsync(session, s_room).ConfigureAwait(true);
@@ -201,8 +201,8 @@ public sealed class RefusedElsewhereTests
     {
         IWorkspaceSession session = Session(Chat(s_room));
         TaskCompletionSource<OpStatus> answer = new();
-        _ = session.EditMessageAsync(default, default, default!).ReturnsForAnyArgs(answer.Task);
-        _ = session.RecallMessageAsync(default, default).ReturnsForAnyArgs(answer.Task);
+        _ = session.MessageActions.EditMessageAsync(default, default, default!).ReturnsForAnyArgs(answer.Task);
+        _ = session.MessageActions.RecallMessageAsync(default, default).ReturnsForAnyArgs(answer.Task);
         WorkspaceViewModel vm = await OpenAsync(session, s_room).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         MessageActionsViewModel actions = vm.MessageTimeline.MessageActions;
@@ -231,7 +231,7 @@ public sealed class RefusedElsewhereTests
     {
         IWorkspaceSession session = Session(Chat(s_room), Chat(s_otherRoom));
         TaskCompletionSource<OpStatus> answer = new();
-        _ = session.EditMessageAsync(default, default, default!).ReturnsForAnyArgs(answer.Task);
+        _ = session.MessageActions.EditMessageAsync(default, default, default!).ReturnsForAnyArgs(answer.Task);
         WorkspaceViewModel vm = await OpenAsync(session, s_room).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         MessageActionsViewModel actions = vm.MessageTimeline.MessageActions;

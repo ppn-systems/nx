@@ -97,10 +97,10 @@ public sealed class RefusedRequestTests
             Guid message = Guid.CreateVersion7();
             Func<Task<OpStatus>>[] calls =
             [
-                () => session.EditMessageAsync(room, message, "x"),
-                () => session.RecallMessageAsync(room, message),
-                () => session.HideMessageForMeAsync(room, message),
-                () => session.SetMessagePinnedAsync(room, message, true),
+                () => session.MessageActions.EditMessageAsync(room, message, "x"),
+                () => session.MessageActions.RecallMessageAsync(room, message),
+                () => session.MessageActions.HideMessageForMeAsync(room, message),
+                () => session.MessageActions.SetMessagePinnedAsync(room, message, true),
                 () => session.Contacts.RemoveFriendAsync(SessionHarness.Other),
                 () => session.Contacts.RespondRoomInvitationAsync(message, true),
                 async () => (await session.CustomerConversations.SetOmnichannelAssigneesAsync(room, []).ConfigureAwait(true)).Status,

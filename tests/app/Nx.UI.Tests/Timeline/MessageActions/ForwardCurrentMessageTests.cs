@@ -680,7 +680,7 @@ public sealed class ForwardCurrentMessageTests
             _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
             _ = session.LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(call => Task.FromResult<IReadOnlyList<ChatMessageItem>>(call.ArgAt<Guid>(0) == s_source ? [source] : []));
-            _ = session.HideMessageForMeAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+            _ = session.MessageActions.HideMessageForMeAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
             FakeTimeProvider time = new(s_now);
             LocalizationService loc = new();
             IUIDispatcher dispatcher = SingleThreadContext.OfCurrentThread is null ? new FakeSynchronousUIDispatcher() : new SingleThreadUIDispatcher();

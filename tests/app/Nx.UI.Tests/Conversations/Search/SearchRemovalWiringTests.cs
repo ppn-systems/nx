@@ -133,7 +133,7 @@ public sealed class SearchRemovalWiringTests
         Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await scene.SearchBothAsync().ConfigureAwait(true);
-        _ = scene.Server.Session.HideMessageForMeAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+        _ = scene.Server.Session.MessageActions.HideMessageForMeAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
 
         scene.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()
             .Single(m => m.MessageId == scene.Id(Shown))

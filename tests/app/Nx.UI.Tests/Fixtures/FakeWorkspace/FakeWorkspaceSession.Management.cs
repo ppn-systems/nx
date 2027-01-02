@@ -350,22 +350,6 @@ public sealed partial class FakeWorkspaceSession
     }
 
     /// <inheritdoc />
-    public Task<OpStatus> HideMessageForMeAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
-    {
-        _ = ct;
-        bool removed = _messages.TryGetValue(roomId, out List<ChatMessageItem>? list) && list.RemoveAll(m => m.MessageId == messageId) > 0;
-        return Task.FromResult(removed ? OpStatus.Ok : OpStatus.NotFound);
-    }
-
-    /// <inheritdoc />
-    public Task<OpStatus> SetMessagePinnedAsync(
-        Guid roomId,
-        Guid messageId,
-        bool isPinned,
-        CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
     public IRoomBoardWorkspaceSession RoomBoard => _roomBoardCalls ??= new FakeRoomBoard(this);
 
     private sealed class FakeRoomBoard(FakeWorkspaceSession session) : IRoomBoardWorkspaceSession
