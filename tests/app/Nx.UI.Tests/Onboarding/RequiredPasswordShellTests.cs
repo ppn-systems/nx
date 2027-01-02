@@ -208,7 +208,7 @@ public sealed class RequiredPasswordShellTests
     public async Task ARateLimitedChange_IsSaidOnTheScreen()
     {
         Held held = Held.Create(WorkspaceConnectionState.Connected);
-        _ = ((IAccountWorkspaceSession)held.Session)
+        _ = held.Session
             .ChangeOwnPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.RateLimited, 0)));
         AppShellViewModel shell = this.CreateShell(held.Session);
