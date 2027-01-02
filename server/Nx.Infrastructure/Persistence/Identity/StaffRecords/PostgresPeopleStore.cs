@@ -48,7 +48,7 @@ public sealed class PostgresPeopleStore : IPeopleStore
                 IReadOnlyList<AdminMemberRow> accounts = filter.WithAccounts
                     ? await ReadAccountsAsync(db, organizationId, rows, filter.Now, ct).ConfigureAwait(false)
                     : [];
-                using NpgsqlCommand check = StaffRecordSession.Command(db, StaffRecordSql.SelectKeyCheck, organizationId.Value);
+                using NpgsqlCommand check = db.CreateCommand(StaffRecordSql.SelectKeyCheck, organizationId.Value);
                 byte[]? keyCheck = await check.ExecuteScalarAsync(ct).ConfigureAwait(false) as byte[];
                 PeoplePage page = new(rows, accounts, hasMore, keyCheck);
                 if (!filter.Numbered)
@@ -72,24 +72,24 @@ public sealed class PostgresPeopleStore : IPeopleStore
         CancellationToken ct)
     {
         List<PeopleRow> rows = [];
-        using NpgsqlCommand cmd = StaffRecordSession.Command(db, filter.Numbered ? StaffRecordSql.ListPeopleNumbered : StaffRecordSql.ListPeople, organizationId.Value);
+        using NpgsqlCommand cmd = db.CreateCommand(filter.Numbered ? StaffRecordSql.ListPeopleNumbered : StaffRecordSql.ListPeople, organizationId.Value);
         AddPeopleFilters(cmd, filter);
         if (filter.Numbered)
         {
             // One more than the page says whether another one follows.
-            _ = cmd.Parameters.AddWithValue(filter.Offset + filter.PageSize + 1);
-            _ = cmd.Parameters.AddWithValue(filter.Offset);
-            _ = cmd.Parameters.AddWithValue(filter.Sort == PeopleSort.Department);
-            _ = cmd.Parameters.AddWithValue(filter.Sort == PeopleSort.StartDate);
-            _ = cmd.Parameters.AddWithValue(filter.Sort == PeopleSort.LastSignIn);
-            _ = cmd.Parameters.AddWithValue(filter.Descending);
+            cmd.AddValue(filter.Offset + filter.PageSize + 1);
+            cmd.AddValue(filter.Offset);
+            cmd.AddValue(filter.Sort == PeopleSort.Department);
+            cmd.AddValue(filter.Sort == PeopleSort.StartDate);
+            cmd.AddValue(filter.Sort == PeopleSort.LastSignIn);
+            cmd.AddValue(filter.Descending);
         }
         else
         {
-            _ = cmd.Parameters.AddWithValue(filter.After?.SortName ?? string.Empty);
-            _ = cmd.Parameters.Add(StaffRecordSession.Nullable(Given(filter.After?.RecordId ?? Guid.Empty), NpgsqlDbType.Uuid));
-            _ = cmd.Parameters.Add(StaffRecordSession.Nullable(Given(filter.After?.AccountMemberId ?? Guid.Empty), NpgsqlDbType.Uuid));
-            _ = cmd.Parameters.AddWithValue(filter.PageSize + 1);
+            cmd.AddValue(filter.After?.SortName ?? string.Empty);
+            cmd.AddNullable(Given(filter.After?.RecordId ?? Guid.Empty), NpgsqlDbType.Uuid);
+            cmd.AddNullable(Given(filter.After?.AccountMemberId ?? Guid.Empty), NpgsqlDbType.Uuid);
+            cmd.AddValue(filter.PageSize + 1);
         }
 
         NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -133,24 +133,24 @@ public sealed class PostgresPeopleStore : IPeopleStore
     // $1 is added by the command; $2 to $20 of the three statements of the list of people.
     private static void AddPeopleFilters(NpgsqlCommand cmd, PeopleFilter filter)
     {
-        _ = cmd.Parameters.AddWithValue(filter.Search);
-        _ = cmd.Parameters.AddWithValue(filter.Employment == StaffEmploymentFilter.Working);
-        _ = cmd.Parameters.AddWithValue(filter.Today);
-        _ = cmd.Parameters.AddWithValue(filter.Employment == StaffEmploymentFilter.Left);
-        _ = cmd.Parameters.AddWithValue(filter.MissingOnly);
-        _ = cmd.Parameters.AddWithValue(filter.ContractExpiringDays);
-        _ = cmd.Parameters.AddWithValue(filter.RetentionOverOnly);
-        _ = cmd.Parameters.AddWithValue((short)filter.SignIn);
-        _ = cmd.Parameters.AddWithValue(filter.Now);
-        _ = cmd.Parameters.AddWithValue(filter.AccountsWithoutRecord);
-        _ = cmd.Parameters.AddWithValue(filter.ActiveAccountsOnly);
-        _ = cmd.Parameters.AddWithValue(filter.WithEmail);
-        _ = cmd.Parameters.Add(StaffRecordSession.Nullable(Given(filter.RecordId), NpgsqlDbType.Uuid));
-        _ = cmd.Parameters.Add(StaffRecordSession.Nullable(Given(filter.AccountMemberId), NpgsqlDbType.Uuid));
-        _ = cmd.Parameters.AddWithValue(SystemRoleCatalog.AdminPriority);
-        _ = cmd.Parameters.AddWithValue(filter.AccountsOnly);
-        _ = cmd.Parameters.AddWithValue(filter.Department);
-        _ = cmd.Parameters.Add(StaffRecordSession.Nullable(Given(filter.RoleId), NpgsqlDbType.Uuid));
+        cmd.AddValue(filter.Search);
+        cmd.AddValue(filter.Employment == StaffEmploymentFilter.Working);
+        cmd.AddValue(filter.Today);
+        cmd.AddValue(filter.Employment == StaffEmploymentFilter.Left);
+        cmd.AddValue(filter.MissingOnly);
+        cmd.AddValue(filter.ContractExpiringDays);
+        cmd.AddValue(filter.RetentionOverOnly);
+        cmd.AddValue((short)filter.SignIn);
+        cmd.AddValue(filter.Now);
+        cmd.AddValue(filter.AccountsWithoutRecord);
+        cmd.AddValue(filter.ActiveAccountsOnly);
+        cmd.AddValue(filter.WithEmail);
+        cmd.AddNullable(Given(filter.RecordId), NpgsqlDbType.Uuid);
+        cmd.AddNullable(Given(filter.AccountMemberId), NpgsqlDbType.Uuid);
+        cmd.AddValue(SystemRoleCatalog.AdminPriority);
+        cmd.AddValue(filter.AccountsOnly);
+        cmd.AddValue(filter.Department);
+        cmd.AddNullable(Given(filter.RoleId), NpgsqlDbType.Uuid);
         _ = cmd.Parameters.Add(new NpgsqlParameter
         {
             NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid,
@@ -160,9 +160,9 @@ public sealed class PostgresPeopleStore : IPeopleStore
 
     private static async Task<PageTotal> CountPeopleAsync(OrganizationDbSession db, OrganizationId organizationId, PeopleFilter filter, CancellationToken ct)
     {
-        using NpgsqlCommand cmd = StaffRecordSession.Command(db, StaffRecordSql.CountPeople, organizationId.Value);
+        using NpgsqlCommand cmd = db.CreateCommand(StaffRecordSql.CountPeople, organizationId.Value);
         AddPeopleFilters(cmd, filter);
-        _ = cmd.Parameters.AddWithValue(filter.CountCap + 1);
+        cmd.AddValue(filter.CountCap + 1);
         long counted = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is long value ? value : 0;
         return PageTotal.Of(counted, filter.CountCap);
     }
@@ -170,7 +170,7 @@ public sealed class PostgresPeopleStore : IPeopleStore
     private static async Task<IReadOnlyList<string>> ReadDepartmentsAsync(OrganizationDbSession db, OrganizationId organizationId, CancellationToken ct)
     {
         List<string> departments = [];
-        using NpgsqlCommand cmd = StaffRecordSession.Command(db, StaffRecordSql.ListDepartments, organizationId.Value);
+        using NpgsqlCommand cmd = db.CreateCommand(StaffRecordSql.ListDepartments, organizationId.Value);
         NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (r.ConfigureAwait(false))
         {
@@ -197,9 +197,9 @@ public sealed class PostgresPeopleStore : IPeopleStore
         }
 
         List<AdminMemberRow> rows = [];
-        using NpgsqlCommand cmd = StaffRecordSession.Command(db, MemberSql.ListMembersForAdmin, organizationId.Value);
-        _ = cmd.Parameters.AddWithValue(nowUtc);
-        _ = cmd.Parameters.AddWithValue(ids.Length);
+        using NpgsqlCommand cmd = db.CreateCommand(MemberSql.ListMembersForAdmin, organizationId.Value);
+        cmd.AddValue(nowUtc);
+        cmd.AddValue(ids.Length);
         _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Uuid, ids);
         NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (r.ConfigureAwait(false))

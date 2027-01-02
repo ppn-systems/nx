@@ -40,9 +40,9 @@ public sealed class PostgresStaffReminderStore : IStaffReminderStore
             async db =>
             {
                 Dictionary<StaffReminderKind, StaffReminderCount> found = [];
-                using (NpgsqlCommand count = StaffRecordSession.Command(db, StaffRecordSql.CountReminders, organizationId.Value))
+                using (NpgsqlCommand count = db.CreateCommand(StaffRecordSql.CountReminders, organizationId.Value))
                 {
-                    _ = count.Parameters.AddWithValue(today);
+                    count.AddValue(today);
                     NpgsqlDataReader r = await count.ExecuteReaderAsync(ct).ConfigureAwait(false);
                     await using (r.ConfigureAwait(false))
                     {
@@ -55,9 +55,9 @@ public sealed class PostgresStaffReminderStore : IStaffReminderStore
                 }
 
                 StaffReminderSilence silence = StaffReminderSilence.None;
-                using (NpgsqlCommand select = StaffRecordSession.Command(db, StaffRecordSql.SelectReminderSilence, organizationId.Value))
+                using (NpgsqlCommand select = db.CreateCommand(StaffRecordSql.SelectReminderSilence, organizationId.Value))
                 {
-                    _ = select.Parameters.AddWithValue(today);
+                    select.AddValue(today);
                     NpgsqlDataReader r = await select.ExecuteReaderAsync(ct).ConfigureAwait(false);
                     await using (r.ConfigureAwait(false))
                     {
@@ -86,14 +86,14 @@ public sealed class PostgresStaffReminderStore : IStaffReminderStore
             organizationId,
             async db =>
             {
-                using NpgsqlCommand list = StaffRecordSession.Command(db, StaffRecordSql.ListReminders, organizationId.Value);
-                _ = list.Parameters.AddWithValue(filter.Today);
-                _ = list.Parameters.AddWithValue((short)filter.Kind);
-                _ = list.Parameters.AddWithValue(filter.HiddenOnly);
-                _ = list.Parameters.Add(StaffRecordSession.Nullable(filter.After?.Due, NpgsqlDbType.Date));
-                _ = list.Parameters.Add(StaffRecordSession.Nullable(filter.After?.RecordId, NpgsqlDbType.Uuid));
-                _ = list.Parameters.Add(StaffRecordSession.Nullable((short?)filter.After?.Kind, NpgsqlDbType.Smallint));
-                _ = list.Parameters.AddWithValue(filter.PageSize + 1);
+                using NpgsqlCommand list = db.CreateCommand(StaffRecordSql.ListReminders, organizationId.Value);
+                list.AddValue(filter.Today);
+                list.AddValue((short)filter.Kind);
+                list.AddValue(filter.HiddenOnly);
+                list.AddNullable(filter.After?.Due, NpgsqlDbType.Date);
+                list.AddNullable(filter.After?.RecordId, NpgsqlDbType.Uuid);
+                list.AddNullable((short?)filter.After?.Kind, NpgsqlDbType.Smallint);
+                list.AddValue(filter.PageSize + 1);
                 List<StaffReminderRow> rows = await ReadRemindersAsync(list, ct).ConfigureAwait(false);
                 bool hasMore = rows.Count > filter.PageSize;
                 if (hasMore)
@@ -122,7 +122,7 @@ public sealed class PostgresStaffReminderStore : IStaffReminderStore
             async db =>
             {
                 // The record first: a deletion or a new date at the same moment is waited for.
-                using (NpgsqlCommand record = StaffRecordSession.Command(db, StaffRecordSql.LockRecord, organizationId.Value, recordId))
+                using (NpgsqlCommand record = db.CreateCommand(StaffRecordSql.LockRecord, organizationId.Value, recordId))
                 {
                     if (await record.ExecuteScalarAsync(ct).ConfigureAwait(false) is null)
                     {
@@ -131,11 +131,11 @@ public sealed class PostgresStaffReminderStore : IStaffReminderStore
                 }
 
                 StaffReminderRow? item;
-                using (NpgsqlCommand select = StaffRecordSession.Command(db, StaffRecordSql.SelectReminder, organizationId.Value))
+                using (NpgsqlCommand select = db.CreateCommand(StaffRecordSql.SelectReminder, organizationId.Value))
                 {
-                    _ = select.Parameters.AddWithValue(today);
-                    _ = select.Parameters.AddWithValue(recordId);
-                    _ = select.Parameters.AddWithValue((short)kind);
+                    select.AddValue(today);
+                    select.AddValue(recordId);
+                    select.AddValue((short)kind);
                     item = (await ReadRemindersAsync(select, ct).ConfigureAwait(false)).SingleOrDefault();
                 }
 
@@ -145,17 +145,16 @@ public sealed class PostgresStaffReminderStore : IStaffReminderStore
                     return decision.Status;
                 }
 
-                using (NpgsqlCommand write = StaffRecordSession.Command(
-                    db,
+                using (NpgsqlCommand write = db.CreateCommand(
                     decision.ReturnOn is null ? StaffRecordSql.ShowReminder : StaffRecordSql.HideReminder,
                     organizationId.Value,
                     recordId))
                 {
-                    _ = write.Parameters.AddWithValue((short)kind);
+                    write.AddValue((short)kind);
                     if (decision.ReturnOn is { } until)
                     {
-                        _ = write.Parameters.AddWithValue(item.Due);
-                        _ = write.Parameters.AddWithValue(until);
+                        write.AddValue(item.Due);
+                        write.AddValue(until);
                     }
 
                     _ = await write.ExecuteNonQueryAsync(ct).ConfigureAwait(false);

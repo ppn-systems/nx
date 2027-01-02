@@ -5,7 +5,6 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using NpgsqlTypes;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence.Identity.Members;
@@ -13,30 +12,11 @@ using Nx.Infrastructure.Persistence.Identity.Members;
 namespace Nx.Infrastructure.Persistence.Identity.StaffRecords;
 
 /// <summary>
-/// The tenant session and the commands of the staff record stores. A <see cref="PostgresException"/> of their statements
+/// The tenant session of the staff record stores and what a database error of theirs means. A <see cref="PostgresException"/> of their statements
 /// quotes row values, so only its SQLSTATE leaves here.
 /// </summary>
 internal static class StaffRecordSession
 {
-    public static NpgsqlCommand Command(OrganizationDbSession db, string sql, Guid organizationId, Guid? recordId = null)
-    {
-        NpgsqlCommand cmd = new(sql, db.Connection, db.Transaction);
-        _ = cmd.Parameters.AddWithValue(organizationId);
-        if (recordId is { } id)
-        {
-            _ = cmd.Parameters.AddWithValue(id);
-        }
-
-        return cmd;
-    }
-
-    public static NpgsqlParameter Nullable<T>(T? value, NpgsqlDbType type)
-        where T : struct
-        => new() { NpgsqlDbType = type, Value = value is { } v ? v : DBNull.Value };
-
-    public static NpgsqlParameter Nullable(byte[]? value, NpgsqlDbType type)
-        => new() { NpgsqlDbType = type, Value = (object?)value ?? DBNull.Value };
-
     // A code, account or year that is taken, or a manager that is not there.
     public static OpStatus? TakenOrMissing(PostgresException ex)
         => ex.SqlState switch

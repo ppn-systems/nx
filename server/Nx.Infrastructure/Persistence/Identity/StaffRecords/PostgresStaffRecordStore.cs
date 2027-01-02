@@ -51,8 +51,8 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
                     return null;
                 }
 
-                using NpgsqlCommand select = StaffRecordSession.Command(db, StaffRecordSql.SelectMissing, organizationId.Value, recordId);
-                _ = select.Parameters.AddWithValue(today);
+                using NpgsqlCommand select = db.CreateCommand(StaffRecordSql.SelectMissing, organizationId.Value, recordId);
+                select.AddValue(today);
 
                 // No row: the record was deleted since it was read.
                 return await select.ExecuteScalarAsync(ct).ConfigureAwait(false) is int missing
@@ -77,7 +77,7 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
             async db =>
             {
                 string name;
-                using (NpgsqlCommand account = StaffRecordSession.Command(db, StaffRecordSql.LockAccountForRecord, organizationId.Value, accountMemberId))
+                using (NpgsqlCommand account = db.CreateCommand(StaffRecordSql.LockAccountForRecord, organizationId.Value, accountMemberId))
                 {
                     NpgsqlDataReader r = await account.ExecuteReaderAsync(ct).ConfigureAwait(false);
                     await using (r.ConfigureAwait(false))
@@ -92,7 +92,7 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
                 }
 
                 // Under the lock: whoever made or joined a record for this account has committed.
-                using (NpgsqlCommand existing = StaffRecordSession.Command(db, StaffRecordSql.SelectByAccount, organizationId.Value, accountMemberId))
+                using (NpgsqlCommand existing = db.CreateCommand(StaffRecordSql.SelectByAccount, organizationId.Value, accountMemberId))
                 {
                     if (await existing.ExecuteScalarAsync(ct).ConfigureAwait(false) is Guid found)
                     {
@@ -100,11 +100,11 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
                     }
                 }
 
-                using (NpgsqlCommand insert = StaffRecordSession.Command(db, StaffRecordSql.InsertForAccount, organizationId.Value, recordId))
+                using (NpgsqlCommand insert = db.CreateCommand(StaffRecordSql.InsertForAccount, organizationId.Value, recordId))
                 {
-                    _ = insert.Parameters.AddWithValue(accountMemberId);
-                    _ = insert.Parameters.AddWithValue(name);
-                    _ = insert.Parameters.AddWithValue(nowUtc);
+                    insert.AddValue(accountMemberId);
+                    insert.AddValue(name);
+                    insert.AddValue(nowUtc);
                     if (await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false) == 0)
                     {
                         return (OpStatus.Conflict, Guid.Empty);
@@ -145,7 +145,7 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
                     return null;
                 }
 
-                using (NpgsqlCommand record = StaffRecordSession.Command(db, StaffRecordSql.LockRecord, organizationId.Value, recordId))
+                using (NpgsqlCommand record = db.CreateCommand(StaffRecordSql.LockRecord, organizationId.Value, recordId))
                 {
                     NpgsqlDataReader r = await record.ExecuteReaderAsync(ct).ConfigureAwait(false);
                     await using (r.ConfigureAwait(false))
@@ -170,10 +170,10 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
                 await PostgresMemberCredentialStore
                     .InsertMemberAsync(db, organizationId, member, roleAssignments, memberAudit, ct)
                     .ConfigureAwait(false);
-                using (NpgsqlCommand link = StaffRecordSession.Command(db, StaffRecordSql.LinkAccount, organizationId.Value, recordId))
+                using (NpgsqlCommand link = db.CreateCommand(StaffRecordSql.LinkAccount, organizationId.Value, recordId))
                 {
-                    _ = link.Parameters.AddWithValue(member.Id.Value);
-                    _ = link.Parameters.AddWithValue(member.CreatedAt);
+                    link.AddValue(member.Id.Value);
+                    link.AddValue(member.CreatedAt);
                     _ = await link.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
 
@@ -216,7 +216,7 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
                     (second.RecordId, second.Version, secondLink),
                 }.OrderBy(static r => r.RecordId))
                 {
-                    using NpgsqlCommand record = StaffRecordSession.Command(db, StaffRecordSql.LockRecord, organizationId.Value, recordId);
+                    using NpgsqlCommand record = db.CreateCommand(StaffRecordSql.LockRecord, organizationId.Value, recordId);
                     NpgsqlDataReader r = await record.ExecuteReaderAsync(ct).ConfigureAwait(false);
                     await using (r.ConfigureAwait(false))
                     {
@@ -244,7 +244,7 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
                 }
 
                 // The one that goes first: the account may move from it, and a record holds an account alone.
-                using (NpgsqlCommand delete = StaffRecordSession.Command(db, StaffRecordSql.Delete, organizationId.Value, decision.Removed))
+                using (NpgsqlCommand delete = db.CreateCommand(StaffRecordSql.Delete, organizationId.Value, decision.Removed))
                 {
                     _ = await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
@@ -276,10 +276,10 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
             organizationId,
             async db =>
             {
-                using NpgsqlCommand insert = StaffRecordSession.Command(db, StaffRecordSql.Insert, organizationId.Value, record.Id);
-                _ = insert.Parameters.AddWithValue(record.Name);
-                _ = insert.Parameters.AddWithValue(nowUtc);
-                _ = insert.Parameters.AddWithValue(record.Email);
+                using NpgsqlCommand insert = db.CreateCommand(StaffRecordSql.Insert, organizationId.Value, record.Id);
+                insert.AddValue(record.Name);
+                insert.AddValue(nowUtc);
+                insert.AddValue(record.Email);
                 if (await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false) == 1)
                 {
                     await AuditLogWriter.InsertAuditLogAsync(db, organizationId, audit, ct).ConfigureAwait(false);
@@ -287,7 +287,7 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
                     return OpStatus.Ok;
                 }
 
-                using NpgsqlCommand existing = StaffRecordSession.Command(db, StaffRecordSql.SelectNameAndEmail, organizationId.Value, record.Id);
+                using NpgsqlCommand existing = db.CreateCommand(StaffRecordSql.SelectNameAndEmail, organizationId.Value, record.Id);
                 NpgsqlDataReader r = await existing.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (r.ConfigureAwait(false))
                 {
@@ -344,8 +344,8 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
 
                 if (decision.KeyCheck is { } check)
                 {
-                    using NpgsqlCommand insert = StaffRecordSession.Command(db, StaffRecordSql.InsertKeyCheck, organizationId.Value);
-                    _ = insert.Parameters.AddWithValue(check);
+                    using NpgsqlCommand insert = db.CreateCommand(StaffRecordSql.InsertKeyCheck, organizationId.Value);
+                    insert.AddValue(check);
                     _ = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
 
@@ -393,13 +393,13 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
                     return decision.Status;
                 }
 
-                using (NpgsqlCommand unlink = StaffRecordSession.Command(db, StaffRecordSql.ClearManager, organizationId.Value, recordId))
+                using (NpgsqlCommand unlink = db.CreateCommand(StaffRecordSql.ClearManager, organizationId.Value, recordId))
                 {
-                    _ = unlink.Parameters.AddWithValue(nowUtc);
+                    unlink.AddValue(nowUtc);
                     _ = await unlink.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
 
-                using (NpgsqlCommand delete = StaffRecordSession.Command(db, StaffRecordSql.Delete, organizationId.Value, recordId))
+                using (NpgsqlCommand delete = db.CreateCommand(StaffRecordSql.Delete, organizationId.Value, recordId))
                 {
                     _ = await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
@@ -451,7 +451,7 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
             organizationId,
             async db =>
             {
-                using NpgsqlCommand select = StaffRecordSession.Command(db, StaffRecordSql.SelectRetention, organizationId.Value);
+                using NpgsqlCommand select = db.CreateCommand(StaffRecordSql.SelectRetention, organizationId.Value);
                 return await select.ExecuteScalarAsync(ct).ConfigureAwait(false) as int? ?? 0;
             },
             ct);
@@ -466,7 +466,7 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
             async db =>
             {
                 int before;
-                using (NpgsqlCommand select = StaffRecordSession.Command(db, StaffRecordSql.LockRetention, organizationId.Value))
+                using (NpgsqlCommand select = db.CreateCommand(StaffRecordSql.LockRetention, organizationId.Value))
                 {
                     before = await select.ExecuteScalarAsync(ct).ConfigureAwait(false) as int? ?? 0;
                 }
@@ -476,11 +476,11 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
                     return true;
                 }
 
-                using (NpgsqlCommand write = StaffRecordSession.Command(db, months == 0 ? StaffRecordSql.DeleteRetention : StaffRecordSql.UpsertRetention, organizationId.Value))
+                using (NpgsqlCommand write = db.CreateCommand(months == 0 ? StaffRecordSql.DeleteRetention : StaffRecordSql.UpsertRetention, organizationId.Value))
                 {
                     if (months != 0)
                     {
-                        _ = write.Parameters.AddWithValue(months);
+                        write.AddValue(months);
                     }
 
                     _ = await write.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
@@ -508,7 +508,7 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
             _ = await LockLiveMemberAsync(db, organizationId, member, ct).ConfigureAwait(false);
         }
 
-        using (NpgsqlCommand record = StaffRecordSession.Command(db, StaffRecordSql.LockRecord, organizationId.Value, recordId))
+        using (NpgsqlCommand record = db.CreateCommand(StaffRecordSql.LockRecord, organizationId.Value, recordId))
         {
             NpgsqlDataReader r = await record.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (r.ConfigureAwait(false))
@@ -531,7 +531,7 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
 
     private static async Task<Guid?> ReadLinkAsync(OrganizationDbSession db, OrganizationId organizationId, Guid recordId, CancellationToken ct)
     {
-        using NpgsqlCommand link = StaffRecordSession.Command(db, StaffRecordSql.SelectLink, organizationId.Value, recordId);
+        using NpgsqlCommand link = db.CreateCommand(StaffRecordSql.SelectLink, organizationId.Value, recordId);
         return await link.ExecuteScalarAsync(ct).ConfigureAwait(false) as Guid?;
     }
 
@@ -543,16 +543,16 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
     {
         StaffRecordAggregate aggregate = await ReadAggregateAsync(db, organizationId, recordId, ct).ConfigureAwait(false)
             ?? throw new InvalidOperationException("A locked staff record is gone.");
-        using NpgsqlCommand files = StaffRecordSession.Command(db, StaffFileSql.CountOfRecord, organizationId.Value, recordId);
+        using NpgsqlCommand files = db.CreateCommand(StaffFileSql.CountOfRecord, organizationId.Value, recordId);
         bool hasFiles = await files.ExecuteScalarAsync(ct).ConfigureAwait(false) is int count && count > 0;
-        using NpgsqlCommand manager = StaffRecordSession.Command(db, StaffRecordSql.IsManager, organizationId.Value, recordId);
+        using NpgsqlCommand manager = db.CreateCommand(StaffRecordSql.IsManager, organizationId.Value, recordId);
         bool isManager = await manager.ExecuteScalarAsync(ct).ConfigureAwait(false) is true;
         return new StaffMergeCandidate(aggregate, hasFiles, isManager);
     }
 
     private static async Task<bool> LockLiveMemberAsync(OrganizationDbSession db, OrganizationId organizationId, Guid memberId, CancellationToken ct)
     {
-        using NpgsqlCommand cmd = StaffRecordSession.Command(db, StaffRecordSql.LockMember, organizationId.Value, memberId);
+        using NpgsqlCommand cmd = db.CreateCommand(StaffRecordSql.LockMember, organizationId.Value, memberId);
         return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is false;
     }
 
@@ -563,40 +563,40 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
         DateTimeOffset nowUtc,
         CancellationToken ct)
     {
-        using NpgsqlCommand update = StaffRecordSession.Command(db, StaffRecordSql.Update, organizationId.Value, record.Id);
-        _ = update.Parameters.Add(StaffRecordSession.Nullable(record.MemberId, NpgsqlDbType.Uuid));
-        _ = update.Parameters.AddWithValue(record.Name);
-        _ = update.Parameters.AddWithValue((short)record.Gender);
-        _ = update.Parameters.Add(StaffRecordSession.Nullable(record.BirthDate, NpgsqlDbType.Date));
-        _ = update.Parameters.AddWithValue(record.Nationality);
-        _ = update.Parameters.AddWithValue(record.Residence);
-        _ = update.Parameters.AddWithValue(record.Phone);
-        _ = update.Parameters.AddWithValue(record.EmergencyName);
-        _ = update.Parameters.AddWithValue(record.EmergencyRelation);
-        _ = update.Parameters.AddWithValue(record.EmergencyPhone);
-        _ = update.Parameters.AddWithValue((short)record.PaperKind);
-        _ = update.Parameters.Add(StaffRecordSession.Nullable(record.IdNumber, NpgsqlDbType.Bytea));
-        _ = update.Parameters.Add(StaffRecordSession.Nullable(record.IssueDate, NpgsqlDbType.Date));
-        _ = update.Parameters.AddWithValue(record.IssuePlace);
-        _ = update.Parameters.Add(StaffRecordSession.Nullable(record.PaperExpiry, NpgsqlDbType.Date));
-        _ = update.Parameters.AddWithValue(record.EmployeeCode);
-        _ = update.Parameters.AddWithValue(record.Position);
-        _ = update.Parameters.AddWithValue(record.Department);
-        _ = update.Parameters.Add(StaffRecordSession.Nullable(record.StartDate, NpgsqlDbType.Date));
-        _ = update.Parameters.AddWithValue(record.Qualification);
-        _ = update.Parameters.AddWithValue(record.SkillGrade);
-        _ = update.Parameters.Add(StaffRecordSession.Nullable(record.ManagerRecordId, NpgsqlDbType.Uuid));
-        _ = update.Parameters.AddWithValue((short)record.SocialInsurance);
-        _ = update.Parameters.Add(StaffRecordSession.Nullable(record.SocialInsuranceSince, NpgsqlDbType.Date));
-        _ = update.Parameters.Add(StaffRecordSession.Nullable(record.TaxCode, NpgsqlDbType.Bytea));
-        _ = update.Parameters.AddWithValue(record.Bank);
-        _ = update.Parameters.Add(StaffRecordSession.Nullable(record.AccountNumber, NpgsqlDbType.Bytea));
-        _ = update.Parameters.Add(StaffRecordSession.Nullable(record.LeavingDate, NpgsqlDbType.Date));
-        _ = update.Parameters.AddWithValue(record.LeavingReason);
-        _ = update.Parameters.AddWithValue(record.RemovableAsMistake);
-        _ = update.Parameters.AddWithValue(record.Version + 1);
-        _ = update.Parameters.AddWithValue(nowUtc);
-        _ = update.Parameters.AddWithValue(record.Email);
+        using NpgsqlCommand update = db.CreateCommand(StaffRecordSql.Update, organizationId.Value, record.Id);
+        update.AddNullable(record.MemberId, NpgsqlDbType.Uuid);
+        update.AddValue(record.Name);
+        update.AddValue((short)record.Gender);
+        update.AddNullable(record.BirthDate, NpgsqlDbType.Date);
+        update.AddValue(record.Nationality);
+        update.AddValue(record.Residence);
+        update.AddValue(record.Phone);
+        update.AddValue(record.EmergencyName);
+        update.AddValue(record.EmergencyRelation);
+        update.AddValue(record.EmergencyPhone);
+        update.AddValue((short)record.PaperKind);
+        _ = update.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bytea, Value = (object?)record.IdNumber ?? DBNull.Value });
+        update.AddNullable(record.IssueDate, NpgsqlDbType.Date);
+        update.AddValue(record.IssuePlace);
+        update.AddNullable(record.PaperExpiry, NpgsqlDbType.Date);
+        update.AddValue(record.EmployeeCode);
+        update.AddValue(record.Position);
+        update.AddValue(record.Department);
+        update.AddNullable(record.StartDate, NpgsqlDbType.Date);
+        update.AddValue(record.Qualification);
+        update.AddValue(record.SkillGrade);
+        update.AddNullable(record.ManagerRecordId, NpgsqlDbType.Uuid);
+        update.AddValue((short)record.SocialInsurance);
+        update.AddNullable(record.SocialInsuranceSince, NpgsqlDbType.Date);
+        _ = update.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bytea, Value = (object?)record.TaxCode ?? DBNull.Value });
+        update.AddValue(record.Bank);
+        _ = update.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bytea, Value = (object?)record.AccountNumber ?? DBNull.Value });
+        update.AddNullable(record.LeavingDate, NpgsqlDbType.Date);
+        update.AddValue(record.LeavingReason);
+        update.AddValue(record.RemovableAsMistake);
+        update.AddValue(record.Version + 1);
+        update.AddValue(nowUtc);
+        update.AddValue(record.Email);
         _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
@@ -617,45 +617,45 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
                 StaffRowKind.Year => StaffRecordSql.DeleteYear,
                 StaffRowKind.NotGiven or _ => throw new InvalidOperationException("No row kind."),
             };
-            using NpgsqlCommand delete = StaffRecordSession.Command(db, sql, organizationId.Value, recordId);
-            _ = delete.Parameters.AddWithValue(row.RowId);
+            using NpgsqlCommand delete = db.CreateCommand(sql, organizationId.Value, recordId);
+            delete.AddValue(row.RowId);
             _ = await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             return;
         }
 
         using NpgsqlCommand upsert = row switch
         {
-            { Contract: not null } => StaffRecordSession.Command(db, StaffRecordSql.UpsertContract, organizationId.Value, recordId),
-            { Pay: not null } => StaffRecordSession.Command(db, StaffRecordSql.UpsertPay, organizationId.Value, recordId),
-            { Event: not null } => StaffRecordSession.Command(db, StaffRecordSql.UpsertEvent, organizationId.Value, recordId),
-            _ => StaffRecordSession.Command(db, StaffRecordSql.UpsertYear, organizationId.Value, recordId),
+            { Contract: not null } => db.CreateCommand(StaffRecordSql.UpsertContract, organizationId.Value, recordId),
+            { Pay: not null } => db.CreateCommand(StaffRecordSql.UpsertPay, organizationId.Value, recordId),
+            { Event: not null } => db.CreateCommand(StaffRecordSql.UpsertEvent, organizationId.Value, recordId),
+            _ => db.CreateCommand(StaffRecordSql.UpsertYear, organizationId.Value, recordId),
         };
-        _ = upsert.Parameters.AddWithValue(row.RowId);
+        upsert.AddValue(row.RowId);
         if (row.Contract is { } contract)
         {
-            _ = upsert.Parameters.Add(StaffRecordSession.Nullable(contract.ContractId, NpgsqlDbType.Uuid));
-            _ = upsert.Parameters.AddWithValue((short)contract.Type);
-            _ = upsert.Parameters.AddWithValue(contract.Number);
-            _ = upsert.Parameters.AddWithValue(contract.SigningDate);
-            _ = upsert.Parameters.Add(StaffRecordSession.Nullable(contract.Expiry, NpgsqlDbType.Date));
+            upsert.AddNullable(contract.ContractId, NpgsqlDbType.Uuid);
+            upsert.AddValue((short)contract.Type);
+            upsert.AddValue(contract.Number);
+            upsert.AddValue(contract.SigningDate);
+            upsert.AddNullable(contract.Expiry, NpgsqlDbType.Date);
         }
         else if (row.Pay is { } pay)
         {
-            _ = upsert.Parameters.AddWithValue(pay.EffectiveDate);
-            _ = upsert.Parameters.Add(StaffRecordSession.Nullable(pay.Salary, NpgsqlDbType.Bytea));
-            _ = upsert.Parameters.AddWithValue(pay.PayGrade);
+            upsert.AddValue(pay.EffectiveDate);
+            _ = upsert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bytea, Value = (object?)pay.Salary ?? DBNull.Value });
+            upsert.AddValue(pay.PayGrade);
         }
         else if (row.Event is { } staffEvent)
         {
-            _ = upsert.Parameters.AddWithValue((short)staffEvent.Kind);
-            _ = upsert.Parameters.AddWithValue(staffEvent.Date);
-            _ = upsert.Parameters.AddWithValue(staffEvent.Text);
+            upsert.AddValue((short)staffEvent.Kind);
+            upsert.AddValue(staffEvent.Date);
+            upsert.AddValue(staffEvent.Text);
         }
         else if (row.Year is { } year)
         {
-            _ = upsert.Parameters.AddWithValue((short)year.Year);
-            _ = upsert.Parameters.AddWithValue(year.DaysOffTenths);
-            _ = upsert.Parameters.AddWithValue(year.OvertimeTenths);
+            upsert.AddValue((short)year.Year);
+            upsert.AddValue(year.DaysOffTenths);
+            upsert.AddValue(year.OvertimeTenths);
         }
 
         _ = await upsert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
@@ -673,7 +673,7 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
         bool legalHold;
         int months;
         byte[]? keyCheck;
-        using (NpgsqlCommand select = StaffRecordSession.Command(db, StaffRecordSql.SelectRecord, organizationId.Value, recordId))
+        using (NpgsqlCommand select = db.CreateCommand(StaffRecordSql.SelectRecord, organizationId.Value, recordId))
         {
             NpgsqlDataReader r = await select.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (r.ConfigureAwait(false))
@@ -692,6 +692,11 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
             }
         }
 
+        using NpgsqlCommand contractsSelect = db.CreateCommand(StaffRecordSql.SelectContracts, organizationId.Value, recordId);
+        using NpgsqlCommand paySelect = db.CreateCommand(StaffRecordSql.SelectPay, organizationId.Value, recordId);
+        using NpgsqlCommand eventsSelect = db.CreateCommand(StaffRecordSql.SelectEvents, organizationId.Value, recordId);
+        using NpgsqlCommand yearsSelect = db.CreateCommand(StaffRecordSql.SelectYears, organizationId.Value, recordId);
+
         return new StaffRecordAggregate
         {
             Record = record,
@@ -700,11 +705,7 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
             LegalHold = legalHold,
             RetentionMonths = months,
             KeyCheck = keyCheck,
-            Contracts = await ReadRowsAsync(
-                db,
-                StaffRecordSql.SelectContracts,
-                organizationId,
-                recordId,
+            Contracts = await contractsSelect.ReadListAsync(
                 static r => new StaffContractRow(
                     r.GetGuid(0),
                     r.IsDBNull(1) ? null : r.GetGuid(1),
@@ -713,29 +714,17 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
                     r.GetFieldValue<DateOnly>(4),
                     r.IsDBNull(5) ? null : r.GetFieldValue<DateOnly>(5)),
                 ct).ConfigureAwait(false),
-            Pay = await ReadRowsAsync(
-                db,
-                StaffRecordSql.SelectPay,
-                organizationId,
-                recordId,
+            Pay = await paySelect.ReadListAsync(
                 static r => new StaffPayRowRecord(
                     r.GetGuid(0),
                     r.GetFieldValue<DateOnly>(1),
                     r.IsDBNull(2) ? null : r.GetFieldValue<byte[]>(2),
                     r.GetString(3)),
                 ct).ConfigureAwait(false),
-            Events = await ReadRowsAsync(
-                db,
-                StaffRecordSql.SelectEvents,
-                organizationId,
-                recordId,
+            Events = await eventsSelect.ReadListAsync(
                 static r => new StaffEventRow(r.GetGuid(0), (StaffEventKind)r.GetInt16(1), r.GetFieldValue<DateOnly>(2), r.GetString(3)),
                 ct).ConfigureAwait(false),
-            Years = await ReadRowsAsync(
-                db,
-                StaffRecordSql.SelectYears,
-                organizationId,
-                recordId,
+            Years = await yearsSelect.ReadListAsync(
                 static r => new StaffYearRow(r.GetGuid(0), r.GetInt16(1), r.GetInt32(2), r.GetInt32(3)),
                 ct).ConfigureAwait(false),
         };
@@ -781,26 +770,4 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
             Version = r.GetInt64(30),
             Email = r.GetString(36),
         };
-
-    private static async Task<IReadOnlyList<T>> ReadRowsAsync<T>(
-        OrganizationDbSession db,
-        string sql,
-        OrganizationId organizationId,
-        Guid recordId,
-        Func<NpgsqlDataReader, T> read,
-        CancellationToken ct)
-    {
-        List<T> rows = [];
-        using NpgsqlCommand select = StaffRecordSession.Command(db, sql, organizationId.Value, recordId);
-        NpgsqlDataReader r = await select.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        await using (r.ConfigureAwait(false))
-        {
-            while (await r.ReadAsync(ct).ConfigureAwait(false))
-            {
-                rows.Add(read(r));
-            }
-        }
-
-        return rows;
-    }
 }
