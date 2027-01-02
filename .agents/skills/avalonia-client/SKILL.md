@@ -50,6 +50,7 @@ Typing Vietnamese with Telex or VNI is a first-class requirement (D11), and the 
 ## Message list
 
 - The list is chronological and virtualized; it is never flipped upside down. An optimistic item is replaced in place, never removed and re-added. A history page is inserted as one range.
+- What an incoming and an outgoing bubble hold is `MessageBubbleContentView`: a new kind of content goes there, never into a row. The rows keep the bubble itself, the sender's header, the avatar, the ticks and the slot of the actions. A colour that differs by side is a style under its `mine` class.
 - New messages never scroll the list when the user has scrolled up; a floating counter appears instead.
 - Media is keyed by object id, never by its presigned URL, and cached encrypted. Only Nx objects render as images. Links open only for `http`, `https` and `mailto`. The client fetches no link previews.
 - A row of any list needs its own name, or a screen reader says the item's `ToString()`: bind `AutomationProperties.Name` on the template root to an existing text and set `AccessibilityView="Raw"` on the child that shows it. A combo box over items that are not text is a `LabelledComboBox`.

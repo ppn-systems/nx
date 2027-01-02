@@ -75,6 +75,10 @@
                 </Style>
                 <Style Selector="TextBlock.msg-quiet">
                     <Setter Property="FontSize" Value="13.5" />
+                    <Setter Property="Foreground" Value="{DynamicResource Nx.TextMuted}" />
+                </Style>
+                <Style Selector="parts|MessageBubbleContentView.mine TextBlock.msg-quiet">
+                    <Setter Property="Foreground" Value="{DynamicResource Nx.BubbleMineMuted}" />
                 </Style>
                 <Style Selector="TextBlock.note-head">
                     <Setter Property="FontSize" Value="12" />
