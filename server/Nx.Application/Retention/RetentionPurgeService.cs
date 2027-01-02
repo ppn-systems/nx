@@ -130,8 +130,9 @@ public sealed class RetentionPurgeService
     internal static readonly TimeSpan PollActionRetention = TimeSpan.FromDays(90);
 
     /// <summary>
-    /// How long a waiting change of a conversation marker is kept. A connector takes one over within seconds, so an older one
-    /// belongs to an account that no longer runs.
+    /// How long a waiting change of a conversation marker is kept. A running connector takes one over within seconds. One
+    /// that waited this long belongs to an account whose connector has not run since: it is removed, never sent to the
+    /// platform and not reverted, so the value stays here until the next read of the platform overwrites it.
     /// </summary>
     internal static readonly TimeSpan MarkerPushRetention = TimeSpan.FromDays(7);
 

@@ -10,13 +10,16 @@ using Npgsql;
 using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Sessions;
+using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
+using Nx.Domain.Omnichannel.Friends;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.DataSubjects;
+using Nx.Infrastructure.Persistence.Omnichannel.Friends;
 using Nx.Infrastructure.Persistence.Omnichannel.Routing;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Server.TestDoubles;
@@ -195,12 +198,19 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
         DateTimeOffset cutoff = s_now.AddDays(-90);
         const string kept = "provider_user_id IS NOT NULL";
 
-        await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{_organization.Value}';").ConfigureAwait(true);
+        await this.SetLegalHoldAsync(true).ConfigureAwait(true);
         Assert.Equal(0, await store.ForgetFriendRequestPeopleAsync(_organization, cutoff, 100).ConfigureAwait(true));
-        await this.ExecAsync($"UPDATE organization SET legal_hold = false WHERE id = '{_organization.Value}';").ConfigureAwait(true);
+        await this.SetLegalHoldAsync(false).ConfigureAwait(true);
 
         Assert.Equal(1, await store.ForgetFriendRequestPeopleAsync(_organization, cutoff, 100).ConfigureAwait(true));
         Assert.Equal(0, await store.ForgetFriendRequestPeopleAsync(_organization, cutoff, 100).ConfigureAwait(true));
+
+        // The emptied row still reads, with no provider user id.
+        Guid forgotten = await this.ScalarIdAsync(
+            $"SELECT id FROM omni_channel_friend_request WHERE organization_id = '{_organization.Value}' AND provider_user_id IS NULL;").ConfigureAwait(true);
+        ChannelFriendRequestRecord? read = await new PostgresChannelFriendRequestStore(_runtime!).GetAsync(_organization, forgotten).ConfigureAwait(true);
+        Assert.Equal(ChannelFriendRequestStatus.Sent, read!.Status);
+        Assert.Null(read.ProviderUserId);
 
         // Left: the old pending one and the recent one. The rows themselves stay.
         Assert.Equal(2L, await this.CountRowsAsync("omni_channel_friend_request", _organization, kept).ConfigureAwait(true));
@@ -213,6 +223,9 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
     {
         PostgresRetentionStore store = new(_runtime!);
 
+        await this.SetLegalHoldAsync(true).ConfigureAwait(true);
+        Assert.Equal(0, await store.PurgeMarkerPushesAsync(_organization, s_now.AddDays(-7), 100).ConfigureAwait(true));
+        await this.SetLegalHoldAsync(false).ConfigureAwait(true);
         Assert.Equal(1, await store.PurgeMarkerPushesAsync(_organization, s_now.AddDays(-7), 100).ConfigureAwait(true));
 
         Assert.Equal(1L, await this.CountRowsAsync("omni_conversation_marker_push", _organization, "true").ConfigureAwait(true));
@@ -224,6 +237,9 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
     {
         PostgresRetentionStore store = new(_runtime!);
 
+        await this.SetLegalHoldAsync(true).ConfigureAwait(true);
+        Assert.Equal(0, await store.PurgeNotificationOutboxAsync(_organization, s_now.AddDays(-7), 100).ConfigureAwait(true));
+        await this.SetLegalHoldAsync(false).ConfigureAwait(true);
         Assert.Equal(1, await store.PurgeNotificationOutboxAsync(_organization, s_now.AddDays(-7), 100).ConfigureAwait(true));
 
         Assert.Equal(1L, await this.CountRowsAsync("notification_outbox", _organization, "state = 2").ConfigureAwait(true));
@@ -323,7 +339,7 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
         }
 
         // Old and answered, old and still pending, recent and answered.
-        foreach ((short status, string createdAt) in new (short, string)[] { (2, old), (1, old), (2, At(s_now.AddDays(-1))) })
+        foreach ((short status, string createdAt) in new (short, string)[] { (4, old), (1, old), (4, At(s_now.AddDays(-1))) })
         {
             await this.ExecAsync(
                 $"""
@@ -342,6 +358,19 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
         }
 
         return organization;
+    }
+
+    private Task SetLegalHoldAsync(bool held)
+        => this.ExecAsync($"UPDATE organization SET legal_hold = {(held ? "true" : "false")} WHERE id = '{_organization.Value}';");
+
+    private async Task<Guid> ScalarIdAsync(string sql)
+    {
+        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
+        await using (conn.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(sql, conn);
+            return (Guid)(await cmd.ExecuteScalarAsync().ConfigureAwait(false))!;
+        }
     }
 
     private Task<long> CountAsync(string table, OrganizationId organization, Guid member, string condition = "true")
