@@ -35,10 +35,10 @@ using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Xunit;
@@ -642,7 +642,7 @@ internal static class RoomManagementPassThroughCases
     /// <summary>Arranges the matching socket call to return <paramref name="expected"/>, invokes the target, verifies one call with the same arguments.</summary>
     public static Task<OpStatus> InvokeAndVerify(
         string name,
-        IRoomManagementWorkspaceSession target,
+        IWorkspaceSession target,
         ISocketSession socket,
         Task<OpStatus> expected)
     {

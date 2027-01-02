@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Messages;
-using Nx.UI.Core.Storage.Abstractions;
 
 namespace Nx.UI.Core.Rooms.Abstractions;
 
@@ -20,12 +19,9 @@ namespace Nx.UI.Core.Rooms.Abstractions;
 public readonly record struct MessageSearchCursor(DateTimeOffset CreatedAtUtc, Guid MessageId);
 
 /// <summary>
-/// Segregated workspace session port for group/DM management, preferences, search, board items, mutual groups, and S3 attachments.
+/// Segregated workspace session port for group/DM management, search, mutual groups, and S3 attachments.
 /// </summary>
-public interface IRoomManagementWorkspaceSession :
-    IObjectStorageWorkspaceSession,
-    IRoomBoardWorkspaceSession,
-    IRoomPreferenceWorkspaceSession
+public interface IRoomManagementWorkspaceSession
 {
     /// <summary>Adds organization members to a channel or group.</summary>
     Task<OpStatus> AddRoomMembersAsync(Guid roomId, IReadOnlyList<Guid> memberIds, CancellationToken ct = default);

@@ -27,7 +27,7 @@ using Nx.UI.Core.Storage.Abstractions;
 namespace Nx.Shell.Services.Rooms;
 
 /// <summary>Room members, preferences, search, board and attachment messages over the socket.</summary>
-internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSession
+internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSession, IRoomBoardWorkspaceSession, IObjectStorageWorkspaceSession
 {
     private readonly IRoomSocketClient _rooms;
     private readonly IChatMessageSocketClient _messages;
@@ -126,22 +126,6 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
 
     public Task<OpStatus> DeleteRoomAsync(Guid roomId, CancellationToken ct = default)
         => RefusableAsync(() => _rooms.DeleteRoomAsync(roomId, ct));
-
-    /// <inheritdoc />
-    /// <remarks>Never raised here: the composite workspace session raises this event.</remarks>
-    public event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged
-    {
-        add { }
-        remove { }
-    }
-
-    /// <inheritdoc />
-    /// <remarks>Never raised here: the composite workspace session raises this event.</remarks>
-    public event Action<Guid, bool>? RoomRemoved
-    {
-        add { }
-        remove { }
-    }
 
     public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
         => _rooms.SetRoomNotifyLevelAsync(roomId, level, ct);
