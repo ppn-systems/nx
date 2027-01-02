@@ -125,13 +125,13 @@
                     {
                         <form id="record-need-form" class="stack stack--sm" @onsubmit="() => _screen.SaveNeedAsync()" @onsubmit:preventDefault autocomplete="off">
                             <div class="field">
-                                <label class="field__label" for="record-need">@L["Crm_Need"]</label>
+                                <label class="field__label" for="record-need">@L["Crm_Need"] <span class="field__optional">@L["Crm_Optional"]</span></label>
                                 <FieldError For="record-need" Error="@Under(NeedKey)" Context="wrong">
                                     <input id="record-need" type="text" maxlength="@CrmText.MaxNeedLength" @attributes="wrong" @bind="_screen.NeedInput" />
                                 </FieldError>
                             </div>
                             <div class="field">
-                                <label class="field__label" for="record-amount">@L["Crm_Amount"]</label>
+                                <label class="field__label" for="record-amount">@L["Crm_Amount"] <span class="field__optional">@L["Crm_Optional"]</span></label>
                                 <FieldError For="record-amount" Error="@Under(AmountKey)" Context="wrong">
                                     <input id="record-amount" type="text" inputmode="numeric" @attributes="wrong" @bind="_screen.AmountInput" />
                                 </FieldError>
@@ -258,7 +258,7 @@
                 @if (!draft.IsMove)
                 {
                     <div class="field">
-                        <label class="field__label" for="task-note">@L["Crm_Note"]</label>
+                        <label class="field__label" for="task-note">@L["Crm_Note"] <span class="field__optional">@L["Crm_Optional"]</span></label>
                         <FieldError For="task-note" Error="@Under(NoteKey)" Context="wrong">
                             <input id="task-note" type="text" maxlength="@CrmText.MaxNoteLength" @attributes="wrong" @bind="draft.Note" />
                         </FieldError>

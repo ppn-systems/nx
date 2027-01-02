@@ -60,6 +60,9 @@ table.tasks td.tasks__note { overflow-wrap: anywhere; color: var(--text-secondar
 .pipeline-foot { margin: var(--space-3) 0; }
 .pipeline-foot__help { flex: 1 1 260px; margin: 0; }
 
+/* A field that may be left empty says so; every other one has to be filled. */
+.field__optional { color: var(--text-secondary); font-weight: 400; }
+
 /* The table of all customers. A row opens its record: the link of the name is stretched over it. */
 .file-pick { position: relative; cursor: pointer; }
 .file-pick:focus-within { box-shadow: var(--focus-ring); }

@@ -1849,6 +1849,7 @@
   <data name="Crm_ArchiveStanding" xml:space="preserve"><value>{0} customers on this step move to the step you choose.</value></data>
   <data name="Crm_ArchiveNone" xml:space="preserve"><value>You see no customer on this step.</value></data>
   <data name="Crm_ArchiveUnknown" xml:space="preserve"><value>Customers on this step, if any, have to move to another step.</value></data>
+  <data name="Crm_Optional" xml:space="preserve"><value>(optional)</value></data>
   <data name="Toast_DealMoved" xml:space="preserve"><value>Moved to the other pipeline</value></data>
   <data name="Toast_PipelineSaved" xml:space="preserve"><value>Pipeline saved</value></data>
   <data name="Toast_PipelineDefault" xml:space="preserve"><value>Default pipeline set</value></data>

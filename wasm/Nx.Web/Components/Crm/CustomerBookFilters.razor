@@ -5,10 +5,6 @@
 
 <section class="book-filters" aria-label="@L["Book_Filter"]">
     <div class="book-filters__fields">
-        @if (CanSearchMembers)
-        {
-            <MemberSearchBox Id="book-member" Label="@L["Book_ChooseMember"]" Search="Members" OnPick="PickAsync" />
-        }
         <div class="field">
             <label class="field__label" for="book-phone">@L["Crm_Phone"]</label>
             <select id="book-phone" value="@Address.Phone" @onchange="e => Set(Address with { Phone = Choice<InboxPhoneFilter>(e) })">
@@ -25,6 +21,11 @@
                 <option value="@CustomerBoughtFilter.NotBought">@L["Book_NeverBought"]</option>
             </select>
         </div>
+        @* Not first: the panel puts the focus on its first field, and a search box keeps the first Escape for its list. *@
+        @if (CanSearchMembers)
+        {
+            <MemberSearchBox Id="book-member" Label="@L["Book_ChooseMember"]" Search="Members" OnPick="PickAsync" />
+        }
         <div class="field">
             <label class="field__label" for="book-from">@L["Book_AddedFrom"]</label>
             <input id="book-from" type="date" value="@CustomerBookQuery.Text(Address.From)" @onchange="e => Set(Address with { From = CustomerBookQuery.Day(e.Value as string) })" />

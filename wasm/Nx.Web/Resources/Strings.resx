@@ -1849,6 +1849,7 @@
   <data name="Crm_ArchiveStanding" xml:space="preserve"><value>{0} khách đang ở bước này sẽ chuyển sang bước bạn chọn.</value></data>
   <data name="Crm_ArchiveNone" xml:space="preserve"><value>Bạn không thấy khách nào đang ở bước này.</value></data>
   <data name="Crm_ArchiveUnknown" xml:space="preserve"><value>Khách đang ở bước này, nếu có, sẽ phải chuyển sang bước khác.</value></data>
+  <data name="Crm_Optional" xml:space="preserve"><value>(không bắt buộc)</value></data>
   <data name="Toast_DealMoved" xml:space="preserve"><value>Đã chuyển sang quy trình khác</value></data>
   <data name="Toast_PipelineSaved" xml:space="preserve"><value>Đã lưu quy trình</value></data>
   <data name="Toast_PipelineDefault" xml:space="preserve"><value>Đã đặt quy trình mặc định</value></data>

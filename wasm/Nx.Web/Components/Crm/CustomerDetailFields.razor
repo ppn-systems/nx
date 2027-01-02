@@ -2,7 +2,7 @@
 @using Nx.Contracts.Identity.Members
 
 <fieldset class="birthday">
-    <legend>@L["Crm_Birthday"]</legend>
+    <legend>@L["Crm_Birthday"] <span class="field__optional">@L["Crm_Optional"]</span></legend>
     <FieldError For="@(Prefix + "-day")" Error="@BirthdayError" Context="wrong">
     <div class="birthday__fields">
         <div class="field">
@@ -21,7 +21,7 @@
     </FieldError>
 </fieldset>
 <div class="field">
-    <label class="field__label" for="@(Prefix + "-email")">@L["Crm_Email"]</label>
+    <label class="field__label" for="@(Prefix + "-email")">@L["Crm_Email"] <span class="field__optional">@L["Crm_Optional"]</span></label>
     <input id="@(Prefix + "-email")" type="email" maxlength="254" @bind="Form.Email" />
 </div>
 <div class="field">

@@ -11,7 +11,7 @@
                 </FieldError>
             </div>
             <div class="field">
-                <label class="field__label" for="book-add-phone">@L["Crm_Phone"]</label>
+                <label class="field__label" for="book-add-phone">@L["Crm_Phone"] <span class="field__optional">@L["Crm_Optional"]</span></label>
                 <input id="book-add-phone" type="tel" maxlength="20" aria-invalid="@(Screen.ErrorKey == PhoneKey ? "true" : null)" aria-describedby="@(Screen.ErrorKey == PhoneKey ? "book-add-error" : null)" @bind="Screen.Phone" />
                 @if (Screen.ErrorKey == PhoneKey)
                 {
