@@ -2,7 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Sockets;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -30,8 +32,12 @@ public sealed partial class ActionNotice : ObservableObject
     internal int Turn { get; private set; }
 
     private int _forgotten;
+    private string _latest = string.Empty;
 
-    /// <summary>The failure to show, or empty.</summary>
+    // One sentence for each place that keeps its own: no other failure or action takes it away.
+    private readonly List<(object Place, string Sentence)> _kept = [];
+
+    /// <summary>What to show, or empty: the latest failure, then the sentences that are kept, one to a line.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasText))]
     public partial string Text { get; set; } = string.Empty;
@@ -43,7 +49,7 @@ public sealed partial class ActionNotice : ObservableObject
     internal void Clear()
     {
         this.Turn++;
-        this.Text = string.Empty;
+        this.Dismiss();
     }
 
     /// <summary>As <see cref="Clear"/>, and what is still on its way is not told at all: the account changed.</summary>
@@ -53,11 +59,37 @@ public sealed partial class ActionNotice : ObservableObject
         this.Clear();
     }
 
-    /// <summary>Shows <paramref name="text"/>.</summary>
-    internal void Show(string text) => this.Text = text;
+    /// <summary>Shows <paramref name="text"/> as the latest failure.</summary>
+    internal void Show(string text)
+    {
+        _latest = text;
+        this.Compose();
+    }
+
+    /// <summary>
+    /// Keeps <paramref name="sentence"/> on show for <paramref name="place"/>, in the stead of what it kept before, until
+    /// the place takes it back with an empty one or the member closes the notice.
+    /// </summary>
+    internal void Keep(object place, string sentence)
+    {
+        _ = _kept.RemoveAll(kept => kept.Place == place);
+        if (sentence.Length > 0)
+        {
+            _kept.Add((place, sentence));
+        }
+
+        this.Compose();
+    }
 
     [RelayCommand]
-    private void Dismiss() => this.Text = string.Empty;
+    private void Dismiss()
+    {
+        _kept.Clear();
+        this.Show(string.Empty);
+    }
+
+    private void Compose()
+        => this.Text = string.Join('\n', _kept.Select(static kept => kept.Sentence).Prepend(_latest).Where(static line => line.Length > 0).Distinct());
 
     /// <summary>Runs an action; true when the server did it.</summary>
     internal async Task<bool> RunAsync(Func<Task<OpStatus>> action, Func<OpStatus, string?>? refusalText = null, int? turn = null)
@@ -71,7 +103,7 @@ public sealed partial class ActionNotice : ObservableObject
     {
         int asked = turn ?? this.Turn;
         int forgotten = _forgotten;
-        this.Text = string.Empty;
+        this.Show(string.Empty);
         string failure;
         T? value = default;
         try
@@ -97,7 +129,7 @@ public sealed partial class ActionNotice : ObservableObject
 
         if (asked == this.Turn)
         {
-            this.Text = failure;
+            this.Show(failure);
         }
         else
         {
