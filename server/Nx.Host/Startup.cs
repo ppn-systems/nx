@@ -17,6 +17,7 @@ using Nx.Abstractions.Identity.Sessions;
 using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Omnichannel.Accounts;
+using Nx.Abstractions.Omnichannel.Contacts;
 using Nx.Abstractions.Omnichannel.Friends;
 using Nx.Abstractions.Omnichannel.Inbox;
 using Nx.Abstractions.Omnichannel.Polls;

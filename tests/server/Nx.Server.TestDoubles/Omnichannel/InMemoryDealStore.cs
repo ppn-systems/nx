@@ -11,9 +11,9 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
+using Nx.Domain.Omnichannel.Contacts;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Deals;
-using Nx.Domain.Omnichannel.Inbox;
 
 namespace Nx.Server.TestDoubles.Omnichannel;
 

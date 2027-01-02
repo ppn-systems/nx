@@ -3,8 +3,8 @@
 
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Omnichannel.Accounts;
+using Nx.Abstractions.Omnichannel.Contacts;
 using Nx.Abstractions.Omnichannel.Conversations;
-using Nx.Abstractions.Omnichannel.Inbox;
 using Nx.Abstractions.Omnichannel.Routing;
 
 namespace Nx.Host.Composition;

@@ -5,7 +5,7 @@ using System;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
-using Nx.Abstractions.Omnichannel.Inbox;
+using Nx.Abstractions.Omnichannel.Contacts;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Contacts.C2S;

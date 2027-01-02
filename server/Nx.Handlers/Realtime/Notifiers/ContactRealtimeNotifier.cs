@@ -7,12 +7,12 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Pooling;
-using Nx.Abstractions.Omnichannel.Inbox;
+using Nx.Abstractions.Omnichannel.Contacts;
 using Nx.Contracts.Omnichannel.Contacts.S2C;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel.Contacts;
 using Nx.Domain.Omnichannel.Conversations;
-using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Handlers.Internal;
 
