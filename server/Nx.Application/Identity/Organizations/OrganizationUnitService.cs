@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity.Organizations;
 using Nx.Abstractions.Persistence.Chat.Rooms;
-using Nx.Abstractions.Persistence.OrganizationUnits;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat.Rooms;
 using Nx.Application.Internal;

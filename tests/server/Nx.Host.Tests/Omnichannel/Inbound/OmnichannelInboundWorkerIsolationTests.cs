@@ -15,7 +15,7 @@ using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Abstractions.Omnichannel.Inbox;
 using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Abstractions.Persistence;
-using Nx.Abstractions.Persistence.Omnichannel.Accounts;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Abstractions.Persistence.Omnichannel.Inbound;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
@@ -37,7 +37,7 @@ public sealed class OmnichannelInboundWorkerIsolationTests
 
     private readonly OrganizationId _organizationA = OrganizationId.NewVersion7();
     private readonly OrganizationId _organizationB = OrganizationId.NewVersion7();
-    private readonly IChannelRegistryStore _registry = Substitute.For<IChannelRegistryStore>();
+    private readonly IOrganizationDirectory _organizations = Substitute.For<IOrganizationDirectory>();
     private readonly IInboundEventStore _events = Substitute.For<IInboundEventStore>();
     private readonly FakeTimeProvider _time = new();
     private readonly RecordingLogger _logger = new();
@@ -133,7 +133,7 @@ public sealed class OmnichannelInboundWorkerIsolationTests
     {
         InboundEventRecord ea = Event();
         InboundEventRecord eb = Event();
-        _ = this._registry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<OrganizationId>>([this._organizationA, this._organizationB]));
+        _ = this._organizations.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<OrganizationId>>([this._organizationA, this._organizationB]));
         _ = this._events.ClaimInboundEventsAsync(this._organizationA, Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<InboundEventRecord>>([ea]), Task.FromResult(s_empty));
         _ = this._events.ClaimInboundEventsAsync(this._organizationB, Arg.Any<int>(), Arg.Any<CancellationToken>())
@@ -176,7 +176,7 @@ public sealed class OmnichannelInboundWorkerIsolationTests
     public async Task Sweep_OrganizationAClaimThrows_StillProcessesOrganizationB_AndLogsA()
     {
         InboundEventRecord eb = Event();
-        _ = this._registry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<OrganizationId>>([this._organizationA, this._organizationB]));
+        _ = this._organizations.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<OrganizationId>>([this._organizationA, this._organizationB]));
         _ = this._events.ClaimInboundEventsAsync(this._organizationA, Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(new TimeoutException());
         _ = this._events.ClaimInboundEventsAsync(this._organizationB, Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<InboundEventRecord>>([eb]), Task.FromResult(s_empty));
@@ -195,7 +195,7 @@ public sealed class OmnichannelInboundWorkerIsolationTests
     [Fact]
     public async Task Sweep_ExceptionMessageText_NeverReachesTheLog()
     {
-        _ = this._registry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<OrganizationId>>([this._organizationA]));
+        _ = this._organizations.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<OrganizationId>>([this._organizationA]));
         _ = this._events.ClaimInboundEventsAsync(this._organizationA, Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("secret customer text"));
 
         using OmnichannelInboundWorker worker = this.CreateWorker();
@@ -211,7 +211,7 @@ public sealed class OmnichannelInboundWorkerIsolationTests
     {
         int count = OmnichannelInboundWorker.MaxParallelOrganizations + 2;
         OrganizationId[] organizations = [.. Enumerable.Range(0, count).Select(_ => OrganizationId.NewVersion7())];
-        _ = this._registry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<OrganizationId>>(organizations));
+        _ = this._organizations.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<OrganizationId>>(organizations));
         TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource boundReached = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int inFlight = 0;
@@ -259,7 +259,7 @@ public sealed class OmnichannelInboundWorkerIsolationTests
     [Fact]
     public async Task Sweep_DeadLetterCount_IsQueriedAtMostOncePerFiveMinutesPerOrganization()
     {
-        _ = this._registry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<OrganizationId>>([this._organizationA, this._organizationB]));
+        _ = this._organizations.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<OrganizationId>>([this._organizationA, this._organizationB]));
         _ = this._events.ClaimInboundEventsAsync(Arg.Any<OrganizationId>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(s_empty));
         _ = this._events.CountDeadLetteredInboundEventsAsync(this._organizationA, Arg.Any<CancellationToken>()).ThrowsAsync(new TimeoutException());
 
@@ -404,7 +404,7 @@ public sealed class OmnichannelInboundWorkerIsolationTests
         InboundEventRecord eb = Event();
         TaskCompletionSource<IReadOnlyList<InboundEventRecord>> blockA = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource processedB = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = this._registry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<OrganizationId>>([this._organizationA, this._organizationB]));
+        _ = this._organizations.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<OrganizationId>>([this._organizationA, this._organizationB]));
         _ = this._events.ClaimInboundEventsAsync(this._organizationA, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(_ => blockA.Task);
         _ = this._events.ClaimInboundEventsAsync(this._organizationB, Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<InboundEventRecord>>([eb]), Task.FromResult(s_empty));
@@ -455,7 +455,7 @@ public sealed class OmnichannelInboundWorkerIsolationTests
 
     private OmnichannelInboundWorker CreateWorker(IPostgresNotificationListener? listener = null)
         => new(
-            this._registry,
+            this._organizations,
             this._events,
             Substitute.For<IInboundMessageStore>(),
             Substitute.For<IMediaObjectStore>(),

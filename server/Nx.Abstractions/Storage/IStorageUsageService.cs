@@ -5,6 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Contracts.Common;
 
 namespace Nx.Abstractions.Storage;

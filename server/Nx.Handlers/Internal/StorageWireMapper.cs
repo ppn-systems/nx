@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Storage;
 using Nx.Contracts.Common;
 using Nx.Contracts.Storage;

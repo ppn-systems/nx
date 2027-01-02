@@ -15,7 +15,7 @@ using Nx.Domain.Identity.Sessions;
 using Nx.Infrastructure.Persistence.Identity.Audit;
 using Nx.Infrastructure.Persistence.Identity.Sessions;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.Organizations;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IOrganizationStore"/> using hand-written AOT-safe Npgsql commands

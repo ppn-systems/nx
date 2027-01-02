@@ -178,7 +178,7 @@ internal static class PostgresHost
                     loggerFactory),
                 staffFileService: IdentityComposition.CreateStaffFileService(
                     dataSource,
-                    storage.Service,
+                    storage.StaffFiles,
                     IdentityComposition.ResolveStorageEncryptedAtRest(options.StorageEncryptedAtRest, logger)),
                 privacyNoticeService: new PrivacyNoticeService(stores.Identity.PrivacyNotices, TimeProvider.System),
                 localDataKeyShareService: new LocalDataKeyShareService(stores.Identity.LocalDataKeyShares, TimeProvider.System),

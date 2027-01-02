@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Omnichannel.Routing;
-using Nx.Abstractions.Persistence.Omnichannel.Accounts;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Host.Omnichannel;
@@ -21,7 +21,7 @@ namespace Nx.Host.Omnichannel;
 /// </summary>
 internal sealed class OmnichannelRoutingWorker
 {
-    private readonly IChannelRegistryStore _registry;
+    private readonly IOrganizationDirectory _organizations;
     private readonly IRoutingService _routing;
     private readonly TimeProvider _time;
     private readonly TimeSpan _interval;
@@ -29,19 +29,19 @@ internal sealed class OmnichannelRoutingWorker
 
     /// <summary>Initializes a new <see cref="OmnichannelRoutingWorker"/>.</summary>
     public OmnichannelRoutingWorker(
-        IChannelRegistryStore registry,
+        IOrganizationDirectory organizations,
         IRoutingService routing,
         TimeProvider time,
         TimeSpan interval,
         ILogger logger)
     {
-        ArgumentNullException.ThrowIfNull(registry);
+        ArgumentNullException.ThrowIfNull(organizations);
         ArgumentNullException.ThrowIfNull(routing);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(interval, TimeSpan.Zero);
 
-        _registry = registry;
+        _organizations = organizations;
         _routing = routing;
         _time = time;
         _interval = interval;
@@ -83,7 +83,7 @@ internal sealed class OmnichannelRoutingWorker
         Justification = "One organization failing must not block the others.")]
     public async Task SweepAsync(CancellationToken ct)
     {
-        IReadOnlyList<OrganizationId> organizations = await _registry.ListOrganizationIdsAsync(ct).ConfigureAwait(false);
+        IReadOnlyList<OrganizationId> organizations = await _organizations.ListOrganizationIdsAsync(ct).ConfigureAwait(false);
         for (int i = 0; i < organizations.Count; i++)
         {
             ct.ThrowIfCancellationRequested();

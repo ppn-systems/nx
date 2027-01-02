@@ -9,6 +9,7 @@ using System.Threading.Channels;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Push;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Push;
@@ -52,6 +53,7 @@ internal sealed class PushWorker
     internal static readonly TimeSpan MaxJobAge = TimeSpan.FromHours(1);
 
     private readonly IPushDeliveryStore _store;
+    private readonly IOrganizationDirectory _organizations;
     private readonly IPostgresNotificationListener _listener;
     private readonly PushDispatcher _dispatcher;
     private readonly TimeProvider _timeProvider;
@@ -65,6 +67,7 @@ internal sealed class PushWorker
 
     public PushWorker(
         IPushDeliveryStore store,
+        IOrganizationDirectory organizations,
         IPostgresNotificationListener listener,
         PushDispatcher dispatcher,
         TimeProvider timeProvider,
@@ -76,6 +79,7 @@ internal sealed class PushWorker
         _maxParallelOrganizations = maxParallelOrganizations;
         _jobDispatchTimeout = jobDispatchTimeout ?? JobDispatchTimeout;
         _store = store;
+        _organizations = organizations;
         _listener = listener;
         _dispatcher = dispatcher;
         _timeProvider = timeProvider;
@@ -302,7 +306,7 @@ internal sealed class PushWorker
     {
         try
         {
-            foreach (OrganizationId organization in await _store.ListOrganizationIdsAsync(ct).ConfigureAwait(false))
+            foreach (OrganizationId organization in await _organizations.ListOrganizationIdsAsync(ct).ConfigureAwait(false))
             {
                 this.Enqueue(organization);
             }

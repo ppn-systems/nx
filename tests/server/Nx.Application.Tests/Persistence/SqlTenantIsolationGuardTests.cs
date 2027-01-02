@@ -8,7 +8,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
-using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Infrastructure.Persistence.Omnichannel.Conversations;
 using Nx.Infrastructure.Persistence.Omnichannel.Inbound;
@@ -35,9 +35,7 @@ public sealed partial class SqlTenantIsolationGuardTests
         ["OrganizationSql.OrganizationExists"] = "Global organization table (no organization_id column); filtered by id taken from the session context.",
         ["OrganizationSql.GetOrganizationBySlug"] = "Global pre-auth organization lookup by slug.",
         ["ChannelRegistrySql.ListRegisteredChannelAccounts"] = "Global omni_channel_account_registry read (ids only, no PII) so satellites can discover accounts before entering an organization session.",
-        ["ChannelRegistrySql.ListOrganizationIds"] = "Global organization registry read used by satellite fallback sweeps; returns ids only.",
-        ["PushSql.ListOrganizationIds"] = "Global organization registry read used by the Nx.FCM push sweep; returns ids only (notification_outbox is RLS-forced and needs a tenant GUC).",
-        ["StorageSql.ListOrganizationIds"] = "Global organization registry read used by the storage pending-object sweep; returns ids only (storage_object is RLS-forced and needs a tenant GUC).",
+        ["OrganizationSql.ListOrganizationIds"] = "Global organization registry read used by the workers that open one tenant session per organization; returns ids only.",
         ["RetentionSql.ListOrganizationRetentionState"] = "Global organization registry read returning ids and the hold flag only; organization has no organization_id column.",
         ["DataSubjectSql.GetOrganizationLegalHold"] = "Global organization table (no organization_id column): reads only the legal-hold flag of the caller's own organization id.",
         ["RetentionSql.PurgeAuditLog"] = "Calls the SECURITY DEFINER function that itself enforces organization_id equals the transaction GUC.",

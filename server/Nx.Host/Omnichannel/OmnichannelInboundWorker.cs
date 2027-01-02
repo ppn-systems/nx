@@ -13,7 +13,7 @@ using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Abstractions.Omnichannel.Inbox;
 using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Abstractions.Persistence;
-using Nx.Abstractions.Persistence.Omnichannel.Accounts;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Abstractions.Persistence.Omnichannel.Inbound;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
@@ -32,7 +32,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     public const int MaxParallelOrganizations = 4;
     private const int ClaimBatchSize = 50;
 
-    private readonly IChannelRegistryStore _registry;
+    private readonly IOrganizationDirectory _organizations;
     private readonly IInboundEventStore _inboundEvents;
     private readonly InboundDeadLetterReporter _deadLetters;
     private readonly InboundPayloadRedactor _redactor;
@@ -45,7 +45,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
 
     /// <summary>Initializes a new <see cref="OmnichannelInboundWorker"/>.</summary>
     public OmnichannelInboundWorker(
-        IChannelRegistryStore registry,
+        IOrganizationDirectory organizations,
         IInboundEventStore inboundEvents,
         IInboundMessageStore inboundMessages,
         IMediaObjectStore media,
@@ -61,14 +61,14 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         IRoutingService routing,
         IInboxStore inbox)
     {
-        ArgumentNullException.ThrowIfNull(registry);
+        ArgumentNullException.ThrowIfNull(organizations);
         ArgumentNullException.ThrowIfNull(inboundEvents);
         ArgumentNullException.ThrowIfNull(listener);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(sweepInterval, TimeSpan.Zero);
 
-        _registry = registry;
+        _organizations = organizations;
         _inboundEvents = inboundEvents;
         _deadLetters = new InboundDeadLetterReporter(inboundEvents, time, logger);
         _redactor = new InboundPayloadRedactor(inboundEvents, time, logger);
@@ -99,7 +99,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     /// <summary>Processes the pending events of every organization.</summary>
     public async Task SweepAsync(CancellationToken ct)
     {
-        IReadOnlyList<OrganizationId> organizations = await _registry.ListOrganizationIdsAsync(ct).ConfigureAwait(false);
+        IReadOnlyList<OrganizationId> organizations = await _organizations.ListOrganizationIdsAsync(ct).ConfigureAwait(false);
         await Parallel.ForEachAsync(
             organizations,
             new ParallelOptions { MaxDegreeOfParallelism = MaxParallelOrganizations, CancellationToken = ct },
@@ -168,7 +168,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     // Catch-up after (re)connect: schedules every organization without waiting for the backlog.
     private async Task ScheduleSweepAsync(CancellationToken ct)
     {
-        IReadOnlyList<OrganizationId> organizations = await _registry.ListOrganizationIdsAsync(ct).ConfigureAwait(false);
+        IReadOnlyList<OrganizationId> organizations = await _organizations.ListOrganizationIdsAsync(ct).ConfigureAwait(false);
         foreach (OrganizationId organizationId in organizations)
         {
             _gate.Schedule(organizationId, this.DrainScheduledAsync, ct);

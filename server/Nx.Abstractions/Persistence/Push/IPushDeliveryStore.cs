@@ -15,14 +15,10 @@ public sealed record PushClaim(PushRecoveryResult Recovery, IReadOnlyList<PushJo
 
 /// <summary>
 /// Persistence port for the push delivery satellite: claims <c>notification_outbox</c> rows, reads active
-/// devices, and records delivery outcomes. Every method is scoped to one organization except
-/// <see cref="ListOrganizationIdsAsync"/>.
+/// devices, and records delivery outcomes. Every method is scoped to one organization.
 /// </summary>
 public interface IPushDeliveryStore
 {
-    /// <summary>Lists all organization ids (ids only) so a sweep can claim per organization.</summary>
-    Task<IReadOnlyList<OrganizationId>> ListOrganizationIdsAsync(CancellationToken ct = default);
-
     /// <summary>
     /// Recovers and claims in one tenant transaction and, when no job is due, one round trip: jobs stuck in
     /// <see cref="PushDeliveryState.Sending"/> longer than <paramref name="staleClaimAge"/> return to pending (or fail when the

@@ -17,6 +17,7 @@ using Nx.FCM.Providers.Apns;
 using Nx.FCM.Providers.Fcm;
 using Nx.FCM.Providers.Wns;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Push;
 using Nx.Satellites.Runtime.Hosting;
 
@@ -76,13 +77,14 @@ public static class Program
             }
 
             PostgresPushDeliveryStore store = new(dataSource);
+            PostgresOrganizationDirectory organizations = new(dataSource);
             PostgresNotificationListener listener = new(
                 options.PostgresConnectionString,
                 errorObserver: ex => logger.ListenerError(ex.GetType().Name));
 
             using SemaphoreSlim sendGate = new(MaxParallelSends, MaxParallelSends);
             PushDispatcher dispatcher = new(senders, sendGate, TimeProvider.System, logger);
-            PushWorker worker = new(store, listener, dispatcher, TimeProvider.System, logger);
+            PushWorker worker = new(store, organizations, listener, dispatcher, TimeProvider.System, logger);
 
             logger.Started();
             await worker.RunAsync(shutdown.Token).ConfigureAwait(false);
