@@ -151,7 +151,7 @@ public sealed partial class AttachmentSaveTruthTests
             {
                 await h.RunAsync(FileAction.Open).ConfigureAwait(true);
 
-                _ = h.Session.Received(used ? 0 : 1).DownloadObjectBytesAsync(Harness.FileObject, Arg.Any<CancellationToken>());
+                _ = h.Session.Objects.Received(used ? 0 : 1).DownloadObjectBytesAsync(Harness.FileObject, Arg.Any<CancellationToken>());
                 _ = h.Picker.Received(1).OpenInDefaultAppAsync(used ? path : Harness.Downloaded, Arg.Any<CancellationToken>());
             }
         }
@@ -268,7 +268,7 @@ public sealed partial class AttachmentSaveTruthTests
 
             await h.RunAsync(action).ConfigureAwait(true);
 
-            _ = h.Session.Received(1).DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+            _ = h.Session.Objects.Received(1).DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
             h.AssertNothingWritten();
             Assert.Empty(h.Copied);
         }
@@ -348,7 +348,7 @@ public sealed partial class AttachmentSaveTruthTests
         Harness h = await Harness.CreateAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            _ = h.Session.DownloadObjectBytesAsync(Harness.SecondObject, Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(null));
+            _ = h.Session.Objects.DownloadObjectBytesAsync(Harness.SecondObject, Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(null));
             RoomSharedMediaViewModel media = h.Vm.MessageTimeline.SharedMedia;
             media.Rebuild(s_room);
             media.EnterSelectionCommand.Execute(null);
@@ -454,8 +454,8 @@ public sealed partial class AttachmentSaveTruthTests
             _ = session.LoadMessagesAsync(RoomB, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
             Dictionary<Guid, string> paths = remembered is null ? [] : new() { [MessageId(1)] = remembered };
             _ = session.LoadSavedAttachmentPathsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyDictionary<Guid, string>>(paths));
-            _ = session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(s_real));
-            _ = session.TryReadCachedObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(null));
+            _ = session.Objects.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(s_real));
+            _ = session.Objects.TryReadCachedObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(null));
 
             _ = h.Picker.SaveFileAsync(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>()).Returns(true);
             _ = h.Picker.SaveFileWithPathAsync(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>()).Returns(Downloaded);
@@ -500,15 +500,15 @@ public sealed partial class AttachmentSaveTruthTests
         {
             NSubstitute.Core.ConfiguredCall _ = download switch
             {
-                Download.Null => this.Session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(null)),
-                Download.Empty => this.Session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>([])),
-                Download.Throws => this.Session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ThrowsAsync(new TimeoutException()),
+                Download.Null => this.Session.Objects.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(null)),
+                Download.Empty => this.Session.Objects.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>([])),
+                Download.Throws => this.Session.Objects.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ThrowsAsync(new TimeoutException()),
                 _ => throw new ArgumentOutOfRangeException(nameof(download)),
             };
         }
 
         public void Downloads(byte[] bytes)
-            => _ = this.Session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(bytes));
+            => _ = this.Session.Objects.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(bytes));
 
         public void BlockSharing(Guid roomId)
         {
@@ -517,7 +517,7 @@ public sealed partial class AttachmentSaveTruthTests
         }
 
         public void BlockSharingDuringDownload(Guid roomId)
-            => _ = this.Session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ =>
+            => _ = this.Session.Objects.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ =>
             {
                 this.BlockSharing(roomId);
                 return Task.FromResult<byte[]?>(s_real);

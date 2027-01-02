@@ -26,7 +26,6 @@ public interface IWorkspaceSession
       IAccountWorkspaceSession,
       IOrganizationProfileWorkspaceSession,
       IAnnouncementWorkspaceSession,
-      IObjectStorageWorkspaceSession,
       ILocalCacheWorkspaceSession,
       IChatMessageActionWorkspaceSession,
       IChannelMessageRecallWorkspaceSession,
@@ -68,6 +67,9 @@ public interface IWorkspaceSession
 
     /// <summary>The polls of a platform's groups.</summary>
     IChannelPollWorkspaceSession ChannelPolls { get; }
+
+    /// <summary>The bytes of stored objects: pictures and files, from this device or the server.</summary>
+    IObjectStorageWorkspaceSession Objects { get; }
 
     /// <summary>Search of messages and the older pages of an internal room's history.</summary>
     IMessageSearchWorkspaceSession Search { get; }

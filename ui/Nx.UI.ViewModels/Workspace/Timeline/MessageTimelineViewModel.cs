@@ -145,7 +145,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             bulkDownload: (roomId, objectId, fileName) => _attachments.DownloadObjectAsync(objectId, fileName, this.SizeIn(roomId, a => a.ObjectId == objectId), roomId),
             onBulkDownloadSaved: _attachments.TellSaved,
             activeRoom: () => _cache.FindRoom(_room.ActiveRoomId),
-            isFileHeld: (messageId, objectId) => _session.IsObjectCachedLocally(objectId) || _cache.TryGetSavedAttachmentPath(messageId, out _));
+            isFileHeld: (messageId, objectId) => _session.Objects.IsObjectCachedLocally(objectId) || _cache.TryGetSavedAttachmentPath(messageId, out _));
         this.ActionSheet = new MessageActionSheetViewModel(this.TimelineEntries);
         this.PollVoters = new PollVotersViewModel(_loc, this.MemberPicture);
         this.MessageDetails = new MessageDetailsDialogViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? _room.ActiveRoomTitle, _room.Presence.SeenByDetailText, roomId => _cache.FindRoom(roomId)?.ExternalChannel);
@@ -550,7 +550,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         // Every change of the rows passes here, so the shared media panel follows them all.
         this.SharedMedia.Follow(room.RoomId);
 
-        _mediaHydrator ??= new MessageMediaHydrator(_session, _dispatcher) { DownloadFailed = this.OnPictureDownloadFailed };
+        _mediaHydrator ??= new MessageMediaHydrator(_session.Objects, _dispatcher) { DownloadFailed = this.OnPictureDownloadFailed };
         _mediaHydrator.Hydrate(room.RoomId, messages, _preferences.Current.AutoPreloadMediaOnSync, this.OnPictureArrived, _letGo);
         this.RowsBuilt?.Invoke();
         this.ScheduleTrim();
@@ -593,8 +593,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             OpenInviteMembers = _room.MayAddMembers(room) ? () => _room.AddMembersDialog.OpenCommand.Execute(null) : null,
             SavedPathOf = messageId => _cache.TryGetSavedAttachmentPath(messageId, out string? saved) ? saved : null,
             SeenByLabelOf = _room.Presence.SeenByLabel,
-            IsCachedLocally = _session.IsObjectCachedLocally,
-            DownloadObjectBytes = id => _session.DownloadObjectBytesAsync(id),
+            IsCachedLocally = _session.Objects.IsObjectCachedLocally,
+            DownloadObjectBytes = id => _session.Objects.DownloadObjectBytesAsync(id),
             VideoPlayback = _attachments.VideoPlayback,
             Coverage = _cache.FindCoverage(room.RoomId),
             LoadGap = gap => _ = this.History.LoadGapAsync(gap, forward: true),
@@ -933,8 +933,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
                 _actionBanner.Show(string.Empty);
                 (bytes, string failure) = await AttachmentFetch
                     .RunAsync(
-                        async () => await _session.TryReadCachedObjectBytesAsync(picture.ObjectId).ConfigureAwait(true)
-                            ?? await _session.DownloadObjectBytesAsync(picture.ObjectId).ConfigureAwait(true),
+                        async () => await _session.Objects.TryReadCachedObjectBytesAsync(picture.ObjectId).ConfigureAwait(true)
+                            ?? await _session.Objects.DownloadObjectBytesAsync(picture.ObjectId).ConfigureAwait(true),
                         picture.SizeBytes,
                         _session,
                         _loc)

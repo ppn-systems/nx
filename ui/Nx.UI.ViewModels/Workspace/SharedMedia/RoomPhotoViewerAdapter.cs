@@ -392,14 +392,14 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         Guid roomId = this.ViewerRoomId;
         byte[]? bytes = null;
         _ = await this
-            .HoldingAsync(roomId, photo, () => TryAsync(async () => bytes = await Task.Run(() => _session.TryReadCachedObjectBytesAsync(photo.ObjectId)).ConfigureAwait(true)))
+            .HoldingAsync(roomId, photo, () => TryAsync(async () => bytes = await Task.Run(() => _session.Objects.TryReadCachedObjectBytesAsync(photo.ObjectId)).ConfigureAwait(true)))
             .ConfigureAwait(true);
         return this.IsGone(photo, roomId) ? null : bytes;
     }
 
     private async Task<byte[]?> ObjectBytesAsync(Guid objectId)
-        => await _session.TryReadCachedObjectBytesAsync(objectId).ConfigureAwait(true)
-            ?? await _session.DownloadObjectBytesAsync(objectId).ConfigureAwait(true);
+        => await _session.Objects.TryReadCachedObjectBytesAsync(objectId).ConfigureAwait(true)
+            ?? await _session.Objects.DownloadObjectBytesAsync(objectId).ConfigureAwait(true);
 
     private async Task<byte[]?> DownloadBytesAsync(Guid roomId, Guid messageId)
     {

@@ -173,7 +173,7 @@ public sealed class RoomPhotoViewerAdapterTests
         ChatMessageItem removed = h.Add(objectId: objectId);
         ChatMessageItem shown = h.Add(bytes: [1]);
         // Nothing of it on the device: only the server could give it.
-        _ = h.Session.TryReadCachedObjectBytesAsync(objectId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(null));
+        _ = h.Session.Objects.TryReadCachedObjectBytesAsync(objectId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(null));
         h.Adapter.Open(shown.MessageId);
         h.RemovedFiles[removed.MessageId] = RemovedFileKind.Picture;
         h.Messages[0] = removed with { Attachment = null, RemovedFile = RemovedFileKind.Picture };
@@ -183,7 +183,7 @@ public sealed class RoomPhotoViewerAdapterTests
         Assert.Equal(removed.MessageId, h.Adapter.Viewer.SelectedPhoto?.MessageId);
         await Task.Yield();
 
-        _ = await h.Session.DidNotReceive().DownloadObjectBytesAsync(objectId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Session.Objects.DidNotReceive().DownloadObjectBytesAsync(objectId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -274,8 +274,8 @@ public sealed class RoomPhotoViewerAdapterTests
 
         await h.Adapter.CopyPhotoAsync(msg.MessageId).ConfigureAwait(true);
 
-        _ = await h.Session.DidNotReceiveWithAnyArgs().TryReadCachedObjectBytesAsync(default, default).ConfigureAwait(true);
-        _ = await h.Session.DidNotReceiveWithAnyArgs().DownloadObjectBytesAsync(default, default).ConfigureAwait(true);
+        _ = await h.Session.Objects.DidNotReceiveWithAnyArgs().TryReadCachedObjectBytesAsync(default, default).ConfigureAwait(true);
+        _ = await h.Session.Objects.DidNotReceiveWithAnyArgs().DownloadObjectBytesAsync(default, default).ConfigureAwait(true);
     }
 
     // The clipboard is not written while a protected room is on screen, whichever room the picture is of.
@@ -285,7 +285,7 @@ public sealed class RoomPhotoViewerAdapterTests
         Harness h = new();
         TaskCompletionSource<byte[]?> read = new();
         ChatMessageItem msg = h.Add();
-        _ = h.Session.TryReadCachedObjectBytesAsync(default, default).ReturnsForAnyArgs(read.Task);
+        _ = h.Session.Objects.TryReadCachedObjectBytesAsync(default, default).ReturnsForAnyArgs(read.Task);
 
         Task copy = h.Adapter.CopyPhotoAsync(msg.MessageId);
         h.Context.ActiveRoom = h.Context.ActiveRoom! with { RoomId = Guid.NewGuid(), IsSharingBlocked = true };
@@ -301,7 +301,7 @@ public sealed class RoomPhotoViewerAdapterTests
         Harness h = new();
         TaskCompletionSource<byte[]?> read = new();
         ChatMessageItem msg = h.Add();
-        _ = h.Session.TryReadCachedObjectBytesAsync(default, default).ReturnsForAnyArgs(read.Task);
+        _ = h.Session.Objects.TryReadCachedObjectBytesAsync(default, default).ReturnsForAnyArgs(read.Task);
 
         Task copy = h.Adapter.CopyPhotoAsync(msg.MessageId);
         h.Context.ActiveRoom = h.Context.ActiveRoom! with { IsSharingBlocked = true };
@@ -355,8 +355,8 @@ public sealed class RoomPhotoViewerAdapterTests
         await h.Adapter.CopyPhotoAsync(msg.MessageId).ConfigureAwait(true);
 
         Assert.Equal(bytes, Assert.Single(h.Copied));
-        _ = await h.Session.DidNotReceiveWithAnyArgs().DownloadObjectBytesAsync(default, default).ConfigureAwait(true);
-        _ = await h.Session.DidNotReceiveWithAnyArgs().TryReadCachedObjectBytesAsync(default, default).ConfigureAwait(true);
+        _ = await h.Session.Objects.DidNotReceiveWithAnyArgs().DownloadObjectBytesAsync(default, default).ConfigureAwait(true);
+        _ = await h.Session.Objects.DidNotReceiveWithAnyArgs().TryReadCachedObjectBytesAsync(default, default).ConfigureAwait(true);
     }
 
     [Fact]
@@ -369,7 +369,7 @@ public sealed class RoomPhotoViewerAdapterTests
         await h.Adapter.Viewer.CopyImageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         Assert.Empty(h.Copied);
-        _ = await h.Session.DidNotReceiveWithAnyArgs().DownloadObjectBytesAsync(default, default).ConfigureAwait(true);
+        _ = await h.Session.Objects.DidNotReceiveWithAnyArgs().DownloadObjectBytesAsync(default, default).ConfigureAwait(true);
     }
 
     [Fact]
@@ -380,9 +380,9 @@ public sealed class RoomPhotoViewerAdapterTests
         Guid remoteObject = Guid.NewGuid();
         byte[] diskBytes = [9, 9];
         byte[] netBytes = [7, 7, 7];
-        _ = h.Session.TryReadCachedObjectBytesAsync(cachedObject, Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(diskBytes));
-        _ = h.Session.TryReadCachedObjectBytesAsync(remoteObject, Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(null));
-        _ = h.Session.DownloadObjectBytesAsync(remoteObject, Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(netBytes));
+        _ = h.Session.Objects.TryReadCachedObjectBytesAsync(cachedObject, Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(diskBytes));
+        _ = h.Session.Objects.TryReadCachedObjectBytesAsync(remoteObject, Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(null));
+        _ = h.Session.Objects.DownloadObjectBytesAsync(remoteObject, Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(netBytes));
         ChatMessageItem fromDisk = h.Add(objectId: cachedObject);
         ChatMessageItem fromNet = h.Add(objectId: remoteObject);
 
@@ -392,7 +392,7 @@ public sealed class RoomPhotoViewerAdapterTests
         await h.Adapter.Viewer.CopyImageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         Assert.Equal([diskBytes, netBytes], h.Copied);
-        _ = await h.Session.DidNotReceive().DownloadObjectBytesAsync(cachedObject, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Session.Objects.DidNotReceive().DownloadObjectBytesAsync(cachedObject, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -499,8 +499,8 @@ public sealed class RoomPhotoViewerAdapterTests
         ChatMessageItem msg = h.Add(objectId: objectId, bytes: mode == "cached" ? bytes : null);
         if (mode == "download")
         {
-            _ = h.Session.TryReadCachedObjectBytesAsync(objectId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(null));
-            _ = h.Session.DownloadObjectBytesAsync(objectId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(bytes));
+            _ = h.Session.Objects.TryReadCachedObjectBytesAsync(objectId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(null));
+            _ = h.Session.Objects.DownloadObjectBytesAsync(objectId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(bytes));
         }
 
         h.Adapter.Open(msg.MessageId);
@@ -517,7 +517,7 @@ public sealed class RoomPhotoViewerAdapterTests
 
         if (mode == "cached")
         {
-            _ = await h.Session.DidNotReceiveWithAnyArgs().DownloadObjectBytesAsync(default, default).ConfigureAwait(true);
+            _ = await h.Session.Objects.DidNotReceiveWithAnyArgs().DownloadObjectBytesAsync(default, default).ConfigureAwait(true);
         }
     }
 }

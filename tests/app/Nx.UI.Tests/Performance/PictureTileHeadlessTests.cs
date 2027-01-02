@@ -34,7 +34,7 @@ public sealed class PictureTileHeadlessTests
                 await using (scene.ConfigureAwait(true))
                 {
                     TaskCompletionSource<byte[]?> download = new();
-                    _ = scene.Session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(download.Task);
+                    _ = scene.Session.Objects.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(download.Task);
                     await scene.Workspace.InitializeAsync().ConfigureAwait(true);
                     ui.RunAll();
                     PhotosVideosSectionView view = new() { DataContext = scene.Workspace };

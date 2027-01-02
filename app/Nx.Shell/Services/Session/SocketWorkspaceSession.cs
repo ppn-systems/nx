@@ -270,6 +270,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     /// <inheritdoc />
     public IMessageSearchWorkspaceSession Search => _search;
 
+    /// <inheritdoc />
+    public IObjectStorageWorkspaceSession Objects => _objectTransfer;
+
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
         get => this.Account;

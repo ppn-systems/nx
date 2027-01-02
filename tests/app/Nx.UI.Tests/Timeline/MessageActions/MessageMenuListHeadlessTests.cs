@@ -391,7 +391,7 @@ public sealed class MessageMenuListHeadlessTests
         })
         {
             IWorkspaceSession session = TestSessions.Substitute();
-            _ = session.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(held);
+            _ = session.Objects.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(held);
 
             await ConversationViewHost.RunAsync(
                 () => PhoneRoom.OpenAsync(
@@ -421,7 +421,7 @@ public sealed class MessageMenuListHeadlessTests
             Attachment = ChatAttachmentPreview.Create(Guid.CreateVersion7(), "ke-hoach.pdf", "application/pdf", 2048),
         };
         IWorkspaceSession session = TestSessions.Substitute();
-        _ = session.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(held);
+        _ = session.Objects.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(held);
 
         await ConversationViewHost.RunAsync(
             () => PhoneRoom.OpenAsync([message], session: session, shape: room => room with { IsOverseeReadOnly = overseen }),

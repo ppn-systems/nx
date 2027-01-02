@@ -141,7 +141,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             },
             isOrganizationScoped: true,
             saveFailureText: this.OmnichannelTagErrorFor);
-        _avatars = new AvatarBytesHydrator(_session, _dispatcher);
+        _avatars = new AvatarBytesHydrator(_session.Objects, _dispatcher);
         this.Contacts = new ContactsViewModel(
             _session.Contacts,
             _loc,

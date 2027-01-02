@@ -19,7 +19,7 @@ namespace Nx.Shell.Services.Storage;
 /// <summary>
 /// Coordinates S3-backed object upload, completion, and download transfers over <see cref="IStorageSocketClient"/> and <see cref="SidecarStorageHttpClient"/>.
 /// </summary>
-internal sealed class WorkspaceObjectTransferService : IDisposable
+internal sealed class WorkspaceObjectTransferService : IObjectStorageWorkspaceSession, IDisposable
 {
     private readonly IStorageSocketClient _socket;
     private readonly SidecarStorageHttpClient _storageClient;
@@ -75,7 +75,7 @@ internal sealed class WorkspaceObjectTransferService : IDisposable
         return (commitStatus, commitStatus == OpStatus.Ok ? ticket.ObjectId : Guid.Empty);
     }
 
-    public bool IsCached(Guid objectId) => _storageClient.Cache.Contains(objectId);
+    public bool IsObjectCachedLocally(Guid objectId) => _storageClient.Cache.Contains(objectId);
 
     /// <summary>Takes the copies of files that no stored message names off this device.</summary>
     public void Release(ReleasedFiles files)
@@ -92,12 +92,12 @@ internal sealed class WorkspaceObjectTransferService : IDisposable
         }
     }
 
-    public Task<byte[]?> TryReadCachedAsync(Guid objectId, CancellationToken ct = default)
+    public Task<byte[]?> TryReadCachedObjectBytesAsync(Guid objectId, CancellationToken ct = default)
         => objectId == Guid.Empty
             ? Task.FromResult<byte[]?>(null)
             : _storageClient.Cache.TryReadAsync(objectId, ct);
 
-    public Task<byte[]?> DownloadBytesAsync(Guid objectId, CancellationToken ct = default)
+    public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
     {
         if (objectId == Guid.Empty)
         {
@@ -164,10 +164,10 @@ internal sealed class WorkspaceObjectTransferService : IDisposable
         CancellationToken ct = default)
     {
         Task<byte[]?> avatarTask = avatarObjectId != Guid.Empty
-            ? this.DownloadBytesAsync(avatarObjectId, ct)
+            ? this.DownloadObjectBytesAsync(avatarObjectId, ct)
             : Task.FromResult<byte[]?>(null);
         Task<byte[]?> coverTask = coverObjectId != Guid.Empty
-            ? this.DownloadBytesAsync(coverObjectId, ct)
+            ? this.DownloadObjectBytesAsync(coverObjectId, ct)
             : Task.FromResult<byte[]?>(null);
         _ = await Task.WhenAll(avatarTask, coverTask).ConfigureAwait(false);
         return (await avatarTask.ConfigureAwait(false), await coverTask.ConfigureAwait(false));

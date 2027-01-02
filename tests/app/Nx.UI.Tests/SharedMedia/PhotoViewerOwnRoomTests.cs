@@ -110,10 +110,10 @@ public sealed class PhotoViewerOwnRoomTests
     {
         Scene scene = new();
         // Nothing comes while the room is shown, so the second picture is still to be loaded afterwards.
-        _ = scene.Session.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(Task.FromResult<byte[]?>(null));
+        _ = scene.Session.Objects.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(Task.FromResult<byte[]?>(null));
         WorkspaceViewModel vm = await scene.OpenViewerThenLeaveAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
-        _ = scene.Session.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(Task.FromResult<byte[]?>(s_bytes));
+        _ = scene.Session.Objects.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(Task.FromResult<byte[]?>(s_bytes));
 
         Viewer(vm).NextPhotoCommand.Execute(null);
 
@@ -162,7 +162,7 @@ public sealed class PhotoViewerOwnRoomTests
     {
         Scene scene = new();
         TaskCompletionSource<byte[]?> download = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = scene.Session.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
+        _ = scene.Session.Objects.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
         WorkspaceViewModel vm = await scene.OpenViewerThenLeaveAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         Viewer(vm).SelectedPhoto!.ImageBytes = null;
@@ -350,7 +350,7 @@ public sealed class PhotoViewerOwnRoomTests
         WorkspaceViewModel vm = await scene.OpenViewerAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         TaskCompletionSource<byte[]?> download = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = scene.Session.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
+        _ = scene.Session.Objects.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
         _ = scene.Session.RoomPreferences.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         Viewer(vm).SelectedPhoto!.ImageBytes = null;
 
@@ -420,7 +420,7 @@ public sealed class PhotoViewerOwnRoomTests
         WorkspaceViewModel vm = await scene.OpenViewerAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         TaskCompletionSource<byte[]?> download = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = scene.Session.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
+        _ = scene.Session.Objects.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
         Viewer(vm).SelectedPhoto!.ImageBytes = null;
 
         Task running = Viewer(vm).SaveImageCommand.ExecuteAsync(null);
@@ -481,7 +481,7 @@ public sealed class PhotoViewerOwnRoomTests
         TaskCompletionSource<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = scene.Session.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(_ => answer.Task);
         TaskCompletionSource<byte[]?> download = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = scene.Session.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
+        _ = scene.Session.Objects.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
         Viewer(vm).SelectedPhoto!.ImageBytes = null;
 
         Task running = action == "like"
@@ -574,8 +574,8 @@ public sealed class PhotoViewerOwnRoomTests
             _ = this.Session.LoadMessagesAsync(s_otherRoom, Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Picture(s_otherRoom, s_elsewhere, 1, "other", s_bytes)]));
             _ = this.Session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot()));
-            _ = this.Session.TryReadCachedObjectBytesAsync(default).ReturnsForAnyArgs(Task.FromResult<byte[]?>(null));
-            _ = this.Session.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(Task.FromResult<byte[]?>(s_bytes));
+            _ = this.Session.Objects.TryReadCachedObjectBytesAsync(default).ReturnsForAnyArgs(Task.FromResult<byte[]?>(null));
+            _ = this.Session.Objects.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(Task.FromResult<byte[]?>(s_bytes));
             this.Serve(this.First, this.Second);
         }
 

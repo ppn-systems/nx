@@ -174,7 +174,7 @@ public sealed class SharingBlockedActionsTests
 
             _ = h.FilePicker.DidNotReceive().SaveFileAsync(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>());
             _ = h.FilePicker.DidNotReceive().SaveFileWithPathAsync(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>());
-            _ = h.Session.DidNotReceive().DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+            _ = h.Session.Objects.DidNotReceive().DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
             Assert.False(h.Vm.MessageTimeline.SharedMedia.Files.First().CanDownload);
         }
     }
@@ -446,7 +446,7 @@ public sealed class SharingBlockedActionsTests
             _ = session.LoadMessagesAsync(s_roomA, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(messages));
             _ = session.LoadMessagesAsync(s_roomB, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
             _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
-            _ = session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>([9, 9, 9]));
+            _ = session.Objects.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>([9, 9, 9]));
             _ = session.SendMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>())
                 .Returns(call => Task.FromResult(Msg(99, call.ArgAt<Guid>(0), call.ArgAt<string>(2))));
             _ = session.Attachments.ForwardAttachmentMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<ChatAttachmentPreview>(), Arg.Any<string>(), Arg.Any<CancellationToken>())

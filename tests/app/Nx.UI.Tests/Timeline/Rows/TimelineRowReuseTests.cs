@@ -97,7 +97,7 @@ public sealed class TimelineRowReuseTests
         await using (h.Vm.ConfigureAwait(true))
         {
             TaskCompletionSource<byte[]?> download = new();
-            _ = h.Session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(download.Task);
+            _ = h.Session.Objects.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(download.Task);
             MessageEntryViewModel before = h.Row(1);
             Task open = before.PrimaryAttachmentCardActionCommand.ExecuteAsync(null);
 

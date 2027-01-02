@@ -151,7 +151,7 @@ public sealed class CustomerRowsHeadlessTests
 
             // One decoded picture for all of them.
             _ = Assert.Single(Pictures(host).Select(static i => i.Source).Distinct());
-            _ = await scene.Session.Received(1).DownloadObjectBytesAsync(CustomerRowsScene.Picture, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await scene.Session.Objects.Received(1).DownloadObjectBytesAsync(CustomerRowsScene.Picture, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }).ConfigureAwait(true);
     }
 

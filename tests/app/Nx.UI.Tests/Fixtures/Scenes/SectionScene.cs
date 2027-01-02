@@ -72,8 +72,8 @@ internal sealed class SectionScene : IAsyncDisposable
         _ = session.QuickReplies.LoadQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new LoadQuickRepliesResult(OpStatus.Ok, [])));
         _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
         _ = session.MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
-        _ = session.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(picture is not null);
-        _ = session.TryReadCachedObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<byte[]?>(picture));
+        _ = session.Objects.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(picture is not null);
+        _ = session.Objects.TryReadCachedObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<byte[]?>(picture));
 
         this.Workspace = new WorkspaceViewModel(session, dispatcher, new LocalizationService(), new FakeFilePickerService(), this.Time, onIncomingNotificationCandidate: arrived);
     }

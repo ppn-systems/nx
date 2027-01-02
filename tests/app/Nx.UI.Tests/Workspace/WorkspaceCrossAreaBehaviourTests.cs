@@ -208,7 +208,7 @@ public sealed class WorkspaceCrossAreaBehaviourTests
         SetRooms(session, Room(WorkspaceSection.InternalChat, ConversationKind.PublicChannel) with { AvatarObjectId = avatar });
         SetMessages(session, Message(ChannelVmFixture.Room, 1));
         TaskCompletionSource<byte[]?> download = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = session.DownloadObjectBytesAsync(avatar, Arg.Any<CancellationToken>()).Returns(download.Task);
+        _ = session.Objects.DownloadObjectBytesAsync(avatar, Arg.Any<CancellationToken>()).Returns(download.Task);
         WorkspaceViewModel vm = await OpenInternalAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {

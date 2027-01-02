@@ -73,7 +73,7 @@ public sealed class UnsizedPictureHeadlessTests
         {
             (double rowHeight, double below) = Measure(host);
             TaskCompletionSource<byte[]?> again = new();
-            _ = session.DownloadObjectBytesAsync(s_picture, Arg.Any<CancellationToken>()).Returns(again.Task);
+            _ = session.Objects.DownloadObjectBytesAsync(s_picture, Arg.Any<CancellationToken>()).Returns(again.Task);
 
             download.SetResult(null);
             await WaitAsync(host, () => Part<Control>(host, "PictureTileFailed").IsEffectivelyVisible).ConfigureAwait(true);
@@ -127,8 +127,8 @@ public sealed class UnsizedPictureHeadlessTests
         _ = server.Session.LoadMessagesAsync(room.RoomId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(Messages(room.RoomId, quoted)));
         // Nothing of it is on the device.
-        _ = server.Session.TryReadCachedObjectBytesAsync(s_picture).Returns(Task.FromResult<byte[]?>(null));
-        _ = server.Session.DownloadObjectBytesAsync(s_picture, Arg.Any<CancellationToken>()).Returns(download.Task);
+        _ = server.Session.Objects.TryReadCachedObjectBytesAsync(s_picture).Returns(Task.FromResult<byte[]?>(null));
+        _ = server.Session.Objects.DownloadObjectBytesAsync(s_picture, Arg.Any<CancellationToken>()).Returns(download.Task);
         return ConversationViewHost.RunAsync(
             async () =>
             {

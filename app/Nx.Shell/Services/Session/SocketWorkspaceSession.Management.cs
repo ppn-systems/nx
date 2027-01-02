@@ -20,15 +20,4 @@ public sealed partial class SocketWorkspaceSession
         => _channelRoomStore.Contains(roomId) || _inbox.TryGetListed(roomId, out _)
             ? _markers.ApplyPreferenceAsync(roomId, isPinned, mutedUntilUnixMs, ct)
             : _roomManagement.SetRoomPreferenceAsync(roomId, isPinned, mutedUntilUnixMs, isHidden, ct);
-
-    /// <inheritdoc />
-    public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
-        => _objectTransfer.DownloadBytesAsync(objectId, ct);
-
-    /// <inheritdoc />
-    public bool IsObjectCachedLocally(Guid objectId) => _objectTransfer.IsCached(objectId);
-
-    /// <inheritdoc />
-    public Task<byte[]?> TryReadCachedObjectBytesAsync(Guid objectId, CancellationToken ct = default)
-        => _objectTransfer.TryReadCachedAsync(objectId, ct);
 }

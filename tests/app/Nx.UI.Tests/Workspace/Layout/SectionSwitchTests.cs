@@ -215,9 +215,9 @@ public sealed class SectionSwitchTests
         await using (scene.ConfigureAwait(true))
         {
             Guid unread = scene.Rooms[0].AvatarObjectId;
-            _ = scene.Session.TryReadCachedObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            _ = scene.Session.Objects.TryReadCachedObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult(Volatile.Read(ref readable) ? picture : null));
-            _ = scene.Session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call =>
+            _ = scene.Session.Objects.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call =>
             {
                 if (call.Arg<Guid>() == unread)
                 {

@@ -452,20 +452,6 @@ public sealed partial class FakeWorkspaceSession
             => throw new NotSupportedException();
     }
 
-    /// <inheritdoc />
-    public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
-    {
-        _ = ct;
-        return Task.FromResult(_objectBytes.GetValueOrDefault(objectId));
-    }
-
-    /// <inheritdoc />
-    public bool IsObjectCachedLocally(Guid objectId) => _locallyCachedImageObjects.Contains(objectId);
-
-    /// <inheritdoc />
-    public Task<byte[]?> TryReadCachedObjectBytesAsync(Guid objectId, CancellationToken ct = default)
-        => throw new NotSupportedException();
-
     private void EnsureManagementSeeded()
     {
         if (_managementSeeded)

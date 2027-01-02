@@ -345,7 +345,7 @@ public sealed class DisappearingTimelineTests
         ChatMessageItem file = FileRow(1, "bao-cao.pdf", "application/pdf", endsAfter: 60);
         Scene scene = await Scene.OpenAsync([file, Row(2)]).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
-        _ = scene.Session.DownloadObjectBytesAsync(default, default).ReturnsForAnyArgs(Task.FromResult<byte[]?>([1, 2, 3]));
+        _ = scene.Session.Objects.DownloadObjectBytesAsync(default, default).ReturnsForAnyArgs(Task.FromResult<byte[]?>([1, 2, 3]));
         MessageEntryViewModel card = scene.Entries().Single(m => m.MessageId == file.MessageId);
         scene.Vm.MessageTimeline.SharedMedia.Rebuild(s_first);
         SharedMediaEntryViewModel shared = scene.Vm.MessageTimeline.SharedMedia.Files.Single();
@@ -369,7 +369,7 @@ public sealed class DisappearingTimelineTests
         Scene scene = await Scene.OpenAsync([file, Row(2)]).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         TaskCompletionSource<byte[]?> bytes = new();
-        _ = scene.Session.DownloadObjectBytesAsync(default, default).ReturnsForAnyArgs(bytes.Task);
+        _ = scene.Session.Objects.DownloadObjectBytesAsync(default, default).ReturnsForAnyArgs(bytes.Task);
         MessageEntryViewModel card = scene.Entries().Single(m => m.MessageId == file.MessageId);
         Task running = ((IAsyncRelayCommand)(open ? card.OpenAttachmentCommand! : card.DownloadAttachmentCommand!)).ExecuteAsync(null);
 
@@ -389,7 +389,7 @@ public sealed class DisappearingTimelineTests
         IVideoPlaybackService player = Substitute.For<IVideoPlaybackService>();
         Scene scene = await Scene.OpenAsync([video, Row(2)], player: player).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
-        _ = scene.Session.DownloadObjectBytesAsync(default, default).ReturnsForAnyArgs(Task.FromResult<byte[]?>([1, 2, 3]));
+        _ = scene.Session.Objects.DownloadObjectBytesAsync(default, default).ReturnsForAnyArgs(Task.FromResult<byte[]?>([1, 2, 3]));
         MessageEntryViewModel card = scene.Entries().Single(m => m.MessageId == video.MessageId);
 
         await scene.AdvanceUntilAsync(61, () => scene.Shown().Length == 1).ConfigureAwait(true);
@@ -406,7 +406,7 @@ public sealed class DisappearingTimelineTests
         ChatMessageItem source = FileRow(1, "bao-cao.pdf", "application/pdf");
         Scene scene = await Scene.OpenAsync([source], secondDisappearingSeconds: 60).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
-        _ = scene.Session.DownloadObjectBytesAsync(default, default).ReturnsForAnyArgs(Task.FromResult<byte[]?>([1, 2, 3]));
+        _ = scene.Session.Objects.DownloadObjectBytesAsync(default, default).ReturnsForAnyArgs(Task.FromResult<byte[]?>([1, 2, 3]));
         _ = scene.Session.Attachments.ForwardAttachmentMessageAsync(default, default, default!, default!, default)
             .ThrowsAsyncForAnyArgs(new TimeoutException());
         scene.Entries().Single().ShareCommand.Execute(null);
@@ -435,7 +435,7 @@ public sealed class DisappearingTimelineTests
         ChatMessageItem stays = Row(2) with { Attachment = ends.Attachment };
         Scene scene = await Scene.OpenAsync([ends, stays]).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
-        _ = scene.Session.DownloadObjectBytesAsync(default, default).ReturnsForAnyArgs(Task.FromResult<byte[]?>([1, 2, 3]));
+        _ = scene.Session.Objects.DownloadObjectBytesAsync(default, default).ReturnsForAnyArgs(Task.FromResult<byte[]?>([1, 2, 3]));
 
         await scene.AdvanceUntilAsync(61, () => scene.Shown().Length == 1).ConfigureAwait(true);
         scene.Entries().Single().DownloadAttachmentCommand!.Execute(null);
@@ -451,7 +451,7 @@ public sealed class DisappearingTimelineTests
         ChatMessageItem reply = Row(3) with { QuoteReply = new QuoteReplyPreview(guessed.MessageId, "An", "còn đây") };
         Scene scene = await Scene.OpenAsync([Row(1), guessed, reply], disappearingSeconds: 60).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
-        _ = scene.Session.DownloadObjectBytesAsync(default, default).ReturnsForAnyArgs(Task.FromResult<byte[]?>([1, 2, 3]));
+        _ = scene.Session.Objects.DownloadObjectBytesAsync(default, default).ReturnsForAnyArgs(Task.FromResult<byte[]?>([1, 2, 3]));
         await scene.AdvanceUntilAsync(61, () => scene.Shown().Length == 2).ConfigureAwait(true);
 
         scene.Raise(guessed with { DeliveryState = MessageDeliveryState.Seen, ModSeq = 9 });

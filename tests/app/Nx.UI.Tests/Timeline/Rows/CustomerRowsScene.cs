@@ -141,7 +141,7 @@ internal sealed class CustomerRowsScene
         _ = session.LoadMessagesAsync(room.RoomId, Arg.Any<CancellationToken>()).Returns(Task.FromResult(messages));
         _ = session.LoadMembersAsync(room.RoomId, Arg.Any<CancellationToken>()).Returns(Task.FromResult(members ?? []));
         _ = session.Presence.Returns(Substitute.For<IRoomPresenceSource>());
-        _ = session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = session.Objects.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => download?.Invoke() ?? Task.FromResult<byte[]?>(null));
         List<Guid> opened = [];
         SceneDispatcher ui = new();

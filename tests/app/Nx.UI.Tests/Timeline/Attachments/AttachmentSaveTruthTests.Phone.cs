@@ -57,7 +57,7 @@ public sealed partial class AttachmentSaveTruthTests
             await h.RunAsync(FileAction.Open).ConfigureAwait(true);
 
             Assert.Equal(h.Loc.AttachmentNeverOpenedNotice, h.Vm.ActionBanner.Text);
-            _ = h.Session.DidNotReceiveWithAnyArgs().DownloadObjectBytesAsync(default, default);
+            _ = h.Session.Objects.DidNotReceiveWithAnyArgs().DownloadObjectBytesAsync(default, default);
             _ = viewer.DidNotReceiveWithAnyArgs().OpenAsync(default, default!, default!, default);
         }
     }
@@ -205,7 +205,7 @@ public sealed partial class AttachmentSaveTruthTests
         {
             RoomSharedMediaViewModel media = SelectAllFiles(h);
             bool switched = false;
-            _ = h.Session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(async Task<byte[]?> (_) =>
+            _ = h.Session.Objects.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(async Task<byte[]?> (_) =>
             {
                 // The first item is on its way when the member opens the other room; only one of the two blocks sharing.
                 if (!switched)
