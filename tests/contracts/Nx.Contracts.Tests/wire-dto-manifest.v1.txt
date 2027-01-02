@@ -151,7 +151,7 @@ enum Nx.Contracts.Omnichannel.FriendRequests.ChannelFriendInviteNote : Byte | No
 enum Nx.Contracts.Omnichannel.FriendRequests.ChannelFriendInviteState : Byte | Waiting=1 | Accepting=2 | Declining=3 | Accepted=4 | Declined=5 | NoLongerOpen=6
 enum Nx.Contracts.Omnichannel.FriendRequests.ChannelFriendRequestRefusal : Byte | None=0 | KillSwitchOff=1 | CapabilityUnsupported=2 | AccountNotActive=3 | AccountPaused=4 | DailyCapReached=5 | CooldownActive=6 | LookupMissing=7 | InvalidPhone=8 | InvalidGreeting=9 | UndoTargetMissing=10 | AnswerTooSoon=11 | AnswerWaiting=12 | AnswerAttemptsUsed=13 | FriendRequestOpen=14
 enum Nx.Contracts.Omnichannel.FriendRequests.ChannelFriendRequestStatus : Byte | Pending=1 | Found=2 | NotFound=3 | Sent=4 | Failed=5 | Blocked=6 | Withdrawn=7
-enum Nx.Contracts.Omnichannel.Linking.QrLoginFailure : Byte | None=0 | ProxyUnavailable=1 | ZaloUnreachable=2 | ZaloRefused=3 | SessionNotConfirmed=4 | StartingLater=5 | AccountGone=6 | Interrupted=7
+enum Nx.Contracts.Omnichannel.Linking.QrLoginFailure : Byte | None=0 | ProxyUnavailable=1 | ProviderUnreachable=2 | ProviderRefused=3 | SessionNotConfirmed=4 | StartingLater=5 | AccountGone=6 | Interrupted=7
 enum Nx.Contracts.Omnichannel.Linking.QrLoginStatus : Byte | Starting=0 | Pending=1 | Scanned=2 | Connected=3 | Expired=4 | Declined=5 | Failed=6 | NotFound=7 | Cancelled=8 | AccountMismatch=9
 enum Nx.Contracts.Omnichannel.Messages.DeliveryFailureReason : Byte | None=0 | ReplyWindowClosed=1 | Throttled=2 | AccountReconnectRequired=3 | RecipientUnreachable=4 | AttachmentRefused=5 | OutcomeUnknown=6 | Other=7
 enum Nx.Contracts.Omnichannel.Messages.DeliveryState : Byte | None=0 | Pending=1 | Sent=2 | Failed=3 | PartiallySent=4

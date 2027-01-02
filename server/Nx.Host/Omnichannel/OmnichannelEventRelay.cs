@@ -143,8 +143,8 @@ internal sealed class OmnichannelEventRelay
         => reason switch
         {
             ConnectorCommandReasons.ProxyUnavailable => QrLoginFailure.ProxyUnavailable,
-            ConnectorCommandReasons.ProviderUnreachable => QrLoginFailure.ZaloUnreachable,
-            ConnectorCommandReasons.ProviderRefused => QrLoginFailure.ZaloRefused,
+            ConnectorCommandReasons.ProviderUnreachable => QrLoginFailure.ProviderUnreachable,
+            ConnectorCommandReasons.ProviderRefused => QrLoginFailure.ProviderRefused,
             ConnectorCommandReasons.MaterialMissing or ConnectorCommandReasons.LoginFailed => QrLoginFailure.SessionNotConfirmed,
             ConnectorCommandReasons.ListenerUnavailable => QrLoginFailure.StartingLater,
             ConnectorCommandReasons.AccountNotFound => QrLoginFailure.AccountGone,

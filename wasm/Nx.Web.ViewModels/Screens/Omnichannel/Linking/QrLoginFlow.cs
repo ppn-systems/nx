@@ -567,12 +567,12 @@ public sealed class QrLoginFlow : IDisposable
         }
 
         this.FailedOnProxy = failure == QrLoginFailure.ProxyUnavailable;
-        _refusedFromAbroad = failure is QrLoginFailure.ZaloRefused or QrLoginFailure.SessionNotConfirmed ? _sentFromAbroad : string.Empty;
+        _refusedFromAbroad = failure is QrLoginFailure.ProviderRefused or QrLoginFailure.SessionNotConfirmed ? _sentFromAbroad : string.Empty;
         this.ErrorKey = failure switch
         {
             QrLoginFailure.ProxyUnavailable => "Channels_Login_ProxyUnavailable",
-            QrLoginFailure.ZaloUnreachable => "Channels_Login_Unreachable",
-            QrLoginFailure.ZaloRefused => "Channels_Login_Refused",
+            QrLoginFailure.ProviderUnreachable => "Channels_Login_Unreachable",
+            QrLoginFailure.ProviderRefused => "Channels_Login_Refused",
             QrLoginFailure.SessionNotConfirmed => "Channels_Login_SessionNotConfirmed",
             QrLoginFailure.AccountGone => "Channels_Login_AccountGone",
             QrLoginFailure.Interrupted => "Channels_Login_Interrupted",
