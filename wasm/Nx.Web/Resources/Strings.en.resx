@@ -1665,7 +1665,7 @@
   <data name="Book_Export_Confirm" xml:space="preserve"><value>Save the file</value></data>
   <data name="Book_Export_TooMany" xml:space="preserve"><value>Over 10,000 customers. Filter the list and try again</value></data>
   <data name="Toast_CustomersSaved" xml:space="preserve"><value>File saved</value></data>
-  <data name="Crm_Details" xml:space="preserve"><value>Details</value></data>
+  <data name="Crm_Details" xml:space="preserve"><value>Contact</value></data>
   <data name="Crm_Birthday" xml:space="preserve"><value>Birthday</value></data>
   <data name="Crm_Day" xml:space="preserve"><value>Day</value></data>
   <data name="Crm_Month" xml:space="preserve"><value>Month</value></data>
@@ -1833,6 +1833,22 @@
   <data name="Crm_ElsewhereSome" xml:space="preserve"><value>Customers may be in other pipelines or in none</value></data>
   <data name="Crm_Error_Target" xml:space="preserve"><value>The destination was archived or is no longer yours to use. Choose again.</value></data>
   <data name="Crm_Error_Reason" xml:space="preserve"><value>Choose a reason</value></data>
+  <data name="Crm_NoMatch" xml:space="preserve"><value>No customer matches</value></data>
+  <data name="Crm_Noun" xml:space="preserve"><value>customer</value></data>
+  <data name="Crm_Nouns" xml:space="preserve"><value>customers</value></data>
+  <data name="Crm_Nobody" xml:space="preserve"><value>No one yet</value></data>
+  <data name="Crm_YourTask" xml:space="preserve"><value>your task</value></data>
+  <data name="Crm_LateDays" xml:space="preserve"><value>{0} days overdue</value></data>
+  <data name="Crm_LateSince" xml:space="preserve"><value>overdue since {0}</value></data>
+  <data name="Crm_TodayAt" xml:space="preserve"><value>today {0}</value></data>
+  <data name="Crm_InCharge" xml:space="preserve"><value>{0} in charge</value></data>
+  <data name="Crm_LateBadge" xml:space="preserve"><value>{0} days overdue</value></data>
+  <data name="Crm_ShowAmount" xml:space="preserve"><value>Show value</value></data>
+  <data name="Crm_ClosedDeals" xml:space="preserve"><value>Closed deals</value></data>
+  <data name="Crm_LastClosed" xml:space="preserve"><value>latest on {0}</value></data>
+  <data name="Crm_ArchiveStanding" xml:space="preserve"><value>{0} customers on this step move to the step you choose.</value></data>
+  <data name="Crm_ArchiveNone" xml:space="preserve"><value>You see no customer on this step.</value></data>
+  <data name="Crm_ArchiveUnknown" xml:space="preserve"><value>Customers on this step, if any, have to move to another step.</value></data>
   <data name="Toast_DealMoved" xml:space="preserve"><value>Moved to the other pipeline</value></data>
   <data name="Toast_PipelineSaved" xml:space="preserve"><value>Pipeline saved</value></data>
   <data name="Toast_PipelineDefault" xml:space="preserve"><value>Default pipeline set</value></data>

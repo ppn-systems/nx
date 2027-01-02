@@ -7,7 +7,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
-using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
@@ -208,7 +207,7 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
         DomNode? panel = await page.FindAsync(n => n.Attribute("popover") == "auto" && n.Attribute("id") == target).ConfigureAwait(true);
 
         Assert.NotNull(panel);
-        Assert.Contains(panel.All(), static n => n.Attribute("id") == "book-step");
+        Assert.Contains(panel.All(), static n => n.Attribute("id") == "book-step-panel");
         Assert.Contains(panel.All(), static n => n.Attribute("id") == "book-bought");
     }
 
@@ -353,30 +352,88 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
     }
 
     [Fact]
-    public async Task More_AppendsTheNextPage_AndALatePageOfAnOlderQuestionIsDropped()
+    public async Task TheAddressNamesThePage_AndTheServerIsAskedForFiftyOfIt()
     {
-        CustomerBookPageKey key = new(Guid.CreateVersion7(), 5);
+        DomRenderer page = await this.ShowBookAsync(
+            Reader, Address + "&page=2", () => _ = this.Book.ListAsync(default!, default, default).ReturnsForAnyArgs(call =>
+            {
+                if (call.ArgAt<CustomerBookFilter>(0) is { } filter)
+                {
+                    this.Asked.Add(filter);
+                }
+
+                return Task.FromResult(Outcome(this.Entries, total: 120));
+            })).ConfigureAwait(true);
+
+        Assert.Equal((2, 50), (this.LastAsked.Page, this.LastAsked.Limit));
+        Assert.Contains("page=2", this.Navigation.Uri, StringComparison.Ordinal);
+        Assert.Contains(await page.NodesAsync().ConfigureAwait(true), static n => n.HasClass("pager__page") && n.Attribute("aria-current") == "page" && n.Text.Trim() == "2");
+    }
+
+    [Fact]
+    public async Task WhileSearching_APageIsTurnedWithoutEnteringTheAddress()
+    {
         DomRenderer page = await this.ShowBookAsync(Reader, arrange: () => _ = this.Book.ListAsync(default!, default, default)
-            .ReturnsForAnyArgs(Task.FromResult(Outcome([this.Lan], key, 3)))).ConfigureAwait(true);
-        CustomerBookEntry nam = this.Minh with { ContactId = Guid.CreateVersion7(), DisplayName = "Khách Nam" };
-        _ = this.Book.ListAsync(default!, default, default).ReturnsForAnyArgs(
-            call => Task.FromResult(call.ArgAt<CustomerBookPageKey?>(1) == key ? Outcome([this.Lan, this.Minh], key, 0) : Outcome([nam])));
+            .ReturnsForAnyArgs(call =>
+            {
+                if (call.ArgAt<CustomerBookFilter>(0) is { } filter)
+                {
+                    this.Asked.Add(filter);
+                }
 
-        await ClickAsync(page, "book-more").ConfigureAwait(true);
-        Assert.Equal(["Khách Lan", "Khách Minh"], await NamesAsync(page).ConfigureAwait(true));
-        _ = await this.Book.Received(1).ListAsync(Arg.Any<CustomerBookFilter>(), key, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+                return Task.FromResult(Outcome(this.Entries, total: 120));
+            })).ConfigureAwait(true);
 
-        TaskCompletionSource<CustomerBookOutcome> late = new();
-        _ = this.Book.ListAsync(default!, default, default).ReturnsForAnyArgs(
-            call => call.ArgAt<CustomerBookPageKey?>(1) == key ? late.Task : Task.FromResult(Outcome([nam])));
-        DomNode more = await page.ByIdAsync("book-more").ConfigureAwait(true);
-        Task waiting = page.ClickAsync(more);
-        await ClickAsync(page, "book-sort-Name").ConfigureAwait(true);
-        await PushAsync(page, () => late.SetResult(Outcome([this.Minh], key))).ConfigureAwait(true);
-        await waiting.ConfigureAwait(true);
+        await TypeAsync(page, "book-search", "Khách", "oninput").ConfigureAwait(true);
+        await this.PassAsync(page, TimeSpan.FromMilliseconds(300)).ConfigureAwait(true);
+        await page.ClickAsync((await page.FindAsync(static n => n.HasClass("pager__page") && n.Text.Trim() == "2").ConfigureAwait(true))!).ConfigureAwait(true);
 
-        Assert.Equal(["Khách Nam"], await NamesAsync(page).ConfigureAwait(true));
-        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "book-more").ConfigureAwait(true));
+        Assert.Equal(("Khách", 2), (this.LastAsked.Text, this.LastAsked.Page));
+        Assert.DoesNotContain("page=", this.Navigation.Uri, StringComparison.Ordinal);
+        Assert.DoesNotContain(this.Navigation.Visited, static uri => uri.Contains("page=", StringComparison.Ordinal) || uri.Contains("Kh", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ALiveChange_ReadsThePageShown_AndStaysOnIt()
+    {
+        DomRenderer page = await this.ShowBookAsync(
+            Reader, Address + "&page=2", () => _ = this.Book.ListAsync(default!, default, default).ReturnsForAnyArgs(call =>
+            {
+                if (call.ArgAt<CustomerBookFilter>(0) is { } filter)
+                {
+                    this.Asked.Add(filter);
+                }
+
+                return Task.FromResult(Outcome(this.Entries, total: 120));
+            })).ConfigureAwait(true);
+        int asked = this.Asked.Count;
+
+        await PushAsync(page, () => this.Data.PushDeal!(this.Data.DealOf(this.Minh.ContactId, Quote.StageId))).ConfigureAwait(true);
+        await this.PassAsync(page, TimeSpan.FromSeconds(1)).ConfigureAwait(true);
+
+        Assert.Equal(asked + 1, this.Asked.Count);
+        Assert.Equal(2, this.LastAsked.Page);
+        Assert.Contains("page=2", this.Navigation.Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ASearchOnTheBoard_ShowsTheHitsAsTheList_AndClearingItBringsTheBoardBack_WithItsFilters()
+    {
+        DomRenderer page = await this.ShowBookAsync(Lead, "customers?mine=1").ConfigureAwait(true);
+        Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "crm-board").ConfigureAwait(true));
+
+        await TypeAsync(page, "book-search", "Lan", "oninput").ConfigureAwait(true);
+        await this.PassAsync(page, TimeSpan.FromMilliseconds(300)).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(async () => (await RowsAsync(page).ConfigureAwait(true)).Count > 0).ConfigureAwait(true);
+
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "crm-board").ConfigureAwait(true));
+        Assert.Equal("Lan", this.LastAsked.Text);
+        Assert.DoesNotContain(this.Navigation.Visited, static uri => uri.Contains("Lan", StringComparison.Ordinal));
+
+        await TypeAsync(page, "book-search", string.Empty, "oninput").ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(async () => await page.FindAsync(static n => n.Attribute("id") == "crm-board").ConfigureAwait(true) is not null).ConfigureAwait(true);
+
+        Assert.EndsWith("customers?mine=1", this.Navigation.Uri, StringComparison.Ordinal);
     }
 
     [Fact]

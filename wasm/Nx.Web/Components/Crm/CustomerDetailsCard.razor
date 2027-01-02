@@ -2,12 +2,17 @@
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
 
+@* The contact: the number the record holds, then what was filled in about the customer. *@
 @if (_screen.Details is { } details)
 {
     <Fold Kind="customer.details" Title="@L["Crm_Details"]" Id="record-details" TitleId="record-details-title" Class="stack stack--sm"
           Needs="_screen.Form is not null && _screen.CanEdit" Actions="@(_screen.CanEdit && _screen.Form is null ? EditButton : null)">
         @if (_screen.Form is { } form && _screen.CanEdit)
         {
+            @if (Lead is not null)
+            {
+                <dl class="facts">@Lead</dl>
+            }
             <form id="record-details-form" class="stack stack--sm" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off" novalidate>
                 <CustomerDetailFields Prefix="record-details" Form="form" />
                 @if (_screen.ActionErrorKey is not null)
@@ -23,6 +28,7 @@
         else
         {
             <dl class="facts">
+                @Lead
                 <div><dt>@L["Crm_Birthday"]</dt><dd id="record-birthday">@Shown(CustomerDetailsForm.Birthday(details))</dd></div>
                 <div><dt>@L["Crm_Email"]</dt><dd id="record-email">@Shown(details.Email)</dd></div>
                 <div><dt>@L["Crm_Gender"]</dt><dd id="record-gender">@(details.Gender == default ? "—" : L[CustomerDetailFields.GenderKey(details.Gender)].Value)</dd></div>
@@ -30,15 +36,25 @@
         }
     </Fold>
 }
-else if (_screen.ErrorKey is not null)
+else
 {
-    <ListState ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync" />
+    @if (Lead is not null)
+    {
+        <section class="card"><dl class="facts">@Lead</dl></section>
+    }
+    @if (_screen.ErrorKey is not null)
+    {
+        <ListState ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync" />
+    }
 }
 
 @code {
     private CustomerDetailsScreen _screen = default!;
 
     [Parameter, EditorRequired] public Guid ContactId { get; set; }
+
+    /// <summary>The first term and value of the card, which the record holds.</summary>
+    [Parameter] public RenderFragment? Lead { get; set; }
 
     protected override string BusyKey => "customer-details";
 

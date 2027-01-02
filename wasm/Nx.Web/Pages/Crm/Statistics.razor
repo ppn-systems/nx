@@ -211,7 +211,18 @@ else
 
     private string Day(CareDaySnapshot day) => _screen.DayOf(day).ToString("d", CultureInfo.CurrentCulture);
 
-    private string Duration(TimeSpan duration) => CareDurationFormat.Format(duration, key => L[key].Value);
+    // A number keeps to its unit: "7 giờ 2 phút" breaks only between the two.
+    private string Duration(TimeSpan duration) => Unbroken(CareDurationFormat.Format(duration, key => L[key].Value));
+
+    // A number keeps to its unit: "7 giờ 2 phút" breaks only between the two.
+    private static string Unbroken(string text)
+        => string.Create(text.Length, text, static (span, value) =>
+        {
+            for (int i = 0; i < value.Length; i++)
+            {
+                span[i] = value[i] == ' ' && i > 0 && char.IsDigit(value[i - 1]) ? '\u00A0' : value[i];
+            }
+        });
 
     private string Wait(CareFiguresSnapshot figures, long milliseconds)
         => figures.AnsweredWaits == 0 ? "—" : Duration(TimeSpan.FromMilliseconds(milliseconds));

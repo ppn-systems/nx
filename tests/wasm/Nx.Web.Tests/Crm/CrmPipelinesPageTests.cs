@@ -387,7 +387,9 @@ public sealed class CrmPipelinesPageTests : CrmHarness
         }).ConfigureAwait(true);
 
         Assert.Equal("Chăm sóc lại", (await page.ByIdAsync("record-pipeline").ConfigureAwait(true)).Text.Trim());
-        Assert.Equal([.. this._support.Stages.Select(static s => s.StageId.ToString())], Options(await page.ByIdAsync("record-step").ConfigureAwait(true)));
+        Assert.Equal(
+            [.. this._support.Stages.Select(static s => s.StageId.ToString())],
+            (await page.NodesAsync().ConfigureAwait(true)).Where(static n => n.Has("data-stage")).Select(static n => n.Attribute("data-stage")));
     }
 
     [Fact]
@@ -425,7 +427,9 @@ public sealed class CrmPipelinesPageTests : CrmHarness
         }).ConfigureAwait(true);
 
         Assert.Equal("Chăm sóc lại", (await page.ByIdAsync("record-pipeline").ConfigureAwait(true)).Text.Trim());
-        Assert.Equal(this.SupportNew.StageId.ToString(), (await page.ByIdAsync("record-step").ConfigureAwait(true)).Attribute("value"));
+        Assert.Equal(
+            this.SupportNew.StageId.ToString(),
+            (await page.FindAsync(static n => n.Attribute("aria-current") == "step").ConfigureAwait(true))?.Attribute("data-stage"));
     }
 
     [Fact]

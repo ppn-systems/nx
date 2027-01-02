@@ -1,8 +1,9 @@
 /* The CRM: the board of steps, the rows of tasks and history, and the table of all customers. */
 
-.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-2); }
-.board__col { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; min-height: 240px; padding: var(--space-3); border: 1px solid var(--control-border); border-radius: var(--radius-lg); background: var(--surface-1); }
-.board__title { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-md); }
+.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(168px, 1fr); gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-2); }
+.board__col { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; min-height: 240px; padding: var(--space-2); border-radius: var(--radius-lg); background: var(--surface-2); }
+.board__title { display: flex; align-items: baseline; gap: var(--space-2); min-height: 28px; font-size: var(--text-md); }
+.board__title .swatch { align-self: center; margin: 0; }
 .board__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .board__count { color: var(--text-secondary); font-weight: 500; }
 .board__cards { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
@@ -10,18 +11,54 @@
 .crm-card { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius); background: var(--surface-1); box-shadow: var(--shadow-card); }
 .crm-card[draggable="true"] { cursor: grab; }
 .crm-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
-.crm-card__name { display: flex; align-items: center; min-height: var(--control-height); min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-.crm-card__line { margin: 0; overflow-wrap: anywhere; }
+.crm-card__name { min-width: 0; padding-block: 6px; color: var(--text-primary); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.crm-card__name:hover { color: var(--link); text-decoration: underline; }
+.crm-card .menu__trigger { margin: -4px -6px -4px 0; border-color: transparent; background: transparent; }
+.crm-card__line { margin: 0; font-size: var(--text-label); overflow-wrap: anywhere; }
+.crm-card__line--late { color: var(--danger); font-weight: 500; }
+.board-other { display: none; }
 .task-list { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .task-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius); background: var(--surface-1); }
 .card .task-row { padding: var(--space-2) 0; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; }
 #record-show-phone { margin-inline-start: var(--space-3); }
-.record { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); align-items: start; gap: var(--space-4); }
+.record { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-4); }
+.record__note { overflow-wrap: anywhere; }
+.stepper { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.stepper li { flex: 1 1 0; min-width: 0; }
+.stepper button { width: 100%; min-height: var(--control-height); padding: var(--space-1) var(--space-2) var(--space-1) 0; border: 0; border-top: 3px solid var(--border-subtle); background: transparent; color: var(--text-secondary); font: inherit; font-size: var(--text-label); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.stepper button:hover { background: var(--state-hover); }
+.stepper li:has(~ li > [aria-current]) > button { border-top-color: var(--accent); }
+.stepper button[aria-current] { border-top-color: var(--accent); color: var(--link); font-weight: 600; }
+.step-choice { display: none; }
+@media (min-width: 900px) {
+    .record { grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); }
+}
+@media (max-width: 699.98px) {
+    .stepper button { min-height: 44px; }
+    .stepper--long { display: none; }
+    .step-choice { display: flex; }
+}
 .record > .stack { min-width: 0; }
 .history-amount { margin-inline-start: var(--space-2); }
 .tag-chip .swatch { margin: 0; }
 .task-row__text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .task-row__name { font-weight: 600; }
+
+/* The member's tasks: one table, a head row for each day. */
+table.tasks tbody .tasks__day th { height: 36px; padding: var(--space-2) var(--space-4); background: var(--surface-2); text-align: left; font-size: var(--text-label); }
+table.tasks tbody + tbody .tasks__day th { border-top: 1px solid var(--border-subtle); }
+table.tasks td.actions { white-space: nowrap; width: 1%; }
+table.tasks td.tasks__note { overflow-wrap: anywhere; color: var(--text-secondary); }
+@media (max-width: 899.98px) {
+    table.tasks .tasks__day, table.tasks .tasks__day th { display: block; }
+    table.grid.tasks td.tasks__kind, table.grid.tasks td.tasks__due { display: inline; }
+    table.grid.tasks td.tasks__kind::after { content: " · "; }
+    table.grid.tasks td.actions .btn { min-height: 44px; }
+}
+
+/* What stands under the steps: one line of help and the pipeline's acts. */
+.pipeline-foot { margin: var(--space-3) 0; }
+.pipeline-foot__help { flex: 1 1 260px; margin: 0; }
 
 /* The table of all customers. A row opens its record: the link of the name is stretched over it. */
 .file-pick { position: relative; cursor: pointer; }
@@ -41,7 +78,7 @@ table.book td.cell-empty > span:empty::after { content: "—"; color: var(--text
 .birthday__fields { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: var(--space-3); }
 .birthday__fields input { width: 100%; min-width: 0; }
 /* The two closing columns, always last, and the head that says which days they cover. */
-.board__col--closed { border: 1px dashed var(--control-border); }
+.board__col--closed { background: transparent; outline: 1px dashed var(--control-border); outline-offset: -1px; }
 .board__period { color: var(--text-secondary); font-size: var(--text-xs); }
 .crm-card--closed { cursor: default; }
 
@@ -65,13 +102,19 @@ table.book td.cell-empty > span:empty::after { content: "—"; color: var(--text
     table.book td.book__person:not(.cell-empty) ~ td.book__last::before { content: "· "; color: var(--text-secondary); }
     table.grid.book td.book__tags { order: 1; flex: 1 1 100%; }
     .task-row .btn { min-height: 44px; }
+    .crm-card__name { min-height: 44px; display: flex; align-items: center; }
 }
 
 /* One column at a time where only one fits; the line of steps above chooses it. The board keeps its own width. */
 @media (max-width: 699.98px) {
-    .board-steps { display: inline-flex; }
+    /* The steps are one line that scrolls, so that a column starts on the first screen whatever their number. */
+    .board-steps { display: flex; overflow-x: auto; scrollbar-width: none; }
+    .board-steps > button { flex: 1 0 auto; white-space: nowrap; }
     .board { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); }
     .board__col:not(.board__col--shown) { display: none; }
+    /* The customers the board does not show are named under it. */
+    .board-other { display: block; margin-top: var(--space-3); }
+    .page-header > .board-aside { display: none; }
 }
 
 /* The day chart: one button a day between two guide lines. The bar leaves a gap inside its button, so two days never
@@ -80,12 +123,14 @@ table.book td.cell-empty > span:empty::after { content: "—"; color: var(--text
 .chart__cols::before, .chart__cols::after { content: ""; position: absolute; left: 0; right: 0; border-top: 1px solid var(--border-subtle); }
 .chart__cols::before { top: 0; }
 .chart__cols::after { top: 50%; }
+.chart__values { display: flex; justify-content: space-between; margin: 0 0 var(--space-1); color: var(--text-secondary); font-size: var(--text-xs); }
+.chart__values > span { flex: 1 1 0; min-width: 0; max-width: 44px; text-align: center; overflow-wrap: anywhere; }
 .chart__col { position: relative; z-index: 1; flex: 1 1 0; min-width: 0; max-width: 44px; height: 100%; padding: 0; border: 0; border-radius: 2px; background: transparent; cursor: pointer; }
 .chart__col svg { display: block; width: 100%; max-width: 40px; height: 100%; margin-inline: auto; }
 .chart__col:hover, .chart__col[aria-pressed="true"] { background: var(--accent-soft); }
 .chart__readout { min-height: 1.5em; margin: var(--space-2) 0; font-weight: 600; }
-.more > summary { min-height: var(--control-height); display: flex; align-items: center; gap: var(--space-2); cursor: pointer; font-weight: 600; }
-.more[open] > summary::before { content: "\25BE"; }
+.more > summary { list-style: none; min-height: var(--control-height); display: flex; align-items: center; gap: var(--space-2); cursor: pointer; font-weight: 600; }
+.more > summary::-webkit-details-marker { display: none; }
 .more > :not(summary) { margin-top: var(--space-3); }
 
 /* The period buttons stand on the line of the fields, which carry a label above them. */
@@ -103,6 +148,7 @@ table.book td.cell-empty > span:empty::after { content: "—"; color: var(--text
 }
 
 @media (forced-colors: active) {
+    .stepper button[aria-current] { border-top-color: Highlight; }
     .crm-card, .task-row { border-color: CanvasText; }
     .chart__col[aria-pressed="true"] { border: 1px solid Highlight; }
 }

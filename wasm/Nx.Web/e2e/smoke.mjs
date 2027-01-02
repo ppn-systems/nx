@@ -3920,7 +3920,7 @@ const BOOK_FILE = 'Tên khách,Số điện thoại\r\nZyx Tệp Một,0900 000 
     + ',0900000883\r\nZyx Tệp Trùng,0900000001\r\nZyx Tệp Lặp,0900000881\r\n';
 
 async function chooseBookFile(page, content) {
-    await openRowMenu(page.locator('.toolbar__end'));
+    await openRowMenu(page.locator('.page-header__actions'));
     await page.click('#book-import');
     await page.setInputFiles('#book-import-file', { name: 'khach.csv', mimeType: 'text/csv', buffer: Buffer.from(content, 'utf8') });
     await page.waitForSelector('#book-import-summary', { timeout: 30000 });
@@ -3958,7 +3958,7 @@ async function bookFileFlow(page, pg) {
     await page.waitForFunction(n => document.querySelectorAll('#book-table tbody tr').length === n
         && document.querySelector('#book-table').getAttribute('aria-busy') === 'false', bought, { timeout: 15000 });
     await closePanel(page);
-    await openRowMenu(page.locator('.toolbar__end'));
+    await openRowMenu(page.locator('.page-header__actions'));
     await page.click('#book-export');
     await page.waitForSelector('#book-export-warning');
     const saved = await savedText(page, '#book-export-confirm');
@@ -4085,7 +4085,7 @@ async function crmShots(browser, base, watch) {
             await page.waitForSelector('#record-name');
             await shoot('record');
             await page.goto(`${base}/tasks`);
-            await page.waitForSelector('.task-list', { timeout: 60000 });
+            await page.waitForSelector('#tasks-table', { timeout: 60000 });
             await shoot('tasks');
             await page.goto(`${base}/deal-stages`);
             await page.waitForSelector('#pipeline-tabs', { timeout: 60000 });
@@ -4199,7 +4199,7 @@ async function pipelineFlow(page, pg) {
 
     // Its task is listed beside those of the first pipeline, and finished there.
     await pageLink(page, 'tasks').click();
-    const task = page.locator('.task-row:has(.task-row__name:text-is("Zyx Minh"))');
+    const task = page.locator('tr.tasks__row:has(.task-row__name:text-is("Zyx Minh"))');
     await task.locator('.act-done').click({ timeout: 30000 });
     await task.waitFor({ state: 'detached', timeout: 15000 });
     check('the task of a customer of the second pipeline is finished on the tasks page', await settled(`SELECT count(*) FROM omni_follow_up f
@@ -4286,6 +4286,15 @@ async function crmFlow(browser, page, pg, base, watch) {
         .evaluateAll(items => items.map(item => { const box = item.getBoundingClientRect(); return box.top + box.height / 2; }));
     check('the filters stand on one line, centred on each other', middles.length === 2 && Math.max(...middles) - Math.min(...middles) <= 1.5, middles.join());
 
+    await page.fill('#book-search', 'Zyx Lan');
+    await page.waitForSelector('#book-table a:text-is("Zyx Lan")', { timeout: 30000 });
+    check('a search typed on the board shows the hits as the list, and its words stay out of the address',
+        (await page.locator('#crm-board').count()) === 0 && page.url().endsWith('/customers'), page.url());
+    await page.fill('#book-search', '');
+    await column('Mới').locator('.crm-card').waitFor({ timeout: 15000 });
+    check('clearing the search brings the board back, with the focus still in the field',
+        await page.locator('#book-search').evaluate(input => input === document.activeElement));
+
     await openRowMenu(card('Zyx Lan'));
     await card('Zyx Lan').locator('.act-move:has-text("Tư vấn")').click();
     await column('Tư vấn').locator('.crm-card__name:text-is("Zyx Lan")').waitFor({ timeout: 15000 });
@@ -4312,6 +4321,13 @@ async function crmFlow(browser, page, pg, base, watch) {
     check('the record masks the phone number', (await page.locator('#record-phone').innerText()).trim() === '09•• ••• 123');
     await page.click('#record-show-phone');
     check('the number is shown when asked for', (await page.locator('#record-phone').innerText()).trim() === CRM_PHONE);
+    await page.locator('#record-steps button:has-text("Báo giá")').press('Enter');
+    await page.waitForSelector('#record-steps button[aria-current="step"]:has-text("Báo giá")', { timeout: 15000 });
+    for (let attempt = 0; attempt < 50 && stepOf('Zyx Lan') !== 'Báo giá'; attempt++) { await sleep(200); }
+    check('a step is pressed on the line of the record, which keeps the focus', stepOf('Zyx Lan') === 'Báo giá'
+        && await page.evaluate(() => document.activeElement?.getAttribute('aria-current') === 'step'));
+    await page.locator('#record-steps button:has-text("Tư vấn")').click();
+    await page.waitForSelector('#record-steps button[aria-current="step"]:has-text("Tư vấn")', { timeout: 15000 });
     await page.click('#record-task-done');
     await page.waitForSelector('#record-task-new', { timeout: 30000 });
     check('a task is finished from the record', openTasks('Zyx Lan') === '0');
@@ -4323,7 +4339,7 @@ async function crmFlow(browser, page, pg, base, watch) {
     check('a task is added from the record', openTasks('Zyx Lan') === '1');
 
     await pageLink(page, 'tasks').click();
-    const taskRow = page.locator('.task-row:has(.task-row__name:text-is("Zyx Lan"))');
+    const taskRow = page.locator('tr.tasks__row:has(.task-row__name:text-is("Zyx Lan"))');
     await taskRow.waitFor({ timeout: 30000 });
     await taskRow.locator('.act-done').click();
     await taskRow.waitFor({ state: 'detached', timeout: 15000 });
@@ -4389,7 +4405,7 @@ async function crmFlow(browser, page, pg, base, watch) {
         && (await reader.locator('#crm-board .board__col--closed').count()) === 2);
     await reader.locator('#crm-board .crm-card__name').first().click();
     await reader.waitForSelector('#record-name', { timeout: 30000 });
-    check('a reader changes nothing on a record', (await reader.locator('main button:not(#record-show-phone):not(.act-amount):not(.fold__toggle):not(.act-fold-all), main select').count()) === 0);
+    check('a reader changes nothing on a record', (await reader.locator('main button:not(#record-show-phone):not(#record-show-amount):not(.act-amount):not(.fold__toggle):not(.act-fold-all):not(.act-more), main select').count()) === 0);
     check('a reader leaves no customer data in the browser', (await customerFound(reader)).length === 0);
     await context.close();
 

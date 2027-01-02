@@ -37,6 +37,7 @@ public sealed partial class DealStagesScreen : IDisposable
     private readonly TimeProvider _time;
     private readonly ITimer _gather;
     private bool _gathering;
+    private readonly Func<ICustomerSocketClient?>? _customers;
     private bool _disposed;
 
     /// <summary>Initializes the screen.</summary>
@@ -46,13 +47,15 @@ public sealed partial class DealStagesScreen : IDisposable
     /// <param name="names">The names of members.</param>
     /// <param name="me">The signed-in member.</param>
     /// <param name="time">The clock that gathers pushes and paces name lookups.</param>
+    /// <param name="customers">Accessor of the live customer client, which counts who stands on a step.</param>
     public DealStagesScreen(
         Func<IDealSocketClient?> client,
         Func<string, bool> can,
         Func<IMemberSocketClient?> members,
         MemberNames names,
         Func<Guid> me,
-        TimeProvider time)
+        TimeProvider time,
+        Func<ICustomerSocketClient?>? customers = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(can);
@@ -64,6 +67,7 @@ public sealed partial class DealStagesScreen : IDisposable
         _can = can;
         _members = members;
         _time = time;
+        _customers = customers;
         this.Names = names;
         this.Pipelines = new DealPipelineCatalog(me);
         _gather = time.CreateTimer(_ => _ = this.FlushAsync(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
@@ -127,6 +131,12 @@ public sealed partial class DealStagesScreen : IDisposable
 
     /// <summary>Gets the step awaiting the archive confirmation, or null.</summary>
     public DealStageSnapshot? PendingArchive { get; private set; }
+
+    /// <summary>
+    /// Gets how many customers the member sees standing on the step awaiting the confirmation, or null while that is not
+    /// known.
+    /// </summary>
+    public int? Standing { get; private set; }
 
     /// <summary>Gets a value indicating whether the step awaiting the archive confirmation was changed since it was asked about.</summary>
     public bool PendingArchiveChanged
@@ -318,8 +328,11 @@ public sealed partial class DealStagesScreen : IDisposable
         return moved;
     }
 
-    /// <summary>Asks to confirm archiving.</summary>
-    public void RequestArchive(DealStageSnapshot stage)
+    /// <summary>
+    /// Asks to confirm archiving, and counts who stands on the step: with customers on it the dialog asks where they go at
+    /// once. A count that cannot be read leaves that to the server's refusal.
+    /// </summary>
+    public async Task RequestArchiveAsync(DealStageSnapshot stage, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(stage);
         this.PendingArchive = stage;
@@ -327,6 +340,31 @@ public sealed partial class DealStagesScreen : IDisposable
         this.MoveToStageId = Guid.Empty;
         this.ArchiveErrorKey = null;
         this.ListActionErrorKey = null;
+        this.Standing = null;
+        if (_customers?.Invoke() is not { } customers || !_can(AdminPermissions.ConversationRead))
+        {
+            return;
+        }
+
+        try
+        {
+            CustomerTotalsOutcome totals = await customers
+                .GetCustomerTotalsAsync(false, CrmText.EndOfDayUnixMs(_time), stage.PipelineId, ct).ConfigureAwait(false);
+
+            // The answer of a question since closed, or of another step, says nothing about this one.
+            if (totals.Status != OpStatus.Ok || this.PendingArchive?.StageId != stage.StageId)
+            {
+                return;
+            }
+
+            this.Standing = totals.Stages.FirstOrDefault(s => s.StageId == stage.StageId)?.OpenDeals ?? 0;
+            this.NeedsMoveTarget |= this.Standing > 0;
+            this.Changed?.Invoke();
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+        {
+            // The question stays without a number.
+        }
     }
 
     /// <summary>Closes the archive confirmation.</summary>

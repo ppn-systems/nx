@@ -147,8 +147,8 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/Guards/CspGuardTe
 | `BulkProgress`, `.progress-figure`, `.progress` | A run of many requests in a dialog: the big figure "done / all" over a native `<progress>` | `<BulkProgress Runner="…" />` |
 | `.board` > `.board__col` > `.crm-card` (`CustomerCard`, `CustomerClosedCard`), `.board-steps` | The customers in care of one pipeline, one column per step, and last the two `.board__col--closed` columns of the deals won or lost in the last 30 days (`.board__period`); `js/board.js` lets Firefox start the drag. Below 700 px one column shows and `.board-steps` chooses it. A card also moves through its "…" menu, and a drop on a closing column opens a dialog before anything is sent | `<div class="board"><section class="board__col" data-stage="…">…</section></div>` |
 | `table.grid.book` (`CustomerBookView`), `CustomerTagBadge` (`.tag-chip`), `.birthday` | All customers ("Tất cả khách"): seven columns and sortable heads; below 900 px each row is name, phone and one line of step, person and date. A tag is its colour with its name. `.birthday` holds day, month and an optional year | `<CustomerTagBadge Tag="tag" />` |
-| `.record`, `details.more`, `.color-grid`, `CareChart` (`.chart__col`) | Two columns of a customer's page where they fit; a block that is closed until asked for, also what is seldom needed ("Tùy chỉnh thêm", "Đặt giới hạn", "Chi tiết"); colours offered as a grid with names; bars whose day and value are said as text by tap or keyboard | `<details class="more"><summary>…</summary>…</details>` |
-| `.task-list` > `.task-row` | Tasks and history: what it is on the left, its buttons on the right | `<li class="task-row"><div class="task-row__text">…</div></li>` |
+| `.record`, `.stepper`, `details.more`, `.color-grid`, `CareChart` (`.chart__col`) | Two columns of a customer's page where they fit, with the steps of its deal as a line of buttons; a block that is closed until asked for, also what is seldom needed ("Tùy chỉnh thêm", "Đặt giới hạn", "Chi tiết"); colours offered as a grid with names; bars whose day and value are said as text by tap or keyboard, with the values over the bars for a week or less | `<details class="more"><summary>…</summary>…</details>` |
+| `.task-list` > `.task-row`, `table.grid.tasks` | History and the customers behind the board: what it is on the left, its buttons on the right. The tasks page is a table with a `tbody` per day | `<li class="task-row"><div class="task-row__text">…</div></li>` |
 | `Pager` (Razor), `.pager` | The one foot of a list, in three forms ("Lists"). Nothing else writes `class="pager"` | `<Pager MoreText="@L["Common_LoadMore"]" IsLoading="_screen.IsLoading" OnMore="LoadMoreAsync" />` |
 | `SortHead` (Razor), `.grid__sort` | The whole head cell of a column that orders the list: `scope`, `aria-sort` and the button. Nothing else writes `aria-sort` | `<SortHead Id="book-sort-Name" Sorted="true" OnSort="…">Tên</SortHead>` |
 | `.notice` `--warning` `--info` | Message strip (in-page warnings and "changed elsewhere" hints); use `role="alert"` for a problem, `role="status"` for a hint | `<div class="notice notice--warning" role="alert">…</div>` |
@@ -287,15 +287,25 @@ markup there; that limit is accepted.
 
 ## The CRM's pages
 
-The customers page shows the board or all customers ("Tất cả khách", the book). The customers with a task and no step
-stand in no column: their list is behind the board, under `#crm-without-step`. That list is a detour, not a view:
-coming back from a customer opened out of it shows the list again, any other visit opens the board, or the book if that
-was the view last chosen. An address with `view=list` opens the book. On the board, with several pipelines, a chooser picks one and its id is in the address
-(`?pipeline=`), never its name; the list behind it also offers every pipeline, the board shows the default when the
-address names none. The tasks page never filters by pipeline. `deal-stages` opens on the steps of the one pipeline, with
-tabs when there are several; what may be changed follows what the server says (`CanChange`). A record shows the pipeline
-and step of its deal and can move it to another pipeline. A change event of the pipelines is only a signal to read them
-again.
+The customers page shows the board or all customers ("Tất cả khách", the book). Both have one `ListToolbar`. The board
+has no search of its own: typing shows the hits of the book as the list, and clearing the words brings the board back
+with its choices; the words never reach the address. The customers with a task and no step stand in no column: their
+list is behind the board, under `#crm-without-step`. That list is a detour, not a view: coming back from a customer
+opened out of it shows the list again, any other visit opens the board, or the book if that was the view last chosen.
+An address with `view=list` opens the book. On the board, with several pipelines, a chooser picks one and its id is in
+the address (`?pipeline=`), never its name; the list behind it also offers every pipeline, the board shows the default
+when the address names none. The book is numbered, 50 a page (`page`, `size` in the address, neither while searching);
+a live change reads the page shown again and never moves to another. The columns of the board, the closed deals, the
+list behind the board and the tasks keep "Tải thêm".
+
+A record has the next task, the care and what was done on the left, and who the customer is at the side. The step is a
+line of buttons (`aria-current="step"`); past seven steps, and on a phone when a name is long, it is the choice list. An
+amount and a phone number are shown on a press only and are never kept. Closing a deal is `CustomerCloseDialog`
+wherever it is asked. The tasks page is one table with a part per day and never filters by pipeline; a finished task
+cannot be reopened, so there is no undo. `deal-stages` opens on the steps of the one pipeline, with tabs when there are
+several, and one line of help under the table; archiving a step names how many customers stand on it, as far as the
+member sees them. What may be changed follows what the server says (`CanChange`). A record shows the pipeline and step
+of its deal and can move it to another pipeline. A change event of the pipelines is only a signal to read them again.
 
 ## Roles and personal data requests
 

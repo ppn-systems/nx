@@ -8,6 +8,7 @@
 @using System.Globalization
 @using Nx.Contracts.Omnichannel.Deals
 @using Nx.Contracts.Omnichannel.FollowUps
+@using Nx.Web.ViewModels.Text
 
 <a id="record-back" class="back-link" href="@View.Address">@L["Nav_Customers"]</a>
 
@@ -16,7 +17,13 @@
     <FoldGroup @key="ContactId">
     <Head Context="foldAll">
         <div class="page-header">
-            <h1 id="record-name">@_screen.Name</h1>
+            <div class="page-header__who">
+                <span class="avatar portrait portrait--lg" aria-hidden="true">@(_screen.Name.Trim().Length == 0 ? "?" : PersonInitials.Of(_screen.Name))</span>
+                <div class="page-header__name">
+                    <h1 id="record-name">@_screen.Name</h1>
+                    <p id="record-head" class="muted">@Line</p>
+                </div>
+            </div>
             @if (foldAll is not null)
             {
                 <div class="page-header__actions">@foldAll</div>
@@ -30,48 +37,42 @@
             <p id="record-error" class="error" role="alert">@L[_screen.ActionErrorKey]</p>
         }
 
-        @* Who it is and the deal on the left, what is to do and what was done on the right. *@
+        @* What is to do, the care and what was done; who it is at the side. On a phone the side follows. *@
         <div class="record">
             <div class="stack">
-            <section class="card">
-                <dl class="facts">
-                    <div>
-                        <dt>@L["Crm_Phone"]</dt>
-                        <dd>
-                            <span id="record-phone">@(_screen.HasPhone ? _screen.Phone : "—")</span>
-                            @if (_screen.HasPhone && !_screen.IsPhoneShown)
-                            {
-                                <button id="record-show-phone" type="button" class="btn btn--secondary btn--sm" @onclick="_screen.ShowPhone">@L["Crm_ShowPhone"]</button>
-                            }
-                        </dd>
-                    </div>
-                    <div>
-                        <dt>@L["Crm_Channel"]</dt>
-                        <dd>@(_screen.Channel is { } channel ? L[ChannelPresentationTable.For(channel).KindLabelKey].Value : "—")</dd>
-                    </div>
-                    <div>
-                        <dt>@L["Crm_Assignee"]</dt>
-                        <dd>@(_screen.AssigneeMemberIds.Count > 0 ? _screen.Names.NamesOrDashes(_screen.AssigneeMemberIds) : "—")</dd>
-                    </div>
-                    <div>
-                        <dt>@L["Crm_Tags"]</dt>
-                        <dd>
-                            @if (_screen.Tags.Count == 0)
-                            {
-                                @("—")
-                            }
-                            <span class="cluster">
-                                @foreach (TagSnapshot tag in _screen.Tags)
-                                {
-                                    <CustomerTagBadge @key="tag.TagId" Tag="tag" />
-                                }
-                            </span>
-                        </dd>
-                    </div>
-                </dl>
-            </section>
-
-            <CustomerDetailsCard @key="ContactId" ContactId="ContactId" />
+            <Fold Kind="customer.task" Title="@L["Crm_NextTask"]" TitleId="record-task-title" Class="stack stack--sm" Empty="_screen.OpenTask is null">
+                @if (_screen.OpenTask is { } task)
+                {
+                    bool late = CrmText.DayOf(task.DueAtUnixMs, Time) == CrmDueState.Overdue;
+                    int days = CrmText.DaysLate(task.DueAtUnixMs, Time);
+                    <p id="record-task">
+                        @if (late)
+                        {
+                            <span class="badge badge--danger">@(days > 0 ? string.Format(CultureInfo.CurrentCulture, L["Crm_LateBadge"].Value, days) : L["Crm_Overdue"].Value)</span>
+                        }
+                        @($"{L[CrmText.KindKey(task.Kind)]} · {CrmText.Due(task.DueAtUnixMs, Time)}")
+                    </p>
+                    <p class="muted record__note">@(task.Note.Length > 0 ? $"{task.Note} · {_screen.Names.NameOrDash(task.MemberId)}" : _screen.Names.NameOrDash(task.MemberId))</p>
+                    @if (_screen.CanHandle)
+                    {
+                        <div class="cluster">
+                            <button id="record-task-done" type="button" class="@("btn " + (_screen.Editor == CustomerRecordEditor.None ? "btn--primary" : "btn--secondary"))" aria-disabled="@(_screen.IsBusy ? "true" : null)" @onclick="DoneAsync">@L["Crm_Done"]</button>
+                            <button id="record-task-move" type="button" class="btn btn--secondary" aria-disabled="@(_screen.IsBusy ? "true" : null)" @onclick="_screen.RescheduleTask">@L["Crm_Reschedule"]</button>
+                            <ActionMenu Id="record-task-more" Label="@L["Crm_MoreTaskActions"]">
+                                <button id="record-task-cancel" type="button" class="menu__item" disabled="@_screen.IsBusy" @onclick="CancelTaskAsync">@L["Crm_CancelTask"]</button>
+                            </ActionMenu>
+                        </div>
+                    }
+                }
+                else if (_screen.CanStart)
+                {
+                    <div><button @ref="_newTask" id="record-task-new" type="button" class="btn btn--secondary" @onclick="_screen.NewTask">@L["Crm_NewTask"]</button></div>
+                }
+                else
+                {
+                    <p class="muted">@L["Crm_NoTask"]</p>
+                }
+            </Fold>
 
             <Fold Kind="customer.care" Title="@L["Crm_Care"]" TitleId="record-care" Class="stack stack--sm" Empty="_screen.Deal is null" Needs="_screen.Editor != CustomerRecordEditor.None">
                 @if (_screen.Deal is { } deal)
@@ -85,22 +86,41 @@
                             </div>
                         </dl>
                     }
-                    <div class="field">
-                        <label class="field__label" for="record-step">@L["Crm_Step"]</label>
-                        @if (_screen.CanHandle)
+                    @if (!_screen.CanHandle)
+                    {
+                        <dl class="facts">
+                            <div><dt>@L["Crm_Step"]</dt><dd id="record-step">@_screen.StageName(deal.StageId)</dd></div>
+                        </dl>
+                    }
+                    else
+                    {
+                        @* A line of steps to press; more than it can show, or long names on a phone, keep the choice list. *@
+                        bool line = _screen.Stages.Count <= StepsInLine;
+                        bool wide = line && _screen.Stages.Any(static s => s.Name.Length > LongStepName);
+                        if (line)
                         {
-                            <select id="record-step" value="@deal.StageId" disabled="@_screen.IsBusy" @onchange="MoveAsync">
+                            <ol id="record-steps" class="@("stepper" + (wide ? " stepper--long" : string.Empty))" aria-label="@L["Crm_Step"]">
                                 @foreach (DealStageSnapshot stage in _screen.Stages)
                                 {
-                                    <option @key="stage.StageId" value="@stage.StageId">@stage.Name</option>
+                                    <li @key="stage.StageId">
+                                        <button type="button" data-stage="@stage.StageId" aria-current="@(stage.StageId == deal.StageId ? "step" : null)" aria-disabled="@(_screen.IsBusy ? "true" : null)" @onclick="() => _screen.MoveAsync(stage.StageId)">@stage.Name</button>
+                                    </li>
                                 }
-                            </select>
+                            </ol>
                         }
-                        else
+                        if (!line || wide)
                         {
-                            <span id="record-step">@_screen.StageName(deal.StageId)</span>
+                            <div class="@("field" + (line ? " step-choice" : string.Empty))">
+                                <label class="field__label" for="record-step">@L["Crm_Step"]</label>
+                                <select id="record-step" value="@deal.StageId" disabled="@_screen.IsBusy" @onchange="MoveAsync">
+                                    @foreach (DealStageSnapshot stage in _screen.Stages)
+                                    {
+                                        <option @key="stage.StageId" value="@stage.StageId">@stage.Name</option>
+                                    }
+                                </select>
+                            </div>
                         }
-                    </div>
+                    }
                     @if (_screen.Editor == CustomerRecordEditor.Need && _screen.CanHandle)
                     {
                         <form id="record-need-form" class="stack stack--sm" @onsubmit="() => _screen.SaveNeedAsync()" @onsubmit:preventDefault autocomplete="off">
@@ -122,55 +142,47 @@
                     {
                         <dl class="facts">
                             <div><dt>@L["Crm_Need"]</dt><dd id="record-need-text">@(deal.Need.Length > 0 ? deal.Need : "—")</dd></div>
+                            @* Whoever cannot edit the deal sees no amount of it, as before. *@
+                            @if (_screen.CanHandle)
+                            {
+                            <div>
+                                <dt>@L["Crm_Amount"]</dt>
+                                <dd id="record-value">
+                                    @if (deal.Amount is not { } expected)
+                                    {
+                                        @("—")
+                                    }
+                                    else if (_valueOf == deal.DealId)
+                                    {
+                                        @CrmText.Money(expected)
+                                    }
+                                    else
+                                    {
+                                        <button id="record-show-amount" type="button" class="btn btn--link btn--sm btn--edge" @onclick="() => _valueOf = deal.DealId">@L["Crm_ShowAmount"]</button>
+                                    }
+                                </dd>
+                            </div>
+                            }
                         </dl>
                     }
-                    @if (_screen.CanHandle)
+                    @if (_screen.CanHandle && _screen.Editor == CustomerRecordEditor.None)
                     {
-                        if (_screen.Editor == CustomerRecordEditor.Won)
-                        {
-                            <form id="record-won-form" class="stack stack--sm" @onsubmit="WinAsync" @onsubmit:preventDefault autocomplete="off">
-                                <div class="field">
-                                    <label class="field__label" for="record-won-amount">@L["Crm_WonAmount"]</label>
-                                    <input id="record-won-amount" type="text" inputmode="numeric" @bind="_screen.AmountInput" />
-                                </div>
-                                <div class="cluster">
-                                    <button id="record-won-save" type="submit" class="btn btn--primary" disabled="@_screen.IsBusy">@L["Crm_Confirm"]</button>
-                                    <button type="button" class="btn btn--secondary act-cancel-editor" @onclick="_screen.CancelEditor">@L["Common_Cancel"]</button>
-                                </div>
-                            </form>
-                        }
-                        else if (_screen.Editor == CustomerRecordEditor.Lost)
-                        {
-                            <fieldset id="record-lost-form">
-                                <legend>@L["Crm_LostWhy"]</legend>
-                                <div class="cluster">
-                                    @foreach (DealLostReason reason in Reasons)
-                                    {
-                                        <button @key="reason" type="button" class="btn btn--secondary" data-reason="@reason" disabled="@_screen.IsBusy" @onclick="() => LoseAsync(reason)">@L[CrmText.ReasonKey(reason)]</button>
-                                    }
-                                    <button type="button" class="btn btn--link act-cancel-editor" @onclick="_screen.CancelEditor">@L["Common_Cancel"]</button>
-                                </div>
-                            </fieldset>
-                        }
-                        else if (_screen.Editor == CustomerRecordEditor.None)
-                        {
-                            <div class="cluster">
-                                <button id="record-won" type="button" class="btn btn--primary" @onclick="() => _screen.Edit(CustomerRecordEditor.Won)">@L["Crm_Won"]</button>
-                                <button id="record-lost" type="button" class="btn btn--secondary" @onclick="() => _screen.Edit(CustomerRecordEditor.Lost)">@L["Crm_Lost"]</button>
+                        <div class="cluster">
+                            <button id="record-won" type="button" class="btn btn--secondary" @onclick="() => _screen.AskClose(DealOutcome.Won)">@L["Crm_Won"]</button>
+                            <button id="record-lost" type="button" class="btn btn--secondary" @onclick="() => _screen.AskClose(DealOutcome.Lost)">@L["Crm_Lost"]</button>
+                            <button id="record-edit" type="button" class="btn btn--secondary" @onclick="() => _screen.Edit(CustomerRecordEditor.Need)">@L["Common_Edit"]</button>
+                            @if (_screen.CanMoveAway)
+                            {
                                 <ActionMenu Id="record-deal-more" Label="@L["Crm_MoreActions"]">
-                                    <button id="record-edit" type="button" class="menu__item" @onclick="() => _screen.Edit(CustomerRecordEditor.Need)">@L["Common_Edit"]</button>
-                                    @if (_screen.CanMoveAway)
-                                    {
-                                        <button id="record-move-pipeline" type="button" class="menu__item" @onclick="_screen.AskMoveAway">@L["Crm_MovePipeline"]</button>
-                                    }
+                                    <button id="record-move-pipeline" type="button" class="menu__item" @onclick="_screen.AskMoveAway">@L["Crm_MovePipeline"]</button>
                                 </ActionMenu>
-                            </div>
-                        }
+                            }
+                        </div>
                     }
                 }
                 else if (_screen.CanStart)
                 {
-                    <div><button id="record-start" type="button" class="btn btn--primary" disabled="@_screen.IsBusy" @onclick="() => _screen.OpenDealAsync(View.BoardPipelineId)">@L["Crm_Start"]</button></div>
+                    <div><button @ref="_start" id="record-start" type="button" class="@("btn " + (_screen.OpenTask is null ? "btn--primary" : "btn--secondary"))" disabled="@_screen.IsBusy" @onclick="() => _screen.OpenDealAsync(View.BoardPipelineId)">@L["Crm_Start"]</button></div>
                 }
                 else
                 {
@@ -178,47 +190,32 @@
                 }
             </Fold>
 
-            </div>
-            <div class="stack">
-            <Fold Kind="customer.task" Title="@L["Crm_NextTask"]" TitleId="record-task-title" Class="stack stack--sm" Empty="_screen.OpenTask is null">
-                @if (_screen.OpenTask is { } task)
-                {
-                    <p id="record-task">
-                        @if (CrmText.DayOf(task.DueAtUnixMs, Time) == CrmDueState.Overdue)
-                        {
-                            <span class="badge badge--danger">@L["Crm_Overdue"]</span>
-                        }
-                        @($"{L[CrmText.KindKey(task.Kind)]} · {CrmText.Due(task.DueAtUnixMs, Time)} · {_screen.Names.NameOrDash(task.MemberId)}")
-                    </p>
-                    @if (task.Note.Length > 0)
-                    {
-                        <p class="muted">@task.Note</p>
-                    }
-                    @if (_screen.CanHandle)
-                    {
-                        <div class="cluster">
-                            <button id="record-task-done" type="button" class="btn btn--primary" disabled="@_screen.IsBusy" @onclick="DoneAsync">@L["Crm_Done"]</button>
-                            <button id="record-task-move" type="button" class="btn btn--secondary" disabled="@_screen.IsBusy" @onclick="_screen.RescheduleTask">@L["Crm_Reschedule"]</button>
-                            <ActionMenu Id="record-task-more" Label="@L["Crm_MoreTaskActions"]">
-                                <button id="record-task-cancel" type="button" class="menu__item" disabled="@_screen.IsBusy" @onclick="() => _screen.CancelTaskAsync()">@L["Crm_CancelTask"]</button>
-                            </ActionMenu>
-                        </div>
-                    }
-                }
-                else if (_screen.CanStart)
-                {
-                    <div><button id="record-task-new" type="button" class="btn btn--secondary" @onclick="_screen.NewTask">@L["Crm_NewTask"]</button></div>
-                }
-                else
-                {
-                    <p class="muted">@L["Crm_NoTask"]</p>
-                }
-            </Fold>
-
-            @if (_screen.Closed.Count > 0 || _screen.Finished.Count > 0)
+            @if (_screen.Finished.Count > 0)
             {
                 <Fold Kind="customer.history" Title="@L["Crm_History"]" TitleId="record-history-title" Class="stack stack--sm"
-                      Count="_screen.Closed.Count + _screen.Finished.Count" Rows="_screen.Closed.Count + _screen.Finished.Count" Newest="History" />
+                      Count="_screen.Finished.Count" Rows="_screen.Finished.Count" Newest="History" />
+            }
+            </div>
+            <div class="stack">
+            <CustomerDetailsCard @key="ContactId" ContactId="ContactId" Lead="Phone" />
+
+            @if (_screen.Tags.Count > 0)
+            {
+                <Fold Kind="customer.tags" Title="@L["Crm_Tags"]" TitleId="record-tags-title" Class="stack stack--sm" Count="_screen.Tags.Count">
+                    <div id="record-tags" class="cluster">
+                        @foreach (TagSnapshot tag in _screen.Tags)
+                        {
+                            <CustomerTagBadge @key="tag.TagId" Tag="tag" />
+                        }
+                    </div>
+                </Fold>
+            }
+
+            @if (_screen.Closed.Count > 0)
+            {
+                <Fold Kind="customer.closed" Title="@L["Crm_ClosedDeals"]" TitleId="record-closed-title" Class="stack stack--sm" FoldedAtFirst="true"
+                      Summary="@string.Format(CultureInfo.CurrentCulture, L["Crm_LastClosed"].Value, CrmText.Date(_screen.Closed[0].ClosedAtUnixMs, Time))"
+                      Count="_screen.Closed.Count" Rows="_screen.Closed.Count" Newest="Closed" />
             }
             </div>
         </div>
@@ -277,6 +274,11 @@
     </div>
 }
 
+@if (_screen.Closing is { } closing && _screen.CanHandle)
+{
+    <CustomerCloseDialog Draft="closing" ErrorKey="@_screen.DialogErrorKey" IsBusy="_screen.IsBusy" OnConfirm="CloseAsync" OnCancel="_screen.CancelDialog" />
+}
+
 @if (_screen.Moving is { } moving && _screen.CanHandle)
 {
     <CustomerMoveDialog Draft="moving" Pipelines="_screen.Pipelines" Names="_screen.Names" ErrorKey="@_screen.DialogErrorKey" IsBusy="_screen.IsBusy" OnConfirm="MovePipelineAsync" OnCancel="_screen.CancelDialog" />
@@ -311,25 +313,40 @@
 }
 
 @code {
-    private readonly HashSet<Guid> _opened = [];
-    private static readonly DealLostReason[] Reasons =
-        [DealLostReason.Price, DealLostReason.NotNow, DealLostReason.BoughtElsewhere, DealLostReason.NoAnswer, DealLostReason.Other];
+    // The most steps a line shows, and the longest name that fits in it on a phone.
+    private const int StepsInLine = 7;
+    private const int LongStepName = 12;
 
+    private readonly HashSet<Guid> _opened = [];
+    private Guid _valueOf;
+    private ElementReference _newTask;
+    private ElementReference _start;
+    private Refocus _refocus;
     private CustomerRecordScreen _screen = default!;
     private MemberSearch _members = default!;
 
     [Parameter] public Guid ContactId { get; set; }
 
+    // The button that takes the focus when the one that was pressed is gone.
+    private enum Refocus
+    {
+        None,
+        Task,
+        Start,
+    }
+
     protected override string BusyKey => "customer-record";
 
     protected override bool HasUnfinishedWork
-        => _screen.Editor != CustomerRecordEditor.None || _screen.TaskDraft is not null || _screen.Moving is not null
+        => _screen.Editor != CustomerRecordEditor.None || _screen.TaskDraft is not null || _screen.Closing is not null || _screen.Moving is not null
             || _screen.Starting is not null || _screen.IsBusy;
 
     protected override Task ReloadAsync() => _screen.LoadAsync(ContactId);
 
     protected override void Forget()
     {
+        _opened.Clear();
+        _valueOf = Guid.Empty;
         _screen.Clear();
         StateHasChanged();
     }
@@ -346,58 +363,100 @@
     }
 
     protected override Task OnParametersSetAsync()
-        => ContactId == _screen.ContactId ? Task.CompletedTask : _screen.LoadAsync(ContactId);
-
-    // Closed deals and finished follow-ups together, the newest first.
-    private RenderFragment<int> History => shown => @<ul class="task-list" id="record-history">
-        @foreach ((long _, DealSnapshot? closed, FollowUpSnapshot? finished) in Past().Take(shown))
+    {
+        if (ContactId == _screen.ContactId)
         {
-            if (closed is not null)
+            return Task.CompletedTask;
+        }
+
+        // A value asked for on one record is not shown on the next.
+        _opened.Clear();
+        _valueOf = Guid.Empty;
+        return _screen.LoadAsync(ContactId);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        ElementReference next = _refocus == Refocus.Task ? _newTask : _refocus == Refocus.Start ? _start : default;
+        if (next.Id is not null && !_screen.IsBusy && !_screen.IsLoading && _screen.TaskDraft is null)
+        {
+            _refocus = Refocus.None;
+            await next.FocusAsync();
+        }
+
+        await base.OnAfterRenderAsync(firstRender);
+    }
+
+    // The channel of the conversation and who is in charge, on one line under the name.
+    private string Line
+    {
+        get
+        {
+            string people = _screen.AssigneeMemberIds.Count > 0
+                ? string.Format(CultureInfo.CurrentCulture, L["Crm_InCharge"].Value, _screen.Names.NamesOrDashes(_screen.AssigneeMemberIds))
+                : L["Crm_Nobody"].Value;
+            return _screen.Channel is { } channel ? $"{L[ChannelPresentationTable.For(channel).KindLabelKey]} · {people}" : people;
+        }
+    }
+
+    // The number is masked until asked for, as everywhere.
+    private RenderFragment Phone => @<div>
+        <dt>@L["Crm_Phone"]</dt>
+        <dd>
+            <span id="record-phone">@(_screen.HasPhone ? _screen.Phone : "—")</span>
+            @if (_screen.HasPhone && !_screen.IsPhoneShown)
             {
-                <li @key="closed.DealId" class="task-row">
-                    <div class="task-row__text">
-                        <span class="task-row__name">@L[closed.Outcome == DealOutcome.Won ? "Crm_Won" : "Crm_Lost"] · @CrmText.Date(closed.ClosedAtUnixMs, Time)</span>
-                        @if (Detail(closed) is { Length: > 0 } detail)
-                        {
-                            <span class="muted">@detail</span>
-                        }
-                        @* The value of a deal is shown only when asked for. *@
-                        @if (closed.Amount is { } amount)
-                        {
-                            <div>
-                                <button type="button" class="btn btn--link act-amount" aria-expanded="@(_opened.Contains(closed.DealId) ? "true" : "false")" @onclick="() => Toggle(closed.DealId)">@L["Crm_Amount"]</button>
-                                @if (_opened.Contains(closed.DealId))
-                                {
-                                    <span class="history-amount">@CrmText.Money(amount)</span>
-                                }
-                            </div>
-                        }
-                    </div>
-                    @if (_screen.CanReopen(closed))
+                <button id="record-show-phone" type="button" class="btn btn--secondary btn--sm" @onclick="_screen.ShowPhone">@L["Crm_ShowPhone"]</button>
+            }
+        </dd>
+    </div>;
+
+    // Finished follow-ups, the newest first.
+    private RenderFragment<int> History => shown => @<ul class="task-list" id="record-history">
+        @foreach (FollowUpSnapshot finished in _screen.Finished.OrderByDescending(static f => f.DoneAtUnixMs).Take(shown))
+        {
+            <li @key="finished.FollowUpId" class="task-row">
+                <div class="task-row__text">
+                    <span class="task-row__name">@L[CrmText.KindKey(finished.Kind)] · @CrmText.Date(finished.DoneAtUnixMs, Time)</span>
+                    @if (finished.Note.Length > 0)
                     {
-                        <button type="button" class="btn btn--secondary btn--sm act-reopen" disabled="@_screen.IsBusy" @onclick="() => _screen.ReopenAsync(closed)">@L["Crm_Reopen"]</button>
+                        <span class="muted">@finished.Note</span>
                     }
-                </li>
-            }
-            else if (finished is not null)
-            {
-                <li @key="finished.FollowUpId" class="task-row">
-                    <div class="task-row__text">
-                        <span class="task-row__name">@L[CrmText.KindKey(finished.Kind)] · @CrmText.Date(finished.DoneAtUnixMs, Time)</span>
-                        @if (finished.Note.Length > 0)
-                        {
-                            <span class="muted">@finished.Note</span>
-                        }
-                    </div>
-                </li>
-            }
+                </div>
+            </li>
         }
     </ul>;
 
-    private IEnumerable<(long At, DealSnapshot? Closed, FollowUpSnapshot? Finished)> Past()
-        => _screen.Closed.Select(static d => (At: d.ClosedAtUnixMs, Closed: (DealSnapshot?)d, Finished: (FollowUpSnapshot?)null))
-            .Concat(_screen.Finished.Select(static f => (At: f.DoneAtUnixMs, Closed: (DealSnapshot?)null, Finished: (FollowUpSnapshot?)f)))
-            .OrderByDescending(static e => e.At);
+    // Closed deals, the newest first.
+    private RenderFragment<int> Closed => shown => @<ul class="task-list" id="record-closed">
+        @foreach (DealSnapshot closed in _screen.Closed.Take(shown))
+        {
+            <li @key="closed.DealId" class="task-row">
+                <div class="task-row__text">
+                    <span class="task-row__name">@L[closed.Outcome == DealOutcome.Won ? "Crm_Won" : "Crm_Lost"] · @CrmText.Date(closed.ClosedAtUnixMs, Time)</span>
+                    @if (Detail(closed) is { Length: > 0 } detail)
+                    {
+                        <span class="muted">@detail</span>
+                    }
+                    @* The value of a deal is shown only when asked for. *@
+                    @if (closed.Amount is { } amount)
+                    {
+                        <div>
+                            <button type="button" class="btn btn--link act-amount" aria-expanded="@(_opened.Contains(closed.DealId) ? "true" : "false")" @onclick="() => Toggle(closed.DealId)">@L["Crm_Amount"]</button>
+                            @if (_opened.Contains(closed.DealId))
+                            {
+                                <span class="history-amount">@CrmText.Money(amount)</span>
+                            }
+                        </div>
+                    }
+                </div>
+                @if (_screen.CanReopen(closed))
+                {
+                    <button type="button" class="btn btn--secondary btn--sm act-reopen" disabled="@_screen.IsBusy" @onclick="() => _screen.ReopenAsync(closed)">@L["Crm_Reopen"]</button>
+                }
+            </li>
+        }
+    </ul>;
 
     private string Detail(DealSnapshot deal)
         => string.Join(" · ", new[]
@@ -438,19 +497,13 @@
         }
     }
 
-    private async Task WinAsync()
+    private async Task CloseAsync()
     {
-        if (await _screen.WinAsync())
+        DealOutcome? outcome = _screen.Closing?.Outcome;
+        if (await _screen.ConfirmCloseAsync())
         {
-            Toasts.Show("Toast_DealWon");
-        }
-    }
-
-    private async Task LoseAsync(DealLostReason reason)
-    {
-        if (await _screen.LoseAsync(reason))
-        {
-            Toasts.Show("Toast_DealLost");
+            _refocus = Refocus.Start;
+            Toasts.Show(outcome == DealOutcome.Won ? "Toast_DealWon" : "Toast_DealLost");
         }
     }
 
@@ -464,9 +517,18 @@
 
     private async Task DoneAsync()
     {
-        if (await _screen.FinishTaskAsync())
+        if (!_screen.IsBusy && await _screen.FinishTaskAsync())
         {
+            _refocus = Refocus.Task;
             Toasts.Show("Toast_TaskDone");
+        }
+    }
+
+    private async Task CancelTaskAsync()
+    {
+        if (await _screen.CancelTaskAsync())
+        {
+            _refocus = Refocus.Task;
         }
     }
 

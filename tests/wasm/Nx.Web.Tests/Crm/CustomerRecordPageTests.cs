@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -37,17 +38,35 @@ public sealed class CustomerRecordPageTests : CrmHarness
         string all = await TextAsync(page).ConfigureAwait(true);
         Assert.DoesNotContain(CrmData.Phone, all, StringComparison.Ordinal);
         Assert.DoesNotContain("bí mật", all, StringComparison.Ordinal);
-        Assert.Contains("Đồng Nghiệp", all, StringComparison.Ordinal);
+        Assert.Contains("Crm_InCharge", all, StringComparison.Ordinal);
         Assert.Contains("Khách quen", all, StringComparison.Ordinal);
         Assert.Contains("Cần khóa học", all, StringComparison.Ordinal);
         Assert.DoesNotContain("2.000.000", all, StringComparison.Ordinal);
         Assert.Contains("gọi lại buổi sáng", all, StringComparison.Ordinal);
-        Assert.Equal(New.StageId.ToString(), (await page.ByIdAsync("record-step").ConfigureAwait(true)).Attribute("value"));
+        Assert.Equal(New.StageId.ToString(), await CurrentStepAsync(page).ConfigureAwait(true));
         Assert.Equal("customers", (await page.ByIdAsync("record-back").ConfigureAwait(true)).Attribute("href"));
 
         await page.ClickAsync(await page.ByIdAsync("record-show-phone").ConfigureAwait(true)).ConfigureAwait(true);
 
         Assert.Equal(CrmData.Phone, (await page.ByIdAsync("record-phone").ConfigureAwait(true)).Text.Trim());
+    }
+
+    [Fact]
+    public async Task TheHeadOfTheRecord_NamesWhoIsInCharge()
+    {
+        CultureInfo previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("vi-VN");
+        try
+        {
+            this.Translated = true;
+            DomRenderer page = await this.RecordAsync(Lead).ConfigureAwait(true);
+
+            Assert.EndsWith("Đồng Nghiệp phụ trách", (await page.ByIdAsync("record-head").ConfigureAwait(true)).Text.Trim(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
     }
 
     [Fact]
@@ -69,7 +88,7 @@ public sealed class CustomerRecordPageTests : CrmHarness
         IReadOnlyList<DomNode> nodes = await page.NodesAsync().ConfigureAwait(true);
 
         // Showing the amount of a closed deal changes nothing, so it is offered too, and so is folding a part.
-        Assert.Equal(["record-show-phone"], nodes.Where(static n => n.Tag == "button" && !n.HasClass("act-amount") && !n.HasClass("fold__toggle") && !n.HasClass("act-fold-all")).Select(static n => n.Attribute("id")));
+        Assert.Equal(["record-show-phone"], nodes.Where(static n => n.Tag == "button" && !n.HasClass("act-amount") && !n.HasClass("fold__toggle") && !n.HasClass("act-fold-all") && !n.HasClass("act-more")).Select(static n => n.Attribute("id")));
         Assert.DoesNotContain(nodes, static n => n.Tag is "select" or "input" or "form");
     }
 
@@ -78,7 +97,7 @@ public sealed class CustomerRecordPageTests : CrmHarness
     {
         DomRenderer page = await this.RecordAsync(Handler).ConfigureAwait(true);
 
-        await page.RaiseAsync(await page.ByIdAsync("record-step").ConfigureAwait(true), "onchange", new ChangeEventArgs { Value = Quote.StageId.ToString() }).ConfigureAwait(true);
+        await PressStepAsync(page, Quote.StageId).ConfigureAwait(true);
 
         _ = await this.Data.Deals.Received(1).MoveDealStageAsync(this.Data.An.Deal!.DealId, 1, Quote.StageId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
@@ -109,23 +128,24 @@ public sealed class CustomerRecordPageTests : CrmHarness
     }
 
     [Fact]
-    public async Task Winning_NeedsAnAmount()
+    public async Task Winning_AsksInTheClosingDialog_AndNeedsAnAmount()
     {
         DomRenderer page = await this.RecordAsync(Handler).ConfigureAwait(true);
         _ = this.Data.Deals.CloseDealAsWonAsync(default, default, default, default)
             .ReturnsForAnyArgs(Task.FromResult(new DealWriteOutcome(OpStatus.Ok, this.Data.An.Deal! with { Outcome = DealOutcome.Won, Version = 2 })));
         await page.ClickAsync(await page.ByIdAsync("record-won").ConfigureAwait(true)).ConfigureAwait(true);
 
-        await TypeAsync(page, "record-won-amount", string.Empty).ConfigureAwait(true);
-        await SubmitAsync(page, "record-won-form").ConfigureAwait(true);
-        Assert.Equal("Crm_Error_Amount", (await page.ByIdAsync("record-error").ConfigureAwait(true)).Text.Trim());
+        await page.RaiseAsync(await page.ByIdAsync("close-amount").ConfigureAwait(true), "oninput", new ChangeEventArgs { Value = string.Empty }).ConfigureAwait(true);
+        await SubmitFirstAsync(page).ConfigureAwait(true);
+        Assert.Contains("Crm_Error_Amount", await TextAsync(page).ConfigureAwait(true), StringComparison.Ordinal);
         _ = await this.Data.Deals.DidNotReceiveWithAnyArgs().CloseDealAsWonAsync(default, default, default, default).ConfigureAwait(true);
 
-        await TypeAsync(page, "record-won-amount", "3000000").ConfigureAwait(true);
-        await SubmitAsync(page, "record-won-form").ConfigureAwait(true);
+        await page.RaiseAsync(await page.ByIdAsync("close-amount").ConfigureAwait(true), "oninput", new ChangeEventArgs { Value = "3000000" }).ConfigureAwait(true);
+        await SubmitFirstAsync(page).ConfigureAwait(true);
 
         _ = await this.Data.Deals.Received(1).CloseDealAsWonAsync(this.Data.An.Deal!.DealId, 1, 3_000_000, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal(["Toast_DealWon"], this.Toasts);
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "close-amount").ConfigureAwait(true));
     }
 
     [Theory]
@@ -139,14 +159,44 @@ public sealed class CustomerRecordPageTests : CrmHarness
         await page.ClickAsync(await page.ByIdAsync("record-lost").ConfigureAwait(true)).ConfigureAwait(true);
         IReadOnlyList<DomNode> nodes = await page.NodesAsync().ConfigureAwait(true);
         Assert.Equal(
-            ["Price", "NotNow", "BoughtElsewhere", "NoAnswer", "Other"],
-            nodes.Where(static n => n.Has("data-reason")).Select(static n => n.Attribute("data-reason")));
+            ["close-reason-Price", "close-reason-NotNow", "close-reason-BoughtElsewhere", "close-reason-NoAnswer", "close-reason-Other"],
+            nodes.Where(static n => n.Attribute("id")?.StartsWith("close-reason-", StringComparison.Ordinal) == true).Select(static n => n.Attribute("id")));
 
-        await page.ClickAsync(nodes.Single(n => n.Attribute("data-reason") == reason.ToString())).ConfigureAwait(true);
+        await page.RaiseAsync(
+            await page.ByIdAsync("close-reason-" + reason).ConfigureAwait(true), "onchange", new ChangeEventArgs { Value = "on" }).ConfigureAwait(true);
+        await SubmitFirstAsync(page).ConfigureAwait(true);
 
         _ = await this.Data.Deals.Received(1).CloseDealAsLostAsync(this.Data.An.Deal!.DealId, 1, reason, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         DomNode? due = await page.FindAsync(static n => n.Attribute("id") == "task-due").ConfigureAwait(true);
         Assert.Equal(offered ? "2026-04-09T09:00" : null, due?.Attribute("value"));
+    }
+
+    [Fact]
+    public async Task TheLineOfSteps_MarksTheStepTheCustomerStandsOn()
+    {
+        DomRenderer page = await this.RecordAsync(Handler).ConfigureAwait(true);
+
+        IReadOnlyList<DomNode> nodes = await page.NodesAsync().ConfigureAwait(true);
+
+        Assert.Equal(
+            [New.StageId.ToString(), Advise.StageId.ToString(), Quote.StageId.ToString()],
+            nodes.Where(static n => n.Has("data-stage")).Select(static n => n.Attribute("data-stage")));
+        Assert.Equal(New.Name, Assert.Single(nodes, static n => n.Attribute("aria-current") == "step").Text.Trim());
+    }
+
+    [Fact]
+    public async Task TheAmountOfTheOpenDeal_IsShownOnlyWhenAskedFor_AndNotOnTheNextRecord()
+    {
+        DomRenderer page = await this.RecordAsync(Handler).ConfigureAwait(true);
+        Assert.DoesNotContain("2.000.000", await TextAsync(page).ConfigureAwait(true), StringComparison.Ordinal);
+
+        await page.ClickAsync(await page.ByIdAsync("record-show-amount").ConfigureAwait(true)).ConfigureAwait(true);
+        Assert.Contains("2.000.000", await TextAsync(page).ConfigureAwait(true), StringComparison.Ordinal);
+
+        await page.SetAsync(new() { ["ContactId"] = this.Data.Binh.ContactId }).ConfigureAwait(true);
+        await page.SetAsync(new() { ["ContactId"] = this.Data.An.ContactId }).ConfigureAwait(true);
+
+        Assert.DoesNotContain("2.000.000", await TextAsync(page).ConfigureAwait(true), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -156,10 +206,10 @@ public sealed class CustomerRecordPageTests : CrmHarness
         _ = this.Data.Deals.MoveDealStageAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(new DealWriteOutcome(OpStatus.Stale, null)));
         this.Data.ContactDeals = [this.Data.An.Deal! with { StageId = Advise.StageId, Version = 5 }];
 
-        await page.RaiseAsync(await page.ByIdAsync("record-step").ConfigureAwait(true), "onchange", new ChangeEventArgs { Value = Quote.StageId.ToString() }).ConfigureAwait(true);
+        await PressStepAsync(page, Quote.StageId).ConfigureAwait(true);
 
         Assert.Equal("Crm_Error_Stale", (await page.ByIdAsync("record-error").ConfigureAwait(true)).Text.Trim());
-        Assert.Equal(Advise.StageId.ToString(), (await page.ByIdAsync("record-step").ConfigureAwait(true)).Attribute("value"));
+        Assert.Equal(Advise.StageId.ToString(), await CurrentStepAsync(page).ConfigureAwait(true));
     }
 
     [Fact]
@@ -172,7 +222,9 @@ public sealed class CustomerRecordPageTests : CrmHarness
         ]).ConfigureAwait(true);
         _ = this.Data.Deals.ReopenDealAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult(new DealWriteOutcome(OpStatus.Ok, this.Data.ContactDeals[0])));
         IReadOnlyList<DomNode> nodes = await page.NodesAsync().ConfigureAwait(true);
-        string history = nodes.Single(static n => n.Attribute("id") == "record-history").Text;
+        await page.ClickAsync(nodes.Single(static n => n.HasClass("fold__toggle") && n.Text.Contains("Crm_ClosedDeals", StringComparison.Ordinal))).ConfigureAwait(true);
+        nodes = await page.NodesAsync().ConfigureAwait(true);
+        string history = nodes.Single(static n => n.Attribute("id") == "record-closed").Text;
         Assert.Contains("Crm_Reason_Price", history, StringComparison.Ordinal);
         Assert.Contains("Crm_Reason_Merged", history, StringComparison.Ordinal);
 
@@ -296,7 +348,7 @@ public sealed class CustomerRecordPageTests : CrmHarness
         await page.Dispatcher.InvokeAsync(() => this.Data.PushContact!(new ChannelContactSnapshot(stranger, "Người lạ", "0999999999"))).ConfigureAwait(true);
         await page.Dispatcher.InvokeAsync(() => this.Data.PushTask!(new FollowUpChange(stranger, null))).ConfigureAwait(true);
 
-        Assert.Equal(New.StageId.ToString(), (await page.ByIdAsync("record-step").ConfigureAwait(true)).Attribute("value"));
+        Assert.Equal(New.StageId.ToString(), await CurrentStepAsync(page).ConfigureAwait(true));
         Assert.DoesNotContain("Người lạ", await TextAsync(page).ConfigureAwait(true), StringComparison.Ordinal);
         _ = await page.ByIdAsync("record-task").ConfigureAwait(true);
 
@@ -309,8 +361,8 @@ public sealed class CustomerRecordPageTests : CrmHarness
         await page.Dispatcher.InvokeAsync(() => this.Data.PushTask!(new FollowUpChange(this.Data.An.ContactId, null))).ConfigureAwait(true);
         await page.Dispatcher.InvokeAsync(() => this.Data.Stages.Change(New, Advise with { Name = "Đang tư vấn" }, Quote)).ConfigureAwait(true);
 
-        Assert.Equal(Advise.StageId.ToString(), (await page.ByIdAsync("record-step").ConfigureAwait(true)).Attribute("value"));
-        Assert.Contains("Đang tư vấn", (await page.ByIdAsync("record-step").ConfigureAwait(true)).Text, StringComparison.Ordinal);
+        Assert.Equal(Advise.StageId.ToString(), await CurrentStepAsync(page).ConfigureAwait(true));
+        Assert.Contains("Đang tư vấn", (await page.ByIdAsync("record-steps").ConfigureAwait(true)).Text, StringComparison.Ordinal);
         Assert.Equal("Chị An", (await page.ByIdAsync("record-name").ConfigureAwait(true)).Text.Trim());
         Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "record-task").ConfigureAwait(true));
     }
@@ -360,7 +412,7 @@ public sealed class CustomerRecordPageTests : CrmHarness
         await page.Dispatcher.InvokeAsync(() => this.Data.PushDeal!(deal with { StageId = Quote.StageId, Version = 5 })).ConfigureAwait(true);
         await page.Dispatcher.InvokeAsync(() => this.Data.PushDeal!(deal with { StageId = Advise.StageId, Version = 2 })).ConfigureAwait(true);
 
-        Assert.Equal(Quote.StageId.ToString(), (await page.ByIdAsync("record-step").ConfigureAwait(true)).Attribute("value"));
+        Assert.Equal(Quote.StageId.ToString(), await CurrentStepAsync(page).ConfigureAwait(true));
     }
 
     [Theory]
@@ -415,6 +467,12 @@ public sealed class CustomerRecordPageTests : CrmHarness
         await page.ClickAsync(await page.ByIdAsync("record-edit").ConfigureAwait(true)).ConfigureAwait(true);
         Assert.Equal("2000000", (await page.ByIdAsync("record-amount").ConfigureAwait(true)).Attribute("value")?.Replace(".", string.Empty, StringComparison.Ordinal));
     }
+
+    private static async Task<string?> CurrentStepAsync(DomRenderer page)
+        => (await page.FindAsync(static n => n.Attribute("aria-current") == "step").ConfigureAwait(false))?.Attribute("data-stage");
+
+    private static async Task PressStepAsync(DomRenderer page, Guid stage)
+        => await page.ClickAsync((await page.FindAsync(n => n.Attribute("data-stage") == stage.ToString()).ConfigureAwait(false))!).ConfigureAwait(false);
 
     private static async Task<string> TextAsync(DomRenderer page) => (await page.NodesAsync().ConfigureAwait(false))[0].Text;
 

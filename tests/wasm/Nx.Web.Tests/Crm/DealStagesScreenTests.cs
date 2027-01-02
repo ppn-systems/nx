@@ -38,6 +38,28 @@ public sealed class DealStagesScreenTests
     private static DealStageSnapshot[] Many(int count)
         => [.. Enumerable.Range(0, count).Select(i => New with { StageId = Guid.CreateVersion7(), Name = "b" + i, SortOrder = i })];
 
+    // The archive question names the customers on the step; the server still refuses without a target when it must.
+    [Theory]
+    [InlineData(4, 4, true)]
+    [InlineData(0, 0, false)]
+    public async Task AskingToArchive_CountsWhoStandsOnTheStep(int standing, int expected, bool asksWhere)
+    {
+        FakeDealStages fake = new(New, Advise);
+        ICustomerSocketClient customers = Substitute.For<ICustomerSocketClient>();
+        _ = customers.GetCustomerTotalsAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(new CustomerTotalsOutcome(
+            OpStatus.Ok, standing, 0, 0, 0, standing == 0 ? [] : [new CustomerStageTotalSnapshot(Advise.StageId, standing, 0)], 0, 0, 0)));
+        using DealStagesScreen screen = new(
+            () => fake.Client, static _ => true, static () => null, new MemberNames(static () => null, static _ => true),
+            static () => Guid.Empty, fake.Time, () => customers);
+        await screen.LoadAsync();
+
+        await screen.RequestArchiveAsync(Advise);
+
+        Assert.Equal(expected, screen.Standing);
+        Assert.Equal(asksWhere, screen.NeedsMoveTarget);
+        _ = await customers.Received(1).GetCustomerTotalsAsync(false, Arg.Any<long>(), Advise.PipelineId, Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task Load_AsksOnceWithArchived_AndKeepsTheServersOrder()
     {
@@ -132,7 +154,7 @@ public sealed class DealStagesScreenTests
         await screen.LoadAsync();
         live = null;
         screen.OpenEdit(New);
-        screen.RequestArchive(Advise);
+        _ = screen.RequestArchiveAsync(Advise);
 
         Assert.False(await screen.SaveAsync());
         Assert.False(await screen.ConfirmArchiveAsync());
@@ -140,7 +162,7 @@ public sealed class DealStagesScreenTests
         Assert.Equal("Error_Network", screen.ArchiveErrorKey);
         Assert.False(await screen.MoveAsync(New, 1));
         Assert.Equal("Error_Network", screen.ListActionErrorKey);
-        screen.RequestArchive(Advise);
+        _ = screen.RequestArchiveAsync(Advise);
         Assert.Null(screen.ListActionErrorKey);
         Assert.False(await screen.RestoreAsync(Old));
         Assert.Equal("Error_Network", screen.ListActionErrorKey);
@@ -305,7 +327,7 @@ public sealed class DealStagesScreenTests
     {
         (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         screen.OpenEdit(Advise);
-        screen.RequestArchive(Advise);
+        _ = screen.RequestArchiveAsync(Advise);
         Assert.False(screen.PendingArchiveChanged);
 
         fake.Change([New, Advise with { ColorArgb = colour, IsArchived = archived }]);
@@ -377,7 +399,7 @@ public sealed class DealStagesScreenTests
         TaskCompletionSource<OpStatus> pending = new();
         _ = fake.Client.ReorderDealStagesAsync(default!, default).ReturnsForAnyArgs(pending.Task);
         screen.OpenEdit(New);
-        screen.RequestArchive(Advise);
+        _ = screen.RequestArchiveAsync(Advise);
 
         Task<bool> move = screen.MoveAsync(New, 1);
         fake.Change([New with { Name = "Khác" }, Advise with { Name = "Khác nữa" }, Quote]);
@@ -400,7 +422,7 @@ public sealed class DealStagesScreenTests
     public async Task Archive_WithoutOpenDeals_NamesNoTarget()
     {
         (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
-        screen.RequestArchive(Advise);
+        _ = screen.RequestArchiveAsync(Advise);
         _ = await fake.Client.DidNotReceiveWithAnyArgs().ArchiveDealStageAsync(default, default, default, default);
 
         Assert.True(await screen.ConfirmArchiveAsync());
@@ -416,7 +438,7 @@ public sealed class DealStagesScreenTests
     {
         (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         _ = fake.Client.ArchiveDealStageAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Conflict), Task.FromResult(OpStatus.Ok));
-        screen.RequestArchive(Advise);
+        _ = screen.RequestArchiveAsync(Advise);
 
         Assert.False(await screen.ConfirmArchiveAsync());
 
@@ -438,7 +460,7 @@ public sealed class DealStagesScreenTests
     {
         (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         _ = fake.Client.ArchiveDealStageAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Conflict));
-        screen.RequestArchive(Advise);
+        _ = screen.RequestArchiveAsync(Advise);
         _ = await screen.ConfirmArchiveAsync();
         screen.MoveToStageId = Quote.StageId;
 
@@ -454,7 +476,7 @@ public sealed class DealStagesScreenTests
     {
         (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         _ = fake.Client.ArchiveDealStageAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Conflict));
-        screen.RequestArchive(Advise);
+        _ = screen.RequestArchiveAsync(Advise);
         _ = await screen.ConfirmArchiveAsync();
         screen.MoveToStageId = New.StageId;
 
@@ -469,13 +491,13 @@ public sealed class DealStagesScreenTests
     {
         (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         _ = fake.Client.ArchiveDealStageAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Conflict));
-        screen.RequestArchive(Advise);
+        _ = screen.RequestArchiveAsync(Advise);
         _ = await screen.ConfirmArchiveAsync();
         screen.MoveToStageId = New.StageId;
         screen.CancelArchive();
         Assert.Null(screen.PendingArchive);
 
-        screen.RequestArchive(Quote);
+        _ = screen.RequestArchiveAsync(Quote);
 
         Assert.False(screen.NeedsMoveTarget);
         Assert.Equal(Guid.Empty, screen.MoveToStageId);
@@ -487,7 +509,7 @@ public sealed class DealStagesScreenTests
     {
         (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync(New, Old);
         Assert.False(screen.CanArchive(New));
-        screen.RequestArchive(New);
+        _ = screen.RequestArchiveAsync(New);
 
         Assert.False(await screen.ConfirmArchiveAsync());
 

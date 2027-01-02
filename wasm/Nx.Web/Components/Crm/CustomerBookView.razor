@@ -9,21 +9,28 @@
 @using System.Threading
 @using Nx.Contracts.Omnichannel.Conversations
 @using Nx.Contracts.Omnichannel.Customers
+@using Nx.Contracts.Omnichannel.Deals
 
-<ListToolbar ButtonId="book-filter" PanelId="book-filters" ClearId="book-clear" ActiveCount="_screen.Address.FilterCount" Chips="Chips" OnClear="() => Ask(_screen.Address.WithoutFilters())">
-    <Search>
-        <div class="field field--search">
-            <div class="search">
-                <input id="book-search" type="search" autocomplete="off" maxlength="100" aria-label="@L["Book_Search"]" placeholder="@L["Book_Search"]"
-                       value="@_screen.Text" @oninput="e => _screen.SetText(e.Value as string)" />
-            </div>
-        </div>
-    </Search>
-    <Panel>
-        <CustomerBookFilters Screen="_screen" Members="_members" CanSearchMembers="Session.Can(AdminPermissions.MemberRead)" MeId="Session.MemberId" Ask="Ask" />
-    </Panel>
-    <End>
-        <p id="book-count" class="muted" role="status">@Count</p>
+@* The customers page's title and bar, and the table of all customers under them. It stays on the page while the board is
+   shown (its child content), so that the search is one field: typing there shows the hits as the table, and clearing it
+   brings the board back. The words stay in memory and never reach the address. *@
+
+<div class="page-header">
+    @Title
+    @if (ShowsTable)
+    {
+        <p id="book-count" class="page-header__count" role="status">@Count(_screen.Total, _screen.TotalIsMore)</p>
+    }
+    else
+    {
+        <p class="page-header__count">@Count(BoardCount, false)</p>
+        @Aside
+    }
+    <div class="page-header__actions">
+        <span class="segmented" role="group" aria-label="@L["Crm_View"]">
+            <button id="crm-view-board" type="button" aria-pressed="@(ShowsTable ? "false" : "true")" @onclick="ShowBoardAsync">@L["Crm_Board"]</button>
+            <button id="crm-view-book" type="button" aria-pressed="@(ShowsTable ? "true" : "false")" @onclick="ShowBookAsync">@L["Book_View"]</button>
+        </span>
         @if (_add.CanAdd)
         {
             <button id="book-add" type="button" class="btn btn--primary btn--add" @onclick="_add.Open">@L["Book_Add"]</button>
@@ -41,9 +48,77 @@
                 }
             </ActionMenu>
         }
-    </End>
+    </div>
+</div>
+
+<ListToolbar ButtonId="@(ShowsTable ? "book-filter" : "crm-more-filters")" PanelId="@(ShowsTable ? "book-filters" : "crm-filter-panel")" ClearId="@(ShowsTable ? "book-clear" : null)"
+             ActiveCount="@(ShowsTable ? _screen.Address.FilterCount : BoardChips.Count)" Chips="@(ShowsTable ? Chips : BoardChips)" OnClear="ClearFiltersAsync">
+    <Search>
+        <div class="field field--search">
+            <div class="search">
+                <input id="book-search" type="search" autocomplete="off" maxlength="100" aria-label="@L["Book_Search"]" placeholder="@L["Book_Search"]"
+                       value="@_screen.Text" @oninput="e => TypeAsync(e.Value as string)" />
+            </div>
+        </div>
+    </Search>
+    <Quick Context="place">
+        @if (ShowsTable)
+        {
+            <select id="@("book-step" + place)" aria-label="@L["Crm_Step"]" value="@_screen.Address.StageId" @onchange="ChooseStep">
+                <option value="@Guid.Empty">@L["Crm_AllSteps"]</option>
+                @if (_screen.Pipelines.HasSeveral)
+                {
+                    @foreach (DealPipelineSnapshot pipeline in _screen.Pipelines.Active)
+                    {
+                        <optgroup @key="pipeline.PipelineId" label="@DealPipelineText.Name(L, pipeline, _screen.Pipelines, _screen.Names)">
+                            @foreach (DealStageSnapshot stage in _screen.Pipelines.ActiveStagesOf(pipeline.PipelineId))
+                            {
+                                <option @key="stage.StageId" value="@stage.StageId">@stage.Name</option>
+                            }
+                        </optgroup>
+                    }
+                }
+                else if (_screen.Pipelines.Default is { } only)
+                {
+                    @foreach (DealStageSnapshot stage in _screen.Pipelines.ActiveStagesOf(only.PipelineId))
+                    {
+                        <option @key="stage.StageId" value="@stage.StageId">@stage.Name</option>
+                    }
+                }
+            </select>
+            <select id="@("book-person" + place)" aria-label="@L["Crm_Assignee"]" value="@Person" @onchange="ChoosePerson">
+                <option value="">@L["Book_Anyone"]</option>
+                <option value="none">@L["Book_Nobody"]</option>
+                <option value="@Session.MemberId">@L["Crm_Me"]</option>
+                @if (_screen.Address.AssigneeMemberId != Guid.Empty && _screen.Address.AssigneeMemberId != Session.MemberId)
+                {
+                    <option value="@_screen.Address.AssigneeMemberId">@_screen.Names.NameOrDash(_screen.Address.AssigneeMemberId)</option>
+                }
+            </select>
+        }
+        else
+        {
+            @BoardQuick?.Invoke(place)
+        }
+    </Quick>
+    <Panel>
+        @if (ShowsTable)
+        {
+            <CustomerBookFilters Screen="_screen" Members="_members" CanSearchMembers="Session.Can(AdminPermissions.MemberRead)" Ask="Ask" />
+        }
+        else
+        {
+            @BoardPanel
+        }
+    </Panel>
 </ListToolbar>
 
+@if (!ShowsTable)
+{
+    @ChildContent
+}
+else
+{
 @if (_screen.IsLoaded && _screen.Customers.Count > 0)
 {
     <div class="table-wrap">
@@ -105,16 +180,11 @@
 }
 
 <ListState IsLoading="_screen.IsLoading && !_screen.IsLoaded" SkeletonRows="4" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync"
-           IsEmpty="_screen.IsLoaded && !_screen.IsLoading && _screen.Customers.Count == 0" EmptyText="@L["Book_Empty"]"
-           IsFiltered="_screen.Address.FilterCount > 0 || _screen.Text.Length > 0" OnClear="ClearAll" />
+           IsEmpty="_screen.IsLoaded && !_screen.IsLoading && _screen.Customers.Count == 0" EmptyText="@L[IsAsking ? "Crm_NoMatch" : "Book_Empty"]"
+           IsFiltered="IsAsking" OnClear="ClearAll" />
 
-@if (_screen.MoreErrorKey is not null)
-{
-    <p id="book-error" class="error" role="alert">@L[_screen.MoreErrorKey]</p>
-}
-@if (_screen.HasMore)
-{
-    <Pager ButtonId="book-more" MoreText="@L["Crm_More"]" IsLoading="_screen.IsLoading" OnMore="() => _screen.LoadMoreAsync()" />
+<Pager Form="Pager.Kind.Numbers" ListId="book-table" Page="_screen.Pages.Page" Size="_screen.Pages.Size" Total="_screen.Total ?? 0" TotalIsMore="_screen.TotalIsMore"
+       One="@L["Crm_Noun"]" Many="@L["Crm_Nouns"]" IsLoading="_screen.IsLoading" Href="@(HasAddress ? HrefOf : null)" PageChanged="TurnAsync" SizeChanged="ResizeAsync" />
 }
 
 @if (_add.IsOpen && _add.CanAdd)
@@ -139,14 +209,56 @@
     private CustomerExport _export = default!;
     private MemberSearch _members = default!;
     private string? _asked;
+    private bool _fromBoard;
+    private bool _wasBook;
 
+    /// <summary>The page's title, which stands in the page's own markup.</summary>
+    [Parameter, EditorRequired] public RenderFragment Title { get; set; } = default!;
+
+    /// <summary>The filters and order of the table.</summary>
     [Parameter, EditorRequired] public CustomerBookQuery Address { get; set; } = new();
+
+    /// <summary>Whether the address asks for the table; the search can show it too.</summary>
+    [Parameter] public bool IsBook { get; set; }
+
+    [Parameter] public EventCallback OnBoard { get; set; }
+
+    [Parameter] public EventCallback OnBook { get; set; }
+
+    /// <summary>The board's number of customers, said beside the title.</summary>
+    [Parameter] public int? BoardCount { get; set; }
+
+    /// <summary>What stands beside that number.</summary>
+    [Parameter] public RenderFragment? Aside { get; set; }
+
+    [Parameter] public RenderFragment<string>? BoardQuick { get; set; }
+
+    [Parameter] public RenderFragment? BoardPanel { get; set; }
+
+    [Parameter] public IReadOnlyList<ListToolbar.Chip> BoardChips { get; set; } = [];
+
+    [Parameter] public EventCallback OnClearBoard { get; set; }
+
+    /// <summary>The board, drawn while the table is not.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool IsSearching => _screen.Text.Trim().Length > 0;
+
+    private bool ShowsTable => IsBook || IsSearching;
+
+    private bool IsAsking => _screen.Address.FilterCount > 0 || IsSearching;
+
+    // A page is a link only where the address holds it: not under typed words, and not on the board's address.
+    private bool HasAddress => IsBook && !IsSearching;
+
+    private string Person => _screen.Address.Unassigned ? "none"
+        : _screen.Address.AssigneeMemberId == Guid.Empty ? string.Empty : _screen.Address.AssigneeMemberId.ToString();
 
     protected override string BusyKey => "customer-add";
 
     protected override bool HasUnfinishedWork => _add.IsOpen;
 
-    protected override Task ReloadAsync() => _screen.ReloadAsync();
+    protected override Task ReloadAsync() => ShowsTable ? _screen.ReloadAsync() : Task.CompletedTask;
 
     protected override void Forget()
     {
@@ -155,6 +267,8 @@
         _import.Abort();
         _export.Abort();
         _members.Close();
+        _fromBoard = false;
+        _asked = null;
         View.Opened = default;
         StateHasChanged();
     }
@@ -162,8 +276,7 @@
     protected override void OnInitialized()
     {
         base.OnInitialized();
-        _screen = new CustomerBookScreen(() => Session.Book, new MemberNames(() => Session.Members, Session.Can), new DealPipelineCatalog(() => Session.MemberId), Session.Can, Time);
-        _screen.Changed += OnScreenChanged;
+        _screen = NewScreen();
         _add = new CustomerAddScreen(() => Session.CustomerBook, Session.Can);
         _import = new CustomerImport(() => Session.CustomerBook, Session.Can, PauseAsync);
         _import.Changed += OnScreenChanged;
@@ -172,9 +285,44 @@
         _members = new MemberSearch(() => Session.Members, Time);
     }
 
+    private CustomerBookScreen NewScreen()
+    {
+        CustomerBookScreen screen = new(() => Session.Book, new MemberNames(() => Session.Members, Session.Can), new DealPipelineCatalog(() => Session.MemberId), Session.Can, Time);
+        screen.Changed += OnScreenChanged;
+        return screen;
+    }
+
+    // The table is gone from view: its customers, its subscriptions and any file in the making go with it.
+    private void LeaveTable()
+    {
+        _fromBoard = false;
+        _asked = null;
+        _screen.Changed -= OnScreenChanged;
+        _screen.Dispose();
+        _screen = NewScreen();
+        _import.Abort();
+        _export.Abort();
+        _members.Close();
+    }
+
     protected override Task OnParametersSetAsync()
     {
-        string asked = Address.ToAddress();
+        // Left for the board by the address, as Back does: what was searched goes with the table.
+        bool left = _wasBook && !IsBook;
+        _wasBook = IsBook;
+        if (left)
+        {
+            LeaveTable();
+        }
+
+        if (!IsBook)
+        {
+            _asked = null;
+            return Task.CompletedTask;
+        }
+
+        _screen.Pages.Read(Nav.Uri, IsSearching);
+        string asked = $"{Address.ToAddress()}|{_screen.Pages.Page}|{_screen.Pages.Size}";
         if (asked == _asked)
         {
             return Task.CompletedTask;
@@ -203,12 +351,104 @@
             _export.Abort();
         }
 
+        // The page the server put the member on, and none under typed words.
+        if (IsBook && _screen.IsLoaded && !_screen.IsLoading)
+        {
+            string here = Nav.ToBaseRelativePath(Nav.Uri);
+            string right = _screen.Pages.Write(here, IsSearching);
+            if (right != here)
+            {
+                Nav.NavigateTo(right, replace: true);
+            }
+        }
+
         return base.OnAfterRenderAsync(firstRender);
     }
 
+    // The first words typed on the board take the table's filters, and the last ones wiped take the member back.
+    private async Task TypeAsync(string? text)
+    {
+        if (!ShowsTable)
+        {
+            _screen.Use(Address);
+            _fromBoard = true;
+        }
+
+        _screen.SetText(text);
+        if (IsSearching || !_fromBoard)
+        {
+            return;
+        }
+
+        LeaveTable();
+        if (IsBook)
+        {
+            await OnBoard.InvokeAsync();
+        }
+    }
+
+    private Task ShowBoardAsync()
+    {
+        LeaveTable();
+        return OnBoard.InvokeAsync();
+    }
+
+    private Task ShowBookAsync()
+    {
+        _fromBoard = false;
+        return OnBook.InvokeAsync();
+    }
+
+    private Task ClearFiltersAsync()
+    {
+        if (!ShowsTable)
+        {
+            return OnClearBoard.InvokeAsync();
+        }
+
+        Ask(_screen.Address.WithoutFilters());
+        return Task.CompletedTask;
+    }
+
+    private string HrefOf(int page) => _screen.Pages.Write(Nav.ToBaseRelativePath(Nav.Uri), page: page);
+
+    private Task TurnAsync(int page)
+    {
+        _screen.Pages.Turn(page);
+        return ShowPageAsync();
+    }
+
+    private Task ResizeAsync(int size)
+    {
+        _screen.Pages.Resize(size);
+        return ShowPageAsync();
+    }
+
+    // With the page in the address the address change reads it; otherwise it is read here.
+    private Task ShowPageAsync()
+    {
+        if (!HasAddress)
+        {
+            return _screen.ReloadAsync();
+        }
+
+        Nav.NavigateTo(_screen.Pages.Write(Nav.ToBaseRelativePath(Nav.Uri)));
+        return Task.CompletedTask;
+    }
+
+    private void ChooseStep(ChangeEventArgs e)
+        => Ask(_screen.Address with { StageId = Guid.TryParse(e.Value as string, out Guid id) ? id : Guid.Empty });
+
+    private void ChoosePerson(ChangeEventArgs e)
+        => Ask(_screen.Address with
+        {
+            Unassigned = e.Value as string == "none",
+            AssigneeMemberId = Guid.TryParse(e.Value as string, out Guid id) ? id : Guid.Empty,
+        });
+
     private Task PauseAsync(TimeSpan delay, CancellationToken ct) => Task.Delay(delay, Time, ct);
 
-    private bool CanSave => _export.CanExport && _screen.IsLoaded && _screen.Customers.Count > 0;
+    private bool CanSave => ShowsTable && _export.CanExport && _screen.IsLoaded && _screen.Customers.Count > 0;
 
     private string Bought(CustomerBookEntry row)
         => row.TimesBought <= 0 ? string.Empty
@@ -270,10 +510,10 @@
         }
     }
 
-    private string Count
-        => _screen.Total is not { } total
+    private string Count(int? number, bool isMore)
+        => number is not { } total
             ? string.Empty
-            : string.Format(CultureInfo.CurrentCulture, L["Book_Count"].Value, CrmText.Amount(total) + (_screen.TotalIsMore ? "+" : string.Empty));
+            : string.Format(CultureInfo.CurrentCulture, L["Book_Count"].Value, CrmText.Amount(total) + (isMore ? "+" : string.Empty));
 
     // An empty cell is left out of the card a narrow screen shows.
     private const string EmptyClass = "cell-empty";
@@ -284,13 +524,22 @@
 
     private string Day(long unixMs) => unixMs == 0 ? string.Empty : CrmText.Date(unixMs, Time);
 
-    private void ClearAll()
+    private async Task ClearAll()
     {
-        _screen.SetText(string.Empty);
-        Ask(_screen.Address.WithoutFilters());
+        bool back = _fromBoard && !IsBook;
+        await TypeAsync(string.Empty);
+        if (!back)
+        {
+            Ask(_screen.Address.WithoutFilters());
+        }
     }
 
-    private void Ask(CustomerBookQuery address) => Nav.NavigateTo(address.ToAddress());
+    // Another question starts at page 1, and keeps the size chosen.
+    private void Ask(CustomerBookQuery address)
+    {
+        _screen.Pages.Restart();
+        Nav.NavigateTo(_screen.Pages.Write(address.ToAddress(), IsSearching, 1));
+    }
 
     private async Task ImportAsync()
     {
@@ -304,7 +553,7 @@
         await ShowImportedAsync();
     }
 
-    private Task ShowImportedAsync() => _import.AddedCount > 0 ? _screen.ReloadAsync() : Task.CompletedTask;
+    private Task ShowImportedAsync() => _import.AddedCount > 0 ? ReloadAsync() : Task.CompletedTask;
 
     private void AskExport() => _export.Ask(_screen.Address.ToFilter(_screen.Text, Time));
 

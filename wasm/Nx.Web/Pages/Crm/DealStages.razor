@@ -16,8 +16,6 @@
     }
 </div>
 
-<p class="muted">@L["DealStages_Fixed"] @string.Format(CultureInfo.CurrentCulture, L["DealStages_Count"].Value, _screen.Active.Count, DealStagesScreen.MaxActive)</p>
-
 @if (_screen.ListActionErrorKey is not null)
 {
     <p id="deal-stages-error" class="error" role="alert">@L[_screen.ListActionErrorKey]</p>
@@ -30,65 +28,6 @@
         {
             <button @key="pipeline.PipelineId" @ref="_tabs[pipeline.PipelineId]" type="button" data-pipeline="@pipeline.PipelineId" aria-pressed="@(_screen.Selected?.PipelineId == pipeline.PipelineId ? "true" : "false")" @onclick="() => Choose(pipeline.PipelineId)">@NameOf(pipeline)</button>
         }
-    </div>
-}
-
-@if (_screen.Selected is { } shown)
-{
-    IReadOnlyList<DealPipelineSnapshot> group = _screen.CanOrder(shown) ? _screen.GroupOf(shown) : [];
-    bool earlier = group.Count > 0 && group[0].PipelineId != shown.PipelineId;
-    bool later = group.Count > 0 && group[^1].PipelineId != shown.PipelineId;
-    <div id="pipeline-head" class="page-header" data-pipeline="@shown.PipelineId">
-        <div>
-            <h2 id="stages-of">
-                @L["Pipelines_StagesOf"] @NameOf(shown)
-                @if (shown.IsDefault)
-                {
-                    <span class="badge badge--info">@L["Pipelines_Default"]</span>
-                }
-                @if (shown.IsArchived)
-                {
-                    <span class="badge badge--neutral">@L["DealStages_ArchivedBadge"]</span>
-                }
-            </h2>
-            <p id="pipeline-who-uses" class="muted">@L["Pipelines_Who"]: @WhoUses(shown)</p>
-            @if (shown.IsDefault && shown.CanChange)
-            {
-                <p class="field__help">@L["Pipelines_DefaultStays"]</p>
-            }
-        </div>
-        <div class="page-header__actions">
-            @if (_screen.CanChangeSteps)
-            {
-                <button id="deal-stages-new" class="btn btn--secondary" type="button" @onclick="_screen.OpenCreate">@L["DealStages_New"]</button>
-            }
-            @if (shown.IsArchived && shown.CanChange)
-            {
-                <button type="button" class="btn btn--secondary act-pipeline-restore" disabled="@_screen.IsBusy" @onclick="() => RestorePipelineAsync(shown)">@L["DealStages_Restore"]</button>
-            }
-            else if (shown.CanChange)
-            {
-                <ActionMenu Id="pipeline-more" Label="@Named("Pipelines_Actions", shown)">
-                    <button type="button" class="menu__item act-pipeline-edit" @onclick="() => _screen.OpenEditPipeline(shown)">@L["Pipelines_Edit"]</button>
-                    @if (DealStagesScreen.CanBeDefault(shown))
-                    {
-                        <button type="button" class="menu__item act-pipeline-default" disabled="@_screen.IsBusy" @onclick="() => SetDefaultAsync(shown)">@L["Pipelines_MakeDefault"]</button>
-                    }
-                    @if (earlier)
-                    {
-                        <button type="button" class="menu__item act-pipeline-up" disabled="@_screen.IsBusy" @onclick="() => MovePipelineAsync(shown, -1)">@L["Pipelines_MoveEarlier"]</button>
-                    }
-                    @if (later)
-                    {
-                        <button type="button" class="menu__item act-pipeline-down" disabled="@_screen.IsBusy" @onclick="() => MovePipelineAsync(shown, 1)">@L["Pipelines_MoveLater"]</button>
-                    }
-                    @if (!shown.IsDefault)
-                    {
-                        <button type="button" class="menu__item act-pipeline-archive" @onclick="() => _screen.RequestPipelineArchive(shown)">@L["DealStages_Archive"]</button>
-                    }
-                </ActionMenu>
-            }
-        </div>
     </div>
 }
 
@@ -126,7 +65,7 @@
                                 }
                                 @if (_screen.CanArchive(stage))
                                 {
-                                    <button type="button" class="menu__item act-archive" @onclick="() => _screen.RequestArchive(stage)">@L["DealStages_Archive"]</button>
+                                    <button type="button" class="menu__item act-archive" @onclick="() => _screen.RequestArchiveAsync(stage)">@L["DealStages_Archive"]</button>
                                 }
                             </ActionMenu>
                         }
@@ -138,6 +77,64 @@
     <ListState IsLoading="_screen.IsLoading && !_screen.IsLoaded" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
                IsEmpty="_screen.IsLoaded && _screen.Active.Count == 0" EmptyText="@L["DealStages_Empty"]" />
 </div>
+
+@if (_screen.Selected is { } shown)
+{
+    IReadOnlyList<DealPipelineSnapshot> group = _screen.CanOrder(shown) ? _screen.GroupOf(shown) : [];
+    bool earlier = group.Count > 0 && group[0].PipelineId != shown.PipelineId;
+    bool later = group.Count > 0 && group[^1].PipelineId != shown.PipelineId;
+    <div id="pipeline-head" class="page-header pipeline-foot" data-pipeline="@shown.PipelineId">
+        <h2 id="stages-of" class="visually-hidden">@L["Pipelines_StagesOf"] @NameOf(shown)</h2>
+        <p class="muted pipeline-foot__help">@L["DealStages_Fixed"] @string.Format(CultureInfo.CurrentCulture, L["DealStages_Count"].Value, _screen.Active.Count, DealStagesScreen.MaxActive)</p>
+        <p class="muted pipeline-foot__help">
+            @if (shown.IsDefault)
+            {
+                <span class="badge badge--info">@L["Pipelines_Default"]</span>
+            }
+            @if (shown.IsArchived)
+            {
+                <span class="badge badge--neutral">@L["DealStages_ArchivedBadge"]</span>
+            }
+            <span id="pipeline-who-uses">@L["Pipelines_Who"]: @WhoUses(shown)</span>
+            @if (shown.IsDefault && shown.CanChange)
+            {
+                <span>@L["Pipelines_DefaultStays"]</span>
+            }
+        </p>
+        <div class="page-header__actions">
+            @if (_screen.CanChangeSteps)
+            {
+                <button id="deal-stages-new" class="btn btn--secondary" type="button" @onclick="_screen.OpenCreate">@L["DealStages_New"]</button>
+            }
+            @if (shown.IsArchived && shown.CanChange)
+            {
+                <button type="button" class="btn btn--secondary act-pipeline-restore" disabled="@_screen.IsBusy" @onclick="() => RestorePipelineAsync(shown)">@L["DealStages_Restore"]</button>
+            }
+            else if (shown.CanChange)
+            {
+                <ActionMenu Id="pipeline-more" Label="@Named("Pipelines_Actions", shown)">
+                    <button type="button" class="menu__item act-pipeline-edit" @onclick="() => _screen.OpenEditPipeline(shown)">@L["Pipelines_Edit"]</button>
+                    @if (DealStagesScreen.CanBeDefault(shown))
+                    {
+                        <button type="button" class="menu__item act-pipeline-default" disabled="@_screen.IsBusy" @onclick="() => SetDefaultAsync(shown)">@L["Pipelines_MakeDefault"]</button>
+                    }
+                    @if (earlier)
+                    {
+                        <button type="button" class="menu__item act-pipeline-up" disabled="@_screen.IsBusy" @onclick="() => MovePipelineAsync(shown, -1)">@L["Pipelines_MoveEarlier"]</button>
+                    }
+                    @if (later)
+                    {
+                        <button type="button" class="menu__item act-pipeline-down" disabled="@_screen.IsBusy" @onclick="() => MovePipelineAsync(shown, 1)">@L["Pipelines_MoveLater"]</button>
+                    }
+                    @if (!shown.IsDefault)
+                    {
+                        <button type="button" class="menu__item act-pipeline-archive" @onclick="() => _screen.RequestPipelineArchive(shown)">@L["DealStages_Archive"]</button>
+                    }
+                </ActionMenu>
+            }
+        </div>
+    </div>
+}
 
 @{
     List<DealPipelineSnapshot> gone = [.. _screen.Pipelines.All.Where(static p => p.IsArchived)];
@@ -250,7 +247,7 @@
 
 @if (_screen.PendingArchive is { } pending)
 {
-    <ConfirmDialog Title="@L["DealStages_ArchiveTitle"]" MessageId="stage-archive-text" Message="@Named("DealStages_ArchiveConfirm", pending)"
+    <ConfirmDialog Title="@L["DealStages_ArchiveTitle"]" MessageId="stage-archive-text" Message="@Named("DealStages_ArchiveConfirm", pending)" Note="@Standing"
                    ErrorKey="@(_screen.ArchiveErrorKey ?? (_screen.PendingArchiveChanged ? "DealStages_ArchiveChanged" : null))"
                    ConfirmText="@L[_screen.NeedsMoveTarget ? "DealStages_ArchiveMove" : "DealStages_Archive"]" ConfirmId="stage-archive-confirm" IsBusy="_screen.IsBusy"
                    OnConfirm="ArchiveAsync" OnCancel="_screen.CancelArchive">
@@ -419,7 +416,7 @@
         _members = new MemberSearch(() => Session.Members, Time);
         _screen = new DealStagesScreen(
             () => Session.Deals, Session.Can, () => Session.Members, new MemberNames(() => Session.Members, Session.Can),
-            () => Session.MemberId, Time);
+            () => Session.MemberId, Time, () => Session.Customers);
         _screen.SelectedId = PipelineOf(Nav.Uri);
         _screen.Changed += OnScreenChanged;
         Nav.LocationChanged += OnLocationChanged;
@@ -445,6 +442,15 @@
             || _screen.PendingPipeline is not null || _screen.IsBusy;
 
     private void OnScreenChanged() => _ = InvokeAsync(StateHasChanged);
+
+    // How many customers the archiving moves, as far as the member sees them: the server has the last word.
+    private string? Standing
+        => _screen.Standing switch
+        {
+            null => L["Crm_ArchiveUnknown"].Value,
+            0 => L["Crm_ArchiveNone"].Value,
+            { } count => string.Format(CultureInfo.CurrentCulture, L["Crm_ArchiveStanding"].Value, count),
+        };
 
     private string Named(string key, DealStageSnapshot stage) => string.Format(CultureInfo.CurrentCulture, L[key].Value, stage.Name);
 
