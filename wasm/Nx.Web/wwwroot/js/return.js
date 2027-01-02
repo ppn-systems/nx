@@ -38,7 +38,7 @@
                 return one.getClientRects().length > 0;
             });
             if (!row) {
-                giveUpOnDrawnList();
+                focusTitle();
                 return;
             }
             stop();
@@ -47,22 +47,15 @@
         });
     }
 
-    // A way back inside one page (a room) leaves the focus on nothing. Once the list is drawn again without the row, its
-    // head takes the focus, or the title where no list is drawn. A way back that is a navigation has a focus already.
-    function giveUpOnDrawnList() {
+    // A way back inside one page (a room) leaves the focus on nothing: the title takes it, as the router does elsewhere,
+    // and keeps it where the row is not in the list. A way back that is a navigation has a focus already.
+    function focusTitle() {
         var content = document.querySelector('.content');
-        if (!content || (document.activeElement && document.activeElement !== document.body)
-            || content.querySelector('.back-link, .state--loading, .pager[aria-busy="true"]')) { return; }
-        var list = content.querySelector('table.grid[id]');
+        if (!content || (document.activeElement && document.activeElement !== document.body) || content.querySelector('.back-link')) { return; }
         var title = content.querySelector('h1');
-        if (list && window.nxPager) {
-            stop();
-            window.nxPager.show(list.id);
-        } else if (title && content.querySelector('.state')) {
-            stop();
-            title.setAttribute('tabindex', '-1');
-            title.focus();
-        }
+        if (!title) { return; }
+        title.setAttribute('tabindex', '-1');
+        title.focus({ preventScroll: true });
     }
 
     function goBack() {

@@ -1635,6 +1635,20 @@ async function startFailureFlow(browser, base, watch) {
     await page.goto(`${base}/login`);
     await page.waitForSelector('#login-submit', { timeout: 60000 });
     check('a good start with a stray error never shows the failure', !(await page.evaluate(() => window.failureShown)));
+    // The app's own splash, shown while the server is waited for, has the same ids as the first one.
+    const said = await page.evaluate(() => {
+        const splash = document.createElement('div');
+        splash.id = 'boot';
+        splash.className = 'boot boot-blazor';
+        splash.innerHTML = '<p id="boot-text">đang chờ</p>';
+        document.body.prepend(splash);
+        window.dispatchEvent(new PromiseRejectionEvent('unhandledrejection',
+            { promise: Promise.resolve(), reason: new Error('Failed to start platform. stray') }));
+        const text = `${splash.className} ${splash.innerText}`;
+        splash.remove();
+        return text;
+    });
+    check('an error after the start leaves the app\'s own splash alone', said === 'boot boot-blazor đang chờ', said);
     await context.close();
 }
 
@@ -1687,9 +1701,10 @@ async function wayBackFlow(browser, base, watch) {
     await page.evaluate(() => new MutationObserver(() => document.querySelectorAll('[data-return]').forEach(row => row.removeAttribute('data-return')))
         .observe(document.body, { childList: true, subtree: true }));
     await page.click('#rooms-back');
-    const inList = () => document.activeElement?.closest('#rooms-table') !== null;
-    await page.waitForFunction(inList, null, { timeout: 15000 }).catch(() => {});
-    check('a way back to a list without the row puts the focus on the head of the list', await page.evaluate(inList),
+    const onTitle = () => document.activeElement?.matches('.content h1') === true;
+    await page.waitForFunction(onTitle, null, { timeout: 15000 }).catch(() => {});
+    await sleep(300);
+    check('a way back to a list without the row puts the focus on the title of the page', await page.evaluate(onTitle),
         await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)));
     await context.close();
 }
