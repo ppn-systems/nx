@@ -263,7 +263,8 @@ public sealed class RestoreEveryAccountShellTests
             shell.Settings.LockOnIdle = true;
             Task restore = shell.RestoreLastSessionAsync();
             await b.Asked.WaitAsync(s_signalWait).ConfigureAwait(true);
-            _time.Advance(TimeSpan.FromHours(1));
+            // Past the idle lock, and short of the time after which an account without a connection closes.
+            _time.Advance(TimeSpan.FromMinutes(6));
 
             b.Answer();
             await restore.WaitAsync(s_signalWait).ConfigureAwait(true);

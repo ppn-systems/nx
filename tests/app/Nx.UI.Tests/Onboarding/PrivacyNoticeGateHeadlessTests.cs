@@ -285,7 +285,7 @@ public sealed class PrivacyNoticeGateHeadlessTests
 
     private static IWorkspaceSession CreateSession()
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, IPushRegistrationWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         SessionStub.SignIn(session, scopeKey: Scope);
         _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
         _ = ((ISessionConnectionWorkspaceSession)session).SignOutAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);

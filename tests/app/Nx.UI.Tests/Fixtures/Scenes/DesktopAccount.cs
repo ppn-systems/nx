@@ -25,11 +25,11 @@ internal sealed class DesktopAccount
     public DesktopAccount(string scopeKey, Guid organizationId, bool holdsLocalData = false)
     {
         this.OrganizationId = organizationId;
-        this.Session = holdsLocalData
-            ? Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession, ILocalDataWorkspaceSession>()
-            : Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
-        if (this.Session is ILocalDataWorkspaceSession data)
+        this.Session = TestSessions.Substitute();
+        if (holdsLocalData)
         {
+            ILocalDataWorkspaceSession data = (ILocalDataWorkspaceSession)this.Session;
+
             // Closed until asked to open, as a session of the real gateway is.
             bool isOpen = false;
             _ = data.IsLocalDataOpen.Returns(_ => isOpen);

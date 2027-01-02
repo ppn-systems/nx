@@ -145,7 +145,7 @@ internal static class PhoneRoom
         ConversationRoomItem? also,
         bool canCopy)
     {
-        session ??= Substitute.For<IWorkspaceSession>();
+        session ??= TestSessions.Substitute();
         SessionStub.SignIn(session, s_me);
         ConversationRoomItem room = new()
         {

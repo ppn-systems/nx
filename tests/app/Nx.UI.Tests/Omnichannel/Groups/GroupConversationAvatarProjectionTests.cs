@@ -122,7 +122,7 @@ public sealed class GroupConversationAvatarProjectionTests
             },
         ];
 
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = session.Account.Returns(TestAccounts.Descriptor(Guid.Parse("01930000-0000-7000-8000-00000000d101")));
         _ = session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(call =>

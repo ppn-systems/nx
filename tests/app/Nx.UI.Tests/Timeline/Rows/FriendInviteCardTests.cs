@@ -18,6 +18,7 @@ using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Workspace.Notifications;
 using Nx.UI.ViewModels.Workspace;
@@ -107,7 +108,7 @@ public sealed class FriendInviteCardTests
         ConversationRoomItem? also = null,
         IUIDispatcher? dispatcher = null)
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession, IChannelFriendInviteWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = session.OmnichannelPermissions.Returns(permissions ?? FakeWorkspaceData.AllPermissions);
         _ = ((IChannelFriendInviteWorkspaceSession)session).CanAnswerChannelFriendInvites.Returns(canAnswer);
         room ??= Customer(s_room);

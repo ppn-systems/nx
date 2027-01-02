@@ -233,7 +233,7 @@ public sealed class PhoneMessageTouchHeadlessTests
     public async Task EveryItemOfTheMenu_ClosesIt(int row, bool fromBubble)
     {
         // The sheet's items run their commands, so what they ask for has an answer.
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = session.ToggleReactionAsync(default, default, default!)
             .ReturnsForAnyArgs(Task.FromResult<(OpStatus, IReadOnlyList<ReactionSummaryItem>)>((OpStatus.Ok, [])));
         await ConversationViewHost.RunAsync(() => PhoneRoom.OpenAsync(PhoneRoom.Messages("prose"), compact: fromBubble, session: session), host =>

@@ -12,7 +12,6 @@ using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
-using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Workspace;
@@ -30,7 +29,7 @@ internal sealed class EmptyListSession
 
     public EmptyListSession(params string[] permissions)
     {
-        this.Session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession, ICustomerAccessWorkspaceSession>();
+        this.Session = TestSessions.Substitute();
         _ = this.Session.Account.Returns(new ServerAccountDescriptor
         {
             ScopeKey = "0123456789abcdef",

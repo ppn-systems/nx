@@ -21,6 +21,7 @@ using Nx.UI.Core.Platform;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Scenes;
 using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
@@ -68,7 +69,7 @@ public sealed class PollCardLookHeadlessTests
 
     private static IWorkspaceSession Session()
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
         _ = session.VotePollAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         _ = session.ClosePollAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));

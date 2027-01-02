@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.UI.Core.Contacts;
-using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
@@ -21,11 +20,9 @@ internal sealed class ConnectedSessionProbe
     private readonly List<Action<WorkspaceConnectionState>> _stateChanged = [];
     private readonly TaskCompletionSource _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public ConnectedSessionProbe(string scopeKey = "0123456789abcdef", WorkspaceConnectionState state = WorkspaceConnectionState.Reconnecting, bool registersPush = false, Guid? organizationId = null, string organization = "Organization")
+    public ConnectedSessionProbe(string scopeKey = "0123456789abcdef", WorkspaceConnectionState state = WorkspaceConnectionState.Reconnecting, Guid? organizationId = null, string organization = "Organization")
     {
-        this.Session = registersPush
-            ? Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession, IPushRegistrationWorkspaceSession>()
-            : Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        this.Session = TestSessions.Substitute();
         ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)this.Session;
         _ = this.Session.Account.Returns(TestAccounts.Descriptor(Guid.Parse("01930000-0000-7000-8000-000000000002"), scopeKey: scopeKey) with { OrganizationId = organizationId ?? Guid.Parse("01930000-0000-7000-8000-000000000001"), OrganizationName = organization });
         _ = this.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));

@@ -734,7 +734,7 @@ public sealed class PushTargetShellTests
         public Account(string scopeKey, Guid organizationId)
         {
             this.OrganizationId = organizationId;
-            this.Session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+            this.Session = TestSessions.Substitute();
             _ = ((ISessionConnectionWorkspaceSession)this.Session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
             SessionStub.SignIn(this.Session, Guid.CreateVersion7(), scopeKey: scopeKey, organizationId: organizationId);
             _ = this.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => this.Snapshot());

@@ -18,6 +18,7 @@ using Nx.UI.Core.SignIn;
 using Nx.UI.Core.SignIn.Abstractions;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Disk;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Fixtures.Threading;
@@ -95,7 +96,7 @@ public sealed class ClosedDataUnsentTests
     // Closed until asked to open, as a session of the real gateway is.
     private static IWorkspaceSession Session(Func<bool> isOnline)
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ILocalDataWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         ILocalDataWorkspaceSession data = (ILocalDataWorkspaceSession)session;
         bool isOpen = false;
         _ = data.IsLocalDataOpen.Returns(_ => isOpen);

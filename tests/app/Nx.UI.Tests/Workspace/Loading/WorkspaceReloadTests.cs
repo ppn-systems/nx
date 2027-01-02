@@ -514,7 +514,7 @@ public sealed class WorkspaceReloadTests
 
     private IWorkspaceSession CreateSession()
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
         SessionStub.SignIn(session);
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<IReadOnlyList<ConversationRoomItem>>(_rooms));

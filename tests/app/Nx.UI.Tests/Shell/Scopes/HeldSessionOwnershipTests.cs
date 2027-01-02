@@ -253,7 +253,7 @@ public sealed class HeldSessionOwnershipTests
     [Fact]
     public async Task PushUnregistrationThatNeverEnds_DoesNotKeepSignOutFromDisposingTheSession()
     {
-        ConnectedSessionProbe stuck = new(state: WorkspaceConnectionState.Connected, registersPush: true);
+        ConnectedSessionProbe stuck = new(state: WorkspaceConnectionState.Connected);
         _ = ((IPushRegistrationWorkspaceSession)stuck.Session).UnregisterPushAsync(Arg.Any<CancellationToken>())
             .Returns(new TaskCompletionSource().Task);
         AppShellViewModel shell = this.CreateShell();
@@ -312,7 +312,7 @@ public sealed class HeldSessionOwnershipTests
     [Fact]
     public async Task Declining_StopsPushForTheHeldSession()
     {
-        ConnectedSessionProbe held = new(state: WorkspaceConnectionState.Connected, registersPush: true);
+        ConnectedSessionProbe held = new(state: WorkspaceConnectionState.Connected);
         AppShellViewModel shell = this.CreateShell();
         await using (shell.ConfigureAwait(true))
         {
@@ -330,7 +330,7 @@ public sealed class HeldSessionOwnershipTests
     [InlineData(true)]
     public async Task HangingPushUnregistration_HasTheStoredTokenAlreadyGone(bool declining)
     {
-        ConnectedSessionProbe probe = new(state: WorkspaceConnectionState.Connected, registersPush: true);
+        ConnectedSessionProbe probe = new(state: WorkspaceConnectionState.Connected);
         InMemorySessionTokenVault vault = new();
         SessionLifecycle lifecycle = await SignedInLifecycleAsync(vault).ConfigureAwait(true);
         await using System.Runtime.CompilerServices.ConfiguredAsyncDisposable disposal = lifecycle.ConfigureAwait(true);

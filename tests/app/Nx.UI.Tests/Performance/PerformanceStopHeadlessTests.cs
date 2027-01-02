@@ -108,7 +108,7 @@ public sealed class PerformanceStopHeadlessTests
     {
         TimerCountingTime time = new();
         TimeSpan sinceBoot = TimeSpan.Zero;
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ILocalDataWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         SessionStub.SignIn(session);
         _ = ((ILocalDataWorkspaceSession)session).IsLocalDataOpen.Returns(true);
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));

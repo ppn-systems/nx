@@ -497,7 +497,7 @@ public sealed class ComposerMentionTests
             bool muted = false,
             long lastSeq = 4)
         {
-            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+            IWorkspaceSession session = TestSessions.Substitute();
             SessionStub.SignIn(session, Me);
             ConversationRoomItem room = new()
             {

@@ -18,6 +18,7 @@ using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Scenes;
 using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
@@ -62,7 +63,7 @@ public sealed class ChannelPollCardTests
 
     private static IWorkspaceSession Session(bool canRead = true)
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
         _ = session.CanReadChannelPolls.Returns(canRead);
         _ = session.RefreshChannelPollAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult(new ChannelPollRefresh(OpStatus.Ok)));

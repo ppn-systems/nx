@@ -50,7 +50,7 @@ internal sealed class PictureScene : IAsyncDisposable
     private PictureScene(FakeTimeProvider time, PictureBudget? pictures, IUIDispatcher? ui = null)
     {
         _time = time;
-        this.Session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        this.Session = TestSessions.Substitute();
         ConversationRoomItem room = new()
         {
             RoomId = RoomId,

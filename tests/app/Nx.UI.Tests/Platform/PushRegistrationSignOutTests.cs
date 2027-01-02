@@ -54,7 +54,7 @@ public sealed class PushRegistrationSignOutTests
 
     private static IWorkspaceSession CreateSession(string scopeKey)
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, IPushRegistrationWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         SessionStub.SignIn(session, scopeKey: scopeKey);
         _ = ((IPushRegistrationWorkspaceSession)session).UnregisterPushAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
         return session;

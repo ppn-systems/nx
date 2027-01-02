@@ -133,7 +133,7 @@ public sealed class SearchFailedHeadlessTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
-                IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+                IWorkspaceSession session = TestSessions.Substitute();
                 _ = session.Account.Returns(new ServerAccountDescriptor
                 {
                     ScopeKey = "0123456789abcdef",

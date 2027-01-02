@@ -15,9 +15,9 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.SignIn.Abstractions;
-using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
@@ -232,7 +232,7 @@ public sealed class StoredWorkspaceFirstShellTests
     public async Task AnAccountThatComesBackByItself_IsLockedBeforeItIsShown()
     {
         TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> store = new();
-        Account account = new(Scope, stored: true, localData: true);
+        Account account = new(Scope, stored: true);
         _ = account.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(store.Task);
         AppShellViewModel shell = this.Shell(Gateway(account));
         await using (shell.ConfigureAwait(true))
@@ -326,17 +326,10 @@ public sealed class StoredWorkspaceFirstShellTests
     /// <summary>A session whose room list the test answers; with <c>stored</c> the device already holds two rooms.</summary>
     private sealed class Account
     {
-        public Account(string scopeKey, bool stored, bool localData = false)
+        public Account(string scopeKey, bool stored)
         {
-            IWorkspaceSession session = localData
-                ? Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession, ILocalDataWorkspaceSession>()
-                : Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+            IWorkspaceSession session = TestSessions.Substitute();
             this.Session = session;
-            if (localData)
-            {
-                _ = ((ILocalDataWorkspaceSession)session).IsLocalDataOpen.Returns(true);
-                _ = ((ILocalDataWorkspaceSession)session).HasAuthenticatedConnection.Returns(true);
-            }
 
             _ = session.Account.Returns(new ServerAccountDescriptor
             {

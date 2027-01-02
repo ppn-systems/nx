@@ -418,7 +418,7 @@ public sealed partial class AttachmentSaveTruthTests
 
         private List<ConversationRoomItem> _rooms = [];
 
-        public IWorkspaceSession Session { get; } = Substitute.For<IWorkspaceSession>();
+        public IWorkspaceSession Session { get; } = TestSessions.Substitute();
 
         public IFilePickerService Picker { get; } = Substitute.For<IFilePickerService>();
 
