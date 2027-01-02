@@ -160,6 +160,86 @@ public sealed class ConnectorRunLoopTests
         await run.ConfigureAwait(true);
     }
 
+    [Theory]
+    [InlineData(true, "InvalidOperationException")]
+    [InlineData(false, "none")]
+    public async Task ListenerThatEndsBeforeTheStop_IsLoggedOnceAtOnce_AndTheSweepGoesOn(bool fails, string errorType)
+    {
+        FakeTimeProvider time = new();
+        using CancellationTokenSource cts = new();
+        CapturingLogger logger = new();
+        TaskCompletionSource listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        IPostgresNotificationListener listener = Substitute.For<IPostgresNotificationListener>();
+        _ = listener.RunAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<Func<string, string, CancellationToken, Task>>(), Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .Returns(listening.Task);
+        using SemaphoreSlim sweeps = new(0);
+        ConnectorRunLoop loop = new(
+            listener,
+            ["c"],
+            (_, _, _) => Task.CompletedTask,
+            sweepToken =>
+            {
+                sweepToken.ThrowIfCancellationRequested();
+                _ = sweeps.Release();
+                return Task.CompletedTask;
+            },
+            s_interval,
+            time,
+            logger,
+            () => Task.CompletedTask);
+        Task run = loop.RunAsync(cts.Token);
+
+        if (fails)
+        {
+            listening.SetException(new InvalidOperationException("secret-detail"));
+        }
+        else
+        {
+            listening.SetResult();
+        }
+
+        long started = Stopwatch.GetTimestamp();
+        while (logger.Lines.Count == 0)
+        {
+            Assert.True(Stopwatch.GetElapsedTime(started) < s_wait, "Nothing was logged.");
+            await Task.Yield();
+        }
+
+        time.Advance(s_interval);
+        Assert.True(await sweeps.WaitAsync(s_wait).ConfigureAwait(true));
+        Assert.False(run.IsCompleted);
+
+        await cts.CancelAsync().ConfigureAwait(true);
+        await run.WaitAsync(s_wait).ConfigureAwait(true);
+        Assert.Equal($"Notification listener ended before the stop ({errorType}); only the periodic sweep finds new work until the connector restarts.", Assert.Single(logger.Lines));
+    }
+
+    [Fact]
+    public async Task ListenerThatRunsOutOfMemory_IsLoggedAtOnce_AndStillFailsTheRunAtTheStop()
+    {
+        FakeTimeProvider time = new();
+        using CancellationTokenSource cts = new();
+        CapturingLogger logger = new();
+        IPostgresNotificationListener listener = Substitute.For<IPostgresNotificationListener>();
+        _ = listener.RunAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<Func<string, string, CancellationToken, Task>>(), Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new InsufficientMemoryException()));
+        ConnectorRunLoop loop = new(
+            listener, ["c"], (_, _, _) => Task.CompletedTask, _ => Task.CompletedTask, s_interval, time, logger, () => Task.CompletedTask);
+
+        Task run = loop.RunAsync(cts.Token);
+        long started = Stopwatch.GetTimestamp();
+        while (logger.Lines.Count == 0)
+        {
+            Assert.True(Stopwatch.GetElapsedTime(started) < s_wait, "Nothing was logged.");
+            await Task.Yield();
+        }
+
+        Assert.False(run.IsCompleted);
+        await cts.CancelAsync().ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<InsufficientMemoryException>(() => run.WaitAsync(s_wait)).ConfigureAwait(true);
+        Assert.Contains(nameof(InsufficientMemoryException), Assert.Single(logger.Lines), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ListenerErrorObserver_ReportsOnlyTheExceptionTypeName()
     {

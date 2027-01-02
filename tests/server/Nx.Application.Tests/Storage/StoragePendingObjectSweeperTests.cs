@@ -3,11 +3,17 @@
 
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
+using System.Net;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Storage;
 using Nx.Application.Storage;
 using Nx.Domain.Identifiers;
@@ -146,6 +152,34 @@ public sealed class StoragePendingObjectSweeperTests
     }
 
     [Fact]
+    public async Task Sweep_OrganizationFailing_LogsTypeAndSqlState_ButNothingOfTheMessage()
+    {
+        OrganizationId organization = OrganizationId.NewVersion7();
+        _ = await this.SeedAsync(organization, TimeSpan.FromHours(2)).ConfigureAwait(true);
+        ThrowingStore throwing = new(_store, organization, listFailure: new KeyQuotingException("57014"));
+        LineLogger log = new();
+        StoragePendingObjectSweeper sweeper = new(throwing, _store, _inspector, _time, s_retention, 100, log);
+
+        await sweeper.SweepAsync(CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal("Storage pending sweep failed (scope organization). Error=KeyQuotingException (SqlState 57014).", Assert.Single(log.Lines));
+    }
+
+    [Fact]
+    public async Task Sweep_PassFailing_LogsTypeAndStatus_ButNothingOfTheMessage()
+    {
+        IOrganizationDirectory organizations = Substitute.For<IOrganizationDirectory>();
+        _ = organizations.ListOrganizationIdsAsync(Arg.Any<CancellationToken>())
+            .ThrowsAsync(new HttpRequestException(KeyQuotingException.Text, null, HttpStatusCode.Forbidden));
+        LineLogger log = new();
+        StoragePendingObjectSweeper sweeper = new(_store, organizations, _inspector, _time, s_retention, 100, log);
+
+        await sweeper.SweepAsync(CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal("Storage pending sweep failed (scope pass). Error=HttpRequestException (HTTP 403).", Assert.Single(log.Lines));
+    }
+
+    [Fact]
     public async Task Sweep_StaffPassCancelled_IsNotSwallowed()
     {
         OrganizationId organization = OrganizationId.NewVersion7();
@@ -176,12 +210,12 @@ public sealed class StoragePendingObjectSweeperTests
         Assert.NotNull(await _store.GetObjectAsync(organizationB, b.Id).ConfigureAwait(true));
     }
 
-    private sealed class ThrowingStore(IStorageObjectDeletionQueue inner, OrganizationId failing, Exception? staffFailure = null)
+    private sealed class ThrowingStore(IStorageObjectDeletionQueue inner, OrganizationId failing, Exception? staffFailure = null, Exception? listFailure = null)
         : IStorageObjectDeletionQueue
     {
         public Task<IReadOnlyList<PendingObjectRef>> ListExpiredPendingObjectsAsync(OrganizationId organizationId, DateTimeOffset createdBeforeUtc, int limit, CancellationToken ct = default)
             => organizationId == failing
-                ? throw new InvalidOperationException("simulated organization failure")
+                ? throw listFailure ?? new InvalidOperationException("simulated organization failure")
                 : inner.ListExpiredPendingObjectsAsync(organizationId, createdBeforeUtc, limit, ct);
 
         public Task<IReadOnlyList<StorageObjectId>> DeleteExpiredPendingObjectsAsync(OrganizationId organizationId, IReadOnlyList<StorageObjectId> objectIds, DateTimeOffset createdBeforeUtc, CancellationToken ct = default)
@@ -203,6 +237,13 @@ public sealed class StoragePendingObjectSweeperTests
 
         public Task RecordObjectDeletionFailuresAsync(OrganizationId organizationId, IReadOnlyList<ObjectDeletionRetry> retries, CancellationToken ct = default)
             => inner.RecordObjectDeletionFailuresAsync(organizationId, retries, ct);
+    }
+
+    private sealed class KeyQuotingException(string sqlState) : DbException(Text)
+    {
+        public const string Text = "no such key 0000/attachments/made-up-key";
+
+        public override string SqlState => sqlState;
     }
 
     private sealed class CommitBeforeDeleteStore(InMemoryStorageObjectStore inner, StorageObjectRecord item)
