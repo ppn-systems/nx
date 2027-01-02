@@ -20,8 +20,6 @@ using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Inbound;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Push;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel.Conversations;
 using Nx.Infrastructure.Persistence.Omnichannel.Inbound;
 using Nx.Infrastructure.Persistence.Omnichannel.Routing;
@@ -45,8 +43,6 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
     private readonly PostgresTestDatabase _postgres = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 24, 8, 0, 0, TimeSpan.Zero));
 
-    private NpgsqlDataSource? _admin;
-    private NpgsqlDataSource? _runtime;
     private PostgresOmnichannelTestStores? _seed;
     private PostgresInboundMessageStore? _inbound;
     private PostgresConversationStore? _conversations;
@@ -57,44 +53,15 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
-        _admin = PostgresDataSourceFactory.Create(adminConnStr);
-        await SqlMigrationRunner.MigrateAsync(_admin).ConfigureAwait(false);
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-
-        NpgsqlConnectionStringBuilder runtime = new(adminConnStr) { Username = "nx_runtime", Password = "nx_runtime_test" };
-        _runtime = PostgresDataSourceFactory.Create(runtime.ConnectionString);
-        _seed = new PostgresOmnichannelTestStores(_runtime);
-        _inbound = new PostgresInboundMessageStore(_runtime, _time);
-        _conversations = new PostgresConversationStore(_runtime, _time);
-        _autoAssign = new PostgresAutoAssignStore(_runtime, _time);
-        _routingSettings = new PostgresRoutingSettingsStore(_runtime);
-        _push = new PostgresPushDeliveryStore(_runtime, _time);
+        _seed = new PostgresOmnichannelTestStores(_postgres.Runtime);
+        _inbound = new PostgresInboundMessageStore(_postgres.Runtime, _time);
+        _conversations = new PostgresConversationStore(_postgres.Runtime, _time);
+        _autoAssign = new PostgresAutoAssignStore(_postgres.Runtime, _time);
+        _routingSettings = new PostgresRoutingSettingsStore(_postgres.Runtime);
+        _push = new PostgresPushDeliveryStore(_postgres.Runtime, _time);
     }
 
-    public async Task DisposeAsync()
-    {
-        if (_runtime is not null)
-        {
-            await _runtime.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_admin is not null)
-        {
-            await _admin.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task CustomerMessage_QueuesOneRowForEachAssignee_AndItsReplayNone()
@@ -133,8 +100,8 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
         Guid written = await this.SeedConversationAsync(tenant, "written", active, without, invalidated, elsewhere).ConfigureAwait(true);
         Guid assigned = await this.SeedConversationAsync(tenant, "assigned").ConfigureAwait(true);
         // A superuser bypasses row-level security, so only the statements' own predicates keep the devices apart.
-        _inbound = new PostgresInboundMessageStore(_admin!, _time);
-        _conversations = new PostgresConversationStore(_admin!, _time);
+        _inbound = new PostgresInboundMessageStore(_postgres.Admin, _time);
+        _conversations = new PostgresConversationStore(_postgres.Admin, _time);
 
         _ = await this.ReceiveAsync(tenant, "written", "m1").ConfigureAwait(true);
         Assert.Equal(Rows(NotificationReason.CustomerMessage, written, active), await this.RowsAsync(tenant).ConfigureAwait(true));
@@ -466,7 +433,7 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
         Guid conversation = await this.SeedConversationAsync(tenant, "t", deputy, junior, sameName).ConfigureAwait(true);
 
         // A superuser bypasses row-level security, so only the statements' own predicates keep the catalogs apart.
-        _inbound = new PostgresInboundMessageStore(_admin!, _time);
+        _inbound = new PostgresInboundMessageStore(_postgres.Admin, _time);
         _ = await this.ReceiveAsync(tenant, "t", "m1").ConfigureAwait(true);
 
         Assert.Equal(Rows(NotificationReason.CustomerMessage, conversation, deputy), await this.RowsAsync(tenant).ConfigureAwait(true));
@@ -662,7 +629,7 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
 
     private async Task<List<Row>> RowsAsync(Organization tenant)
     {
-        NpgsqlConnection connection = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection connection = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         await using (connection.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(
@@ -684,7 +651,7 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
 
     private async Task<long> CountAsync(string sql)
     {
-        NpgsqlConnection connection = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection connection = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         await using (connection.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(sql, connection);
@@ -694,7 +661,7 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
 
     private async Task ExecAsync(string sql)
     {
-        NpgsqlConnection connection = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection connection = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         await using (connection.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(sql, connection);
