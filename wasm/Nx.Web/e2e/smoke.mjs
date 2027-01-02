@@ -2550,6 +2550,7 @@ async function staffFiles(browser, site, store, watch, pg, host, consoleLines) {
         auditRows(pg, 91) - opened === 2 && auditRows(pg, 92) - fetched === 1, `${auditRows(pg, 91) - opened} ${auditRows(pg, 92) - fetched}`);
 
     // Correct.
+    await openRowMenu(slotFiles(page, SLOT.cv).first());
     await slotFiles(page, SLOT.cv).first().locator('.act-file-edit').click();
     await page.fill('#sf-name', 'so-yeu-da-sua.pdf');
     await page.click('#sf-save');
@@ -2564,6 +2565,7 @@ async function staffFiles(browser, site, store, watch, pg, host, consoleLines) {
     await slotCount(page, SLOT.cv, 1);
     check('a replaced file is gone', (await page.locator(`.file-item[data-file="${old}"]`).count()) === 0);
 
+    await openRowMenu(slotFiles(page, SLOT.cv).first());
     await slotFiles(page, SLOT.cv).first().locator('.act-file-delete').click();
     await page.click('#sf-delete-confirm');
     await slotCount(page, SLOT.cv, 0);
@@ -2583,6 +2585,7 @@ async function staffFiles(browser, site, store, watch, pg, host, consoleLines) {
     await page.waitForFunction(() => (document.getElementById('staff-file-preview-image')?.naturalWidth ?? 0) > 0, null, { timeout: 30000 });
     await page.click('#sf-preview-close');
     await page.waitForSelector('#sf-preview-close', { state: 'detached' });
+    await openRowMenu(slotFiles(page, SLOT.contract).first());
     await slotFiles(page, SLOT.contract).first().locator('.act-file-delete').click();
     await page.click('#sf-delete-confirm');
     await slotCount(page, SLOT.contract, 1);

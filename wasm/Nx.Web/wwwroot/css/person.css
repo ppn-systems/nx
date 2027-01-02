@@ -89,9 +89,9 @@
 
 /* The files: one card, a row for each kind. */
 .person-notes { display: flex; flex-direction: column; margin: 0; }
-.person-papers { border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--surface-1); }
-.person-papers > .card { margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.person-papers > .card + .card { border-top: 1px solid var(--border-subtle); }
+.person-papers { display: flex; flex-direction: column; padding-block: 0; }
+.person-papers .fold { margin: 0; padding-block: var(--space-3); }
+.person-papers > * + * { border-top: 1px solid var(--border-subtle); }
 
 .person-phone-only { display: none; }
 

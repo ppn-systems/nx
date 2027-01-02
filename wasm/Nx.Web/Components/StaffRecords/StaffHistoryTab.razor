@@ -15,7 +15,7 @@
         <Newest Context="take">
         @if (record.Events.Count == 0)
         {
-            <p class="section-none">@L["Staff_Events_Empty"]</p>
+            <ListState IsEmpty="true" EmptyText="@L["Staff_Events_Empty"]" />
         }
         else
         {
@@ -73,7 +73,7 @@
         <Newest Context="take">
         @if (record.Years.Count == 0)
         {
-            <p class="section-none">@L["Staff_Years_Empty"]</p>
+            <ListState IsEmpty="true" EmptyText="@L["Staff_Years_Empty"]" />
         }
         else
         {

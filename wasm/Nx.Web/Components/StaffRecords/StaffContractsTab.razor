@@ -13,7 +13,7 @@
         <Newest Context="take">
         @if (record.Contracts.Count == 0)
         {
-            <p class="section-none">@L["Staff_Contracts_Empty"]</p>
+            <ListState IsEmpty="true" EmptyText="@L["Staff_Contracts_Empty"]" />
         }
         else
         {

@@ -59,12 +59,13 @@
             List<StaffFileKind> bare = [.. StaffFileRules.Slots.Where(k => !filled.Contains(k))];
 
             @* One card, a row for each kind. *@
-            <div class="person-papers">
+            <div class="card person-papers">
                 @foreach (StaffFileKind kind in filled)
                 {
                     List<StaffFile> there = [.. all.Where(f => f.Kind == kind)];
-                    <Fold @key="kind" Kind="@("staff.file." + (int)kind)" Title="@StaffFileText.Kind(L, kind)" Id="@("sf-slot-" + (int)kind)" TitleId="@("sf-title-" + (int)kind)"
-                          Class="stack stack--sm file-slot" Count="there.Count" Needs="NeedsReader(files, there)">
+                    <div @key="kind" class="file-slot person-paper">
+                    <Fold Kind="@("staff.file." + (int)kind)" Title="@StaffFileText.Kind(L, kind)" Id="@("sf-slot-" + (int)kind)" TitleId="@("sf-title-" + (int)kind)"
+                          Plain="true" Count="there.Count" Needs="NeedsReader(files, there)">
                         <Actions>
                             @if (files.CanUpload && !StaffFileRules.IsSingle(kind))
                             {
@@ -102,8 +103,10 @@
                                         }
                                         @if (files.CanManage)
                                         {
-                                            <button type="button" class="btn btn--secondary btn--sm act-file-edit" @onclick="() => files.OpenEdit(file)">@L["Common_Edit"]</button>
-                                            <button type="button" class="btn btn--link btn--sm act-file-delete" @onclick="() => files.AskDelete(file)">@L["Common_Delete"]</button>
+                                            <ActionMenu Id="@("file-menu-" + file.FileId)" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, file.Name.Length > 0 ? file.Name : StaffFileText.Kind(L, file.Kind))">
+                                                <button type="button" class="menu__item act-file-edit" @onclick="() => files.OpenEdit(file)">@L["Common_Edit"]</button>
+                                                <button type="button" class="menu__item menu__item--danger act-file-delete" @onclick="() => files.AskDelete(file)">@L["Common_Delete"]</button>
+                                            </ActionMenu>
                                         }
                                     </div>
                                     @if (files.DownloadRefused == file.FileId && files.DownloadErrorKey is not null)
@@ -136,11 +139,12 @@
                         }
                         </ChildContent>
                     </Fold>
+                    </div>
                 }
 
                 @if (bare.Count > 0)
                 {
-                    <Fold Kind="staff.file.none" Title="@L["StaffFile_NonePart"]" Id="sf-none" Count="bare.Count" FoldedAtFirst="filled.Count > 0">
+                    <Fold Kind="staff.file.none" Plain="true" Title="@L["StaffFile_NonePart"]" Id="sf-none" Count="bare.Count" FoldedAtFirst="filled.Count > 0">
                         @foreach (StaffFileKind kind in bare)
                         {
                             <div @key="kind" class="file-bare file-slot" id="@("sf-slot-" + (int)kind)" role="group" aria-labelledby="@("sf-title-" + (int)kind)">
