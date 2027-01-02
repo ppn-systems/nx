@@ -22,6 +22,7 @@ using Nx.Satellites.Media;
 using Nx.Satellites.Runtime.Outbound;
 using Nx.Satellites.Runtime.Ports;
 using Nx.Satellites.TestDoubles;
+using Xunit;
 
 namespace Nx.Connector.Messenger.Tests.Outbound;
 
@@ -83,6 +84,8 @@ public sealed class MessengerOutboundDeliveryContractTests : OutboundDeliveryCon
 
         public int ProviderCallCount => _handler.Requests.Count;
 
+        public string SentBody => Assert.Single(_handler.Requests).Body;
+
         // A text job has no failure before the fence that is retryable: token, validation and account faults are permanent.
         public bool HasRetryableFailureBeforeSend => false;
 
@@ -124,6 +127,14 @@ public sealed class MessengerOutboundDeliveryContractTests : OutboundDeliveryCon
 /// <summary>The refused files of the Facebook Page adapter.</summary>
 public sealed class MessengerOutboundAttachmentContractTests : OutboundAttachmentContractTests
 {
+    protected override bool TakesWebP => false;
+
+    protected override string SentFile(IOutboundAdapterHarness harness)
+    {
+        ArgumentNullException.ThrowIfNull(harness);
+        return ((MessengerOutboundDeliveryContractTests.Harness)harness).SentBody;
+    }
+
     protected override IOutboundAdapterHarness CreateHarness(IOutboundJobStore jobs, TimeProvider time, OutboundAttachment attachment, IMediaBlobStore blobs)
     {
         ArgumentNullException.ThrowIfNull(jobs);

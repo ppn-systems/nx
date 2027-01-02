@@ -79,9 +79,17 @@ public sealed class ZaloOutboundDeliveryContractTests : OutboundDeliveryContract
         // Every failure before the fence in Zalo is permanent.
         public bool HasRetryableFailureBeforeSend => false;
 
+        public string SentFileName => (string)_api.ReceivedCalls()
+            .Single(static c => c.GetMethodInfo().Name == nameof(IZaloSessionApi.SendImageAsync))
+            .GetArguments()[4]!;
+
         public void ProviderSucceeds(string providerMessageId)
-            => _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        {
+            _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(new ZaloSendResult(providerMessageId, "cli-1"));
+            _ = _api.SendImageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<byte[]>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+                .Returns(new ZaloSendResult(providerMessageId, "cli-1"));
+        }
 
         // Permanent here because the seeded job has used all its attempts (Zalo retries ZaloApiException while attempts remain).
         public void ProviderRejectsPermanently()
@@ -142,6 +150,14 @@ public sealed class ZaloOutboundDeliveryContractTests : OutboundDeliveryContract
 /// <summary>The refused files of the Zalo personal adapter.</summary>
 public sealed class ZaloOutboundAttachmentContractTests : OutboundAttachmentContractTests
 {
+    protected override bool TakesWebP => true;
+
+    protected override string SentFile(IOutboundAdapterHarness harness)
+    {
+        ArgumentNullException.ThrowIfNull(harness);
+        return ((ZaloOutboundDeliveryContractTests.Harness)harness).SentFileName;
+    }
+
     protected override IOutboundAdapterHarness CreateHarness(IOutboundJobStore jobs, TimeProvider time, OutboundAttachment attachment, IMediaBlobStore blobs)
     {
         ArgumentNullException.ThrowIfNull(jobs);

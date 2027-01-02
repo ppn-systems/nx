@@ -17,7 +17,7 @@ public sealed record OutboundFileFailure(string Code, bool Retryable);
 /// <summary>The stored attachment of a job and the platform's rule it passed, before any byte is read.</summary>
 public sealed record ResolvedOutboundAttachment(OutboundAttachment Row, ChannelAttachmentRule Rule);
 
-/// <summary>The verified file ready to upload: bytes of the declared type and a name with the matching extension.</summary>
+/// <summary>The verified file ready to upload: its bytes, with the content type and the name extension of what they are.</summary>
 public sealed record LoadedOutboundAttachment(byte[] Bytes, string FileName, string ContentType);
 
 /// <summary>
@@ -75,8 +75,9 @@ public sealed class OutboundAttachmentLoader
     }
 
     /// <summary>
-    /// Reads the bytes of a resolved attachment and checks that they are of its declared type. A failed read is tried again:
-    /// nothing has reached the provider yet.
+    /// Reads the bytes of a resolved attachment and checks that they are of its declared type, or, for an image, of another image
+    /// type the platform takes: a file is declared from its name, and images are often saved under the wrong one. The size limit
+    /// of the type the bytes are applies. A failed read is tried again: nothing has reached the provider yet.
     /// </summary>
     public async Task<(LoadedOutboundAttachment? File, OutboundFileFailure? Failure)> FetchAsync(ResolvedOutboundAttachment attachment, CancellationToken ct)
     {
@@ -96,10 +97,29 @@ public sealed class OutboundAttachmentLoader
             return (null, new OutboundFileFailure(OutboundFailureCodes.MediaUnavailable, true));
         }
 
-        // Never trust the stored or declared type: the fetched bytes must be exactly the declared kind.
+        // Never trust the stored or declared type: what is sent is what the bytes are.
         string sniffed = MediaSniffer.SniffContentType(bytes);
-        return string.Equals(sniffed, attachment.Rule.ContentType, StringComparison.Ordinal)
-            ? (new LoadedOutboundAttachment(bytes, MediaFileName.WithSniffedExtension(attachment.Row.FileName, sniffed, _asciiFileNames), sniffed), null)
-            : (null, new OutboundFileFailure(OutboundFailureCodes.AttachmentContentMismatch, false));
+        ChannelAttachmentRule? rule = this.RuleOfBytes(attachment.Rule, sniffed);
+        if (rule is null)
+        {
+            return (null, new OutboundFileFailure(OutboundFailureCodes.AttachmentContentMismatch, false));
+        }
+
+        return bytes.LongLength > rule.MaxBytes
+            ? (null, new OutboundFileFailure(OutboundFailureCodes.AttachmentTooLarge, false))
+            : (new LoadedOutboundAttachment(bytes, MediaFileName.WithSniffedExtension(attachment.Row.FileName, sniffed, _asciiFileNames), sniffed), null);
+    }
+
+    // The rule that bytes of the sniffed type are sent under, or null when they may not stand for the declared type.
+    private ChannelAttachmentRule? RuleOfBytes(ChannelAttachmentRule declared, string sniffed)
+    {
+        if (string.Equals(sniffed, declared.ContentType, StringComparison.Ordinal))
+        {
+            return declared;
+        }
+
+        return IsImage(declared.ContentType) && IsImage(sniffed) ? _capabilities.FindAttachment(sniffed) : null;
+
+        static bool IsImage(string contentType) => contentType.StartsWith("image/", StringComparison.Ordinal);
     }
 }
