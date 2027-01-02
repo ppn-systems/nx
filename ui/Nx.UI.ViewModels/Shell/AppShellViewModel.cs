@@ -407,7 +407,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     // attached is run when the workspace stands, on the screen or on the rail, in the same turn as it is put there.
     private async Task AttachAsync(IWorkspaceSession session, int? allowedAt, Action? attached = null)
     {
-        if (session is ILocalDataWorkspaceSession { IsLocalDataOpen: false })
+        if (!session.IsLocalDataOpen)
         {
             await this.HoldClosedAsync(session, allowedAt).ConfigureAwait(true);
             return;
@@ -451,12 +451,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         // Not in view until it is the one shown.
         workspace.Navigation.IsInView = false;
         workspace.OrganizationProfileApplied += this.OnOrganizationProfileApplied;
-        WorkspaceScope scope = new(workspace, _dispatcher, this.OnSessionEnded, this.OnSessionReconnected);
-        if (session is ILocalDataWorkspaceSession)
-        {
-            scope.LastAlive = this.MarkNow();
-            this.StartWatch();
-        }
+        WorkspaceScope scope = new(workspace, _dispatcher, this.OnSessionEnded, this.OnSessionReconnected) { LastAlive = this.MarkNow() };
+        this.StartWatch();
 
         _scopes.Set(scope);
         scope.Watch();
@@ -517,10 +513,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
             // Behind the screen the member opened, when the account came back by itself.
             this.IsShowingChooseServer = _isAddingServer && this.IsShowingChooseServer && !isRestoredForPushTarget
-                && allowedAt is not null && session is ILocalDataWorkspaceSession;
+                && allowedAt is not null;
 
             // An account that came back by itself is no sign of a member: the lock stays and the idle time counts.
-            isByItself = isRestoredForPushTarget || (allowedAt is not null && session is ILocalDataWorkspaceSession);
+            isByItself = isRestoredForPushTarget || allowedAt is not null;
             this.IsWorkspaceLocked = this.IsWorkspaceLocked && isByItself;
             if (isByItself)
             {
@@ -529,7 +525,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             }
         }
 
-        if (!isByItself || session is not ILocalDataWorkspaceSession)
+        if (!isByItself)
         {
             _idleLockMonitor.RecordActivity();
         }

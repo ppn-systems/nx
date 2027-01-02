@@ -372,9 +372,7 @@ public sealed class RequiredPasswordShellTests
 
         public static Held Create(WorkspaceConnectionState state)
         {
-            IWorkspaceSession session = (IWorkspaceSession)Substitute.For(
-                [typeof(IWorkspaceSession), typeof(ISessionConnectionWorkspaceSession), typeof(IAccountWorkspaceSession)],
-                []);
+            IWorkspaceSession session = TestSessions.Substitute();
             Held held = new() { Session = session };
             SessionStub.SignIn(session, scopeKey: Scope);
 #pragma warning disable CA2012 // NSubstitute records the call; the returned task is completed.
@@ -386,7 +384,7 @@ public sealed class RequiredPasswordShellTests
             });
 #pragma warning restore CA2012
 
-            ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)session;
+            ISessionConnectionWorkspaceSession connection = session;
             _ = connection.ConnectionState.Returns(state);
             _ = connection.SignOutAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
             connection.When(c => c.SessionEnded += Arg.Any<Action>()).Do(call => held._sessionEnded.Add(call.Arg<Action>()));

@@ -13,7 +13,6 @@ using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
-using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures.Disk;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
@@ -202,7 +201,7 @@ public sealed class DraftsSurviveTests
                 await PassAsync(time, TimeSpan.FromSeconds(1)).ConfigureAwait(true);
                 account.Session.ClearReceivedCalls();
 
-                ((ISessionConnectionWorkspaceSession)account.Session).ConnectionStateChanged
+                account.Session.ConnectionStateChanged
                     += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
                 await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
 
@@ -410,12 +409,12 @@ public sealed class DraftsSurviveTests
             case Moment.SignOut:
                 // The server does not answer: the draft is on disk before the sign-out is through.
                 TaskCompletionSource unanswered = new();
-                _ = ((ISessionConnectionWorkspaceSession)account.Session).ForgetTokenAsync(Arg.Any<CancellationToken>()).Returns(unanswered.Task);
+                _ = account.Session.ForgetTokenAsync(Arg.Any<CancellationToken>()).Returns(unanswered.Task);
                 Task signingOut = shell.SignOutActiveScopeCommand.ExecuteAsync(null);
                 Assert.False(signingOut.IsCompleted);
                 break;
             case Moment.SessionEndedByServer:
-                ((ISessionConnectionWorkspaceSession)account.Session).SessionEnded += Raise.Event<Action>();
+                account.Session.SessionEnded += Raise.Event<Action>();
                 break;
             case Moment.TheShellEnds:
                 await shell.DisposeAsync().ConfigureAwait(true);

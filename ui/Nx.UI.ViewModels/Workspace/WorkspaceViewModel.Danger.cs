@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Workspace;
@@ -15,19 +14,13 @@ public sealed partial class WorkspaceViewModel
     {
         _cache.RoomList.Gone += this.Confirmation.CloseIfAbout;
         _session.OrganizationAdminChanged += this.OnDangerRightsChanged;
-        if (_session is ISessionConnectionWorkspaceSession connection)
-        {
-            connection.SessionEnded += this.OnDangerSessionEnded;
-        }
+        _session.SessionEnded += this.OnDangerSessionEnded;
     }
 
     private void UnwireDangerConfirmation()
     {
         _session.OrganizationAdminChanged -= this.OnDangerRightsChanged;
-        if (_session is ISessionConnectionWorkspaceSession connection)
-        {
-            connection.SessionEnded -= this.OnDangerSessionEnded;
-        }
+        _session.SessionEnded -= this.OnDangerSessionEnded;
 
         this.Confirmation.Abandon();
     }

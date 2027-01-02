@@ -17,6 +17,7 @@ using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
@@ -72,7 +73,7 @@ public sealed class RoomMessageSearchFilterTests
 
         public Harness()
         {
-            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+            IWorkspaceSession session = TestSessions.Substitute();
             _ = session.Account.Returns(new ServerAccountDescriptor
             {
                 ScopeKey = "scope",

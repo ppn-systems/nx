@@ -9,7 +9,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.UI.Core.Messages;
-using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.SignIn.Abstractions;
@@ -112,11 +111,8 @@ public sealed partial class AppShellViewModel
             return;
         }
 
-        if (session is ISessionConnectionWorkspaceSession connection)
-        {
-            account.Ended = () => _dispatcher.Post(() => _ = this.EndClosedAsync(account));
-            connection.SessionEnded += account.Ended;
-        }
+        account.Ended = () => _dispatcher.Post(() => _ = this.EndClosedAsync(account));
+        session.SessionEnded += account.Ended;
 
         _scopes.SetClosed(session.Account);
         this.RebuildRail();
@@ -130,7 +126,7 @@ public sealed partial class AppShellViewModel
         }
 
         _hasShownRestored |= takesScreen;
-        if (session is ISessionConnectionWorkspaceSession { ConnectionState: WorkspaceConnectionState.SignedOut })
+        if (session.ConnectionState == WorkspaceConnectionState.SignedOut)
         {
             await this.EndClosedAsync(account).ConfigureAwait(true);
             return;
@@ -145,9 +141,8 @@ public sealed partial class AppShellViewModel
         string scopeKey = account.Account.ScopeKey;
         try
         {
-            ILocalDataWorkspaceSession data = (ILocalDataWorkspaceSession)session;
             CancellationToken ct = account.Cancel.Token;
-            bool opened = await Task.Run(() => data.OpenLocalDataAsync(ct), ct).ConfigureAwait(true);
+            bool opened = await Task.Run(() => session.OpenLocalDataAsync(ct), ct).ConfigureAwait(true);
             if (!this.IsCurrent(account))
             {
                 return;
@@ -347,10 +342,7 @@ public sealed partial class AppShellViewModel
                 {
                     if (taken.Session is { } session)
                     {
-                        if (session is ILocalDataWorkspaceSession data)
-                        {
-                            await BoundedSignOut.TryAsync(token => this.AuthenticatedAsync(data, token), _time).ConfigureAwait(true);
-                        }
+                        await BoundedSignOut.TryAsync(token => this.AuthenticatedAsync(session, token), _time).ConfigureAwait(true);
 
                         await this.SignOutUnattachedAsync(session).ConfigureAwait(true);
                     }
@@ -385,20 +377,11 @@ public sealed partial class AppShellViewModel
     // As for an attached account: the stored token goes first.
     private async Task SignOutUnattachedAsync(IWorkspaceSession session)
     {
-        if (session is ISessionConnectionWorkspaceSession stored)
-        {
-            await BoundedSignOut.TryAsync(stored.ForgetTokenAsync, _time).ConfigureAwait(true);
-        }
+        await BoundedSignOut.TryAsync(session.ForgetTokenAsync, _time).ConfigureAwait(true);
 
-        if (session is IPushRegistrationWorkspaceSession push)
-        {
-            await BoundedSignOut.TryAsync(push.UnregisterPushAsync, _time).ConfigureAwait(true);
-        }
+        await BoundedSignOut.TryAsync(session.UnregisterPushAsync, _time).ConfigureAwait(true);
 
-        if (session is ISessionConnectionWorkspaceSession connection)
-        {
-            await BoundedSignOut.TryAsync(connection.SignOutAsync, _time).ConfigureAwait(true);
-        }
+        await BoundedSignOut.TryAsync(session.SignOutAsync, _time).ConfigureAwait(true);
 
         await _privacyGate.ReleaseAsync(session).ConfigureAwait(true);
     }
@@ -539,7 +522,7 @@ public sealed partial class AppShellViewModel
 
         foreach (WorkspaceScope scope in _scopes.Scopes.ToArray())
         {
-            if (scope.LastAlive is not { } alive || scope.Workspace.Session is not ILocalDataWorkspaceSession data)
+            if (scope.LastAlive is not { } alive)
             {
                 continue;
             }
@@ -552,15 +535,15 @@ public sealed partial class AppShellViewModel
                 continue;
             }
 
-            IConnectionCheckWorkspaceSession? check = data as IConnectionCheckWorkspaceSession;
-            long? proofs = check?.ConnectionProofs;
+            IWorkspaceSession session = scope.Workspace.Session;
+            long? proofs = session.ConnectionProofs;
             if (since > s_unbrokenLimit)
             {
                 scope.ProofsAtGap ??= proofs;
             }
 
             // A link that is down is left to the session's own waits; its next sign-in is a proof.
-            if (!data.HasAuthenticatedConnection)
+            if (!session.HasAuthenticatedConnection)
             {
                 continue;
             }
@@ -568,7 +551,7 @@ public sealed partial class AppShellViewModel
             // Asked on every look until the proof is there; the session spaces the checks.
             if (scope.ProofsAtGap is { } before && proofs <= before)
             {
-                check!.CheckConnectionNow();
+                session.CheckConnectionNow();
                 continue;
             }
 
@@ -597,14 +580,14 @@ public sealed partial class AppShellViewModel
 
         IEnumerable<IWorkspaceSession?> sessions = _scopes.Scopes
             .Where(scope => !_closed.ContainsKey(scope.ScopeKey))
-            .Select(static scope => (IWorkspaceSession?)scope.Workspace.Session)
+            .Select(static IWorkspaceSession? (scope) => scope.Workspace.Session)
             .Concat(_closed.Values.Select(static account => account.Session))
             .Concat(_waitingForGate)
             // Restored and not attached yet: the one a password or privacy screen stands in front of.
             .Concat(_restored.Keys);
-        foreach (IConnectionCheckWorkspaceSession session in sessions.OfType<IConnectionCheckWorkspaceSession>().Distinct().ToArray())
+        foreach (IWorkspaceSession? session in sessions.Distinct().ToArray())
         {
-            session.CheckConnectionNow();
+            session?.CheckConnectionNow();
         }
 
         foreach (HeldAccount account in _closed.Values)
@@ -781,9 +764,9 @@ public sealed partial class AppShellViewModel
 
         public void Unsubscribe()
         {
-            if (this.Ended is not null && this.Session is ISessionConnectionWorkspaceSession connection)
+            if (this.Ended is not null && this.Session is { } session)
             {
-                connection.SessionEnded -= this.Ended;
+                session.SessionEnded -= this.Ended;
                 this.Ended = null;
             }
         }

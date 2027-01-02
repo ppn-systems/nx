@@ -110,11 +110,9 @@ public sealed class AgentAvailabilityViewModelTests
 
     private sealed class Harness
     {
-        public Harness(IUIDispatcher? dispatcher = null, bool connection = false, params string[] permissions)
+        public Harness(IUIDispatcher? dispatcher = null, params string[] permissions)
         {
-            this.Session = connection
-                ? Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>()
-                : Substitute.For<IWorkspaceSession>();
+            this.Session = TestSessions.Substitute();
             this.Permissions = OmnichannelPermissionSet.Create(permissions);
             _ = this.Session.Account.Returns(SessionHarness.NewAccount());
             _ = this.Session.OmnichannelPermissions.Returns(_ => this.Permissions);
@@ -391,10 +389,10 @@ public sealed class AgentAvailabilityViewModelTests
     [Fact]
     public async Task Reconnect_ResyncsAfterConnected()
     {
-        Harness h = new(connection: true, permissions: Reader);
+        Harness h = new(permissions: Reader);
         await h.Vm.StartAsync().ConfigureAwait(true);
         h.Client.Rows.Add(Row(SessionHarness.Me, AgentAvailability.Away));
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)h.Session;
+        ISessionConnectionWorkspaceSession connection = h.Session;
 
         connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Reconnecting);
         Assert.Equal(1, h.Client.ListCalls);

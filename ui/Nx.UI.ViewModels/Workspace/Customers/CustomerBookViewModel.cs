@@ -41,7 +41,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private static readonly TimeSpan s_rereadGap = TimeSpan.FromSeconds(2);
 
     private readonly IWorkspaceSession _session;
-    private readonly ICustomerBook? _book;
+    private readonly ICustomerBook _book;
     private readonly IUIDispatcher _dispatcher;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
@@ -187,7 +187,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     public partial bool IsOffline { get; private set; }
 
     /// <summary>True when the member may read, so that the view is there.</summary>
-    public bool IsAvailable => _book is not null && _permissions().CanRead;
+    public bool IsAvailable => _permissions().CanRead;
 
     /// <summary>True when the member may add a customer.</summary>
     public bool CanAdd => this.IsAvailable && _permissions().CanHandle;
@@ -307,7 +307,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private async Task CloseRecordNotSeenAsync()
     {
         Guid contact = _list.Record.ContactId;
-        if (contact == Guid.Empty || _book is null)
+        if (contact == Guid.Empty)
         {
             return;
         }
@@ -482,7 +482,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         }
 
         Guid conversation = Guid.Empty;
-        if (phone.Length > 0 && _book is not null)
+        if (phone.Length > 0)
         {
             int rights = _rights;
             string searched = CustomerInputRules.SearchedPhone(phone);
@@ -530,13 +530,9 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private void OpenView()
     {
         _open = true;
-        ICustomerCareClient? care = _session.CustomerCareClient;
-        if (care is not null)
-        {
-            _subscriptions.Add(care.SubscribeDealChanged(deal => _dispatcher.Post(() => this.OnDealPush(deal))));
-        }
+        _subscriptions.Add(_session.CustomerCareClient.SubscribeDealChanged(deal => _dispatcher.Post(() => this.OnDealPush(deal))));
 
-        _subscriptions.Add(_book!.SubscribeContactChanged((id, name, phone) => _dispatcher.Post(() => this.OnContactPush(id, name, phone))));
+        _subscriptions.Add(_book.SubscribeContactChanged((id, name, phone) => _dispatcher.Post(() => this.OnContactPush(id, name, phone))));
         _session.OmnichannelConversationChanged += this.OnConversationPushedOffThread;
         _session.OmnichannelTagsChanged += this.OnLabelsOffThread;
         _stages.EnsureLoaded();
@@ -648,7 +644,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     {
         CustomerBookRequest request = this.BuildRequest();
         return SessionCallGuard.RunAsync(
-            () => _book!.LoadPageAsync(request, after),
+            () => _book.LoadPageAsync(request, after),
             new CustomerBookPage(OpStatus.Unavailable, [], null));
     }
 

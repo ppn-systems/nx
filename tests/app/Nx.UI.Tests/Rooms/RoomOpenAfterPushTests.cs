@@ -332,7 +332,7 @@ public sealed class RoomOpenAfterPushTests
     /// <summary>Session whose cached methods return seeded data and whose network room list is test-controlled.</summary>
     private IWorkspaceSession CreateSession(SeedData seed, Task<IReadOnlyList<ConversationRoomItem>> networkRooms, IReadOnlyList<ChatMessageItem>? network = null)
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = session.Account.Returns(CreateAccount());
 
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>())

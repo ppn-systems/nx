@@ -31,7 +31,7 @@ public sealed class RoomActionsViewModelTests
 
     private sealed class Harness
     {
-        public IWorkspaceSession Session { get; } = Substitute.For<IWorkspaceSession>();
+        public IWorkspaceSession Session { get; } = TestSessions.Substitute();
 
         public FakeActiveRoomContext Context { get; } = new();
 

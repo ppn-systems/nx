@@ -1054,7 +1054,7 @@ public sealed class CustomerSectionHeadlessTests
 
             string[] rights = mayRead ? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle] : [];
             IWorkspaceSession session = ChannelVmFixture.CreateSession(
-                OmnichannelPermissionSet.Create(this._ownsPipelines ? [.. rights, OmnichannelPermissions.OwnPipeline] : rights), withConnection: true);
+                OmnichannelPermissionSet.Create(this._ownsPipelines ? [.. rights, OmnichannelPermissions.OwnPipeline] : rights));
             IReadOnlyList<ConversationRoomItem> rooms =
             [
                 .. new[] { (ChannelVmFixture.Contact, "Lan"), (s_minh, "Minh") }.Select(c => new ConversationRoomItem

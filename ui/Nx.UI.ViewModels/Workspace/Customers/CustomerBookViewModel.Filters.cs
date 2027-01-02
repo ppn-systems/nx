@@ -396,7 +396,7 @@ public sealed partial class CustomerBookViewModel
             this.Choice(() => this.Set(ref _bought, CustomerBoughtFilter.Bought), _loc.Get("BookBoughtYes"), _bought == CustomerBoughtFilter.Bought),
             this.Choice(() => this.Set(ref _bought, CustomerBoughtFilter.NotBought), _loc.Get("BookBoughtNo"), _bought == CustomerBoughtFilter.NotBought),
         ]);
-        Replace(this.AccountChoices, (_book?.ChannelAccounts ?? []).Select(a => this.Choice(
+        Replace(this.AccountChoices, _book.ChannelAccounts.Select(a => this.Choice(
             () => this.Toggle(_accountIds, a.ChannelAccountId, MaxAccounts, "BookAccountLimit"),
             a.Name,
             _accountIds.Contains(a.ChannelAccountId),

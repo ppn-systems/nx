@@ -37,7 +37,7 @@ public sealed class WorkspaceLoadStateTests
 {
     private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-00000000c001");
 
-    private readonly IWorkspaceSession _session = Substitute.For<IWorkspaceSession>();
+    private readonly IWorkspaceSession _session = TestSessions.Substitute();
     private int _clipboardReads;
 
     public WorkspaceLoadStateTests()

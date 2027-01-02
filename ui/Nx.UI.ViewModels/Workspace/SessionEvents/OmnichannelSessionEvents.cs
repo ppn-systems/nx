@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace.Abstractions;
@@ -57,10 +56,7 @@ internal sealed class OmnichannelSessionEvents : IDisposable
         _session.OmnichannelConversationChanged += this.OnSessionOmnichannelConversationChanged;
         _session.OmnichannelMessagesCaughtUp += this.OnSessionOmnichannelMessagesCaughtUp;
         _session.OmnichannelConversationGone += this.OnSessionOmnichannelConversationGone;
-        if (session is IMemberNameWorkspaceSession names)
-        {
-            names.MemberNamesChanged += this.OnSessionMemberNamesChanged;
-        }
+        _session.MemberNamesChanged += this.OnSessionMemberNamesChanged;
     }
 
     public void Dispose()
@@ -69,10 +65,7 @@ internal sealed class OmnichannelSessionEvents : IDisposable
         _session.OmnichannelConversationChanged -= this.OnSessionOmnichannelConversationChanged;
         _session.OmnichannelMessagesCaughtUp -= this.OnSessionOmnichannelMessagesCaughtUp;
         _session.OmnichannelConversationGone -= this.OnSessionOmnichannelConversationGone;
-        if (_session is IMemberNameWorkspaceSession names)
-        {
-            names.MemberNamesChanged -= this.OnSessionMemberNamesChanged;
-        }
+        _session.MemberNamesChanged -= this.OnSessionMemberNamesChanged;
     }
 
     private void OnSessionMemberNamesChanged()

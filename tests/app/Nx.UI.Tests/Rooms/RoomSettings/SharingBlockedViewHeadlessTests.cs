@@ -153,7 +153,7 @@ public sealed class SharingBlockedViewHeadlessTests
                 }
                 else
                 {
-                    IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+                    IWorkspaceSession session = TestSessions.Substitute();
                     _ = session.UpdateRoomManagementAsync(Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                         .Returns(Task.FromException<OpStatus>(new ObjectDisposedException("session")));
                     FakeActiveRoomContext context = new() { ActiveRoomId = Guid.CreateVersion7() };

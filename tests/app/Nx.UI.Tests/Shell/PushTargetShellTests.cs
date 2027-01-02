@@ -264,7 +264,7 @@ public sealed class PushTargetShellTests
             await shell.PrivacyNotice.AcceptCommand.ExecuteAsync(null).ConfigureAwait(true);
             await opened.WaitAsync(s_signalWait).ConfigureAwait(true);
 
-            await ((ISessionConnectionWorkspaceSession)_first.Session).DidNotReceive().SignOutAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            await _first.Session.DidNotReceive().SignOutAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -734,8 +734,8 @@ public sealed class PushTargetShellTests
         public Account(string scopeKey, Guid organizationId)
         {
             this.OrganizationId = organizationId;
-            this.Session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
-            _ = ((ISessionConnectionWorkspaceSession)this.Session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
+            this.Session = TestSessions.Substitute();
+            _ = this.Session.ConnectionState.Returns(WorkspaceConnectionState.Connected);
             SessionStub.SignIn(this.Session, Guid.CreateVersion7(), scopeKey: scopeKey, organizationId: organizationId);
             _ = this.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => this.Snapshot());
             _ = this.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => this.Snapshot());

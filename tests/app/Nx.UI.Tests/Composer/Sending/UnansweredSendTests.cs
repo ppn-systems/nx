@@ -861,7 +861,7 @@ public sealed partial class UnansweredSendTests
 
         public IEnumerable<MessageEntryViewModel> Rows => this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>();
 
-        public void Hide(RoomHistoryRemoval removal) => ((IRoomHistoryWorkspaceSession)this.Session).HistoryRemoved += Raise.Event<Action<RoomHistoryRemoval>>(removal);
+        public void Hide(RoomHistoryRemoval removal) => this.Session.HistoryRemoved += Raise.Event<Action<RoomHistoryRemoval>>(removal);
 
         public Task OpenAsync(Guid roomId) => this.Vm.SelectRoomAsync(roomId);
 

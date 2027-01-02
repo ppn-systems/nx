@@ -16,7 +16,7 @@ namespace Nx.Shell.Services.Session;
 public sealed record OpenedLocalData(ILocalWorkspaceStore Store, IDisposable? KeyLease);
 
 /// <summary>The store is opened after the server gave its half of the key, never before.</summary>
-public sealed partial class SocketWorkspaceSession : ILocalDataWorkspaceSession
+public sealed partial class SocketWorkspaceSession
 {
     private readonly Func<byte[], CancellationToken, Task<OpenedLocalData>>? _openLocalData;
     private readonly CancellationTokenSource _closing = new();

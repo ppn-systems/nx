@@ -11,7 +11,6 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
-using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text.MessageText;
 using Nx.UI.Core.Text.Search;
@@ -448,20 +447,14 @@ internal sealed class ComposerSender
             _cache = cache;
             _session.RoomRemoved += this.OnRoomRemoved;
             _session.OmnichannelConversationGone += this.OnRemoved;
-            if (_session is ICustomerAccessWorkspaceSession access)
-            {
-                access.CustomerAccessChanged += this.OnCustomerAccessChanged;
-            }
+            _session.CustomerAccessChanged += this.OnCustomerAccessChanged;
         }
 
         public void Detach()
         {
             _session.RoomRemoved -= this.OnRoomRemoved;
             _session.OmnichannelConversationGone -= this.OnRemoved;
-            if (_session is ICustomerAccessWorkspaceSession access)
-            {
-                access.CustomerAccessChanged -= this.OnCustomerAccessChanged;
-            }
+            _session.CustomerAccessChanged -= this.OnCustomerAccessChanged;
         }
 
         /// <summary>What <see cref="Has"/> compares with later.</summary>

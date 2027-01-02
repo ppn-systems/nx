@@ -24,7 +24,7 @@ public sealed partial class CustomerDueBadge : ObservableObject, IDisposable
     private static readonly TimeSpan s_gap = TimeSpan.FromSeconds(2);
 
     private readonly IWorkspaceSession _session;
-    private readonly ICustomerCareClient? _client;
+    private readonly ICustomerCareClient _client;
     private readonly IUIDispatcher _dispatcher;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
@@ -50,8 +50,8 @@ public sealed partial class CustomerDueBadge : ObservableObject, IDisposable
         _time = time;
         _wait = new DelayedCall(time, dispatcher.Post);
         _permissions = permissions;
-        _changed = _client?.SubscribeTaskChanged((_, _) => _dispatcher.Post(this.Ask));
-        _due = _client?.SubscribeTaskDue(_ => _dispatcher.Post(this.Ask));
+        _changed = _client.SubscribeTaskChanged((_, _) => _dispatcher.Post(this.Ask));
+        _due = _client.SubscribeTaskDue(_ => _dispatcher.Post(this.Ask));
         _loc.LocaleChanged += this.ShowTexts;
     }
 
@@ -71,7 +71,7 @@ public sealed partial class CustomerDueBadge : ObservableObject, IDisposable
     /// <summary>Counts again; without the right to read, there is nothing to count.</summary>
     internal void Reload()
     {
-        if (_client is null || !_permissions().CanRead)
+        if (!_permissions().CanRead)
         {
             _generation++;
             this.Show(0);
@@ -119,7 +119,7 @@ public sealed partial class CustomerDueBadge : ObservableObject, IDisposable
         {
             CustomerListKey? from = after;
             CustomerListPage page = await SessionCallGuard
-                .RunAsync(() => _client!.LoadCustomersAsync(request, from), new CustomerListPage(OpStatus.Unavailable, [], null))
+                .RunAsync(() => _client.LoadCustomersAsync(request, from), new CustomerListPage(OpStatus.Unavailable, [], null))
                 .ConfigureAwait(true);
 
             // A read that fails leaves the number of before.

@@ -7,7 +7,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
-using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
@@ -51,7 +50,7 @@ public sealed class AssigneeNameRefreshTests
         {
             _ = rename(Erased);
 
-            ((IMemberNameWorkspaceSession)session).MemberNamesChanged += Raise.Event<Action>();
+            session.MemberNamesChanged += Raise.Event<Action>();
             await vm.CustomerInfo.OmnichannelAssignment.NamesResolved.ConfigureAwait(true);
 
             Assert.Equal(Erased, Assert.Single(vm.CustomerInfo.OmnichannelAssignment.AssignedAgents).DisplayName);

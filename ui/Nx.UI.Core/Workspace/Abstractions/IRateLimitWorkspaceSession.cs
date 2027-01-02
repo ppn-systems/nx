@@ -6,8 +6,7 @@ using System;
 namespace Nx.UI.Core.Workspace.Abstractions;
 
 /// <summary>
-/// Optional capability of an <see cref="IWorkspaceSession"/> that reports a call finally rejected as rate limited.
-/// Probed with <c>is</c>; sessions without it never raise the notice.
+/// The part of an <see cref="IWorkspaceSession"/> that reports a call finally rejected as rate limited.
 /// </summary>
 public interface IRateLimitWorkspaceSession
 {

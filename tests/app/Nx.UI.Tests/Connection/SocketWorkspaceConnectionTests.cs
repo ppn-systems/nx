@@ -468,7 +468,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
         Assert.NotNull(restored);
         await using (restored.ConfigureAwait(true))
         {
-            Assert.Equal(WorkspaceConnectionState.Reconnecting, ((ISessionConnectionWorkspaceSession)restored).ConnectionState);
+            Assert.Equal(WorkspaceConnectionState.Reconnecting, restored.ConnectionState);
             Assert.Empty(restored.Account.EffectivePermissions);
             Assert.Equal(s_member, restored.Account.MemberId);
         }

@@ -32,26 +32,24 @@ internal sealed partial class PrivacyGateCoordinator
             return;
         }
 
-        ISessionConnectionWorkspaceSession? connection = session as ISessionConnectionWorkspaceSession;
-
         // Both come from the connection, on any thread.
         void OnRequirementEnded() => _dispatcher.Post(() => _ = this.PassPasswordAsync(session, isRestored));
         void OnSessionEnded() => _dispatcher.Post(() => _ = this.DropEndedAsync(session));
 
         session.PasswordChangeRequirementEnded += OnRequirementEnded;
-        connection?.SessionEnded += OnSessionEnded;
+        session.SessionEnded += OnSessionEnded;
 
         _leavePasswordScreen = () =>
         {
             session.PasswordChangeRequirementEnded -= OnRequirementEnded;
-            connection?.SessionEnded -= OnSessionEnded;
+            session.SessionEnded -= OnSessionEnded;
 
             _password.Hide();
         };
         _password.Show(session);
 
         // A resume may have ended the session or the requirement before this listened, and neither is raised twice.
-        if (connection?.ConnectionState == WorkspaceConnectionState.SignedOut)
+        if (session.ConnectionState == WorkspaceConnectionState.SignedOut)
         {
             OnSessionEnded();
         }

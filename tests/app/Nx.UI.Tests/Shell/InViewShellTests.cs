@@ -14,6 +14,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.SignIn.Abstractions;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.Tests.Workspace.Notifications;
@@ -132,7 +133,7 @@ public sealed class InViewShellTests
             Assert.Equal(1, workspace.ConversationList.Conversations.Single(c => c.RoomId == s_room).UnreadCount);
             _ = await session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
-            ((ISessionConnectionWorkspaceSession)held).SessionEnded += Raise.Event<Action>();
+            held.SessionEnded += Raise.Event<Action>();
 
             Assert.False(shell.RequiredPassword.IsBlocking);
             _ = await session.Received(1).MarkReadAsync(s_room, 2, Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -185,7 +186,7 @@ public sealed class InViewShellTests
     {
         IWorkspaceSession session = NotifyLevelWorkspaceHarness.CreateSession(
             [NotifyLevelWorkspaceHarness.Room(s_room, ConversationKind.PrivateChannel, NotifyLevel.All)],
-            Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>());
+            TestSessions.Substitute());
         ServerAccountDescriptor account = session.Account with { ScopeKey = scopeKey };
         _ = session.Account.Returns(account);
         return session;

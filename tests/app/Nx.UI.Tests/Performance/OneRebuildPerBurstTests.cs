@@ -291,6 +291,8 @@ public sealed class OneRebuildPerBurstTests
         scene.Rooms.Clear();
         scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(open, false);
         ui.RunAll();
+        // The substitute keeps what it was asked about, each message it was asked to name too.
+        scene.Session.ClearReceivedCalls();
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
@@ -485,7 +487,7 @@ public sealed class OneRebuildPerBurstTests
     public async Task ACustomerConversation_HighlightsAColleagueByTheNameTheyHaveNow()
     {
         QueuedUIDispatcher ui = new();
-        SectionScene scene = new(1, 1, 5, ui, named: true);
+        SectionScene scene = new(1, 1, 5, ui);
         Guid customer = SectionScene.CustomerId(0);
         scene.Change(customer, 2, static m => m with { Body = "nhờ @trần bình xem" });
         ConversationMemberItem[] members = [Member("An")];
@@ -499,7 +501,7 @@ public sealed class OneRebuildPerBurstTests
         Assert.Equal("@trần", Mention(workspace));
 
         members[0] = members[0] with { DisplayName = "trần bình" };
-        IMemberNameWorkspaceSession names = (IMemberNameWorkspaceSession)scene.Session;
+        IMemberNameWorkspaceSession names = scene.Session;
         _ = names.WithMemberName(Arg.Any<ConversationMemberItem>()).Returns(members[0]);
         names.MemberNamesChanged += Raise.Event<Action>();
         ui.RunAll();
@@ -516,7 +518,7 @@ public sealed class OneRebuildPerBurstTests
     public async Task ARenamedMember_ChangesInTheMentionsOnScreen(bool namesLearnt)
     {
         QueuedUIDispatcher ui = new();
-        SectionScene scene = new(2, 0, 5, ui, named: namesLearnt);
+        SectionScene scene = new(2, 0, 5, ui);
         Guid open = SectionScene.InternalId(0);
         // Mentioned only: no message of the room is by this member.
         scene.Change(open, 2, static m => m with { Body = "chào @Bình nhé", MentionedMemberIds = [s_member] });
@@ -530,7 +532,7 @@ public sealed class OneRebuildPerBurstTests
         members[0] = members[0] with { DisplayName = "Bình" };
         if (namesLearnt)
         {
-            IMemberNameWorkspaceSession names = (IMemberNameWorkspaceSession)scene.Session;
+            IMemberNameWorkspaceSession names = scene.Session;
             _ = names.WithMemberName(Arg.Any<ConversationMemberItem>()).Returns(members[0]);
             names.MemberNamesChanged += Raise.Event<Action>();
         }

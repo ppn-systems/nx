@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Rooms;
@@ -33,7 +32,6 @@ internal sealed class RoomSessionEvents : IDisposable
     private readonly ConversationListViewModel _list;
     private readonly RoomCloser _closer;
     private readonly ContactConversations _contacts;
-    private readonly Func<ConversationMemberItem, ConversationMemberItem>? _memberName;
     private readonly RoomMembersRefresh _members;
     private bool _disposed;
 
@@ -60,27 +58,10 @@ internal sealed class RoomSessionEvents : IDisposable
         _members = new RoomMembersRefresh(room, this.ReloadOpenMembersAsync);
         room.RoomMembers.Counted += this.OnMembersCounted;
 
-        if (session is IRoomMembersWorkspaceSession memberships)
-        {
-            memberships.RoomMembersChanged += this.OnSessionRoomMembersChanged;
-        }
-
-        if (session is IMemberNameWorkspaceSession names)
-        {
-            _memberName = names.WithMemberName;
-            names.MemberNamesChanged += this.OnSessionMemberNamesChanged;
-        }
-
-        if (session is IRoomHistoryWorkspaceSession history)
-        {
-            history.HistoryRemoved += this.OnSessionHistoryRemoved;
-        }
-
-        if (session is ISessionConnectionWorkspaceSession connection)
-        {
-            connection.ConnectionStateChanged += this.OnSessionConnectionStateChanged;
-        }
-
+        _session.RoomMembersChanged += this.OnSessionRoomMembersChanged;
+        _session.MemberNamesChanged += this.OnSessionMemberNamesChanged;
+        _session.HistoryRemoved += this.OnSessionHistoryRemoved;
+        _session.ConnectionStateChanged += this.OnSessionConnectionStateChanged;
         _session.MessageReceived += this.OnSessionMessageReceived;
         _session.RoomReadStateUpdated += this.OnSessionRoomReadStateUpdated;
         // Made after the mute coordinator, so preferences are already merged when the rooms are applied.
@@ -94,30 +75,15 @@ internal sealed class RoomSessionEvents : IDisposable
         _disposed = true;
         _members.Dispose();
         _room.RoomMembers.Counted -= this.OnMembersCounted;
-        if (_session is IRoomMembersWorkspaceSession memberships)
-        {
-            memberships.RoomMembersChanged -= this.OnSessionRoomMembersChanged;
-        }
-
-        if (_session is ISessionConnectionWorkspaceSession connection)
-        {
-            connection.ConnectionStateChanged -= this.OnSessionConnectionStateChanged;
-        }
-
+        _session.RoomMembersChanged -= this.OnSessionRoomMembersChanged;
+        _session.ConnectionStateChanged -= this.OnSessionConnectionStateChanged;
         _session.MessageReceived -= this.OnSessionMessageReceived;
         _session.RoomReadStateUpdated -= this.OnSessionRoomReadStateUpdated;
         _session.RoomPreferencesChanged -= this.OnSessionRoomsSynced;
         _session.RoomRemoved -= this.OnSessionRoomRemoved;
         _session.OrganizationAdminChanged -= this.OnSessionOrganizationAdminChanged;
-        if (_session is IRoomHistoryWorkspaceSession history)
-        {
-            history.HistoryRemoved -= this.OnSessionHistoryRemoved;
-        }
-
-        if (_session is IMemberNameWorkspaceSession names)
-        {
-            names.MemberNamesChanged -= this.OnSessionMemberNamesChanged;
-        }
+        _session.HistoryRemoved -= this.OnSessionHistoryRemoved;
+        _session.MemberNamesChanged -= this.OnSessionMemberNamesChanged;
     }
 
     private void OnSessionMessageReceived(ChatMessageItem message)
@@ -321,13 +287,8 @@ internal sealed class RoomSessionEvents : IDisposable
     // The member list that is open follows an erasure.
     private void ApplyNamesToOpenMembers()
     {
-        if (_memberName is not { } name)
-        {
-            return;
-        }
-
         IReadOnlyList<ConversationMemberItem> held = _cache.ActiveMembers;
-        ConversationMemberItem[] named = [.. held.Select(name)];
+        ConversationMemberItem[] named = [.. held.Select(_session.WithMemberName)];
         if (named.Where((member, i) => !ReferenceEquals(member, held[i])).Any())
         {
             _cache.SetActiveMembers(named);

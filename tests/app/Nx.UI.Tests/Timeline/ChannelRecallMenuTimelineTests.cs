@@ -195,7 +195,7 @@ public sealed class ChannelRecallMenuTimelineTests
             string contactName = "",
             Guid secondRoomId = default)
         {
-            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+            IWorkspaceSession session = TestSessions.Substitute();
             SessionStub.SignIn(session, s_me);
             List<string> perms = [OmnichannelPermissions.Read];
             if (handle)

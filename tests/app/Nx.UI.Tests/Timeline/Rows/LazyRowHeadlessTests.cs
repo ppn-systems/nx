@@ -15,7 +15,6 @@ using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using NSubstitute;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Controls.Messages;
@@ -679,7 +678,7 @@ public sealed class LazyRowHeadlessTests
     private static (Func<Task<WorkspaceViewModel>> Open, IWorkspaceSession Session) Room(
         IReadOnlyList<ChatMessageItem> messages, Func<ConversationRoomItem, ConversationRoomItem>? shape = null)
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         return (() => PhoneRoom.OpenAsync(messages, compact: false, session, shape), session);
     }
 }

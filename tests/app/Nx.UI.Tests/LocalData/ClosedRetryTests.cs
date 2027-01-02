@@ -12,13 +12,13 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Messages;
-using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.SignIn.Abstractions;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
@@ -148,7 +148,7 @@ public sealed class ClosedRetryTests
     {
         IWorkspaceSession session = Session("a", requiresPassword: true);
         List<Action> ended = [];
-        ((ISessionConnectionWorkspaceSession)session)
+        session
             .When(static c => c.SessionEnded += Arg.Any<Action>())
             .Do(call => ended.Add(call.Arg<Action>()));
         _gateway.Restores("a", () => Task.FromResult(Fault("a")), () => Task.FromResult(new AccountRestore(AccountRestoreStatus.Restored, session)));
@@ -241,9 +241,9 @@ public sealed class ClosedRetryTests
             await this.UntilAsync(() => shell.ActiveWorkspace is not null).ConfigureAwait(true);
 
             shell.SetAppInFront(false);
-            ((IConnectionCheckWorkspaceSession)session).DidNotReceive().CheckConnectionNow();
+            session.DidNotReceive().CheckConnectionNow();
             shell.SetAppInFront(true);
-            ((IConnectionCheckWorkspaceSession)session).Received(1).CheckConnectionNow();
+            session.Received(1).CheckConnectionNow();
         }
     }
 
@@ -253,7 +253,7 @@ public sealed class ClosedRetryTests
     {
         bool isOnline = true;
         IWorkspaceSession session = Session("a", isOnline: () => isOnline);
-        _ = ((IConnectionCheckWorkspaceSession)session).ConnectionProofs.Returns(1L);
+        _ = session.ConnectionProofs.Returns(1L);
         _gateway.Restores("a", () => Task.FromResult(new AccountRestore(AccountRestoreStatus.Restored, session)));
         AppShellViewModel shell = this.Shell();
         await using (shell.ConfigureAwait(true))
@@ -268,7 +268,7 @@ public sealed class ClosedRetryTests
                 await Task.Delay(10).ConfigureAwait(true);
             }
 
-            ((IConnectionCheckWorkspaceSession)session).DidNotReceive().CheckConnectionNow();
+            session.DidNotReceive().CheckConnectionNow();
         }
     }
 
@@ -287,8 +287,8 @@ public sealed class ClosedRetryTests
 
             shell.SetAppInFront(true);
 
-            ((IConnectionCheckWorkspaceSession)first).Received(1).CheckConnectionNow();
-            ((IConnectionCheckWorkspaceSession)second).Received(1).CheckConnectionNow();
+            first.Received(1).CheckConnectionNow();
+            second.Received(1).CheckConnectionNow();
         }
     }
 
@@ -319,7 +319,7 @@ public sealed class ClosedRetryTests
 
             Assert.True(shell.IsShowingClosedData);
             Assert.DoesNotContain(session.ReceivedCalls(), static c => c.GetMethodInfo().Name == "DisposeAsync");
-            ((IConnectionCheckWorkspaceSession)session).DidNotReceive().CheckConnectionNow();
+            session.DidNotReceive().CheckConnectionNow();
             written.SetResult();
         }
     }
@@ -367,9 +367,9 @@ public sealed class ClosedRetryTests
 
     private static void AssertSignedOut(IWorkspaceSession session)
     {
-        _ = ((ISessionConnectionWorkspaceSession)session).Received(1).ForgetTokenAsync(Arg.Any<CancellationToken>());
-        _ = ((IPushRegistrationWorkspaceSession)session).Received(1).UnregisterPushAsync(Arg.Any<CancellationToken>());
-        _ = ((ISessionConnectionWorkspaceSession)session).Received(1).SignOutAsync(Arg.Any<CancellationToken>());
+        _ = session.Received(1).ForgetTokenAsync(Arg.Any<CancellationToken>());
+        _ = session.Received(1).UnregisterPushAsync(Arg.Any<CancellationToken>());
+        _ = session.Received(1).SignOutAsync(Arg.Any<CancellationToken>());
     }
 
     private static ServerAccountDescriptor Descriptor(string scope)
@@ -391,10 +391,8 @@ public sealed class ClosedRetryTests
     // Open from the first ask, as a session of the real gateway is once the server answered.
     private static IWorkspaceSession Session(string scope, bool requiresPassword = false, Func<bool>? isOnline = null)
     {
-        IWorkspaceSession session = (IWorkspaceSession)Substitute.For(
-            [typeof(IWorkspaceSession), typeof(ILocalDataWorkspaceSession), typeof(ISessionConnectionWorkspaceSession), typeof(IPushRegistrationWorkspaceSession), typeof(IAccountWorkspaceSession), typeof(IConnectionCheckWorkspaceSession)],
-            []);
-        ILocalDataWorkspaceSession data = (ILocalDataWorkspaceSession)session;
+        IWorkspaceSession session = TestSessions.Substitute();
+        ILocalDataWorkspaceSession data = session;
         bool isOpen = false;
         _ = data.IsLocalDataOpen.Returns(_ => isOpen);
         _ = data.HasAuthenticatedConnection.Returns(_ => isOnline?.Invoke() ?? true);
@@ -404,7 +402,7 @@ public sealed class ClosedRetryTests
             return Task.FromResult(true);
         });
         _ = session.IsPasswordChangeRequired.Returns(requiresPassword);
-        _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
+        _ = session.ConnectionState.Returns(WorkspaceConnectionState.Connected);
         _ = session.Account.Returns(Descriptor(scope));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([Room()]));
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([Room()]));
