@@ -58,6 +58,9 @@ internal sealed class SendPathHarness : IAsyncDisposable
 
     internal FakeTimeProvider Time => _time;
 
+    /// <summary>Gets the database on the shared server; not set for a server of its own (<c>withStatements</c>).</summary>
+    internal PostgresTestDatabase Database { get; private set; } = null!;
+
     internal NpgsqlDataSource Admin { get; private set; } = null!;
 
     internal NpgsqlDataSource Runtime { get; private set; } = null!;
@@ -78,8 +81,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
 
     internal static async Task<SendPathHarness> StartAsync(bool withStatements = false, bool withDevices = false)
     {
-        Func<ValueTask> dispose;
-        string adminConnStr;
+        SendPathHarness harness;
         if (withStatements)
         {
             // Dedicated container: pg_stat_statements preload and cluster-wide reset must not share a server with parallel classes.
@@ -88,8 +90,22 @@ internal sealed class SendPathHarness : IAsyncDisposable
                 .WithCommand("-c", "shared_preload_libraries=pg_stat_statements")
                 .Build();
             await container.StartAsync().ConfigureAwait(false);
-            dispose = container.DisposeAsync;
-            adminConnStr = container.GetConnectionString();
+            string adminConnStr = container.GetConnectionString();
+            harness = new(container.DisposeAsync) { Admin = PostgresDataSourceFactory.Create(adminConnStr), _withDevices = withDevices };
+            await SqlMigrationRunner.MigrateAsync(harness.Admin).ConfigureAwait(false);
+
+            // The shared server makes the login itself; a server of its own has none yet.
+            await harness.ExecAdminAsync(
+                """
+                CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
+                CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+                """).ConfigureAwait(false);
+            harness.RuntimeConnectionString = new NpgsqlConnectionStringBuilder(adminConnStr)
+            {
+                Username = "nx_runtime",
+                Password = "nx_runtime_test",
+            }.ConnectionString;
+            harness.Runtime = PostgresDataSourceFactory.Create(harness.RuntimeConnectionString);
         }
         else
         {
@@ -97,35 +113,16 @@ internal sealed class SendPathHarness : IAsyncDisposable
             PostgresTestDatabase database = new();
 #pragma warning restore CA2000
             await database.StartAsync().ConfigureAwait(false);
-            dispose = database.DisposeAsync;
-            adminConnStr = database.GetConnectionString();
+            harness = new(database.DisposeAsync)
+            {
+                Database = database,
+                Admin = database.Admin,
+                Runtime = database.Runtime,
+                RuntimeConnectionString = database.GetRuntimeConnectionString(),
+                _withDevices = withDevices,
+            };
         }
 
-        SendPathHarness harness = new(dispose) { Admin = PostgresDataSourceFactory.Create(adminConnStr), _withDevices = withDevices };
-        await SqlMigrationRunner.MigrateAsync(harness.Admin).ConfigureAwait(false);
-
-        await harness.ExecAdminAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-        if (withStatements)
-        {
-            await harness.ExecAdminAsync("CREATE EXTENSION IF NOT EXISTS pg_stat_statements;").ConfigureAwait(false);
-        }
-
-        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr)
-        {
-            Username = "nx_runtime",
-            Password = "nx_runtime_test",
-        };
-        harness.RuntimeConnectionString = runtimeBuilder.ConnectionString;
-        harness.Runtime = PostgresDataSourceFactory.Create(harness.RuntimeConnectionString);
         harness.Identity = new PostgresIdentityStores(harness.Runtime);
         harness.Rooms = new PostgresRoomStore(harness.Runtime);
         harness.RoomAccess = new PostgresRoomAccessStore(harness.Runtime);

@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Application.Tests.Chat.Messages.Sending;
@@ -42,7 +41,7 @@ public sealed class FriendRequestRaceIntegrationTests : IAsyncLifetime
             {
                 await ExecAsync(holder, tx, $"UPDATE friend_request SET status = 4 WHERE id = '{bobRequest.Value}'").ConfigureAwait(true);
                 call = s.Store.CreateOrAutoAcceptFriendRequestAsync(s.Organization, candidate, s.Alice, s.Bob, string.Empty, string.Empty, _db.Now);
-                await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
+                await _db.Database.WaitForLockWaitersAsync(1, runtimeOnly: true).ConfigureAwait(true);
                 await tx.CommitAsync().ConfigureAwait(true);
             }
         }
@@ -73,7 +72,7 @@ public sealed class FriendRequestRaceIntegrationTests : IAsyncLifetime
                 await ExecAsync(holder, tx, $"UPDATE friend_request SET status = 2 WHERE id = '{bobRequest.Value}'").ConfigureAwait(true);
                 await ExecAsync(holder, tx, FriendshipInsertSql(s.Organization, s.Alice, s.Bob)).ConfigureAwait(true);
                 call = s.Store.CreateOrAutoAcceptFriendRequestAsync(s.Organization, FriendRequestId.NewVersion7(), s.Alice, s.Bob, string.Empty, string.Empty, _db.Now);
-                await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
+                await _db.Database.WaitForLockWaitersAsync(1, runtimeOnly: true).ConfigureAwait(true);
                 await tx.CommitAsync().ConfigureAwait(true);
             }
         }
@@ -167,7 +166,7 @@ public sealed class FriendRequestRaceIntegrationTests : IAsyncLifetime
                 await ExecAsync(holder, tx, $"SELECT 1 FROM friend_request WHERE id = '{bobRequest.Value}' FOR UPDATE").ConfigureAwait(true);
                 auto = s.Store.CreateOrAutoAcceptFriendRequestAsync(s.Organization, FriendRequestId.NewVersion7(), s.Alice, s.Bob, string.Empty, string.Empty, _db.Now);
                 cancel = s.Store.CancelFriendRequestAsync(s.Organization, bobRequest, s.Bob, _db.Now);
-                await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
+                await _db.Database.WaitForLockWaitersAsync(2, runtimeOnly: true).ConfigureAwait(true);
                 await tx.CommitAsync().ConfigureAwait(true);
             }
         }
@@ -242,16 +241,6 @@ public sealed class FriendRequestRaceIntegrationTests : IAsyncLifetime
 
     private async Task<short> RequestStatusAsync(FriendRequestId id)
         => await _db.AdminScalarAsync<short>("SELECT status FROM friend_request WHERE id = $1", id.Value).ConfigureAwait(false);
-
-    private async Task WaitForLockWaitersAsync(int count)
-    {
-        using CancellationTokenSource cts = new(s_bound);
-        while (await _db.AdminScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND usename = 'nx_runtime'").ConfigureAwait(false) < count)
-        {
-            cts.Token.ThrowIfCancellationRequested();
-            await Task.Yield();
-        }
-    }
 
     private sealed record Scenario(PostgresFriendshipStore Store, OrganizationId Organization, MemberId Alice, MemberId Bob, MemberId Carol)
     {

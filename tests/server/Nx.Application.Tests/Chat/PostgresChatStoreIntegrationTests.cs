@@ -19,7 +19,6 @@ using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
-using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence.Chat.Messages;
 using Nx.Infrastructure.Persistence.Chat.Rooms;
 using Nx.Infrastructure.Persistence.Identity;
@@ -34,61 +33,14 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
 {
     private readonly PostgresTestDatabase _postgres = new();
 
-    private NpgsqlDataSource? _adminDataSource;
-    private NpgsqlDataSource? _runtimeDataSource;
+    public Task InitializeAsync() => _postgres.StartAsync();
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
-        _adminDataSource = PostgresDataSourceFactory.Create(adminConnStr);
-
-        await SqlMigrationRunner.MigrateAsync(_adminDataSource).ConfigureAwait(false);
-
-        NpgsqlConnection conn = await _adminDataSource.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(
-                """
-                DO $$
-                BEGIN
-                    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                        CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                    END IF;
-                END
-                $$;
-                """,
-                conn);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
-
-        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr)
-        {
-            Username = "nx_runtime",
-            Password = "nx_runtime_test",
-        };
-        _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-    }
-
-    public async Task DisposeAsync()
-    {
-        if (_runtimeDataSource is not null)
-        {
-            await _runtimeDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_adminDataSource is not null)
-        {
-            await _adminDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task RuntimeRole_WithoutOrganizationContext_FailsClosedOnAllChatTables()
     {
-        NpgsqlConnection conn = await _runtimeDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection conn = await _postgres.Runtime.OpenConnectionAsync().ConfigureAwait(true);
         await using (conn.ConfigureAwait(true))
         {
             string[] tables = ["room", "room_member", "message", "message_mention", "notification_outbox"];
@@ -103,9 +55,9 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task ChatStore_EnforcesConcurrencyGaplessSeq_Idempotency_VietnameseFts_AndTwoOrganizationIsolation()
     {
-        PostgresIdentityStores identityStore = new(_runtimeDataSource!);
-        PostgresRoomStore roomStore = new(_runtimeDataSource!);
-        PostgresRoomTimelineStore timelineStore = new(_runtimeDataSource!);
+        PostgresIdentityStores identityStore = new(_postgres.Runtime);
+        PostgresRoomStore roomStore = new(_postgres.Runtime);
+        PostgresRoomTimelineStore timelineStore = new(_postgres.Runtime);
         DateTimeOffset now = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
 
         OrganizationId organizationA = OrganizationId.NewVersion7();
@@ -117,7 +69,7 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
         await SeedActiveMemberAsync(identityStore, organizationA, "pg-chat-a", aliceA, "Alice A", now).ConfigureAwait(true);
         await SeedActiveMemberAsync(identityStore, organizationA, "pg-chat-a", bobA, "Bob A", now).ConfigureAwait(true);
         await SeedActiveMemberAsync(identityStore, organizationB, "pg-chat-b", malloryB, "Mallory B", now).ConfigureAwait(true);
-        using (NpgsqlCommand devices = _adminDataSource!.CreateCommand(
+        using (NpgsqlCommand devices = _postgres.Admin.CreateCommand(
             "INSERT INTO push_device (organization_id, id, member_id, provider, platform, token) SELECT organization_id, gen_random_uuid(), id, 1, 1, 'tok-' || id FROM member;"))
         {
             _ = await devices.ExecuteNonQueryAsync().ConfigureAwait(true);
@@ -195,7 +147,7 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
 
         // Vietnamese FTS on message.search_tsv matches unaccented query under Organization A context.
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_runtimeDataSource!, organizationA)
+            .OpenAsync(_postgres.Runtime, organizationA)
             .ConfigureAwait(true);
         await using (session.ConfigureAwait(true))
         {
@@ -216,7 +168,7 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
     // No WHERE organization_id on purpose: the assertions prove Row Level Security, not a predicate.
     private Task<IReadOnlyList<(Guid Id, MemberId Member, RoomId Room)>> OutboxRowsAsync(OrganizationId organization)
         => TenantScopedReader.QueryAsync(
-            _runtimeDataSource!,
+            _postgres.Runtime,
             organization,
             "SELECT id, member_id, room_id FROM notification_outbox;",
             static r => (r.GetGuid(0), new MemberId(r.GetGuid(1)), new RoomId(r.GetGuid(2))));

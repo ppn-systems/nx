@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Npgsql;
@@ -98,9 +97,9 @@ public sealed class RoomInvitationLockIntegrationTests : IAsyncLifetime
                 }
 
                 write = writer();
-                await this.WaitForLockWaitersAsync(1).ConfigureAwait(false);
+                await _db.Database.WaitForLockWaitersAsync(1, runtimeOnly: true).ConfigureAwait(false);
                 send = _service.SendRoomInvitationAsync(s.Context, s.Room, s.Invitee);
-                await this.WaitForLockWaitersAsync(2).ConfigureAwait(false);
+                await _db.Database.WaitForLockWaitersAsync(2, runtimeOnly: true).ConfigureAwait(false);
 
                 await tx.CommitAsync().ConfigureAwait(false);
             }
@@ -121,16 +120,6 @@ public sealed class RoomInvitationLockIntegrationTests : IAsyncLifetime
 
     private Task<long> InvitationRowsAsync(Scenario s)
         => _db.AdminScalarAsync<long>("SELECT count(*) FROM room_invitation WHERE room_id = $1 AND invitee_id = $2", s.Room.Value, s.Invitee.Value);
-
-    private async Task WaitForLockWaitersAsync(int count)
-    {
-        using CancellationTokenSource cts = new(s_bound);
-        while (await _db.AdminScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND usename = 'nx_runtime'").ConfigureAwait(false) < count)
-        {
-            cts.Token.ThrowIfCancellationRequested();
-            await Task.Yield();
-        }
-    }
 
     private sealed record Scenario(OrganizationId Organization, RoomId Room, MemberId Invitee, RequestContext Context);
 }

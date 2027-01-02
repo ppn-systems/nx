@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat.Rooms;
@@ -59,7 +58,7 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
                 await ExecAsync(holder, tx, $"UPDATE room SET archived_at = now(), meta_ver = meta_ver + 1 WHERE id = '{s.Room.Value}'").ConfigureAwait(true);
 
                 Task<RoomInvitationAcceptResult> accept = s.Store.AcceptRoomInvitationAsync(s.Organization, s.InvitationId, s.Invitee, _db.Now);
-                await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
+                await _db.Database.WaitForLockWaitersAsync(1, runtimeOnly: true).ConfigureAwait(true);
                 await tx.CommitAsync().ConfigureAwait(true);
 
                 RoomInvitationAcceptResult result = await accept.WaitAsync(s_bound).ConfigureAwait(true);
@@ -101,7 +100,7 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
 
                 Task<RoomInvitationAcceptResult> first = s.Store.AcceptRoomInvitationAsync(s.Organization, s.InvitationId, s.Invitee, _db.Now);
                 Task<RoomInvitationAcceptResult> second = s.Store.AcceptRoomInvitationAsync(s.Organization, s.InvitationId, s.Invitee, _db.Now);
-                await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
+                await _db.Database.WaitForLockWaitersAsync(2, runtimeOnly: true).ConfigureAwait(true);
                 await tx.CommitAsync().ConfigureAwait(true);
 
                 results = await Task.WhenAll(first, second).WaitAsync(s_bound).ConfigureAwait(true);
@@ -186,7 +185,7 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
                 Task<RoomInvitationAcceptResult> accept = s.Store.AcceptRoomInvitationAsync(s.Organization, s.InvitationId, s.Invitee, _db.Now);
                 Task<(IReadOnlyList<MemberId>, IReadOnlyList<ClosedRoomInvitation>)> add = _db.Rooms.AddRoomMembersAsync(s.Organization, s.Room, [s.Other], _db.Now);
                 Task<(bool, RoomInvitationId)> leave = _db.Rooms.LeaveRoomAsync(s.Organization, s.Room, s.Inviter);
-                await this.WaitForLockWaitersAsync(3).ConfigureAwait(true);
+                await _db.Database.WaitForLockWaitersAsync(3, runtimeOnly: true).ConfigureAwait(true);
                 await tx.CommitAsync().ConfigureAwait(true);
 
                 await Task.WhenAll(accept, add, leave).WaitAsync(s_bound).ConfigureAwait(true);
@@ -266,16 +265,6 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
 
     private async Task<short> InvitationStatusAsync(RoomInvitationId id)
         => await _db.AdminScalarAsync<short>("SELECT status FROM room_invitation WHERE id = $1", id.Value).ConfigureAwait(false);
-
-    private async Task WaitForLockWaitersAsync(int count)
-    {
-        using CancellationTokenSource cts = new(s_bound);
-        while (await _db.AdminScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND usename = 'nx_runtime'").ConfigureAwait(false) < count)
-        {
-            cts.Token.ThrowIfCancellationRequested();
-            await Task.Yield();
-        }
-    }
 
     private sealed record Scenario(
         PostgresRoomInvitationStore Store,
