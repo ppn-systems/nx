@@ -212,7 +212,7 @@ public sealed class OmnichannelClaimOrderStoreIntegrationTests : IAsyncLifetime
         }
         else
         {
-            await _stores!.OutboundJobs.FailOutboundJobAsync(s.Organization, first, "zalo_api_error", null).ConfigureAwait(true);
+            await _stores!.OutboundJobs.FailOutboundJobAsync(s.Organization, first, OutboundFailureCodes.ProviderApiError, null).ConfigureAwait(true);
         }
 
         Assert.Equal([second], await this.ClaimAsync(s).ConfigureAwait(true));

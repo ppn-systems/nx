@@ -10,6 +10,7 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Identity.Push;
 using Nx.Domain.Push;
 using Nx.FCM.Delivery;
 using Nx.FCM.Payload;

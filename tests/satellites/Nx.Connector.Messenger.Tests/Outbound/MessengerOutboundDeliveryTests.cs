@@ -146,7 +146,7 @@ public sealed class MessengerOutboundDeliveryTests : MessengerOutboundFixture
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.BadRequest, "{\"error\":{\"message\":\"x\",\"code\":100}}", "zalo_api_error")]
+    [InlineData(HttpStatusCode.BadRequest, "{\"error\":{\"message\":\"x\",\"code\":100}}", OutboundFailureCodes.ProviderApiError)]
     [InlineData(HttpStatusCode.BadRequest, "<html>Bad Request</html>", "graph_error_unknown")]
     [InlineData(HttpStatusCode.InternalServerError, "{}", "graph_error_unknown")]
     public async Task ErrorStatus_IsARefusalOnlyWhenTheErrorCanBeRead_AndNeverRetried(HttpStatusCode status, string body, string reason)

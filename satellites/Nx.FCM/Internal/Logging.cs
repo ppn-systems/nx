@@ -3,6 +3,7 @@
 
 using System;
 using Microsoft.Extensions.Logging;
+using Nx.Contracts.Identity.Push;
 using Nx.Domain.Push;
 
 namespace Nx.FCM.Internal;
