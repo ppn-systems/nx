@@ -154,7 +154,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
 
         // The workspace disposes its session with itself, so nothing is left to take these off.
         session.OrganizationAdminChanged += _ => dispatcher.Post(this.FollowCallerRights);
-        session.OrganizationProfileChanged += () => dispatcher.Post(this.FollowCallerRights);
+        session.OrganizationProfile.OrganizationProfileChanged += () => dispatcher.Post(this.FollowCallerRights);
     }
 
     /// <summary>Raised when a change here shows in the conversation list.</summary>

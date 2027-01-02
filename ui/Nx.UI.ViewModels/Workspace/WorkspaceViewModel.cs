@@ -457,7 +457,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 return _loader.LoadNetworkAsync(true, ct);
             });
         _session.RateLimited += this.OnRateLimited;
-        _session.OrganizationProfileChanged += this.OnOrganizationProfileChanged;
+        _session.OrganizationProfile.OrganizationProfileChanged += this.OnOrganizationProfileChanged;
         this.ApplyOrganizationProfile();
         this.Announcements = new AnnouncementsViewModel(_session, _dispatcher, _loc, _time);
         this.DeviceSessions = new DeviceSessionsViewModel(_session.DeviceSessions, _loc, _time);
@@ -623,7 +623,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         _disposed = true;
         this.UnwireDangerConfirmation();
-        _session.OrganizationProfileChanged -= this.OnOrganizationProfileChanged;
+        _session.OrganizationProfile.OrganizationProfileChanged -= this.OnOrganizationProfileChanged;
         this.Announcements.Dispose();
         this.DeviceSessions.Dispose();
         this.Contacts.Close();

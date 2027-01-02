@@ -30,7 +30,7 @@ public sealed partial class FakeWorkspaceSession
         HashSet<string> nodes = [.. this.Account.EffectivePermissions];
         _ = canJoin ? nodes.Add("chat.channel.join_public") : nodes.Remove("chat.channel.join_public");
         this.Account = this.Account with { EffectivePermissions = nodes };
-        this.OrganizationProfileChanged?.Invoke();
+        this.ProfileOfOrganization.RaiseChanged();
     }
 
     /// <inheritdoc />

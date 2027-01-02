@@ -319,7 +319,7 @@ public sealed partial class FakeWorkspaceSession
         HashSet<string> nodes = [.. this.Account.EffectivePermissions];
         _ = canManage ? nodes.Add("chat.room.manage_members") : nodes.Remove("chat.room.manage_members");
         this.Account = this.Account with { EffectivePermissions = nodes };
-        this.OrganizationProfileChanged?.Invoke();
+        this.ProfileOfOrganization.RaiseChanged();
     }
 
     /// <inheritdoc />

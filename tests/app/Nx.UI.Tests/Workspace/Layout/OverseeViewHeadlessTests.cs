@@ -322,7 +322,7 @@ public sealed class OverseeViewHeadlessTests
             {
                 EffectivePermissions = new HashSet<string>(granted ? [Permission] : [], StringComparer.OrdinalIgnoreCase),
             });
-            list.Session.OrganizationProfileChanged += Raise.Event<Action>();
+            list.Session.OrganizationProfile.OrganizationProfileChanged += Raise.Event<Action>();
             HeadlessPump.Run(4);
 
             Assert.Equal(granted, entry.IsEffectivelyVisible);

@@ -24,8 +24,7 @@ public sealed partial class SocketWorkspaceSession
         if (!this.Account.EffectivePermissions.SetEquals(nodes))
         {
             this.Account = this.Account with { EffectivePermissions = new HashSet<string>(nodes, StringComparer.OrdinalIgnoreCase) };
-            _canManageOrganizationProfile = GrantsOrganizationSettings(nodes);
-            this.OrganizationProfileChanged?.Invoke();
+            _organizationProfile.Apply(nodes);
         }
 
         OmnichannelPermissionSet next = OmnichannelPermissionSet.Create(nodes);

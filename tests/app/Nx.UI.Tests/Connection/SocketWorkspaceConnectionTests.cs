@@ -89,7 +89,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
         {
             Guid logo = Guid.CreateVersion7();
             TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            f.Session.OrganizationProfileChanged += () => changed.TrySetResult();
+            f.Session.OrganizationProfile.OrganizationProfileChanged += () => changed.TrySetResult();
 
             f.RaiseOrganizationProfile("Trường Lê Lợi", logo);
             await changed.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
@@ -122,14 +122,14 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
             });
         await using (f.Session.ConfigureAwait(true))
         {
-            Assert.False(f.Session.CanManageOrganizationProfile);
+            Assert.False(f.Session.OrganizationProfile.CanManageOrganizationProfile);
             TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            f.Session.OrganizationProfileChanged += () => changed.TrySetResult();
+            f.Session.OrganizationProfile.OrganizationProfileChanged += () => changed.TrySetResult();
 
             f.Lifecycle.Resume(f.Entry("stored-token"));
             await changed.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
-            Assert.True(f.Session.CanManageOrganizationProfile);
+            Assert.True(f.Session.OrganizationProfile.CanManageOrganizationProfile);
             Assert.Equal("Trường Lê Lợi", f.Session.Account.OrganizationName);
             Assert.Equal("Trường Lê Lợi", (await f.Vault.ReadAsync(f.Key).ConfigureAwait(true))!.OrganizationName);
         }

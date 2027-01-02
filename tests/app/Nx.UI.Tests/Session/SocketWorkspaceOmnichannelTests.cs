@@ -867,7 +867,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         await using (h.ConfigureAwait(true))
         {
             List<bool> oversees = [];
-            h.Session.OrganizationProfileChanged += () => oversees.Add(h.Session.Account.EffectivePermissions.Contains("compliance.oversee.read"));
+            h.Session.OrganizationProfile.OrganizationProfileChanged += () => oversees.Add(h.Session.Account.EffectivePermissions.Contains("compliance.oversee.read"));
 
             h.PushMemberPermissions("compliance.oversee.read", OmnichannelPermissions.Read);
             Assert.Empty(oversees);

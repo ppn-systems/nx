@@ -21,7 +21,6 @@ public interface IWorkspaceSession
     : IChatWorkspaceSession,
       IOmnichannelWorkspaceSession,
       IAccountWorkspaceSession,
-      IOrganizationProfileWorkspaceSession,
       IAnnouncementWorkspaceSession,
       ILocalCacheWorkspaceSession,
       IChatMessageActionWorkspaceSession,
@@ -63,6 +62,9 @@ public interface IWorkspaceSession
 
     /// <summary>The polls of a platform's groups.</summary>
     IChannelPollWorkspaceSession ChannelPolls { get; }
+
+    /// <summary>The organization's own name and logo.</summary>
+    IOrganizationProfileWorkspaceSession OrganizationProfile { get; }
 
     /// <summary>Where the member is signed in.</summary>
     IDeviceSessionWorkspaceSession DeviceSessions { get; }

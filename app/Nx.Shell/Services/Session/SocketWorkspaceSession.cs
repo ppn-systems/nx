@@ -14,6 +14,7 @@ using Nx.Shell.Services.Connection;
 using Nx.Shell.Services.Contacts;
 using Nx.Shell.Services.Conversations;
 using Nx.Shell.Services.Omnichannel;
+using Nx.Shell.Services.Organization;
 using Nx.Shell.Services.Rooms;
 using Nx.Shell.Services.Storage;
 using Nx.Shell.Services.Timeline;
@@ -72,6 +73,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     private readonly ChannelPollSessionService _channelPolls;
     private readonly ChannelFriendInviteSessionService _friendInvites;
     private readonly MemberDirectoryService _memberDirectory;
+    private readonly OrganizationProfileSessionService _organizationProfile;
     private readonly DeviceSessionService _deviceSessions;
     private readonly OverseeSessionService _oversee;
     private bool _disposed;
@@ -131,6 +133,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         _memberDirectory.Changed += this.RaiseMemberNamesChanged;
         _oversee = new OverseeSessionService(socket.Oversee, this, _loc, _time, this.WithMemberNamesAsync);
         _deviceSessions = new DeviceSessionService(socket.DeviceSessions);
+        _organizationProfile = new OrganizationProfileSessionService(socket.Settings, _objectTransfer, account.EffectivePermissions);
         _messageActions = new MessageActionSessionService(socket.Messages, _channelRoomStore, _store);
         _inbox = new InboxSessionService(
             socket.Conversations, this, () => this.IsCustomerAccessWithheld,
@@ -174,7 +177,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         _subscriptions.Add(_socket.Roles.SubscribeOrganizationAdminChanged(this.OnOrganizationAdminPush));
         _subscriptions.Add(_socket.Settings.SubscribeOrganizationProfileChanged(this.OnOrganizationProfilePush));
         _subscriptions.Add(_socket.Announcements.SubscribeAnnouncementsChanged(this.OnAnnouncementsPush));
-        _canManageOrganizationProfile = GrantsOrganizationSettings(account.EffectivePermissions);
         _subscriptions.Add(_socket.ChannelMessages.SubscribeConversationHistoryFetchFinished(history.OnFinished));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelPollChanged(_channelPolls.OnChanged));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelPollReadFinished(_channelPolls.OnFinished));
@@ -282,6 +284,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
     /// <inheritdoc />
     public IDeviceSessionWorkspaceSession DeviceSessions => _deviceSessions;
+
+    /// <inheritdoc />
+    public IOrganizationProfileWorkspaceSession OrganizationProfile => _organizationProfile;
 
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
