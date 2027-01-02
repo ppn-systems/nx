@@ -330,6 +330,7 @@
 
         await ShowChosenTabAsync();
         await FollowFocusAsync();
+        await Js.InvokeVoidAsync("nxPersonFocus.keep");
 
         await base.OnAfterRenderAsync(firstRender);
     }

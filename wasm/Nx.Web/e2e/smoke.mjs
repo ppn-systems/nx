@@ -2110,6 +2110,8 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await page.fill('#sp-phone', '0900000002');
     await page.click('#staff-save');
     await saved();
+    check('after saving, the focus is back on the button that opened the form',
+        await page.waitForFunction(() => document.activeElement?.id === 'staff-edit', null, { timeout: 5000 }).then(() => true, () => false));
 
     await page.click('#staff-papers-edit');
     await page.selectOption('#sd-kind', 'IdCard');
@@ -2182,10 +2184,13 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await detailsPicture(page, 'history');
 
     // Each value is opened once and waited for until it is gone by itself.
+    const focusKept = () => page.waitForFunction(() => document.activeElement && document.activeElement !== document.body, null, { timeout: 5000 })
+        .then(() => true, () => false);
     const opened = async (button, shows) => {
         await page.click(button);
         await page.waitForFunction(text => [...document.querySelectorAll('.secret-value')].some(e => e.textContent.includes(text)), shows, { timeout: 30000 });
         const started = Date.now();
+        check(`${button}: the focus stays on the page after the press`, await focusKept());
         await page.waitForSelector('.secret-value', { state: 'detached', timeout: 45000 });
         const seconds = (Date.now() - started) / 1000;
         check(`${button}: the opened value goes by itself after about 30 seconds`, seconds > 20 && seconds < 40, `${seconds}s`);
