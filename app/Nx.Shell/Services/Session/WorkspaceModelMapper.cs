@@ -240,32 +240,22 @@ internal static class WorkspaceModelMapper
         };
     }
 
-    public static ConversationMemberItem MapRoomMember(RoomMemberSnapshot m, LocalizationService loc)
-    {
-        string roleLabel = m.Role switch
-        {
-            RoomMemberRole.Owner => loc.Get("RoleOwnerLabel"),
-            RoomMemberRole.Moderator => loc.Get("RoleModeratorLabel"),
-            RoomMemberRole.Member or _ => loc.Get("RoleMemberLabel"),
-        };
-
-        return new ConversationMemberItem
+    public static ConversationMemberItem MapRoomMember(RoomMemberSnapshot m)
+        => new()
         {
             MemberId = m.MemberId,
             DisplayName = m.DisplayName,
             Role = m.Role,
-            RoleLabel = roleLabel,
             AvatarColorIndex = AvatarPalette.FromId(m.MemberId),
             AvatarObjectId = m.AvatarObjectId,
         };
-    }
 
     public static ConversationMemberItem MapDirectoryMember(OrganizationMemberSnapshot member)
         => new()
         {
             MemberId = member.MemberId,
             DisplayName = string.IsNullOrWhiteSpace(member.DisplayName) ? member.Email : member.DisplayName,
-            RoleLabel = member.Email,
+            Email = member.Email,
             AvatarColorIndex = AvatarPalette.FromId(member.MemberId),
         };
 

@@ -202,9 +202,7 @@
 }
 @if (People.HasMore)
 {
-    <div class="pager">
-        <button id="people-more" type="button" class="@("btn btn--secondary" + (People.IsLoadingMore ? " is-loading" : string.Empty))" disabled="@People.IsLoadingMore" @onclick="() => People.LoadMoreAsync()">@L["Search_LoadMore"]</button>
-    </div>
+    <Pager ButtonId="people-more" MoreText="@L["Search_LoadMore"]" IsLoading="People.IsLoadingMore" OnMore="() => People.LoadMoreAsync()" />
 }
 
 @code {

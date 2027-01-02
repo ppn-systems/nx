@@ -50,13 +50,13 @@
         <table class="grid book" id="book-table" aria-busy="@(_screen.IsLoading ? "true" : "false")">
             <thead>
                 <tr>
-                    <th aria-sort="@Sort(CustomerBookOrder.Name)">@Head(CustomerBookOrder.Name, "Crm_Customer")</th>
+                    <SortHead Id="book-sort-Name" Sorted="_screen.Address.Order == CustomerBookOrder.Name" Descending="!_screen.Address.Ascending" OnSort="() => Ask(_screen.Address.OrderedBy(CustomerBookOrder.Name))">@L["Crm_Customer"]</SortHead>
                     <th>@L["Crm_Phone"]</th>
                     <th>@L["Crm_Step"]</th>
                     <th>@L["Crm_Tags"]</th>
                     <th>@L["Crm_Assignee"]</th>
-                    <th aria-sort="@Sort(CustomerBookOrder.TimesBought)">@Head(CustomerBookOrder.TimesBought, "Book_Bought")</th>
-                    <th aria-sort="@Sort(CustomerBookOrder.LastMessage)">@Head(CustomerBookOrder.LastMessage, "Book_LastMessage")</th>
+                    <SortHead Id="book-sort-TimesBought" Sorted="_screen.Address.Order == CustomerBookOrder.TimesBought" Descending="!_screen.Address.Ascending" OnSort="() => Ask(_screen.Address.OrderedBy(CustomerBookOrder.TimesBought))">@L["Book_Bought"]</SortHead>
+                    <SortHead Id="book-sort-LastMessage" Sorted="_screen.Address.Order == CustomerBookOrder.LastMessage" Descending="!_screen.Address.Ascending" OnSort="() => Ask(_screen.Address.OrderedBy(CustomerBookOrder.LastMessage))">@L["Book_LastMessage"]</SortHead>
                 </tr>
             </thead>
             <tbody>
@@ -114,7 +114,7 @@
 }
 @if (_screen.HasMore)
 {
-    <p><button id="book-more" type="button" class="btn btn--secondary" disabled="@_screen.IsLoading" @onclick="() => _screen.LoadMoreAsync()">@L["Crm_More"]</button></p>
+    <Pager ButtonId="book-more" MoreText="@L["Crm_More"]" IsLoading="_screen.IsLoading" OnMore="() => _screen.LoadMoreAsync()" />
 }
 
 @if (_add.IsOpen && _add.CanAdd)
@@ -274,12 +274,6 @@
         => _screen.Total is not { } total
             ? string.Empty
             : string.Format(CultureInfo.CurrentCulture, L["Book_Count"].Value, CrmText.Amount(total) + (_screen.TotalIsMore ? "+" : string.Empty));
-
-    private RenderFragment Head(CustomerBookOrder order, string key)
-        => @<button type="button" class="book-sort" id="@("book-sort-" + order)" @onclick="() => Ask(_screen.Address.OrderedBy(order))">@L[key]</button>;
-
-    private string? Sort(CustomerBookOrder order)
-        => _screen.Address.Order != order ? null : _screen.Address.Ascending ? "ascending" : "descending";
 
     // An empty cell is left out of the card a narrow screen shows.
     private const string EmptyClass = "cell-empty";

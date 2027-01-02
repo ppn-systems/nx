@@ -1185,7 +1185,24 @@ function measureLayout() {
         const gap = across > 1 ? Math.max(b.top - a.bottom, a.top - b.bottom) : along > 1 ? Math.max(b.left - a.right, a.left - b.right) : null;
         if (gap !== null && gap < 11.5) { near.push(`${name(first)} / ${name(second)}: ${Math.round(gap)}px`); }
     }));
-    return { links, near, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+    // The foot of a list (834): from 900 px on it is one line of controls of equal top and height; on a phone every button
+    // of it is 44 px high.
+    const feet = [];
+    for (const foot of [...content.querySelectorAll('.pager')].filter(shown).filter(f => f.querySelector('.pager__range'))) {
+        const parts = [...foot.querySelectorAll('select, input, button, a')].filter(shown);
+        const boxes = parts.map(e => ({ part: name(e), box: e.getBoundingClientRect() }));
+        if (innerWidth >= 900) {
+            const first = boxes[0]?.box;
+            const range = foot.querySelector('.pager__range').getBoundingClientRect();
+            const middle = range.top + range.height / 2;
+            feet.push(...boxes.filter(b => Math.abs(b.box.top - first.top) > 1 || Math.abs(b.box.height - first.height) > 1)
+                .map(b => `${b.part} ${Math.round(b.box.top)}+${Math.round(b.box.height)}, the first ${Math.round(first.top)}+${Math.round(first.height)}`));
+            if (first && (middle < first.top || middle > first.bottom)) { feet.push('the range stands on another line'); }
+        } else {
+            feet.push(...boxes.filter(b => b.box.height < 43.5).map(b => `${b.part} is ${Math.round(b.box.height)}px high`));
+        }
+    }
+    return { links, near, feet, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth };
 }
 
 async function settled(page) {
@@ -1429,7 +1446,7 @@ async function layoutFlow(browser, base, watch, pg) {
             await page.click('#unit-save');
             await page.locator('#units-table td.unit-name').first().waitFor({ timeout: 30000 });
         }
-        const off = [], near = [];
+        const off = [], near = [], feet = [];
         let pages = 0, links = 0;
         await layoutPages(page, base, async name => {
             const found = await page.evaluate(measureLayout);
@@ -1437,14 +1454,140 @@ async function layoutFlow(browser, base, watch, pg) {
             links += found.links.length;
             off.push(...found.links.filter(l => l.off === null || Math.abs(l.off) > 1).map(l => `${name}: ${l.link} ${l.off}px`));
             near.push(...found.near.map(item => `${name}: ${item}`));
+            feet.push(...found.feet.map(item => `${name}: ${item}`));
         });
         check(`at ${width} px every way back stands on the left edge of its title (${links} links on ${pages} pages)`, links >= 5 && off.length === 0, off.join('; '));
+        check(`at ${width} px the foot of every list is in order`, feet.length === 0, feet.join('; '));
         check(`at ${width} px no two blocks are nearer than 12 px`, pages >= 40 && near.length === 0, [...new Set(near)].join('; '));
         await context.close();
     }
     await layoutCheck(browser, base, watch);
+    await pagerFlow(browser, base, watch, pg);
     removeCustomers(pg);
     clearStorage(pg);
+}
+
+// ----------------------------------------------- The foot of a list (834). Invented words only.
+
+const PAGER_REPLIES = 230;
+
+function seedReplies(pg) {
+    psql(pg, 'nx_admin_smoke', `INSERT INTO omni_quick_reply (organization_id, id, scope, shortcut, title, body)
+        SELECT o.id, gen_random_uuid(), 1, 'mau' || n, 'Câu mẫu ' || lpad(n::text, 3, '0'), 'Nội dung thử ' || n
+        FROM organization o, generate_series(1, ${PAGER_REPLIES}) n WHERE o.slug = '${ORGANIZATION}'`);
+}
+
+// The totals of the foot that no seeded list reaches, written over the drawn one: the middle of 5,120 rows, and the end of
+// what the server opens of "hơn 10.000".
+function writeTotals({ range, of, total, pages, here, note }) {
+    const foot = document.querySelector('.pager');
+    const strong = foot.querySelectorAll('.pager__range strong');
+    strong[0].textContent = range;
+    strong[1].textContent = total;
+    const word = [...foot.querySelector('.pager__range').childNodes].find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim() === 'trong'
+        || n.nodeType === Node.TEXT_NODE && n.textContent.trim() === 'trong hơn');
+    word.textContent = ` ${of} `;
+    const links = [...foot.querySelectorAll('.pager__numbers .pager__page')];
+    const words = pages.filter(p => p !== '…');
+    links.forEach((link, at) => {
+        link.textContent = words[Math.min(at, words.length - 1)];
+        if (link.textContent === here) { link.setAttribute('aria-current', 'page'); } else { link.removeAttribute('aria-current'); }
+    });
+    const where = foot.querySelector('.pager__where');
+    if (where) { where.textContent = `Trang ${here}/${words.at(-1)}`; }
+    foot.querySelector('.pager__note')?.remove();
+    if (note) {
+        const line = document.createElement('p');
+        line.className = 'pager__note';
+        line.textContent = note;
+        foot.append(line);
+    }
+}
+
+// Tab until the focused element is the one looked for: the keyboard's own way there.
+async function reachByKeys(page, selector) {
+    for (let pressed = 0; pressed < 200; pressed++) {
+        await page.keyboard.press('Tab');
+        if (await page.evaluate(s => document.activeElement?.matches(s) ?? false, selector)) { return true; }
+    }
+    return false;
+}
+
+async function pagerFlow(browser, base, watch, pg) {
+    seedReplies(pg);
+    const { context, page } = await newLayoutPage(browser, base, watch, 1440, 900);
+    const first = () => page.locator('#quick-replies-table tbody td.cell-name').first().innerText();
+    const open = async query => {
+        await page.goto(`${base}/quick-replies${query}`);
+        await page.waitForSelector('#quick-replies-table tbody tr', { timeout: 60000 });
+        await settled(page);
+    };
+    const address = () => page.evaluate(() => location.pathname.split('/').pop() + location.search);
+    const current = () => page.locator('.pager [aria-current="page"]').allInnerTexts();
+    const arrived = (path, shown) => page.waitForFunction(([wanted, number]) => location.pathname.split('/').pop() + location.search === wanted
+        && document.querySelector('.pager [aria-current="page"]')?.textContent.trim() === number, [path, shown], { timeout: 30000 });
+
+    const totals = [
+        { label: '5.120', range: '2.501–2.550', of: 'trong', total: '5.120', here: '51', pages: ['1', '…', '50', '51', '52', '…', '103'] },
+        { label: 'hơn 10.000', range: '9.951–10.000', of: 'trong hơn', total: '10.000', here: '200', pages: ['1', '…', '196', '197', '198', '199', '200'],
+            note: 'Chỉ xem được 10.000 câu trả lời đầu. Hãy lọc hẹp hơn để thấy phần còn lại.' },
+    ];
+    await open('?size=20&page=6');
+    check('a page of the address is the page shown, after a reload too', (await first()).startsWith('Câu mẫu') && (await current()).join() === '6', (await current()).join());
+    for (const shown of totals) {
+        for (const width of [1440, 1366, 1280, 1000, 900, 390, 320]) {
+            await page.setViewportSize({ width, height: 900 });
+            await open('?size=20&page=6');
+            await page.evaluate(writeTotals, shown);
+            const found = await page.evaluate(measureLayout);
+            check(`at ${width} px the foot with ${shown.label} is ${width >= 900 ? 'one line' : 'not sideways and 44 px high'}`,
+                found.feet.length === 0 && found.sideways <= 0, `${found.feet.join('; ')} sideways ${found.sideways}`);
+            if (process.env.NX_SMOKE_SHOTS) {
+                mkdirSync(`${process.env.NX_SMOKE_SHOTS}/pager`, { recursive: true });
+                await page.locator('.pager').screenshot({ path: `${process.env.NX_SMOKE_SHOTS}/pager/${shown.total}-${width}.png` });
+            }
+        }
+    }
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open('');
+    await page.focus('#quick-replies-search');
+    check('the next page is reached by Tab', await reachByKeys(page, '.pager__pages li:last-child > a'));
+    await page.keyboard.press('Enter');
+    await arrived('quick-replies?page=2', '2');
+    check('Enter on "next" shows page 2, and one item alone is the current page', (await current()).join() === '2', (await current()).join());
+    await page.waitForFunction(() => document.activeElement?.closest('#quick-replies-table') !== null, null, { timeout: 10000 });
+    const top = await page.locator('#quick-replies-table thead').evaluate(e => e.getBoundingClientRect().top);
+    check('the focus goes to the head of the list, and its top is in view', top >= 0 && top < 900, `top ${top}`);
+    check('a page by its number is reached by Tab', await reachByKeys(page, '.pager__numbers a[href$="page=5"]'));
+    await page.keyboard.press('Enter');
+    await arrived('quick-replies?page=5', '5');
+    await page.goBack();
+    await arrived('quick-replies?page=2', '2');
+    check('Back shows the page before', (await current()).join() === '2');
+    await page.focus('#quick-replies-search');
+    check('the size is reached by Tab', await reachByKeys(page, '.pager__size select'));
+    await page.keyboard.press('ArrowDown');
+    await page.waitForFunction(() => location.search.includes('size=100'), null, { timeout: 30000 });
+    check('the size changes by the keyboard and keeps the first row on the page', (await page.locator('#quick-replies-table tbody tr').count()) === 100
+        && (await current()).join() === '1', `${await address()} ${(await current()).join()}`);
+
+    await page.fill('#quick-replies-search', 'mau 2');
+    await sleep(400);
+    check('a search and its page stay out of the address', !(await address()).includes('mau') && !(await address()).includes('page='), await address());
+
+    // A place in the list of units comes back with the way back from a unit.
+    await page.goto(`${base}/units?size=20`);
+    await page.waitForSelector('#units-table td.unit-name a', { timeout: 60000 });
+    await settled(page);
+    await page.locator('#units-table td.unit-name a').first().click();
+    await page.waitForSelector('.back-link');
+    await page.click('.back-link');
+    await page.waitForSelector('#units-table td.unit-name a');
+    check('the way back from a unit leads to where the list stood', (await address()) === 'units?size=20', await address());
+
+    await context.close();
+    psql(pg, 'nx_admin_smoke', `DELETE FROM omni_quick_reply WHERE shortcut LIKE 'mau%'`);
 }
 
 // What was folded stays folded for the next person, a link of "Còn thiếu" opens it, and all fold by the keyboard.

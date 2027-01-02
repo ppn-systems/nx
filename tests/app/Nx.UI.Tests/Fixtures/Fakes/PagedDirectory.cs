@@ -33,7 +33,7 @@ internal sealed class PagedDirectory
             {
                 MemberId = Id(i),
                 DisplayName = string.Create(CultureInfo.InvariantCulture, $"Người {i:D3}"),
-                RoleLabel = string.Create(CultureInfo.InvariantCulture, $"u{i:D3}@example.test"),
+                Email = string.Create(CultureInfo.InvariantCulture, $"u{i:D3}@example.test"),
             }),
         ];
         _ = session.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<MemberSearchCursor?>(), Arg.Any<CancellationToken>())
@@ -89,7 +89,7 @@ internal sealed class PagedDirectory
         }
 
         FoldedQuery folded = FoldedQuery.Create(query);
-        List<ConversationMemberItem> matches = [.. this.Members.Where(m => folded.Matches(m.DisplayName) || folded.Matches(m.RoleLabel))];
+        List<ConversationMemberItem> matches = [.. this.Members.Where(m => folded.Matches(m.DisplayName) || folded.Matches(m.Email))];
         int start = after is { } cursor ? int.Parse(cursor.SortName, CultureInfo.InvariantCulture) : 0;
         List<ConversationMemberItem> page = [.. matches.Skip(start).Take(PageSize)];
         int next = start + page.Count;
