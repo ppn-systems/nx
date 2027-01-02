@@ -29,8 +29,8 @@
     <p id="tags-restore-error" class="error" role="alert">@L[_screen.RestoreErrorKey]</p>
 }
 
-<div class="table-wrap table-wrap--fit">
-    <table class="grid" id="tags-table">
+<div class="table-wrap table-wrap--fit tags-wrap">
+    <table class="grid tags-grid" id="tags-table">
         <thead>
             <tr><th>@L["Tags_Name"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
         </thead>
@@ -43,7 +43,7 @@
                         @if (_screen.CanManage)
                         {
                             <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.OpenEdit(tag)">@L["Common_Edit"]</button>
-                            <button type="button" class="btn btn--secondary btn--sm act-archive" @onclick="() => _screen.RequestArchive(tag)">@L["Tags_Archive"]</button>
+                            <button type="button" class="btn btn--link btn--sm act-archive" @onclick="() => _screen.RequestArchive(tag)">@L["Tags_Archive"]</button>
                         }
                     </td>
                 </tr>
@@ -59,8 +59,8 @@
 {
     <details class="more" id="tags-archived">
         <summary>@L["Tags_Archived"] (@_screen.Archived.Count)</summary>
-        <div class="table-wrap">
-            <table class="grid" id="tags-archived-table">
+        <div class="table-wrap tags-wrap">
+            <table class="grid tags-grid" id="tags-archived-table">
                 <thead>
                     <tr><th>@L["Tags_Name"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
                 </thead>
@@ -97,9 +97,11 @@
                         <button id="tag-keep-mine" type="button" class="btn btn--secondary btn--sm" @onclick="_screen.KeepMine">@L["Tags_KeepMine"]</button>
                     </div>
                 }
-                <div class="field">
+                <div class="@(NameError is null ? "field" : "field field--invalid")">
                     <label class="field__label" for="tag-name">@L["Tags_Name"]</label>
-                    <input id="tag-name" type="text" maxlength="@TagsScreen.MaxNameLength" aria-describedby="tag-name-help" @bind="draft.Name" @bind:event="oninput" />
+                    <FieldError For="tag-name" Error="@NameError" Context="wrong">
+                        <input id="tag-name" type="text" maxlength="@TagsScreen.MaxNameLength" @attributes="wrong" aria-describedby="@FieldDescription.With(wrong, "tag-name-help")" @bind="draft.Name" @bind:event="oninput" />
+                    </FieldError>
                     <p id="tag-name-help" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["Tags_Name_Help"].Value, TagsScreen.MaxNameLength)</p>
                 </div>
                 <fieldset>
@@ -115,7 +117,7 @@
                         }
                     </div>
                 </fieldset>
-                @if (_screen.EditorErrorKey is not null)
+                @if (_screen.EditorErrorKey is not null && NameError is null)
                 {
                     <p class="error" role="alert">@L[_screen.EditorErrorKey]</p>
                 }
@@ -140,6 +142,9 @@
     private const int QuotaWarnsAt = 20;
 
     private TagsScreen _screen = default!;
+
+    // What is wrong with the name stands under the name; anything else stands above the buttons.
+    private string? NameError => _screen.EditorErrorKey is "Tags_Error_Name" or "Tags_Error_Duplicate" ? L[_screen.EditorErrorKey].Value : null;
 
     protected override Task ReloadAsync() => _screen.LoadAsync();
 

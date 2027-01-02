@@ -554,8 +554,7 @@
   <data name="Toast_RoleDeleted" xml:space="preserve"><value>Đã xóa vai trò.</value></data>
   <data name="Nav_Availability" xml:space="preserve"><value>Trực nhận khách</value></data>
   <data name="Availability_Refresh" xml:space="preserve"><value>Cập nhật</value></data>
-  <data name="Availability_ReadyLabel" xml:space="preserve"><value>người có thể nhận khách mới ngay bây giờ</value></data>
-  <data name="Availability_ReadyOnline" xml:space="preserve"><value>{0} người trong số đó đang trực tuyến. Số liệu lúc {1}.</value></data>
+  <data name="Availability_ReadyOnline" xml:space="preserve"><value>Số liệu lúc {0}.</value></data>
   <data name="Availability_Nobody" xml:space="preserve"><value>Hiện không ai có thể nhận khách mới. Khách mới nhắn đến sẽ phải chờ.</value></data>
   <data name="Availability_Offline" xml:space="preserve"><value>Mất kết nối. Danh sách dưới đây là lúc {0} và có thể đã cũ.</value></data>
   <data name="Availability_Stale" xml:space="preserve"><value>Chưa cập nhật được. Danh sách dưới đây là lúc {0} và có thể đã cũ.</value></data>
@@ -570,17 +569,15 @@
   <data name="Routing_AvailabilityForbidden" xml:space="preserve"><value>Bạn không có quyền xem ai đang nhận khách.</value></data>
   <data name="Availability_Search" xml:space="preserve"><value>Tìm theo tên</value></data>
   <data name="Availability_Filter_List" xml:space="preserve"><value>Kênh</value></data>
-  <data name="Availability_Filter_AllStates" xml:space="preserve"><value>Tất cả trạng thái</value></data>
   <data name="Availability_Filter_AllLists" xml:space="preserve"><value>Tất cả kênh</value></data>
   <data name="Availability_Col_Name" xml:space="preserve"><value>Nhân viên</value></data>
   <data name="Availability_Col_State" xml:space="preserve"><value>Trạng thái</value></data>
-  <data name="Availability_Col_Online" xml:space="preserve"><value>Trực tuyến</value></data>
   <data name="Availability_Col_Unreplied" xml:space="preserve"><value>Hội thoại chưa trả lời</value></data>
   <data name="Availability_State_Available" xml:space="preserve"><value>Sẵn sàng</value></data>
   <data name="Availability_State_Away" xml:space="preserve"><value>Tạm vắng</value></data>
   <data name="Availability_State_Locked" xml:space="preserve"><value>Bị khóa</value></data>
-  <data name="Availability_Set_Available" xml:space="preserve"><value>Cho nhận khách</value></data>
-  <data name="Availability_Set_Away" xml:space="preserve"><value>Chuyển sang tạm vắng</value></data>
+  <data name="Availability_Set_Available" xml:space="preserve"><value>Cho nhận</value></data>
+  <data name="Availability_Set_Away" xml:space="preserve"><value>Tạm ngừng</value></data>
   <data name="Availability_Set_Locked" xml:space="preserve"><value>Khóa, không nhận khách</value></data>
   <data name="Availability_Blocker_Away" xml:space="preserve"><value>Đang tạm vắng</value></data>
   <data name="Availability_Blocker_Locked" xml:space="preserve"><value>Đang bị khóa</value></data>
@@ -589,8 +586,6 @@
   <data name="Availability_Blocker_Full" xml:space="preserve"><value>Đã đủ số hội thoại chưa trả lời</value></data>
   <data name="Availability_LockedHint" xml:space="preserve"><value>Chỉ người quản lý kênh mới mở khóa được.</value></data>
   <data name="Availability_LockedSelf" xml:space="preserve"><value>Bạn không tự mở được; hãy nhờ người quản lý kênh mở khóa.</value></data>
-  <data name="Availability_Online" xml:space="preserve"><value>Đang trực tuyến</value></data>
-  <data name="Availability_NotOnline" xml:space="preserve"><value>Không trực tuyến</value></data>
   <data name="Availability_Unknown" xml:space="preserve"><value>Chưa rõ</value></data>
   <data name="Availability_OnNoList" xml:space="preserve"><value>Không nằm trong kênh nào</value></data>
   <data name="Availability_Unnamed" xml:space="preserve"><value>Nhân viên {0}</value></data>
@@ -687,14 +682,14 @@
   <data name="Routing_Online_IgnoreOnline" xml:space="preserve"><value>Bỏ qua trạng thái trực tuyến</value></data>
   <data name="Routing_Online_OnlineOnly" xml:space="preserve"><value>Chỉ giao cho người đang trực tuyến</value></data>
   <data name="Routing_Online_PreferOnline" xml:space="preserve"><value>Ưu tiên người đang trực tuyến</value></data>
-  <data name="Routing_Shuffle" xml:space="preserve"><value>Xáo trộn thứ tự ở mỗi vòng</value></data>
+  <data name="Routing_Shuffle" xml:space="preserve"><value>Đổi thứ tự sau mỗi lượt</value></data>
   <data name="Routing_AutoFirstReplier" xml:space="preserve"><value>Tự giao cho người trả lời đầu tiên</value></data>
   <data name="Routing_KeepReturning" xml:space="preserve"><value>Khách cũ quay lại giữ nhân viên cũ</value></data>
   <data name="Routing_MaxUnreplied" xml:space="preserve"><value>Số hội thoại chưa trả lời tối đa mỗi người</value></data>
   <data name="Routing_MaxUnreplied_Help" xml:space="preserve"><value>Từ 0 đến 10000; 0 là không giới hạn.</value></data>
   <data name="Routing_Pool" xml:space="preserve"><value>Danh sách nhân viên nhận hội thoại</value></data>
   <data name="Routing_Pool_Member" xml:space="preserve"><value>Thành viên</value></data>
-  <data name="Routing_Pool_Weight" xml:space="preserve"><value>Nhận nhiều hơn (1–100)</value></data>
+  <data name="Routing_Pool_Weight" xml:space="preserve"><value>Nhận nhiều hơn người khác</value></data>
   <data name="Routing_Pool_Empty" xml:space="preserve"><value>Chưa có nhân viên nào trong danh sách.</value></data>
   <data name="Routing_MoveUp" xml:space="preserve"><value>Chuyển lên</value></data>
   <data name="Routing_MoveDown" xml:space="preserve"><value>Chuyển xuống</value></data>
@@ -703,10 +698,10 @@
   <data name="Routing_UnknownMember" xml:space="preserve"><value>Thành viên không còn trong tổ chức</value></data>
   <data name="Routing_MembersUnavailable" xml:space="preserve"><value>Không tải được danh sách thành viên, nên chưa thể thêm người mới.</value></data>
   <data name="Routing_EmptyPoolWarning" xml:space="preserve"><value>Chế độ này cần ít nhất một nhân viên trong danh sách, nếu không hội thoại mới sẽ không được giao cho ai.</value></data>
-  <data name="Routing_ApplyWeightsNow" xml:space="preserve"><value>Áp dụng trọng số mới ngay cho vòng hiện tại</value></data>
+  <data name="Routing_ApplyWeightsNow" xml:space="preserve"><value>Dùng ngay các số mới, không chờ hết lượt</value></data>
   <data name="Routing_Save" xml:space="preserve"><value>Lưu thay đổi</value></data>
-  <data name="Routing_ResetCycle" xml:space="preserve"><value>Bắt đầu lại vòng xoay</value></data>
-  <data name="Routing_ResetConfirm" xml:space="preserve"><value>Bắt đầu lại vòng xoay? Hội thoại kế tiếp sẽ được giao từ đầu danh sách.</value></data>
+  <data name="Routing_ResetCycle" xml:space="preserve"><value>Tính lại lượt từ đầu</value></data>
+  <data name="Routing_ResetConfirm" xml:space="preserve"><value>Tính lại lượt từ đầu? Khách mới kế tiếp sẽ được giao từ đầu danh sách.</value></data>
   <data name="Routing_RemoteChange" xml:space="preserve"><value>Cấu hình này vừa được người khác thay đổi.</value></data>
   <data name="Routing_Reload" xml:space="preserve"><value>Tải lại</value></data>
   <data name="Routing_NotFound" xml:space="preserve"><value>Không tìm thấy tài khoản kênh này.</value></data>
@@ -714,13 +709,13 @@
   <data name="Routing_Error_AccountGone" xml:space="preserve"><value>Tài khoản kênh này không còn tồn tại.</value></data>
   <data name="Routing_Error_MaxUnreplied" xml:space="preserve"><value>Số hội thoại chưa trả lời tối đa phải từ 0 đến 10000.</value></data>
   <data name="Routing_Error_TooManyAgents" xml:space="preserve"><value>Danh sách có tối đa 200 nhân viên.</value></data>
-  <data name="Routing_Error_Weight" xml:space="preserve"><value>Số “Nhận nhiều hơn” phải từ 1 đến 100.</value></data>
+  <data name="Routing_Error_Weight" xml:space="preserve"><value>Số “Nhận nhiều hơn người khác” phải từ 1 đến 100.</value></data>
   <data name="Routing_Error_Duplicate" xml:space="preserve"><value>Một thành viên chỉ xuất hiện một lần trong danh sách.</value></data>
   <data name="Toast_RoutingSaved" xml:space="preserve"><value>Đã lưu cấu hình chia hội thoại.</value></data>
   <data name="Toast_RoutingCycleReset" xml:space="preserve"><value>Đã bắt đầu lại vòng xoay.</value></data>
   <data name="Channels_LastConnected" xml:space="preserve"><value>Kết nối gần nhất: {0}</value></data>
   <data name="Channels_Login_AccountMismatch" xml:space="preserve"><value>Bạn đã quét bằng một tài khoản Zalo khác với tài khoản cần đăng nhập lại. Hãy dùng đúng tài khoản và thử lại.</value></data>
-  <data name="Channels_Manager_None" xml:space="preserve"><value>Chưa có người quản lý</value></data>
+  <data name="Channels_Manager_None" xml:space="preserve"><value>Chưa có</value></data>
   <data name="Channels_Manager_Unknown" xml:space="preserve"><value>Nhân viên không còn hoạt động</value></data>
   <data name="Channels_Manager_Appoint" xml:space="preserve"><value>Chỉ định người quản lý</value></data>
   <data name="Channels_Manager_Change" xml:space="preserve"><value>Đổi người quản lý</value></data>
@@ -1024,7 +1019,6 @@
   <data name="Toast_TagSavedArchived" xml:space="preserve"><value>Đã lưu thẻ; thẻ này đang được lưu trữ</value></data>
   <data name="Toast_TagArchived" xml:space="preserve"><value>Đã lưu trữ thẻ</value></data>
   <data name="Toast_TagRestored" xml:space="preserve"><value>Đã đưa thẻ vào dùng lại</value></data>
-  <data name="QuickReplies_Intro" xml:space="preserve"><value>Câu trả lời soạn sẵn cho cả đội ({0}/{1}).</value></data>
   <data name="QuickReplies_New" xml:space="preserve"><value>Thêm câu trả lời</value></data>
   <data name="QuickReplies_EditTitle" xml:space="preserve"><value>Sửa câu trả lời</value></data>
   <data name="QuickReplies_Search" xml:space="preserve"><value>Tìm theo gõ tắt, tiêu đề hoặc nội dung</value></data>
@@ -1170,6 +1164,22 @@
   <data name="Members_Check_Elevated" xml:space="preserve"><value>Có vai trò quản trị</value></data>
   <data name="Members_NoMatch" xml:space="preserve"><value>Không có nhân viên nào khớp.</value></data>
   <data name="Availability_NoAgents" xml:space="preserve"><value>Chưa có nhân viên chăm sóc khách hàng nào.</value></data>
+  <data name="Availability_Figures" xml:space="preserve"><value>Lọc theo trạng thái</value></data>
+  <data name="Availability_Duty_Ready" xml:space="preserve"><value>Nhận được ngay</value></data>
+  <data name="Availability_Duty_NotOnline" xml:space="preserve"><value>Chưa trực tuyến</value></data>
+  <data name="Availability_Duty_Full" xml:space="preserve"><value>Đủ hội thoại</value></data>
+  <data name="Availability_Duty_OnNoList" xml:space="preserve"><value>Chưa ở kênh nào</value></data>
+  <data name="Availability_Duty_Away" xml:space="preserve"><value>Tạm vắng</value></data>
+  <data name="Availability_Duty_Locked" xml:space="preserve"><value>Bị khóa</value></data>
+  <data name="Availability_Duty_Inactive" xml:space="preserve"><value>Tài khoản ngưng</value></data>
+  <data name="Availability_Select" xml:space="preserve"><value>Chọn {0}</value></data>
+  <data name="Availability_SelectPage" xml:space="preserve"><value>Chọn cả trang</value></data>
+  <data name="Availability_SetFor_Available" xml:space="preserve"><value>Cho nhận: {0}</value></data>
+  <data name="Availability_SetFor_Away" xml:space="preserve"><value>Tạm ngừng: {0}</value></data>
+  <data name="Availability_Bulk" xml:space="preserve"><value>Đổi cho nhiều người</value></data>
+  <data name="Availability_Bulk_Count" xml:space="preserve"><value>Đã chọn {0} người</value></data>
+  <data name="Availability_Bulk_Clear" xml:space="preserve"><value>Bỏ chọn</value></data>
+  <data name="Availability_Bulk_Result" xml:space="preserve"><value>Đã đổi {0} người, {1} người chưa đổi được.</value></data>
   <data name="Units_NoMatch" xml:space="preserve"><value>Không có nhóm nào thuộc loại này.</value></data>
   <data name="UnitMembers_NoneAssigned" xml:space="preserve"><value>Nhóm chưa có thành viên.</value></data>
   <data name="UnitMembers_NoCandidates" xml:space="preserve"><value>Không còn ai để thêm.</value></data>
@@ -1251,7 +1261,7 @@
   <data name="Toast_ChannelProxySaved" xml:space="preserve"><value>Đã đổi proxy. Tài khoản đang kết nối lại.</value></data>
   <data name="Channels_Proxy_Label" xml:space="preserve"><value>Proxy</value></data>
   <data name="Channels_Proxy_None" xml:space="preserve"><value>Không dùng proxy</value></data>
-  <data name="Channels_Proxy_Named" xml:space="preserve"><value>Proxy: {0}</value></data>
+  <data name="Channels_Proxy_Named" xml:space="preserve"><value>{0}</value></data>
   <data name="Channels_Proxy_Assigned" xml:space="preserve"><value>đã gán</value></data>
   <data name="Channels_Proxy_Change" xml:space="preserve"><value>Đổi proxy</value></data>
   <data name="Channels_Proxy_Title" xml:space="preserve"><value>Proxy của “{0}”</value></data>
@@ -1970,6 +1980,17 @@
   <data name="Routing_Visibility_Unassigned" xml:space="preserve"><value>Của mình và chưa có ai nhận</value></data>
   <data name="Routing_Visibility_Assigned" xml:space="preserve"><value>Chỉ của mình</value></data>
   <data name="Routing_Visibility_Help" xml:space="preserve"><value>Người có quyền Phân công hội thoại luôn thấy tất cả.</value></data>
+  <data name="Routing_Pool_Weight_Help" xml:space="preserve"><value>Số từ 1 đến 100. Người có số lớn hơn được giao nhiều khách hơn.</value></data>
+  <data name="Routing_Part_People" xml:space="preserve"><value>danh sách nhân viên</value></data>
+  <data name="Routing_Part_Mode" xml:space="preserve"><value>cách chia</value></data>
+  <data name="Routing_Part_Visibility" xml:space="preserve"><value>ai thấy cuộc trò chuyện</value></data>
+  <data name="Routing_Part_Rules" xml:space="preserve"><value>quy tắc</value></data>
+  <data name="Routing_Unsaved" xml:space="preserve"><value>Chưa lưu: {0}</value></data>
+  <data name="Routing_Unsaved_Label" xml:space="preserve"><value>Thay đổi chưa lưu</value></data>
+  <data name="Routing_Discard" xml:space="preserve"><value>Bỏ thay đổi</value></data>
+  <data name="Routing_Leave_Title" xml:space="preserve"><value>Rời trang này?</value></data>
+  <data name="Routing_Leave" xml:space="preserve"><value>Thay đổi chưa lưu sẽ mất.</value></data>
+  <data name="Routing_Leave_Confirm" xml:space="preserve"><value>Rời trang</value></data>
   <data name="Settings_Section_Identity" xml:space="preserve"><value>Tên và logo</value></data>
   <data name="Settings_Section_Chat" xml:space="preserve"><value>Tin nhắn nội bộ</value></data>
   <data name="Settings_Section_SignIn" xml:space="preserve"><value>Đăng nhập</value></data>
@@ -2522,9 +2543,15 @@
   <data name="Roles_Unsaved_Permissions" xml:space="preserve"><value>Chưa lưu: thêm {0} quyền, bỏ {1} quyền</value></data>
   <data name="Roles_Discard" xml:space="preserve"><value>Bỏ thay đổi</value></data>
   <data name="QuickReplies_DeleteTitle" xml:space="preserve"><value>Xóa câu trả lời nhanh</value></data>
+  <data name="QuickReplies_Total" xml:space="preserve"><value>{0}/{1} câu trả lời cho cả đội</value></data>
   <data name="Channels_Disconnect_Title" xml:space="preserve"><value>Ngắt kết nối kênh</value></data>
   <data name="Channels_Total" xml:space="preserve"><value>{0} tài khoản</value></data>
   <data name="Channels_TotalAttention" xml:space="preserve"><value>{0} tài khoản, {1} cần xử lý</value></data>
+  <data name="Channels_Col_Manager" xml:space="preserve"><value>Người phụ trách</value></data>
+  <data name="Channels_Col_Proxy" xml:space="preserve"><value>Proxy</value></data>
+  <data name="Channels_Col_Connection" xml:space="preserve"><value>Kết nối</value></data>
+  <data name="Channels_Noun_Account" xml:space="preserve"><value>tài khoản</value></data>
+  <data name="Channels_Noun_Accounts" xml:space="preserve"><value>tài khoản</value></data>
   <data name="Tags_ArchiveTitle" xml:space="preserve"><value>Lưu trữ thẻ</value></data>
   <data name="Tags_Total" xml:space="preserve"><value>{0} thẻ</value></data>
   <data name="Proxy_DeleteTitle" xml:space="preserve"><value>Xóa proxy</value></data>

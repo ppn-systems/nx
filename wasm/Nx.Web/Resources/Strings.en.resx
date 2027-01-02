@@ -554,8 +554,7 @@
   <data name="Toast_RoleDeleted" xml:space="preserve"><value>Role deleted.</value></data>
   <data name="Nav_Availability" xml:space="preserve"><value>Availability</value></data>
   <data name="Availability_Refresh" xml:space="preserve"><value>Refresh</value></data>
-  <data name="Availability_ReadyLabel" xml:space="preserve"><value>can receive a new customer right now</value></data>
-  <data name="Availability_ReadyOnline" xml:space="preserve"><value>{0} of them online. Read at {1}.</value></data>
+  <data name="Availability_ReadyOnline" xml:space="preserve"><value>Figures as of {0}.</value></data>
   <data name="Availability_Nobody" xml:space="preserve"><value>Nobody can receive a new customer now. New customers who write will have to wait.</value></data>
   <data name="Availability_Offline" xml:space="preserve"><value>Connection lost. The list below is from {0} and may be out of date.</value></data>
   <data name="Availability_Stale" xml:space="preserve"><value>Could not update. The list below is from {0} and may be out of date.</value></data>
@@ -570,17 +569,15 @@
   <data name="Routing_AvailabilityForbidden" xml:space="preserve"><value>You may not see who can receive customers.</value></data>
   <data name="Availability_Search" xml:space="preserve"><value>Search by name</value></data>
   <data name="Availability_Filter_List" xml:space="preserve"><value>Channel</value></data>
-  <data name="Availability_Filter_AllStates" xml:space="preserve"><value>All states</value></data>
   <data name="Availability_Filter_AllLists" xml:space="preserve"><value>All channels</value></data>
   <data name="Availability_Col_Name" xml:space="preserve"><value>Agent</value></data>
   <data name="Availability_Col_State" xml:space="preserve"><value>State</value></data>
-  <data name="Availability_Col_Online" xml:space="preserve"><value>Online</value></data>
   <data name="Availability_Col_Unreplied" xml:space="preserve"><value>Unanswered conversations</value></data>
   <data name="Availability_State_Available" xml:space="preserve"><value>Available</value></data>
   <data name="Availability_State_Away" xml:space="preserve"><value>Away</value></data>
   <data name="Availability_State_Locked" xml:space="preserve"><value>Locked</value></data>
-  <data name="Availability_Set_Available" xml:space="preserve"><value>Receive customers</value></data>
-  <data name="Availability_Set_Away" xml:space="preserve"><value>Set as away</value></data>
+  <data name="Availability_Set_Available" xml:space="preserve"><value>Let receive</value></data>
+  <data name="Availability_Set_Away" xml:space="preserve"><value>Pause</value></data>
   <data name="Availability_Set_Locked" xml:space="preserve"><value>Lock from receiving</value></data>
   <data name="Availability_Blocker_Away" xml:space="preserve"><value>Away</value></data>
   <data name="Availability_Blocker_Locked" xml:space="preserve"><value>Locked</value></data>
@@ -589,8 +586,6 @@
   <data name="Availability_Blocker_Full" xml:space="preserve"><value>Has too many unanswered conversations</value></data>
   <data name="Availability_LockedHint" xml:space="preserve"><value>Only a channel manager can lift this lock.</value></data>
   <data name="Availability_LockedSelf" xml:space="preserve"><value>You cannot lift this lock yourself; ask a channel manager.</value></data>
-  <data name="Availability_Online" xml:space="preserve"><value>Online</value></data>
-  <data name="Availability_NotOnline" xml:space="preserve"><value>Offline</value></data>
   <data name="Availability_Unknown" xml:space="preserve"><value>Unknown</value></data>
   <data name="Availability_OnNoList" xml:space="preserve"><value>On no channel</value></data>
   <data name="Availability_Unnamed" xml:space="preserve"><value>Agent {0}</value></data>
@@ -687,14 +682,14 @@
   <data name="Routing_Online_IgnoreOnline" xml:space="preserve"><value>Ignore online status</value></data>
   <data name="Routing_Online_OnlineOnly" xml:space="preserve"><value>Only agents who are online</value></data>
   <data name="Routing_Online_PreferOnline" xml:space="preserve"><value>Prefer agents who are online</value></data>
-  <data name="Routing_Shuffle" xml:space="preserve"><value>Shuffle the order each cycle</value></data>
+  <data name="Routing_Shuffle" xml:space="preserve"><value>Change the order after each round</value></data>
   <data name="Routing_AutoFirstReplier" xml:space="preserve"><value>Assign to the first agent who replies</value></data>
   <data name="Routing_KeepReturning" xml:space="preserve"><value>Keep the previous agent for returning customers</value></data>
   <data name="Routing_MaxUnreplied" xml:space="preserve"><value>Most unreplied conversations per agent</value></data>
   <data name="Routing_MaxUnreplied_Help" xml:space="preserve"><value>0 to 10000; 0 means no limit.</value></data>
   <data name="Routing_Pool" xml:space="preserve"><value>Agents who receive conversations</value></data>
   <data name="Routing_Pool_Member" xml:space="preserve"><value>Member</value></data>
-  <data name="Routing_Pool_Weight" xml:space="preserve"><value>Gets more (1–100)</value></data>
+  <data name="Routing_Pool_Weight" xml:space="preserve"><value>Gets more than others</value></data>
   <data name="Routing_Pool_Empty" xml:space="preserve"><value>No agents in the pool yet.</value></data>
   <data name="Routing_MoveUp" xml:space="preserve"><value>Move up</value></data>
   <data name="Routing_MoveDown" xml:space="preserve"><value>Move down</value></data>
@@ -703,10 +698,10 @@
   <data name="Routing_UnknownMember" xml:space="preserve"><value>Member no longer in the organization</value></data>
   <data name="Routing_MembersUnavailable" xml:space="preserve"><value>The member list could not be loaded, so nobody can be added.</value></data>
   <data name="Routing_EmptyPoolWarning" xml:space="preserve"><value>This mode needs at least one agent in the pool, otherwise new conversations are assigned to nobody.</value></data>
-  <data name="Routing_ApplyWeightsNow" xml:space="preserve"><value>Apply the new weights to the current cycle now</value></data>
+  <data name="Routing_ApplyWeightsNow" xml:space="preserve"><value>Use the new numbers now, without waiting for the turns to end</value></data>
   <data name="Routing_Save" xml:space="preserve"><value>Save changes</value></data>
-  <data name="Routing_ResetCycle" xml:space="preserve"><value>Restart the cycle</value></data>
-  <data name="Routing_ResetConfirm" xml:space="preserve"><value>Restart the cycle? The next conversation is assigned from the top of the list.</value></data>
+  <data name="Routing_ResetCycle" xml:space="preserve"><value>Count turns from the start</value></data>
+  <data name="Routing_ResetConfirm" xml:space="preserve"><value>Count turns from the start? The next new customer goes to the first person on the list.</value></data>
   <data name="Routing_RemoteChange" xml:space="preserve"><value>Someone else just changed this configuration.</value></data>
   <data name="Routing_Reload" xml:space="preserve"><value>Reload</value></data>
   <data name="Routing_NotFound" xml:space="preserve"><value>This channel account was not found.</value></data>
@@ -714,13 +709,13 @@
   <data name="Routing_Error_AccountGone" xml:space="preserve"><value>This channel account no longer exists.</value></data>
   <data name="Routing_Error_MaxUnreplied" xml:space="preserve"><value>The unreplied limit must be between 0 and 10000.</value></data>
   <data name="Routing_Error_TooManyAgents" xml:space="preserve"><value>The pool holds at most 200 agents.</value></data>
-  <data name="Routing_Error_Weight" xml:space="preserve"><value>“Gets more” must be from 1 to 100.</value></data>
+  <data name="Routing_Error_Weight" xml:space="preserve"><value>“Gets more than others” must be from 1 to 100.</value></data>
   <data name="Routing_Error_Duplicate" xml:space="preserve"><value>A member can appear only once in the pool.</value></data>
   <data name="Toast_RoutingSaved" xml:space="preserve"><value>Routing settings saved.</value></data>
   <data name="Toast_RoutingCycleReset" xml:space="preserve"><value>The cycle was restarted.</value></data>
   <data name="Channels_LastConnected" xml:space="preserve"><value>Last connected: {0}</value></data>
   <data name="Channels_Login_AccountMismatch" xml:space="preserve"><value>The code was scanned with a different Zalo account than the one to log in again. Use the right account and try again.</value></data>
-  <data name="Channels_Manager_None" xml:space="preserve"><value>No manager yet</value></data>
+  <data name="Channels_Manager_None" xml:space="preserve"><value>None yet</value></data>
   <data name="Channels_Manager_Unknown" xml:space="preserve"><value>Employee is no longer active</value></data>
   <data name="Channels_Manager_Appoint" xml:space="preserve"><value>Appoint a manager</value></data>
   <data name="Channels_Manager_Change" xml:space="preserve"><value>Change the manager</value></data>
@@ -1024,7 +1019,6 @@
   <data name="Toast_TagSavedArchived" xml:space="preserve"><value>Tag saved; it is archived</value></data>
   <data name="Toast_TagArchived" xml:space="preserve"><value>Tag archived</value></data>
   <data name="Toast_TagRestored" xml:space="preserve"><value>Tag restored</value></data>
-  <data name="QuickReplies_Intro" xml:space="preserve"><value>Ready-made replies for the whole team ({0}/{1}).</value></data>
   <data name="QuickReplies_New" xml:space="preserve"><value>New quick reply</value></data>
   <data name="QuickReplies_EditTitle" xml:space="preserve"><value>Edit quick reply</value></data>
   <data name="QuickReplies_Search" xml:space="preserve"><value>Search by short code, title or text</value></data>
@@ -1170,6 +1164,22 @@
   <data name="Members_Check_Elevated" xml:space="preserve"><value>Holds an administrator role</value></data>
   <data name="Members_NoMatch" xml:space="preserve"><value>No employee matches.</value></data>
   <data name="Availability_NoAgents" xml:space="preserve"><value>There are no customer service agents yet.</value></data>
+  <data name="Availability_Figures" xml:space="preserve"><value>Filter by state</value></data>
+  <data name="Availability_Duty_Ready" xml:space="preserve"><value>Can receive now</value></data>
+  <data name="Availability_Duty_NotOnline" xml:space="preserve"><value>Not online</value></data>
+  <data name="Availability_Duty_Full" xml:space="preserve"><value>At the limit</value></data>
+  <data name="Availability_Duty_OnNoList" xml:space="preserve"><value>On no channel</value></data>
+  <data name="Availability_Duty_Away" xml:space="preserve"><value>Away</value></data>
+  <data name="Availability_Duty_Locked" xml:space="preserve"><value>Locked</value></data>
+  <data name="Availability_Duty_Inactive" xml:space="preserve"><value>Account not active</value></data>
+  <data name="Availability_Select" xml:space="preserve"><value>Select {0}</value></data>
+  <data name="Availability_SelectPage" xml:space="preserve"><value>Select this page</value></data>
+  <data name="Availability_SetFor_Available" xml:space="preserve"><value>Let receive: {0}</value></data>
+  <data name="Availability_SetFor_Away" xml:space="preserve"><value>Pause: {0}</value></data>
+  <data name="Availability_Bulk" xml:space="preserve"><value>Change several people</value></data>
+  <data name="Availability_Bulk_Count" xml:space="preserve"><value>{0} selected</value></data>
+  <data name="Availability_Bulk_Clear" xml:space="preserve"><value>Clear selection</value></data>
+  <data name="Availability_Bulk_Result" xml:space="preserve"><value>{0} changed, {1} not changed.</value></data>
   <data name="Units_NoMatch" xml:space="preserve"><value>No unit of this kind.</value></data>
   <data name="UnitMembers_NoneAssigned" xml:space="preserve"><value>This unit has no members yet.</value></data>
   <data name="UnitMembers_NoCandidates" xml:space="preserve"><value>There is nobody left to add.</value></data>
@@ -1251,7 +1261,7 @@
   <data name="Toast_ChannelProxySaved" xml:space="preserve"><value>Proxy changed. The account is reconnecting.</value></data>
   <data name="Channels_Proxy_Label" xml:space="preserve"><value>Proxy</value></data>
   <data name="Channels_Proxy_None" xml:space="preserve"><value>No proxy</value></data>
-  <data name="Channels_Proxy_Named" xml:space="preserve"><value>Proxy: {0}</value></data>
+  <data name="Channels_Proxy_Named" xml:space="preserve"><value>{0}</value></data>
   <data name="Channels_Proxy_Assigned" xml:space="preserve"><value>assigned</value></data>
   <data name="Channels_Proxy_Change" xml:space="preserve"><value>Change proxy</value></data>
   <data name="Channels_Proxy_Title" xml:space="preserve"><value>Proxy of “{0}”</value></data>
@@ -1970,6 +1980,17 @@
   <data name="Routing_Visibility_Unassigned" xml:space="preserve"><value>Their own and those nobody has</value></data>
   <data name="Routing_Visibility_Assigned" xml:space="preserve"><value>Only their own</value></data>
   <data name="Routing_Visibility_Help" xml:space="preserve"><value>Members with Assign conversations always see all.</value></data>
+  <data name="Routing_Pool_Weight_Help" xml:space="preserve"><value>A number from 1 to 100. The larger the number, the more customers that person gets.</value></data>
+  <data name="Routing_Part_People" xml:space="preserve"><value>the list of people</value></data>
+  <data name="Routing_Part_Mode" xml:space="preserve"><value>how customers are shared out</value></data>
+  <data name="Routing_Part_Visibility" xml:space="preserve"><value>who sees the conversations</value></data>
+  <data name="Routing_Part_Rules" xml:space="preserve"><value>the rules</value></data>
+  <data name="Routing_Unsaved" xml:space="preserve"><value>Not saved: {0}</value></data>
+  <data name="Routing_Unsaved_Label" xml:space="preserve"><value>Unsaved changes</value></data>
+  <data name="Routing_Discard" xml:space="preserve"><value>Discard changes</value></data>
+  <data name="Routing_Leave_Title" xml:space="preserve"><value>Leave this page?</value></data>
+  <data name="Routing_Leave" xml:space="preserve"><value>The changes that are not saved will be lost.</value></data>
+  <data name="Routing_Leave_Confirm" xml:space="preserve"><value>Leave</value></data>
   <data name="Settings_Section_Identity" xml:space="preserve"><value>Name and logo</value></data>
   <data name="Settings_Section_Chat" xml:space="preserve"><value>Internal messages</value></data>
   <data name="Settings_Section_SignIn" xml:space="preserve"><value>Sign-in</value></data>
@@ -2522,9 +2543,15 @@
   <data name="Roles_Unsaved_Permissions" xml:space="preserve"><value>Not saved: permissions added {0}, removed {1}</value></data>
   <data name="Roles_Discard" xml:space="preserve"><value>Discard changes</value></data>
   <data name="QuickReplies_DeleteTitle" xml:space="preserve"><value>Delete the quick reply</value></data>
+  <data name="QuickReplies_Total" xml:space="preserve"><value>{0}/{1} replies for the team</value></data>
   <data name="Channels_Disconnect_Title" xml:space="preserve"><value>Disconnect the channel</value></data>
   <data name="Channels_Total" xml:space="preserve"><value>Accounts: {0}</value></data>
   <data name="Channels_TotalAttention" xml:space="preserve"><value>Accounts: {0}, needing attention: {1}</value></data>
+  <data name="Channels_Col_Manager" xml:space="preserve"><value>Manager</value></data>
+  <data name="Channels_Col_Proxy" xml:space="preserve"><value>Proxy</value></data>
+  <data name="Channels_Col_Connection" xml:space="preserve"><value>Connection</value></data>
+  <data name="Channels_Noun_Account" xml:space="preserve"><value>account</value></data>
+  <data name="Channels_Noun_Accounts" xml:space="preserve"><value>accounts</value></data>
   <data name="Tags_ArchiveTitle" xml:space="preserve"><value>Archive the tag</value></data>
   <data name="Tags_Total" xml:space="preserve"><value>Tags: {0}</value></data>
   <data name="Proxy_DeleteTitle" xml:space="preserve"><value>Delete the proxy</value></data>

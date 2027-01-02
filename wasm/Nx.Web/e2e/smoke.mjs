@@ -1376,8 +1376,7 @@ const LAYOUT_PAGES = {
     'person-contracts': { tall: 'the head of a person holds the facts asked most and the tabs above the first contract' },
     members: { tall: 'the bar and how long records are kept' },
     overview: { tall: 'stays: two columns of cards for acting, not a list; the five lines that need the reader stand first' },
-    'quick-replies': { tall: 'the sentence about replies and the bar, when the list has a row' },
-    availability: { tall: 'the caveat and the number of agents ready' },
+    availability: { tall: 'the figures that filter and the bar stand before the first row' },
     announcements: { tall: 'the intro and the running and planned announcements' },
     storage: { tall: 'the use and the limit are figures before the first row' },
     statistics: { tall: 'the help, the bar and the figures' },
@@ -6113,7 +6112,6 @@ async function main() {
             check('the availability page says a returning customer may still go to their old agent',
                 (await page.locator('#availability-caveat').innerText()).includes('Khách cũ quay lại'));
             const ownerAgent = page.locator(`#availability-agents tr:has(td.cell-name:has-text("${OWNER_NAME}"))`);
-            await openRowMenu(ownerAgent);
             await ownerAgent.locator('.act-set-Away').click();
             await page.waitForSelector('#availability-confirm');
             check('setting the last agent away asks for a confirmation', (await ready()) === '1');
@@ -6134,7 +6132,6 @@ async function main() {
             await stateShots('routing-warning');
             await page.click('#routing-nobody-warning a');
             await page.waitForSelector('#availability-agents tbody tr', { timeout: 30000 });
-            await openRowMenu(ownerAgent);
             await ownerAgent.locator('.act-set-Available').click();
             await page.waitForFunction(() => document.getElementById('availability-ready')?.textContent === '1');
             check('setting the agent back to available clears the warning', (await page.locator('#availability-nobody').count()) === 0);

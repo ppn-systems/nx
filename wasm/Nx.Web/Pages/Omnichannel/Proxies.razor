@@ -116,22 +116,28 @@ else
                     </select>
                     <p class="field__help">@L["Proxy_Kind_Help"]</p>
                 </div>
-                <div class="field">
+                <div class="@Marked(HostError)">
                     <label class="field__label" for="proxy-host">@L["Proxy_Host"]</label>
-                    <input id="proxy-host" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="@ProxyDraft.MaxPasteLength" aria-describedby="proxy-host-help" @bind:get="draft.Host" @bind:set="value => draft.TypeHost(value)" @bind:event="oninput" @onpaste="draft.MarkPaste" @onchange="draft.CommitHost" />
+                    <FieldError For="proxy-host" Error="@HostError" Context="wrong">
+                        <input id="proxy-host" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="@ProxyDraft.MaxPasteLength" @attributes="wrong" aria-describedby="@FieldDescription.With(wrong, "proxy-host-help")" @bind:get="draft.Host" @bind:set="value => draft.TypeHost(value)" @bind:event="oninput" @onpaste="draft.MarkPaste" @onchange="draft.CommitHost" />
+                    </FieldError>
                     <p id="proxy-host-help" class="field__help">@L["Proxy_Host_Help"]</p>
                     @if (draft.PasteNoteKey is not null)
                     {
                         <p id="proxy-paste-note" class="error" role="alert">@L[draft.PasteNoteKey]</p>
                     }
                 </div>
-                <div class="field">
+                <div class="@Marked(PortError)">
                     <label class="field__label" for="proxy-port">@L["Proxy_Port"]</label>
-                    <input id="proxy-port" type="text" inputmode="numeric" autocomplete="off" maxlength="5" @bind="draft.Port" @bind:event="oninput" />
+                    <FieldError For="proxy-port" Error="@PortError" Context="wrong">
+                        <input id="proxy-port" type="text" inputmode="numeric" autocomplete="off" maxlength="5" @attributes="wrong" @bind="draft.Port" @bind:event="oninput" />
+                    </FieldError>
                 </div>
-                <div class="field">
+                <div class="@Marked(NameError)">
                     <label class="field__label" for="proxy-name">@L["Proxy_Name"]</label>
-                    <input id="proxy-name" type="text" autocomplete="off" maxlength="@ProxyDraft.MaxNameLength" aria-describedby="proxy-name-help" @bind="draft.Name" @bind:event="oninput" />
+                    <FieldError For="proxy-name" Error="@NameError" Context="wrong">
+                        <input id="proxy-name" type="text" autocomplete="off" maxlength="@ProxyDraft.MaxNameLength" @attributes="wrong" aria-describedby="@FieldDescription.With(wrong, "proxy-name-help")" @bind="draft.Name" @bind:event="oninput" />
+                    </FieldError>
                     <p id="proxy-name-help" class="field__help">@L["Proxy_Name_Help"]</p>
                 </div>
                 @if (draft.HasStored)
@@ -157,9 +163,11 @@ else
                 }
                 @if (draft.ShowsCredentialFields)
                 {
-                    <div class="field">
+                    <div class="@Marked(UserError)">
                         <label class="field__label" for="proxy-user">@L["Proxy_User"]</label>
-                        <input id="proxy-user" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="@ProxyDraft.MaxCredentialBytes" disabled="@(!draft.CanStoreCredentials)" @bind="draft.UserName" @bind:event="oninput" />
+                        <FieldError For="proxy-user" Error="@UserError" Context="wrong">
+                            <input id="proxy-user" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="@ProxyDraft.MaxCredentialBytes" disabled="@(!draft.CanStoreCredentials)" @attributes="wrong" @bind="draft.UserName" @bind:event="oninput" />
+                        </FieldError>
                     </div>
                     <div class="field">
                         <label class="field__label" for="proxy-password">@L["Proxy_Password"]</label>
@@ -171,7 +179,7 @@ else
                 {
                     <div id="proxy-no-key" class="notice notice--info" role="status">@L["Proxy_Error_NoKey"]</div>
                 }
-                @if (_screen.EditorErrorKey is not null)
+                @if (_screen.EditorErrorKey is not null && HostError is null && PortError is null && NameError is null && UserError is null)
                 {
                     <p id="proxy-error" class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Common_SaveFailed"].Value, L[_screen.EditorErrorKey].Value)</p>
                 }
@@ -201,6 +209,19 @@ else
     private EgressProxiesScreen _screen = default!;
 
     protected override Task ReloadAsync() => _screen.LoadAsync();
+
+    // What is wrong with one field stands under it; anything else stands above the buttons.
+    private string? NameError => ErrorFor("Proxy_Error_Name", "Proxy_Error_NameTaken");
+
+    private string? HostError => ErrorFor("Proxy_Error_Host");
+
+    private string? PortError => ErrorFor("Proxy_Error_Port");
+
+    private string? UserError => ErrorFor("Proxy_Error_Retype", "Proxy_Error_Credentials");
+
+    private static string Marked(string? error) => error is null ? "field" : "field field--invalid";
+
+    private string? ErrorFor(params string[] keys) => _screen.EditorErrorKey is { } key && keys.Contains(key) ? L[key].Value : null;
 
     protected override async Task OnInitializedAsync()
     {
