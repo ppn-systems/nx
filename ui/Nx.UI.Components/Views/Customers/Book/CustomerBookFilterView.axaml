@@ -52,6 +52,11 @@
             <Setter Property="ItemTemplate" Value="{StaticResource BookChip}" />
             <Setter Property="ItemsPanel" Value="{StaticResource BookWrap}" />
         </Style>
+        <!-- A long name is cut here as on the other chips of this panel. -->
+        <Style Selector="filters|AssigneeFilterView Button.chip TextBlock">
+            <Setter Property="MaxWidth" Value="200" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
         <Style Selector="ItemsControl.boxes">
             <Setter Property="ItemTemplate" Value="{StaticResource BookBox}" />
         </Style>

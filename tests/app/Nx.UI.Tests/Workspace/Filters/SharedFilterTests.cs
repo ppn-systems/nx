@@ -39,6 +39,9 @@ public sealed class SharedFilterTests
 {
     private static readonly Guid s_member = Guid.Parse("01930000-0000-7000-8000-00000000f109");
 
+    // The one conversation the server answers a filtered inbox with; the device holds another.
+    private static readonly Guid s_found = Guid.Parse("01930000-0000-7000-8000-00000000f209");
+
     private readonly FakeInboxClient _inbox = new();
     private readonly FakeCustomerBook _book = new();
 
@@ -61,9 +64,11 @@ public sealed class SharedFilterTests
             Assert.Empty(owner.Assignee.Members);
             Assert.Equal(1, owner.Count());
 
+            int reads = this._inbox.Reads.Count;
+
             owner.Assignee.Choices[0].SelectCommand.Execute(null);
 
-            Assert.Equal((Guid.Empty, false), owner.Asked());
+            owner.AssertNarrowsNothing(reads);
             Assert.Equal(("Đồng nghiệp", 0), (owner.Assignee.Choices[3].Text, owner.Count()));
         });
 
@@ -89,16 +94,19 @@ public sealed class SharedFilterTests
             Assert.Equal((Unix("2026-12-10T00:00Z"), Unix("2026-12-13T00:00Z")), owner.Days());
             Assert.Equal(1, owner.Count());
 
+            int reads = this._inbox.Reads.Count;
             owner.Dates.Choices[0].SelectCommand.Execute(null);
-            Assert.Equal((0L, 0L), owner.Days());
+            owner.AssertNarrowsNothing(reads);
             Assert.Equal((false, 0), (owner.Dates.IsRange, owner.Count()));
             return Task.CompletedTask;
         });
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task TheRightTakenWhileAMemberIsChosen_TakesTheMemberOutOfThePanel_AndTheQuestion(bool book)
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task TheRightTakenWhileAMemberIsChosen_TakesTheMemberOutOfThePanel_AndTheQuestion(bool book, bool today)
         => this.RunAsync(book, async owner =>
         {
             UserControl panel = book ? new CustomerBookFilterView() : new InboxFilterPanelView();
@@ -108,10 +116,20 @@ public sealed class SharedFilterTests
             window.Show();
             try
             {
+                if (today)
+                {
+                    owner.Dates.Choices[1].SelectCommand.Execute(null);
+                }
+
                 await ChooseMemberAsync(owner).ConfigureAwait(true);
                 Dispatcher.UIThread.RunJobs();
                 Assert.Equal(["Tất cả", "Tôi", "Chưa ai", "Minh Anh"], Chips(panel));
                 Assert.Equal((s_member, false), owner.Asked());
+
+                // A long name is cut on the book's chip only.
+                Assert.Equal(book ? 200 : double.PositiveInfinity, ChipText(panel, "Minh Anh").MaxWidth);
+                int reads = this._inbox.Reads.Count;
+                int requests = this._book.Requests.Count;
 
                 OmnichannelPermissionSet less = OmnichannelPermissionSet.Create([OmnichannelPermissions.Read, OmnichannelPermissions.Handle]);
                 _ = owner.Session.OmnichannelPermissions.Returns(less);
@@ -119,8 +137,19 @@ public sealed class SharedFilterTests
                 Dispatcher.UIThread.RunJobs();
 
                 Assert.Equal(["Tất cả", "Tôi", "Chưa ai"], Chips(panel));
-                Assert.Equal((Guid.Empty, false), owner.Asked());
-                Assert.Equal(0, owner.Count());
+                Assert.Equal(today ? 1 : 0, owner.Count());
+                if (!today)
+                {
+                    owner.AssertNarrowsNothing(reads);
+                }
+                else
+                {
+                    // The other filter stays, so the list asks again without the member. The book also reads again
+                    // for the rows the right no longer shows.
+                    Assert.True(book ? this._book.Requests.Count > requests : this._inbox.Reads.Count == reads + 1);
+                    Assert.Equal((Guid.Empty, false), owner.Asked());
+                    Assert.Equal((Unix("2026-12-18T00:00Z"), Unix("2026-12-19T00:00Z")), owner.Days());
+                }
             }
             finally
             {
@@ -134,6 +163,10 @@ public sealed class SharedFilterTests
             .GetVisualDescendants().OfType<Button>()
             .Where(static b => b.IsEffectivelyVisible)
             .Select(static b => ((FilterChoiceViewModel)b.DataContext!).Text.Split(" ·")[0])];
+
+    private static TextBlock ChipText(Control panel, string text)
+        => panel.GetVisualDescendants().OfType<AssigneeFilterView>().Single()
+            .GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == text);
 
     private static async Task ChooseMemberAsync(Owner owner)
     {
@@ -156,6 +189,13 @@ public sealed class SharedFilterTests
                     OmnichannelPermissionSet.Create([OmnichannelPermissions.Read, OmnichannelPermissions.Handle, OmnichannelPermissions.Assign]),
                     withConnection: true,
                     withAccess: true);
+                this._inbox.Answer = static (_, _) => FakeInboxClient.Page(new ConversationRoomItem
+                {
+                    RoomId = s_found,
+                    Section = WorkspaceSection.Omnichannel,
+                    Kind = ConversationKind.ExternalCustomer,
+                    Title = "khách tìm thấy",
+                });
                 _ = session.InboxClient.Returns(this._inbox);
                 _ = session.CustomerBook.Returns(this._book);
                 _ = session.CustomerCareClient.Returns(new FakeCustomerCareClient());
@@ -193,7 +233,6 @@ public sealed class SharedFilterTests
 
         public int Count() => this.IsBook ? this.Vm.CustomerBook.ChoiceCount : this.Vm.ConversationList.Inbox.ChoiceCount;
 
-        // With no filter the inbox asks nothing of its own: the conversation list shows what the device holds.
         public (Guid Member, bool Nobody) Asked()
         {
             if (this.IsBook)
@@ -201,7 +240,7 @@ public sealed class SharedFilterTests
                 return (this.Book.Requests[^1].Request.AssigneeMemberId, this.Book.Requests[^1].Request.Unassigned);
             }
 
-            return this.Count() == 0 ? (Guid.Empty, false) : (this.Inbox.Reads[^1].Filter.AssigneeMemberId, this.Inbox.Reads[^1].Filter.Unassigned);
+            return (this.Inbox.Reads[^1].Filter.AssigneeMemberId, this.Inbox.Reads[^1].Filter.Unassigned);
         }
 
         public (long From, long To) Days()
@@ -211,7 +250,21 @@ public sealed class SharedFilterTests
                 return (this.Book.Requests[^1].Request.AddedFromUnixMs, this.Book.Requests[^1].Request.AddedToUnixMs);
             }
 
-            return this.Count() == 0 ? (0, 0) : (this.Inbox.Reads[^1].Filter.FromUnixMs, this.Inbox.Reads[^1].Filter.ToUnixMs);
+            return (this.Inbox.Reads[^1].Filter.FromUnixMs, this.Inbox.Reads[^1].Filter.ToUnixMs);
+        }
+
+        // With no filter left the book asks for everyone; the inbox asks nothing and lists what the device holds.
+        public void AssertNarrowsNothing(int inboxReads)
+        {
+            if (this.IsBook)
+            {
+                Assert.Equal((Guid.Empty, false), this.Asked());
+                Assert.Equal((0L, 0L), this.Days());
+                return;
+            }
+
+            Assert.Equal(inboxReads, this.Inbox.Reads.Count);
+            Assert.Equal([ChannelVmFixture.Room], this.Vm.ConversationList.Conversations.Select(static c => c.RoomId));
         }
     }
 }

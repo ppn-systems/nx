@@ -30,7 +30,7 @@
                                 </MultiBinding>
                             </MultiBinding>
                         </AutomationProperties.Name>
-                        <TextBlock Text="{Binding Text}" MaxWidth="200" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock Text="{Binding Text}" AutomationProperties.AccessibilityView="Raw" />
                     </Button>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
