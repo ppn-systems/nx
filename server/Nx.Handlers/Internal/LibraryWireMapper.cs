@@ -3,6 +3,7 @@
 
 using System;
 using System.Linq;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Storage;
 using Nx.Contracts.Storage;
 using Nx.Contracts.Storage.C2S;

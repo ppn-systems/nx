@@ -73,7 +73,7 @@ internal sealed class HostWorkers : IDisposable
         OmnichannelStores omnichannelStores = stores.Omnichannel;
         Nx.Infrastructure.Persistence.Identity.PostgresIdentityStores identity = stores.Identity;
         OmnichannelInboundWorker inboundWorker = new(
-            omnichannelStores.Registry,
+            stores.OrganizationDirectory,
             omnichannelStores.InboundEvents,
             omnichannelStores.InboundMessages,
             omnichannelStores.Media,
@@ -89,13 +89,13 @@ internal sealed class HostWorkers : IDisposable
             routing,
             stores.InboxQuery);
         OmnichannelRoutingWorker routingWorker = new(
-            omnichannelStores.Registry,
+            stores.OrganizationDirectory,
             routing,
             TimeProvider.System,
             TimeSpan.FromSeconds(15),
             loggerFactory.CreateLogger<OmnichannelRoutingWorker>());
         ConnectorActionExpiryWorker actionExpiryWorker = new(
-            omnichannelStores.Registry.ListOrganizationIdsAsync,
+            stores.OrganizationDirectory.ListOrganizationIdsAsync,
             new PostgresChannelFriendRequestStore(dataSource),
             omnichannelStores.PollActions,
             TimeProvider.System,
@@ -120,7 +120,8 @@ internal sealed class HostWorkers : IDisposable
         Task storageSweepTask = storage.Inspector is null or UnavailableStoredObjectClient
             ? Task.CompletedTask
             : new StoragePendingObjectSweeper(
-                stores.StorageObjects,
+                stores.StorageObjectDeletions,
+                stores.OrganizationDirectory,
                 storage.Inspector,
                 TimeProvider.System,
                 TimeSpan.FromMinutes(10),
@@ -132,7 +133,7 @@ internal sealed class HostWorkers : IDisposable
             : new RetentionPurgeWorker(
                 new RetentionPurgeService(
                     new PostgresRetentionStore(dataSource),
-                    stores.StorageObjects,
+                    stores.StorageObjectDeletions,
                     storage.Inspector is null or UnavailableStoredObjectClient ? null : storage.Inspector,
                     new GlobalRetentionPolicyProvider(options.Retention.ToPolicy()),
                     TimeProvider.System,
@@ -142,7 +143,7 @@ internal sealed class HostWorkers : IDisposable
                 TimeProvider.System,
                 loggerFactory.CreateLogger<RetentionPurgeWorker>()).RunAsync(ct);
         Task dataSubjectTask = new DataSubjectWorker(
-            stores.StorageObjects,
+            stores.OrganizationDirectory,
             new DataSubjectJobRunner(
                 identity.DataSubjects.Requests,
                 identity.DataSubjects.State,
@@ -172,21 +173,21 @@ internal sealed class HostWorkers : IDisposable
 
         Task announcementTask = new AnnouncementWorker(
             announcements,
-            stores.StorageObjects.ListOrganizationIdsAsync,
+            stores.OrganizationDirectory.ListOrganizationIdsAsync,
             TimeProvider.System,
             loggerFactory.CreateLogger<AnnouncementWorker>()).RunAsync(ct);
 
         Task reminderTask = new ReminderWorker(
             stores.Chat.Board,
             runtime.RealtimePublisher,
-            stores.StorageObjects.ListOrganizationIdsAsync,
+            stores.OrganizationDirectory.ListOrganizationIdsAsync,
             TimeProvider.System,
             loggerFactory.CreateLogger<ReminderWorker>()).RunAsync(ct);
 
         Task followUpTask = new FollowUpWorker(
             stores.FollowUps,
             notifiers.FollowUps,
-            stores.StorageObjects.ListOrganizationIdsAsync,
+            stores.OrganizationDirectory.ListOrganizationIdsAsync,
             TimeProvider.System,
             loggerFactory.CreateLogger<FollowUpWorker>()).RunAsync(ct);
 

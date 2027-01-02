@@ -11,7 +11,6 @@ using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Connector.Messenger.Configuration;
 using Nx.Connector.Messenger.Graph;
-using Nx.Connector.Messenger.Internal;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
@@ -227,7 +226,7 @@ internal sealed class MessengerMessageSender : IMessageSender
             catch (ProviderCallTimedOutException)
             {
                 // Our deadline fired before any drain ended. The request may have reached Meta: unknown outcome, at-most-once.
-                owner._logger.OutboundSendTimedOut(job.Id);
+                OutboundJobLedger.ReportSendTimedOut(owner._logger, job.Id);
                 await ledger.FailAsync(organizationId, job, OutboundFailureCodes.SendOutcomeUnknown, false, ct).ConfigureAwait(false);
                 return;
             }

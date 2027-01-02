@@ -3,6 +3,7 @@
 
 using System;
 using Microsoft.Extensions.Logging;
+using Nx.Domain.Omnichannel.Accounts;
 
 namespace Nx.Satellites.Runtime.Internal;
 
@@ -37,4 +38,28 @@ internal static partial class RuntimeLog
 
     [LoggerMessage(EventId = 5609, Level = LogLevel.Critical, Message = "Refusing to start: database role {Role} has superuser={Super} bypassrls={Bypass}; row-level security would not be enforced. Use a non-superuser, non-BYPASSRLS login role (see docs/deploy/README.md).")]
     public static partial void PrivilegedRoleRefused(this ILogger logger, string role, bool super, bool bypass);
+
+    [LoggerMessage(EventId = 5610, Level = LogLevel.Information, Message = "Expired {Count} stale connector commands of an organization.")]
+    public static partial void CommandsExpired(this ILogger logger, int count);
+
+    [LoggerMessage(EventId = 5611, Level = LogLevel.Warning, Message = "Connector command {CommandId} crashed ({ErrorType}).")]
+    public static partial void CommandCrashed(this ILogger logger, string errorType, Guid commandId);
+
+    [LoggerMessage(EventId = 5612, Level = LogLevel.Information, Message = "Connector command {CommandId} ({Kind}) finished as {State}.")]
+    public static partial void CommandFailed(this ILogger logger, Guid commandId, ConnectorCommandKind kind, ConnectorCommandState state);
+
+    [LoggerMessage(EventId = 5613, Level = LogLevel.Warning, Message = "Sweep failed ({ErrorType}).")]
+    public static partial void SweepFailed(this ILogger logger, string errorType);
+
+    [LoggerMessage(EventId = 5614, Level = LogLevel.Warning, Message = "Sweep step {Stage} failed ({ErrorType}); the rest of the sweep continues.")]
+    public static partial void SweepItemFailed(this ILogger logger, string stage, string errorType);
+
+    [LoggerMessage(EventId = 5615, Level = LogLevel.Warning, Message = "Notification listener failed ({ErrorType}); it reconnects with backoff.")]
+    public static partial void ListenerFailed(this ILogger logger, string errorType);
+
+    [LoggerMessage(EventId = 5616, Level = LogLevel.Warning, Message = "Outbound delivery pass for account {ChannelAccountId} failed ({ErrorType}); later signals still run.")]
+    public static partial void OutboundPumpFailed(this ILogger logger, Guid channelAccountId, string errorType);
+
+    [LoggerMessage(EventId = 5617, Level = LogLevel.Warning, Message = "Provider call for outbound job {JobId} timed out; the outcome is unknown and the job is not retried.")]
+    public static partial void OutboundSendTimedOut(this ILogger logger, Guid jobId);
 }

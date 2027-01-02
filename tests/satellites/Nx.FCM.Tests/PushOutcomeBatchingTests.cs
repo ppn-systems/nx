@@ -124,7 +124,7 @@ public sealed class PushOutcomeBatchingTests
             new SemaphoreSlim(8, 8),
             new FakeTimeProvider(DateTimeOffset.UnixEpoch),
             NullLogger.Instance);
-        return new PushWorker(store, new NullListener(), dispatcher, new FakeTimeProvider(DateTimeOffset.UnixEpoch), NullLogger.Instance, timeout);
+        return new PushWorker(store, store, new NullListener(), dispatcher, new FakeTimeProvider(DateTimeOffset.UnixEpoch), NullLogger.Instance, timeout);
     }
 
     private sealed class HangingSender : IPushSender

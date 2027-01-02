@@ -10,7 +10,6 @@ using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Connector.Messenger.Inbound;
-using Nx.Connector.Messenger.Internal;
 using Nx.Connector.Messenger.Outbound;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
@@ -32,7 +31,7 @@ internal sealed class MessengerConnectorSupervisor
     private readonly IChannelAccountStore _accounts;
     private readonly IPostgresNotificationListener _listener;
     private readonly MessengerOutboundDelivery _sender;
-    private readonly AccountPassPump<OrganizationId> _dispatcher;
+    private readonly AccountPassPump _dispatcher;
     private readonly IMessengerMediaSignal _media;
     private readonly TimeSpan _sweepInterval;
     private readonly TimeProvider _time;
@@ -63,23 +62,14 @@ internal sealed class MessengerConnectorSupervisor
         _accounts = accounts;
         _listener = listener;
         _sender = sender;
-        _dispatcher = new AccountPassPump<OrganizationId>(
-            sender.ProcessAccountAsync,
-            (accountId, ex) => logger.OutboundPumpFailed(accountId, ex.GetType().Name));
+        _dispatcher = AccountPassPump.Outbound(sender.ProcessAccountAsync, logger);
         _media = media;
         _sweepInterval = sweepInterval;
         _time = time;
         _logger = logger;
     }
 
-    /// <summary>Observer for the notification listener's failures: logs the exception type name only.</summary>
-    internal static Action<Exception> CreateListenerErrorObserver(ILogger logger)
-    {
-        ArgumentNullException.ThrowIfNull(logger);
-        return ConnectorRunLoop.ListenerErrorObserver(logger.ListenerFailed);
-    }
-
-    internal AccountPassPump<OrganizationId> OutboundPump => _dispatcher;
+    internal AccountPassPump OutboundPump => _dispatcher;
 
     /// <summary>Runs until <paramref name="ct"/> is cancelled, then waits for running pumps (see <see cref="ShutdownTiming"/>).</summary>
     public Task RunAsync(CancellationToken ct)
@@ -90,7 +80,7 @@ internal sealed class MessengerConnectorSupervisor
             this.SweepAsync,
             _sweepInterval,
             _time,
-            ex => _logger.SweepFailed(ErrorDescription.Of(ex)),
+            _logger,
             () => Task.WhenAll(_dispatcher.WhenIdleAsync(), _media.WhenIdleAsync())).RunAsync(ct);
 
     /// <summary>One full pass: signal active Facebook Page accounts, fail the queue of inactive ones.</summary>
@@ -103,10 +93,9 @@ internal sealed class MessengerConnectorSupervisor
         IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)> registered = await _registry
             .ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, ct)
             .ConfigureAwait(false);
-        IReadOnlyList<AccountReadOutcome<OrganizationId, ChannelAccountRecord>> outcomes = await AccountSnapshotReader.ReadAsync(
+        IReadOnlyList<AccountReadOutcome> outcomes = await AccountSnapshotReader.ReadAsync(
                 registered,
-                _accounts.ListChannelAccountsAsync,
-                static a => a.Id,
+                _accounts,
                 ct)
             .ConfigureAwait(false);
 
@@ -116,10 +105,10 @@ internal sealed class MessengerConnectorSupervisor
                 .Where(static o => o.Record is not null and not { State: ChannelAccountState.Disabled })
                 .Select(static o => (o.OrganizationId, o.AccountId)),
             _accounts.MarkChannelAccountsServedAsync,
-            ex => _logger.SweepItemFailed("served", ex.GetType().Name),
+            ex => ConnectorRunLoop.SweepStepFailed(_logger, "served", ex),
             ct).ConfigureAwait(false);
 
-        foreach (AccountReadOutcome<OrganizationId, ChannelAccountRecord> outcome in outcomes)
+        foreach (AccountReadOutcome outcome in outcomes)
         {
             OrganizationId organizationId = outcome.OrganizationId;
             Guid accountId = outcome.AccountId;
@@ -150,7 +139,7 @@ internal sealed class MessengerConnectorSupervisor
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
-                _logger.SweepItemFailed("outbound", ex.GetType().Name);
+                ConnectorRunLoop.SweepStepFailed(_logger, "outbound", ex);
                 if (previous.TryGetValue(accountId, out OrganizationId known))
                 {
                     next[accountId] = known;
@@ -194,7 +183,7 @@ internal sealed class MessengerConnectorSupervisor
         out OrganizationId organizationId,
         out Guid accountId)
     {
-        if (NotificationPayload.TryReadOutbound(payload, out Guid organization, out accountId)
+        if (NotificationPayload.TryReadAccount(payload, out Guid organization, out accountId)
             && served.TryGetValue(accountId, out organizationId)
             && organizationId == new OrganizationId(organization))
         {

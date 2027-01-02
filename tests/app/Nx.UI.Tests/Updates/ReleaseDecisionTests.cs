@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System.Runtime.InteropServices;
+using Nx.Releases;
 using Nx.UI.Core.Updates;
 using Xunit;
 
@@ -26,7 +27,7 @@ public sealed class ReleaseDecisionTests
     {
         ReleaseChannelManifest manifest = Manifest(published, minimum, "win-x64");
 
-        AppUpdateSnapshot snapshot = ReleaseDecision.Evaluate(
+        AppUpdateSnapshot snapshot = ReleaseOffer.Evaluate(
             manifest,
             isForThisDevice: true,
             "1.5.0",
@@ -47,7 +48,7 @@ public sealed class ReleaseDecisionTests
         ReleaseChannelManifest manifest = Manifest("2.0.0", "1.6.0", "win-arm64");
         ReleaseArtifactEntry? artifact = ReleaseDecision.SelectWindowsArtifact(manifest, Architecture.X64);
 
-        AppUpdateSnapshot snapshot = ReleaseDecision.Evaluate(manifest, artifact is not null, "1.5.0", protocolMismatch: true, canAutoInstall: false);
+        AppUpdateSnapshot snapshot = ReleaseOffer.Evaluate(manifest, artifact is not null, "1.5.0", protocolMismatch: true, canAutoInstall: false);
 
         Assert.Null(artifact);
         Assert.Equal(AppUpdateStatus.UpToDate, snapshot.Status);

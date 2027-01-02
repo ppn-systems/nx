@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Storage;
 using Nx.Application.Storage;
 using Nx.Contracts.Chat.Messages;

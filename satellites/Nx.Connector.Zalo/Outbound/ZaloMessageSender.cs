@@ -27,6 +27,8 @@ using Nx.Satellites.Runtime.Ports;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 using Zalo.Net.Endpoints;
+using Nx.Connector.Zalo.Api;
+using Nx.Connector.Zalo.Proxies;
 
 namespace Nx.Connector.Zalo.Outbound;
 
@@ -369,7 +371,7 @@ internal sealed class ZaloMessageSender : IMessageSender
         catch (ProviderCallTimedOutException)
         {
             // Our per-call deadline fired before any drain ended.
-            _logger.OutboundSendTimedOut(job.Id);
+            OutboundJobLedger.ReportSendTimedOut(_logger, job.Id);
         }
         catch (Exception ex) when (proxied && ZaloProxyUnavailableException.IsTunnelNeverOpened(ex))
         {

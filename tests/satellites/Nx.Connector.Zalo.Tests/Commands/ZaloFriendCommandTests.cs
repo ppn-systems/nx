@@ -28,6 +28,8 @@ using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 using Nx.Satellites.TestDoubles;
+using Nx.Connector.Zalo.Api;
+using Nx.Satellites.Runtime.Commands;
 
 namespace Nx.Connector.Zalo.Tests.Commands;
 
@@ -47,11 +49,11 @@ public sealed class ZaloFriendCommandTests : IDisposable
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero));
     private readonly CapturingLogger _logger = new();
     private readonly SessionMaterialProtector _protector = new(TestData.NewKey());
-    private readonly ZaloFriendCommandHandler _handler;
+    private readonly ZaloFriendRequestCommandHandler _handler;
 
     public ZaloFriendCommandTests()
     {
-        _handler = new ZaloFriendCommandHandler(_friends, _commands, _api, _sessions, _time, _logger);
+        _handler = new ZaloFriendRequestCommandHandler(_friends, _api, _sessions, new ZaloFriendTurns(), new ZaloCommandResultWriter(_commands, _logger), _time, _logger);
         _ = _sessions.GetSession(_account).Returns(TestData.Session(TestData.Material()));
     }
 
@@ -213,31 +215,14 @@ public sealed class ZaloFriendCommandTests : IDisposable
         Assert.Equal("account_not_active", _friends.Row(command.Id).ErrorCode);
     }
 
-    [Theory]
-    [InlineData(ConnectorCommandKind.FindUserByPhone)]
-    [InlineData(ConnectorCommandKind.UndoFriendRequest)]
-    public async Task Processor_WithoutFriendStore_FinishesUnsupportedCommand(ConnectorCommandKind kind)
-    {
-        ConnectorCommandRecord command = kind == ConnectorCommandKind.UndoFriendRequest
-            ? this.UndoCommand().Command
-            : this.Command(kind, $"{{\"phone\":\"{Digits}\"}}");
-        ZaloCommandProcessor processor = this.ProcessorOver(null, command);
-
-        await processor.ProcessOrganizationAsync(_organization, CancellationToken.None);
-        await processor.WhenIdleAsync();
-
-        Assert.Empty(_api.ReceivedCalls());
-        Assert.Contains("unsupported_command", TestData.Written(_commands).Json, StringComparison.Ordinal);
-    }
-
     [Fact]
-    public async Task Processor_WithFriendStore_RoutesEveryKind()
+    public async Task Router_RoutesEveryFriendKind()
     {
         _ = _api.FindUserByPhoneAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new ZaloUserProfile(string.Empty, string.Empty, null));
         ConnectorCommandRecord find = this.Command(ConnectorCommandKind.FindUserByPhone, $"{{\"phone\":\"{Digits}\"}}");
         ConnectorCommandRecord send = this.Command(ConnectorCommandKind.SendFriendRequest, $"{{\"providerUserId\":\"{ProviderUid}\"}}");
         (ConnectorCommandRecord undo, Guid sendId) = this.UndoCommand();
-        ZaloCommandProcessor processor = this.Processor(find, send, undo);
+        ConnectorCommandPump processor = this.Processor(find, send, undo);
 
         await processor.ProcessOrganizationAsync(_organization, CancellationToken.None);
         await processor.WhenIdleAsync();
@@ -512,7 +497,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
     {
         TaskCompletionSource answer = this.HoldSends();
         ConnectorCommandRecord[] commands = [.. Enumerable.Range(0, count).Select(_ => this.SendCommand())];
-        ZaloCommandProcessor processor = this.Processor(commands);
+        ConnectorCommandPump processor = this.Processor(commands);
 
         await processor.ProcessOrganizationAsync(_organization, CancellationToken.None);
         _ = Assert.Single(_api.ReceivedCalls());
@@ -532,7 +517,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         _ = _sessions.GetSession(other).Returns(TestData.Session(TestData.Material()));
         ConnectorCommandRecord held = this.SendCommand();
         ConnectorCommandRecord beside = this.SendCommand(account: other);
-        ZaloCommandProcessor processor = this.Processor(held, beside);
+        ConnectorCommandPump processor = this.Processor(held, beside);
 
         await processor.ProcessOrganizationAsync(_organization, CancellationToken.None);
 
@@ -549,7 +534,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         TaskCompletionSource answer = this.HoldSends();
         ConnectorCommandRecord held = this.SendCommand();
         ConnectorCommandRecord waiting = this.SendCommand(expiresAt: _time.GetUtcNow().AddSeconds(10));
-        ZaloCommandProcessor processor = this.Processor(held, waiting);
+        ConnectorCommandPump processor = this.Processor(held, waiting);
 
         await processor.ProcessOrganizationAsync(_organization, CancellationToken.None);
         _time.Advance(TimeSpan.FromSeconds(11));
@@ -566,7 +551,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         TaskCompletionSource answer = this.HoldSends();
         ConnectorCommandRecord held = this.SendCommand();
         ConnectorCommandRecord waiting = this.SendCommand();
-        ZaloCommandProcessor processor = this.Processor(held, waiting);
+        ConnectorCommandPump processor = this.Processor(held, waiting);
 
         await processor.ProcessOrganizationAsync(_organization, CancellationToken.None);
         _friends.Expire(waiting.Id, _time.GetUtcNow());
@@ -584,7 +569,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         TaskCompletionSource released = new(TaskCreationOptions.RunContinuationsAsynchronously);
         ConnectorCommandRecord held = this.SendCommand();
         ConnectorCommandRecord waiting = this.SendCommand();
-        ZaloCommandProcessor processor = this.Processor(held, waiting);
+        ConnectorCommandPump processor = this.Processor(held, waiting);
         using CancellationTokenSource stop = new();
         _ = _commands.ReleaseConnectorCommandAsync(_organization, waiting.Id, Arg.Any<CancellationToken>())
             .Returns(call =>
@@ -706,13 +691,13 @@ public sealed class ZaloFriendCommandTests : IDisposable
     private ConnectorCommandRecord SendCommand(Guid? account = null, DateTimeOffset? expiresAt = null)
         => this.Command(ConnectorCommandKind.SendFriendRequest, $"{{\"providerUserId\":\"{ProviderUid}\"}}", expiresAt, account: account);
 
-    private ZaloCommandProcessor Processor(params ConnectorCommandRecord[] claimed) => this.ProcessorOver(_friends, claimed);
+    private ConnectorCommandPump Processor(params ConnectorCommandRecord[] claimed) => this.ProcessorOver(_friends, claimed);
 
-    private ZaloCommandProcessor ProcessorOver(IChannelFriendRequestStore? friends, params ConnectorCommandRecord[] claimed)
+    private ConnectorCommandPump ProcessorOver(IChannelFriendRequestStore friends, params ConnectorCommandRecord[] claimed)
     {
         _ = _commands.ClaimConnectorCommandsAsync(_organization, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
             .Returns(new ConnectorCommandClaim([.. claimed], 0));
-        return new ZaloCommandProcessor(
+        return TestCommands.Pump(
             Substitute.For<IChannelAccountStore>(),
             _commands,
             Substitute.For<IChannelMessageStateStore>(),

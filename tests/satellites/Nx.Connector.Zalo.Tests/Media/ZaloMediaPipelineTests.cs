@@ -19,7 +19,6 @@ using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Media;
 using Nx.Domain.Omnichannel.Messaging;
 using Nx.Satellites.Http;
-using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
@@ -29,6 +28,7 @@ using Nx.Satellites.Media;
 using Nx.Satellites.TestDoubles;
 using Xunit;
 using Zalo.Net.Contracts;
+using Nx.Connector.Zalo.Api;
 
 namespace Nx.Connector.Zalo.Tests.Media;
 

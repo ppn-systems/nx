@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -57,12 +56,8 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
 
     // What was pushed about a customer, numbered, so that an older read cannot put it back.
     private readonly Dictionary<Guid, Pushed> _pushed = [];
-    private readonly Dictionary<Guid, string> _names = [];
+    private readonly MemberNameLookup _names;
     private Dictionary<Guid, string> _tagNames = [];
-
-    // Members whose name is asked and not yet answered.
-    private readonly HashSet<Guid> _asking = [];
-    private int _namesGeneration;
 
     // The pages that hold a customer something was pushed about, to be read again.
     private readonly HashSet<Guid> _dirty = [];
@@ -75,7 +70,6 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private bool _loaded;
     private bool _reading;
     private bool _loadingMore;
-    private bool _typing;
     private bool _open;
     private bool _locked;
     private bool _withheld;
@@ -88,8 +82,8 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private bool _stale;
     private bool _disposed;
     private OpStatus? _failure;
-    private CancellationTokenSource? _typingTimer;
-    private CancellationTokenSource? _rereadTimer;
+    private readonly DelayedCall _typingCall;
+    private readonly DelayedCall _rereadCall;
     private DateTimeOffset _rereadAt = DateTimeOffset.MinValue;
 
     // Longer after a read of more pages, so that the requests of a time stay as few.
@@ -109,9 +103,13 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     {
         _session = session;
         _book = session.CustomerBook;
+        _names = new MemberNameLookup(session.CustomerCareClient);
+        _names.Changed += this.OnNamesRead;
         _dispatcher = dispatcher;
         _loc = localization;
         _time = time;
+        _typingCall = new DelayedCall(time, dispatcher.Post);
+        _rereadCall = new DelayedCall(time, dispatcher.Post);
         _navigation = navigation;
         _stages = stages;
         _permissions = permissions;
@@ -377,6 +375,8 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         _stages.Changed -= this.OnCatalogChanged;
         _loc.LocaleChanged -= this.OnLocaleChanged;
         this.Forget();
+        _typingCall.Dispose();
+        _rereadCall.Dispose();
         _disposed = true;
         this.DisposeFilters();
     }
@@ -410,7 +410,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private async Task LoadMoreAsync()
     {
         // After a failure only a retry asks again, or every layout pass would.
-        if (!_open || _typing || _reading || _loadingMore || _next is null || _failure is not null)
+        if (!_open || _typingCall.IsWaiting || _reading || _loadingMore || _next is null || _failure is not null)
         {
             return;
         }
@@ -533,7 +533,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         _reading = false;
         _loadingMore = false;
         this.Screen.Stop();
-        this.DropPendingNames();
+        _names.DropPending();
         foreach (IDisposable subscription in _subscriptions)
         {
             subscription.Dispose();
@@ -542,8 +542,8 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         _subscriptions.Clear();
         _session.OmnichannelConversationChanged -= this.OnConversationPushedOffThread;
         _session.OmnichannelTagsChanged -= this.OnLabelsOffThread;
-        this.StopTyping();
-        this.StopRereadTimer();
+        _typingCall.Cancel();
+        _rereadCall.Cancel();
         _pushed.Clear();
         _dirty.Clear();
         this.CloseFilterPickers();
@@ -561,9 +561,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         _generation++;
         this.Clear();
         this.ResetQuestion();
-        _namesGeneration++;
-        _asking.Clear();
-        _names.Clear();
+        _names.Forget();
         _tagNames = [];
         this.ShowState();
     }
@@ -601,9 +599,9 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     // stay on screen, only to be looked at, until the answer or the placeholder takes their place.
     private void StartOver(bool keep)
     {
-        this.StopTyping();
+        _typingCall.Cancel();
         _generation++;
-        this.DropPendingNames();
+        _names.DropPending();
         this.Clear(keep && _open);
         this.ShowState();
         if (_open)
@@ -623,39 +621,8 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         _generation++;
         _reading = false;
         _loadingMore = false;
-        this.StopTyping();
-        _typing = true;
-        _typingTimer = new CancellationTokenSource();
-        _ = this.AskAfterPauseAsync(_typingTimer.Token);
+        _typingCall.Start(s_typingPause, () => this.StartOver(keep: true));
         this.ShowState();
-    }
-
-    private async Task AskAfterPauseAsync(CancellationToken token)
-    {
-        try
-        {
-            await Task.Delay(s_typingPause, _time, token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        _dispatcher.Post(() =>
-        {
-            if (!token.IsCancellationRequested)
-            {
-                this.StartOver(keep: true);
-            }
-        });
-    }
-
-    private void StopTyping()
-    {
-        _typing = false;
-        _typingTimer?.Cancel();
-        _typingTimer?.Dispose();
-        _typingTimer = null;
     }
 
     private Task<CustomerBookPage> ReadAsync(CustomerBookKey? after)
@@ -814,7 +781,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
 
         Guid me = _session.Account.MemberId;
         Guid first = ids.Contains(me) ? me : ids[0];
-        string name = first == me ? _loc.Get("BookMe") : _names.GetValueOrDefault(first, string.Empty);
+        string name = first == me ? _loc.Get("BookMe") : _names.NameOf(first);
         return name.Length == 0 || ids.Count == 1 ? name : name + " +" + (ids.Count - 1).ToString(CultureInfo.InvariantCulture);
     }
 
@@ -846,7 +813,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         this.IsOffline = _failure is not null && !this.IsRefused;
         bool held = this.Screen.IsSkeleton;
         this.IsLoading = held;
-        bool empty = none && _failure is null && !_reading && !_typing && _loaded && !held;
+        bool empty = none && _failure is null && !_reading && !_typingCall.IsWaiting && _loaded && !held;
         bool narrowed = this.SearchText.Trim().Length > 0 || this.HasChoices;
         this.IsNothingFound = empty && narrowed;
         this.IsEmpty = empty && !narrowed;
@@ -858,62 +825,14 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private void AskNames()
     {
         Guid me = _session.Account.MemberId;
-        List<Guid> unknown = [.. this.Rows.SelectMany(static r => r.Data.AssigneeIds)
-            .Where(id => id != me && !_names.ContainsKey(id))
-            .Distinct()];
-        if (unknown.Count == 0 || !_open || _session.CustomerCareClient is not { } care)
+        if (_open)
         {
-            return;
+            _names.Ask(this.Rows.SelectMany(static r => r.Data.AssigneeIds).Where(id => id != me));
         }
-
-        // Asked once: a member the directory does not know stays without a name.
-        foreach (Guid id in unknown)
-        {
-            _names[id] = string.Empty;
-            _ = _asking.Add(id);
-        }
-
-        _ = this.ReadNamesAsync(care, unknown);
     }
 
-    // Names under way belong to the question they were asked for: they are asked again with the next one.
-    private void DropPendingNames()
+    private void OnNamesRead()
     {
-        _namesGeneration++;
-        foreach (Guid id in _asking)
-        {
-            _ = _names.Remove(id);
-        }
-
-        _asking.Clear();
-    }
-
-    private async Task ReadNamesAsync(ICustomerCareClient care, IReadOnlyList<Guid> memberIds)
-    {
-        int generation = _namesGeneration;
-        IReadOnlyDictionary<Guid, string>? names = await SessionCallGuard
-            .RunAsync<IReadOnlyDictionary<Guid, string>?>(async () => await care.LoadMemberNamesAsync(memberIds).ConfigureAwait(true), null)
-            .ConfigureAwait(true);
-
-        // The book was closed or asked again meanwhile.
-        if (generation != _namesGeneration)
-        {
-            return;
-        }
-
-        foreach (Guid id in memberIds)
-        {
-            _ = _asking.Remove(id);
-            if (names is null)
-            {
-                _ = _names.Remove(id);
-            }
-            else
-            {
-                _names[id] = names.GetValueOrDefault(id, string.Empty);
-            }
-        }
-
         if (!_disposed)
         {
             this.ShowAll();
@@ -1056,7 +975,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private void AskReread(Guid contactId)
     {
         _ = _dirty.Add(contactId);
-        if (_rereadTimer is not null)
+        if (_rereadCall.IsWaiting)
         {
             return;
         }
@@ -1068,42 +987,13 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        _rereadTimer = new CancellationTokenSource();
-        _ = this.RereadAfterAsync(wait, _rereadTimer.Token);
-    }
-
-    private async Task RereadAfterAsync(TimeSpan wait, CancellationToken token)
-    {
-        try
-        {
-            await Task.Delay(wait, _time, token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        _dispatcher.Post(() =>
-        {
-            if (!token.IsCancellationRequested)
-            {
-                this.StopRereadTimer();
-                _ = this.RereadAsync();
-            }
-        });
-    }
-
-    private void StopRereadTimer()
-    {
-        _rereadTimer?.Cancel();
-        _rereadTimer?.Dispose();
-        _rereadTimer = null;
+        _rereadCall.Start(wait, () => _ = this.RereadAsync());
     }
 
     private async Task RereadAsync()
     {
         // A read under way brings them anyway.
-        if (!_open || _reading || _typing)
+        if (!_open || _reading || _typingCall.IsWaiting)
         {
             _dirty.Clear();
             return;

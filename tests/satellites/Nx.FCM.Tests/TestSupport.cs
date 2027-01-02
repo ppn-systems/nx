@@ -10,6 +10,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Push;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
@@ -107,7 +108,7 @@ internal sealed partial class TestJson : System.Text.Json.Serialization.JsonSeri
 }
 
 /// <summary>Recording in-memory <see cref="IPushDeliveryStore"/>.</summary>
-internal sealed class FakePushStore : IPushDeliveryStore
+internal sealed class FakePushStore : IPushDeliveryStore, IOrganizationDirectory
 {
     public List<string> Calls { get; } = [];
 

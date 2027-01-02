@@ -8,8 +8,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
-using Nx.Connector.Zalo.Commands;
 using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Outbound;
 using Nx.Contracts.Omnichannel;
@@ -18,7 +18,9 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Infrastructure.Persistence;
 using Nx.Satellites.Runtime;
+using Nx.Satellites.Runtime.Commands;
 using Nx.Satellites.Runtime.Hosting;
+using Nx.Connector.Zalo.Markers;
 
 namespace Nx.Connector.Zalo.Runtime;
 
@@ -30,17 +32,18 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
 {
     private readonly IChannelAccountStore _accounts;
     private readonly IChannelRegistryStore _channelRegistry;
+    private readonly IOrganizationDirectory _organizations;
     private readonly IPostgresNotificationListener _listener;
     private readonly ZaloRuntimeRegistry _registry;
-    private readonly ZaloCommandProcessor _commands;
+    private readonly ConnectorCommandPump _commands;
     private readonly ZaloOutboundDelivery _sender;
     private readonly IZaloUidLeases _leases;
     private readonly IEgressProxyStore? _proxies;
     private readonly TimeSpan _sweepInterval;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
-    private readonly AccountPassPump<OrganizationId> _dispatcher;
-    private readonly AccountPassPump<OrganizationId>? _markerPump;
+    private readonly AccountPassPump _dispatcher;
+    private readonly AccountPassPump? _markerPump;
 
     // The token of the running sweeps, for sends started between two of them.
     private CancellationToken _sweepToken;
@@ -49,9 +52,10 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
     public ZaloConnectorSupervisor(
         IChannelAccountStore accounts,
         IChannelRegistryStore channelRegistry,
+        IOrganizationDirectory organizations,
         IPostgresNotificationListener listener,
         ZaloRuntimeRegistry registry,
-        ZaloCommandProcessor commands,
+        ConnectorCommandPump commands,
         ZaloOutboundDelivery sender,
         IZaloUidLeases leases,
         TimeSpan sweepInterval,
@@ -68,6 +72,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
 
         _accounts = accounts;
         _channelRegistry = channelRegistry;
+        _organizations = organizations;
         _listener = listener;
         _registry = registry;
         _commands = commands;
@@ -77,15 +82,13 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         _sweepInterval = sweepInterval;
         _time = time;
         _logger = logger;
-        _dispatcher = new AccountPassPump<OrganizationId>(
-            sender.ProcessAccountAsync,
-            (accountId, ex) => logger.OutboundPumpFailed(accountId, ex.GetType().Name));
+        _dispatcher = AccountPassPump.Outbound(sender.ProcessAccountAsync, logger);
 
         // Null when the marker kill switch is off: the marker channel is then not even listened to.
         // Push first, so a just-delivered local intent is not re-read as provider-newer by the pull of the same pass.
         _markerPump = markers is null || puller is null
             ? null
-            : new AccountPassPump<OrganizationId>(
+            : new AccountPassPump(
                 async (organizationId, accountId, ct) =>
                 {
                     await markers.ProcessAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
@@ -95,16 +98,9 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         registry.BecameSendable += this.OnBecameSendable;
     }
 
-    /// <summary>Observer for the notification listener's failures: logs the exception type name only.</summary>
-    internal static Action<Exception> CreateListenerErrorObserver(ILogger logger)
-    {
-        ArgumentNullException.ThrowIfNull(logger);
-        return ConnectorRunLoop.ListenerErrorObserver(logger.ListenerFailed);
-    }
+    internal AccountPassPump OutboundPump => _dispatcher;
 
-    internal AccountPassPump<OrganizationId> OutboundPump => _dispatcher;
-
-    internal AccountPassPump<OrganizationId>? MarkerPump => _markerPump;
+    internal AccountPassPump? MarkerPump => _markerPump;
 
     public void Dispose() => _registry.BecameSendable -= this.OnBecameSendable;
 
@@ -118,7 +114,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             this.SweepAsync,
             _sweepInterval,
             _time,
-            ex => _logger.SweepFailed(ErrorDescription.Of(ex)),
+            _logger,
             this.WhenIdleAsync);
         try
         {
@@ -156,7 +152,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         // The accounts just restored, all of them after a process start, do not wait one more interval.
         await this.StampServedAsync(_registry.ManagedAccounts.Except(served), ct).ConfigureAwait(false);
 
-        foreach (OrganizationId organizationId in await _channelRegistry.ListOrganizationIdsAsync(ct).ConfigureAwait(false))
+        foreach (OrganizationId organizationId in await _organizations.ListOrganizationIdsAsync(ct).ConfigureAwait(false))
         {
             try
             {
@@ -164,7 +160,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
-                _logger.SweepItemFailed("commands", ex.GetType().Name);
+                ConnectorRunLoop.SweepStepFailed(_logger, "commands", ex);
             }
         }
 
@@ -192,7 +188,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         => ServedAccountStamp.RunAsync(
             served,
             _accounts.MarkChannelAccountsServedAsync,
-            ex => _logger.SweepItemFailed("served", ex.GetType().Name),
+            ex => ConnectorRunLoop.SweepStepFailed(_logger, "served", ex),
             ct);
 
     private async Task RestoreRuntimesAsync(CancellationToken ct)
@@ -217,13 +213,12 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             return;
         }
 
-        IReadOnlyList<AccountReadOutcome<OrganizationId, ChannelAccountRecord>> outcomes = await AccountSnapshotReader.ReadAsync(
+        IReadOnlyList<AccountReadOutcome> outcomes = await AccountSnapshotReader.ReadAsync(
                 unmanaged,
-                _accounts.ListChannelAccountsAsync,
-                static a => a.Id,
+                _accounts,
                 ct)
             .ConfigureAwait(false);
-        foreach (AccountReadOutcome<OrganizationId, ChannelAccountRecord> outcome in outcomes)
+        foreach (AccountReadOutcome outcome in outcomes)
         {
             OrganizationId organizationId = outcome.OrganizationId;
             Guid accountId = outcome.AccountId;
@@ -251,7 +246,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
-                _logger.SweepItemFailed("restore", ex.GetType().Name);
+                ConnectorRunLoop.SweepStepFailed(_logger, "restore", ex);
             }
         }
     }
@@ -279,7 +274,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
-                _logger.SweepItemFailed("proxies", ex.GetType().Name);
+                ConnectorRunLoop.SweepStepFailed(_logger, "proxies", ex);
             }
         }
 
@@ -311,7 +306,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
-                _logger.SweepItemFailed("proxies", ex.GetType().Name);
+                ConnectorRunLoop.SweepStepFailed(_logger, "proxies", ex);
             }
         }
     }
@@ -330,14 +325,14 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             await _commands.ProcessOrganizationAsync(organizationId, ct).ConfigureAwait(false);
         }
         else if (string.Equals(channel, NotificationChannels.Outbound, StringComparison.Ordinal)
-            && NotificationPayload.TryReadOutbound(payload, out _, out Guid accountId)
+            && NotificationPayload.TryReadAccount(payload, out _, out Guid accountId)
             && _registry.CanSend(accountId))
         {
             _dispatcher.Signal(organizationId, accountId, ct);
         }
         else if (_markerPump is not null
             && string.Equals(channel, NotificationChannels.Marker, StringComparison.Ordinal)
-            && NotificationPayload.TryReadOutbound(payload, out _, out Guid markerAccountId)
+            && NotificationPayload.TryReadAccount(payload, out _, out Guid markerAccountId)
             && _registry.IsManaged(markerAccountId))
         {
             _markerPump.Signal(organizationId, markerAccountId, ct);

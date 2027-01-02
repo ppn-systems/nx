@@ -8,8 +8,8 @@ namespace Nx.Host.Omnichannel;
 
 /// <summary>
 /// Log definitions for the omnichannel host workers (ids, counts and exception type names only). They use
-/// <see cref="LoggerMessage.Define{T1,T2}(LogLevel, EventId, string)"/> delegates (AOT-safe, no reflection) because the
-/// architecture tests reserve generated logger messages for the central <c>Internal/Logging.cs</c>, which is outside this change's declared paths.
+/// <see cref="LoggerMessage.Define{T1,T2}(LogLevel, EventId, string)"/> delegates (AOT-safe, no reflection): generated
+/// logger messages are reserved for the central <c>Internal/Logging.cs</c>, and feature logs sit beside their feature.
 /// </summary>
 internal static class OmnichannelHostLogging
 {

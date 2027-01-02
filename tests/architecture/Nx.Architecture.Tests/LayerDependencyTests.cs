@@ -57,13 +57,14 @@ public sealed partial class LayerDependencyTests
     {
         ["Nx.Socket"] = [],
         ["Nx.Socket.Sessions"] = [],
-        ["Nx.UI.Core"] = [],
+        ["Nx.Releases"] = [],
+        ["Nx.UI.Core"] = ["Nx.Releases"],
         ["Nx.UI.Storage"] = ["Nx.UI.Core"],
         ["Nx.UI.ViewModels"] = ["Nx.UI.Core"],
         ["Nx.UI.Components"] = ["Nx.UI.Core", "Nx.UI.ViewModels"],
         ["Nx.Shell"] = ["Nx.Socket", "Nx.Socket.Sessions", "Nx.UI.Core", "Nx.UI.Storage", "Nx.UI.ViewModels", "Nx.UI.Components"],
         ["Nx.Desktop"] = ["Nx.Shell"],
-        ["Nx.Install"] = ["Nx.UI.Core"],
+        ["Nx.Install"] = ["Nx.Releases"],
         ["Nx.Android"] = ["Nx.Shell"],
         ["Nx.iOS"] = ["Nx.Shell"],
         ["Nx.Web.ViewModels"] = ["Nx.Socket"],
@@ -312,7 +313,7 @@ public sealed partial class LayerDependencyTests
     [Fact]
     public void StorageImplementations_AreNotNamedByCoreViewModelsOrComponents()
     {
-        string[] roots = ["ui/Nx.UI.Core", "ui/Nx.UI.ViewModels", "ui/Nx.UI.Components"];
+        string[] roots = ["ui/Nx.Releases", "ui/Nx.UI.Core", "ui/Nx.UI.ViewModels", "ui/Nx.UI.Components"];
         string[] forbidden = ["Nx.UI.Storage", "Nalix.Database"];
         List<string> violations = [];
 
@@ -590,6 +591,15 @@ public sealed partial class LayerDependencyTests
         List<string> locationViolations = [];
         List<string> eventIdViolations = [];
         Dictionary<int, string> seenEventIds = [];
+        int definedEventIds = 0;
+
+        void Claim(int eventId, string relative)
+        {
+            if (!seenEventIds.TryAdd(eventId, relative))
+            {
+                eventIdViolations.Add($"Duplicate log EventId={eventId} in {relative} (already used in {seenEventIds[eventId]}).");
+            }
+        }
 
         foreach (string root in roots)
         {
@@ -603,12 +613,20 @@ public sealed partial class LayerDependencyTests
                 .Order(StringComparer.Ordinal))
             {
                 string content = File.ReadAllText(file);
+                string relative = RepositoryLayout.Relative(file).Replace('\\', '/');
+
+                // LoggerMessage.Define takes its id as new EventId(n, ...); ids of both forms share one space.
+                foreach (Match match in LoggerDefineEventIdRegex().Matches(content))
+                {
+                    definedEventIds++;
+                    Claim(int.Parse(match.Groups["id"].Value, System.Globalization.CultureInfo.InvariantCulture), relative);
+                }
+
                 if (!content.Contains("[LoggerMessage", StringComparison.Ordinal))
                 {
                     continue;
                 }
 
-                string relative = RepositoryLayout.Relative(file).Replace('\\', '/');
                 // The shared connector runtime library keeps its messages in Internal/RuntimeLog.cs so they stay distinct from each connector's own Logging.
                 bool isRuntimeLog = relative.EndsWith("/Nx.Satellites.Runtime/Internal/RuntimeLog.cs", StringComparison.Ordinal);
                 if (!isRuntimeLog && !relative.EndsWith("/Internal/Logging.cs", StringComparison.Ordinal))
@@ -633,21 +651,19 @@ public sealed partial class LayerDependencyTests
                 foreach (Match match in eventIdMatches)
                 {
                     int eventId = int.Parse(match.Groups["id"].Value, System.Globalization.CultureInfo.InvariantCulture);
-                    if (!seenEventIds.TryAdd(eventId, relative))
-                    {
-                        eventIdViolations.Add(
-                            $"Duplicate LoggerMessage EventId={eventId} in {relative} (already used in {seenEventIds[eventId]}).");
-                    }
+                    Claim(eventId, relative);
                 }
             }
         }
 
+        // The scan of the Define form must find something, or it would pass on an empty tree.
+        Assert.NotEqual(0, definedEventIds);
         Assert.True(
             locationViolations.Count == 0,
             $"[LoggerMessage] declarations must live strictly in <Project>/Internal/Logging.cs:{Environment.NewLine}{string.Join(Environment.NewLine, locationViolations)}");
         Assert.True(
             eventIdViolations.Count == 0,
-            $"LoggerMessage EventId violations:{Environment.NewLine}{string.Join(Environment.NewLine, eventIdViolations)}");
+            $"Log EventId violations:{Environment.NewLine}{string.Join(Environment.NewLine, eventIdViolations)}");
     }
 
     private static bool IsUserDeclaredType(Type type)
@@ -665,4 +681,7 @@ public sealed partial class LayerDependencyTests
 
     [GeneratedRegex(@"\bEventId\s*=\s*(?<id>\d+)\b", RegexOptions.CultureInvariant)]
     private static partial Regex LoggerEventIdRegex();
+
+    [GeneratedRegex(@"\bnew\s+EventId\s*\(\s*(?<id>\d+)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex LoggerDefineEventIdRegex();
 }

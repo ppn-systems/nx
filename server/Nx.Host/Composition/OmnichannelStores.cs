@@ -12,9 +12,6 @@ namespace Nx.Host.Composition;
 /// <summary>Bundle of the segregated omnichannel persistence ports backed by one PostgreSQL data source.</summary>
 internal sealed record OmnichannelStores
 {
-    /// <summary>Gets the cross-organization channel registry store.</summary>
-    public required IChannelRegistryStore Registry { get; init; }
-
     /// <summary>Gets the channel account and session material store.</summary>
     public required IChannelAccountStore Accounts { get; init; }
 

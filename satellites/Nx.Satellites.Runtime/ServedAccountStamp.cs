@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Domain.Identifiers;
 
 namespace Nx.Satellites.Runtime;
 
@@ -17,23 +18,21 @@ public static class ServedAccountStamp
     /// reported to <paramref name="onFailure"/> and the others are still stamped; cancellation of <paramref name="ct"/>
     /// propagates.
     /// </summary>
-    /// <typeparam name="TOrganization">The organization identifier type.</typeparam>
     /// <param name="served">The accounts this process serves.</param>
     /// <param name="stamp">Stamps the accounts of one organization.</param>
     /// <param name="onFailure">Receives the failure of one organization.</param>
     /// <param name="ct">The cancellation token.</param>
-    public static async Task RunAsync<TOrganization>(
-        IEnumerable<(TOrganization OrganizationId, Guid ChannelAccountId)> served,
-        Func<TOrganization, IReadOnlyList<Guid>, CancellationToken, Task> stamp,
+    public static async Task RunAsync(
+        IEnumerable<(OrganizationId OrganizationId, Guid ChannelAccountId)> served,
+        Func<OrganizationId, IReadOnlyList<Guid>, CancellationToken, Task> stamp,
         Action<Exception> onFailure,
         CancellationToken ct)
-        where TOrganization : notnull
     {
         ArgumentNullException.ThrowIfNull(served);
         ArgumentNullException.ThrowIfNull(stamp);
         ArgumentNullException.ThrowIfNull(onFailure);
 
-        foreach (IGrouping<TOrganization, Guid> organization in served.GroupBy(static a => a.OrganizationId, static a => a.ChannelAccountId))
+        foreach (IGrouping<OrganizationId, Guid> organization in served.GroupBy(static a => a.OrganizationId, static a => a.ChannelAccountId))
         {
             try
             {

@@ -14,6 +14,7 @@ using Nx.Satellites.Media;
 using Nx.Connector.Zalo.Runtime;
 using Zalo.Net.Contracts;
 using Nx.Connector.Zalo.Outbound;
+using Nx.Connector.Zalo.Api;
 
 namespace Nx.Connector.Zalo.Tests.Outbound;
 

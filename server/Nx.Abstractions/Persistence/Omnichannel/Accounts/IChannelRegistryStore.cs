@@ -11,7 +11,7 @@ using Nx.Domain.Identifiers;
 namespace Nx.Abstractions.Persistence.Omnichannel.Accounts;
 
 /// <summary>
-/// Persistence port for the cross-organization channel registry read by connector supervisors and fallback sweeps.
+/// Persistence port for the cross-organization channel registry read by connector supervisors.
 /// Every tenant method takes <see cref="OrganizationId"/> first and runs under forced row-level security.
 /// </summary>
 public interface IChannelRegistryStore
@@ -20,7 +20,4 @@ public interface IChannelRegistryStore
     Task<IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)>> ListRegisteredChannelAccountsAsync(
         ChannelKind kind,
         CancellationToken ct = default);
-
-    /// <summary>Lists all organization identifiers for fallback sweeps.</summary>
-    Task<IReadOnlyList<OrganizationId>> ListOrganizationIdsAsync(CancellationToken ct = default);
 }

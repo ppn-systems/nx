@@ -5,22 +5,26 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Domain.Identifiers;
 using Xunit;
 
 namespace Nx.Satellites.Runtime.Tests;
 
 public sealed class ServedAccountStampTests
 {
+    private static readonly OrganizationId s_a = OrganizationId.NewVersion7();
+    private static readonly OrganizationId s_b = OrganizationId.NewVersion7();
+
     [Fact]
     public async Task OneStatementPerOrganization_WithItsOwnAccounts()
     {
         Guid first = Guid.NewGuid();
         Guid second = Guid.NewGuid();
         Guid third = Guid.NewGuid();
-        List<(string Organization, IReadOnlyList<Guid> Ids)> calls = [];
+        List<(OrganizationId Organization, IReadOnlyList<Guid> Ids)> calls = [];
 
         await ServedAccountStamp.RunAsync(
-            [("a", first), ("b", second), ("a", third)],
+            [(s_a, first), (s_b, second), (s_a, third)],
             (organization, ids, _) =>
             {
                 calls.Add((organization, ids));
@@ -30,9 +34,9 @@ public sealed class ServedAccountStampTests
             default).ConfigureAwait(true);
 
         Assert.Equal(2, calls.Count);
-        Assert.Equal("a", calls[0].Organization);
+        Assert.Equal(s_a, calls[0].Organization);
         Assert.Equal([first, third], calls[0].Ids);
-        Assert.Equal("b", calls[1].Organization);
+        Assert.Equal(s_b, calls[1].Organization);
         Assert.Equal([second], calls[1].Ids);
     }
 
@@ -40,14 +44,14 @@ public sealed class ServedAccountStampTests
     public async Task FailingOrganization_IsReported_AndTheOthersAreStillStamped()
     {
         InvalidOperationException failure = new("database down");
-        List<string> stamped = [];
+        List<OrganizationId> stamped = [];
         List<Exception> failures = [];
 
         await ServedAccountStamp.RunAsync(
-            [("a", Guid.NewGuid()), ("b", Guid.NewGuid())],
+            [(s_a, Guid.NewGuid()), (s_b, Guid.NewGuid())],
             (organization, _, _) =>
             {
-                if (organization == "a")
+                if (organization == s_a)
                 {
                     return Task.FromException(failure);
                 }
@@ -59,7 +63,7 @@ public sealed class ServedAccountStampTests
             default).ConfigureAwait(true);
 
         Assert.Same(failure, Assert.Single(failures));
-        Assert.Equal(["b"], stamped);
+        Assert.Equal([s_b], stamped);
     }
 
     [Fact]
@@ -70,7 +74,7 @@ public sealed class ServedAccountStampTests
         List<Exception> failures = [];
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ServedAccountStamp.RunAsync(
-            [("a", Guid.NewGuid())],
+            [(s_a, Guid.NewGuid())],
             static (_, _, ct) => Task.FromCanceled(ct),
             failures.Add,
             stop.Token)).ConfigureAwait(true);
