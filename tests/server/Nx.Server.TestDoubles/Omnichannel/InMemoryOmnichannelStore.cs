@@ -21,6 +21,7 @@ using Nx.Contracts.Omnichannel.Routing;
 using Nx.Contracts.Storage;
 using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity.Audit;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Contacts;
 using Nx.Domain.Omnichannel.Conversations;
@@ -127,7 +128,7 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    /// <summary>Audit rows written by the access-token connect and disconnect operations, in write order.</summary>
+    /// <summary>Audit rows the store wrote together with its changes, in write order.</summary>
     public IReadOnlyList<RecordedAudit> Audits
     {
         get
@@ -149,7 +150,7 @@ public sealed class InMemoryOmnichannelStore :
     }
 
     /// <summary>One audit entry written by the in-memory store.</summary>
-    public sealed record RecordedAudit(OrganizationId OrganizationId, MemberId ActorMemberId, AuditAction Action, Guid TargetId, string DetailJson);
+    public sealed record RecordedAudit(OrganizationId OrganizationId, MemberId ActorMemberId, AuditAction Action, Guid? TargetId, string DetailJson);
 
     /// <summary>Seeds a channel account.</summary>
     public void SeedAccount(ChannelAccountRecord account)
@@ -1712,6 +1713,19 @@ public sealed class InMemoryOmnichannelStore :
         lock (_gate)
         {
             _commands[(command.OrganizationId, command.Id)] = command;
+            return Task.FromResult(command);
+        }
+    }
+
+    public Task<ConnectorCommandRecord> CreateAuditedConnectorCommandAsync(ConnectorCommandRecord command, AuditLogEntry audit, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentNullException.ThrowIfNull(audit);
+        _ = ct;
+        lock (_gate)
+        {
+            _commands[(command.OrganizationId, command.Id)] = command;
+            _audits.Add(new RecordedAudit(command.OrganizationId, audit.ActorMemberId!.Value, audit.Action, audit.TargetId, audit.DetailJson ?? string.Empty));
             return Task.FromResult(command);
         }
     }

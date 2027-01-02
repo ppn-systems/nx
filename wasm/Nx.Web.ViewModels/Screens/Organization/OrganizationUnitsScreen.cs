@@ -53,6 +53,9 @@ public sealed class OrganizationUnitsScreen
     /// <summary>Gets a value indicating whether the list is loading.</summary>
     public bool IsLoading { get; private set; }
 
+    /// <summary>Gets a value indicating whether the list arrived at least once.</summary>
+    public bool HasLoaded { get; private set; }
+
     /// <summary>Gets the localization key of the last list error, or null.</summary>
     public string? ListErrorKey { get; private set; }
 
@@ -106,6 +109,7 @@ public sealed class OrganizationUnitsScreen
                     }
 
                     _all = rows;
+                    this.HasLoaded = true;
                     this.Rebuild();
                 }
                 else

@@ -577,7 +577,7 @@ public sealed class CustomerCareCardHeadlessTests
         async (vm, view) =>
         {
             Guid colleague = Guid.CreateVersion7();
-            DirectoryStub.Answers(this._session!, [new ConversationMemberItem { MemberId = colleague, DisplayName = "Bình", RoleLabel = "Tư vấn" }]);
+            DirectoryStub.Answers(this._session!, [new ConversationMemberItem { MemberId = colleague, DisplayName = "Bình" }]);
             view.Press("CareAddTaskButton");
 
             view.Press(view.Form().FindControl<Button>("CareTaskMemberButton")!);

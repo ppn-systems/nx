@@ -3,8 +3,9 @@
 
 using System;
 using Nalix.Abstractions.Serialization;
+using Nx.Contracts.Identity.StaffRecords;
 
-namespace Nx.Contracts.Identity.StaffRecords;
+namespace Nx.Contracts.Identity.People;
 
 /// <summary>One person of the list of people; it holds no protected value.</summary>
 [GenerateFormatter]

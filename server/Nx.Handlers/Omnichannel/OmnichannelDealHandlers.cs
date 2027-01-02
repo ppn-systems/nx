@@ -25,19 +25,23 @@ namespace Nx.Handlers.Omnichannel;
 /// Handles deal packets (<c>0x40A0–0x40AD</c>) and pipeline packets (<c>0x4100–0x4107</c>). Reading needs
 /// <c>omnichannel.conversation.read</c>, writing a deal <c>omnichannel.conversation.handle</c>, making a pipeline the default
 /// <c>omnichannel.conversation.assign</c>. A change of steps or pipelines needs more than reading, which depends on whose
-/// pipeline it is: the service decides, and re-checks the permission and the sight of the contact for every request.
+/// pipeline it is: the service of pipelines decides.
+/// Both services re-check the permission for every request, and that of deals the sight of the contact.
 /// </summary>
 [PacketHandler("Nx.OmnichannelDeals")]
 public sealed class OmnichannelDealHandlers
 {
-    private readonly IDealService _service;
+    private readonly IDealService _deals;
+    private readonly IDealPipelineService _pipelines;
     private readonly ConnectionRegistry _registry;
 
-    internal OmnichannelDealHandlers(IDealService service, ConnectionRegistry registry)
+    internal OmnichannelDealHandlers(IDealService deals, IDealPipelineService pipelines, ConnectionRegistry registry)
     {
-        ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(deals);
+        ArgumentNullException.ThrowIfNull(pipelines);
         ArgumentNullException.ThrowIfNull(registry);
-        _service = service;
+        _deals = deals;
+        _pipelines = pipelines;
         _registry = registry;
     }
 
@@ -55,8 +59,8 @@ public sealed class OmnichannelDealHandlers
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
             _registry,
-            (_service, includeArchived),
-            static (rc, state, ct) => state._service.ListStagesAsync(rc, state.includeArchived, ct),
+            (_pipelines, includeArchived),
+            static (rc, state, ct) => state._pipelines.ListStagesAsync(rc, state.includeArchived, ct),
             static (ListDealStagesReply reply, DealStageListResult state) =>
             {
                 reply.Status = state.Status;
@@ -82,8 +86,8 @@ public sealed class OmnichannelDealHandlers
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
             _registry,
-            (_service, stageId, pipelineId, name, colorArgb),
-            static (rc, state, ct) => state._service.UpsertStageAsync(rc, state.stageId, state.pipelineId, state.name, state.colorArgb, ct),
+            (_pipelines, stageId, pipelineId, name, colorArgb),
+            static (rc, state, ct) => state._pipelines.UpsertStageAsync(rc, state.stageId, state.pipelineId, state.name, state.colorArgb, ct),
             static (UpsertDealStageReply reply, DealStageUpsertOutcome state) =>
             {
                 reply.Status = state.Status;
@@ -108,8 +112,8 @@ public sealed class OmnichannelDealHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_service, stageId, archived, moveToStageId),
-            static (rc, state, ct) => state._service.SetStageArchivedAsync(rc, state.stageId, state.archived, state.moveToStageId, ct));
+            (_pipelines, stageId, archived, moveToStageId),
+            static (rc, state, ct) => state._pipelines.SetStageArchivedAsync(rc, state.stageId, state.archived, state.moveToStageId, ct));
     }
 
     /// <summary>Opcode <c>0x40A5</c>. Puts the steps in a new order.</summary>
@@ -126,8 +130,8 @@ public sealed class OmnichannelDealHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_service, stageIds),
-            static (rc, state, ct) => state._service.ReorderStagesAsync(rc, state.stageIds, ct));
+            (_pipelines, stageIds),
+            static (rc, state, ct) => state._pipelines.ReorderStagesAsync(rc, state.stageIds, ct));
     }
 
     /// <summary>Opcode <c>0x40A6</c>. Lists the deals of one contact.</summary>
@@ -144,8 +148,8 @@ public sealed class OmnichannelDealHandlers
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
             _registry,
-            (_service, contactId),
-            static (rc, state, ct) => state._service.GetContactDealsAsync(rc, state.contactId, ct),
+            (_deals, contactId),
+            static (rc, state, ct) => state._deals.GetContactDealsAsync(rc, state.contactId, ct),
             static (GetContactDealsReply reply, DealListResult state) =>
             {
                 reply.Status = state.Status;
@@ -169,8 +173,8 @@ public sealed class OmnichannelDealHandlers
         Guid pipelineId = context.Packet.PipelineId;
         return this.ReplyWithDealAsync(
             context,
-            (_service, contactId, conversationId, pipelineId),
-            static (rc, state, ct) => state._service.OpenAsync(rc, state.contactId, state.conversationId, state.pipelineId, ct));
+            (_deals, contactId, conversationId, pipelineId),
+            static (rc, state, ct) => state._deals.OpenAsync(rc, state.contactId, state.conversationId, state.pipelineId, ct));
     }
 
     /// <summary>Opcode <c>0x40AA</c>. Writes the need and the amount.</summary>
@@ -189,8 +193,8 @@ public sealed class OmnichannelDealHandlers
         long? amount = ToAmount(context.Packet.Amount);
         return this.ReplyWithDealAsync(
             context,
-            (_service, dealId, version, need, amount),
-            static (rc, state, ct) => state._service.UpdateAsync(rc, state.dealId, state.version, state.need, state.amount, ct));
+            (_deals, dealId, version, need, amount),
+            static (rc, state, ct) => state._deals.UpdateAsync(rc, state.dealId, state.version, state.need, state.amount, ct));
     }
 
     /// <summary>Opcode <c>0x40AB</c>. Moves a deal to another step.</summary>
@@ -208,8 +212,8 @@ public sealed class OmnichannelDealHandlers
         Guid stageId = context.Packet.StageId;
         return this.ReplyWithDealAsync(
             context,
-            (_service, dealId, version, stageId),
-            static (rc, state, ct) => state._service.MoveAsync(rc, state.dealId, state.version, state.stageId, ct));
+            (_deals, dealId, version, stageId),
+            static (rc, state, ct) => state._deals.MoveAsync(rc, state.dealId, state.version, state.stageId, ct));
     }
 
     /// <summary>Opcode <c>0x40AC</c>. Closes a deal as won or lost.</summary>
@@ -230,8 +234,8 @@ public sealed class OmnichannelDealHandlers
         Nx.Contracts.Omnichannel.Deals.DealLostReason lostReason = packet.LostReason;
         return this.ReplyWithDealAsync(
             context,
-            (_service, dealId, version, outcome, amount, lostReason),
-            static (rc, state, ct) => state._service.CloseAsync(rc, state.dealId, state.version, state.outcome, state.amount, state.lostReason, ct));
+            (_deals, dealId, version, outcome, amount, lostReason),
+            static (rc, state, ct) => state._deals.CloseAsync(rc, state.dealId, state.version, state.outcome, state.amount, state.lostReason, ct));
     }
 
     /// <summary>Opcode <c>0x40AD</c>. Opens a closed deal again.</summary>
@@ -248,8 +252,8 @@ public sealed class OmnichannelDealHandlers
         long version = context.Packet.Version;
         return this.ReplyWithDealAsync(
             context,
-            (_service, dealId, version),
-            static (rc, state, ct) => state._service.ReopenAsync(rc, state.dealId, state.version, ct));
+            (_deals, dealId, version),
+            static (rc, state, ct) => state._deals.ReopenAsync(rc, state.dealId, state.version, ct));
     }
 
     /// <summary>Opcode <c>0x4100</c>. Lists the pipelines.</summary>
@@ -266,8 +270,8 @@ public sealed class OmnichannelDealHandlers
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
             _registry,
-            (_service, includeArchived),
-            static (rc, state, ct) => state._service.ListPipelinesAsync(rc, state.includeArchived, ct),
+            (_pipelines, includeArchived),
+            static (rc, state, ct) => state._pipelines.ListPipelinesAsync(rc, state.includeArchived, ct),
             static (ListDealPipelinesReply reply, DealPipelineListResult state) =>
             {
                 reply.Status = state.Status;
@@ -292,8 +296,8 @@ public sealed class OmnichannelDealHandlers
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
             _registry,
-            (_service, draft),
-            static (rc, state, ct) => state._service.UpsertPipelineAsync(rc, Read(state.draft), ct),
+            (_pipelines, draft),
+            static (rc, state, ct) => state._pipelines.UpsertPipelineAsync(rc, Read(state.draft), ct),
             static (UpsertDealPipelineReply reply, DealPipelineUpsertOutcome state) =>
             {
                 reply.Status = state.Status;
@@ -318,8 +322,8 @@ public sealed class OmnichannelDealHandlers
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
             _registry,
-            (_service, pipelineId, archived, moveToStageId),
-            static (rc, state, ct) => state._service.SetPipelineArchivedAsync(rc, state.pipelineId, state.archived, state.moveToStageId, ct),
+            (_pipelines, pipelineId, archived, moveToStageId),
+            static (rc, state, ct) => state._pipelines.SetPipelineArchivedAsync(rc, state.pipelineId, state.archived, state.moveToStageId, ct),
             static (ArchiveDealPipelineReply reply, OpStatus status) => reply.Status = status,
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
@@ -338,8 +342,8 @@ public sealed class OmnichannelDealHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_service, pipelineId),
-            static (rc, state, ct) => state._service.SetDefaultPipelineAsync(rc, state.pipelineId, ct));
+            (_pipelines, pipelineId),
+            static (rc, state, ct) => state._pipelines.SetDefaultPipelineAsync(rc, state.pipelineId, ct));
     }
 
     /// <summary>Opcode <c>0x4107</c>. Puts the shared pipelines, or the caller's own, in a new order.</summary>
@@ -356,8 +360,8 @@ public sealed class OmnichannelDealHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_service, pipelineIds),
-            static (rc, state, ct) => state._service.ReorderPipelinesAsync(rc, state.pipelineIds, ct));
+            (_pipelines, pipelineIds),
+            static (rc, state, ct) => state._pipelines.ReorderPipelinesAsync(rc, state.pipelineIds, ct));
     }
 
     private static DealPipelineDraft Read((Guid Id, string Name, bool Personal, bool Everybody, Guid[] Members) draft)

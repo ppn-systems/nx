@@ -95,7 +95,7 @@
         </div>
         @if (_screen.HasMore)
         {
-            <button id="reminders-more" type="button" class="btn btn--secondary" disabled="@_screen.IsLoading" @onclick="() => _screen.LoadMoreAsync()">@L["Reminders_More"]</button>
+            <Pager ButtonId="reminders-more" MoreText="@L["Reminders_More"]" IsLoading="_screen.IsLoading" OnMore="() => _screen.LoadMoreAsync()" />
         }
     </div>
 }

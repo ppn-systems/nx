@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.Contracts.Identity.StaffRecords;
+namespace Nx.Contracts.Identity.People;
 
 /// <summary>Which people to list by how they sign in.</summary>
 public enum PeopleSignInFilter : byte

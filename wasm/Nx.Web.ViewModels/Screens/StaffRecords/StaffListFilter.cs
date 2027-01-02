@@ -3,6 +3,7 @@
 
 using System;
 using System.Linq;
+using Nx.Contracts.Identity.People;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Web.ViewModels.Screens.People;
 

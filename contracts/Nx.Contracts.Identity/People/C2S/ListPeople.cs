@@ -8,9 +8,9 @@ using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nx.Contracts.Common.Paging;
 using Nx.Contracts.Common.Wire;
-using Nx.Contracts.Identity.People;
+using Nx.Contracts.Identity.StaffRecords;
 
-namespace Nx.Contracts.Identity.StaffRecords.C2S;
+namespace Nx.Contracts.Identity.People.C2S;
 
 /// <summary>Lists the people of the organization by cursor, 50 a page, by name, or by page number in a chosen order: every staff record, with its account, and every account without one.</summary>
 [Packet]

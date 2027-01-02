@@ -95,7 +95,7 @@ public sealed partial class SendContactDialogViewModel : ObservableObject
             candidates.Add(new DirectoryMemberItemViewModel(
                 m.MemberId,
                 m.DisplayName,
-                m.RoleLabel,
+                MemberSecondLine.Of(m, _loc),
                 m.AvatarColorIndex,
                 this.SendCardAsync));
         }

@@ -2297,6 +2297,10 @@
   <data name="Audit_Detail_sizeBytes" xml:space="preserve"><value>Dung lượng (byte)</value></data>
   <data name="Audit_Name_108" xml:space="preserve"><value>Xem số liệu thư viện tệp</value></data>
   <data name="Audit_Sentence_108" xml:space="preserve"><value>đã xem số liệu của thư viện tệp</value></data>
+  <data name="Audit_Name_109" xml:space="preserve"><value>Chấp nhận cảnh báo trước khi đăng nhập tài khoản kênh</value></data>
+  <data name="Audit_Sentence_109" xml:space="preserve"><value>đã chấp nhận cảnh báo trước khi đăng nhập một tài khoản kênh</value></data>
+  <data name="Audit_Detail_channelKind" xml:space="preserve"><value>Loại kênh</value></data>
+  <data name="Audit_Detail_warningVersion" xml:space="preserve"><value>Phiên bản cảnh báo</value></data>
   <data name="Audit_Detail_sort" xml:space="preserve"><value>Sắp xếp</value></data>
   <data name="Audit_Detail_placeKind" xml:space="preserve"><value>Nơi để tệp</value></data>
   <data name="Audit_Detail_mediaKind" xml:space="preserve"><value>Loại tệp đã lọc</value></data>
@@ -2460,4 +2464,22 @@
   <data name="Proxy_Total" xml:space="preserve"><value>{0} proxy</value></data>
   <data name="Staff_DeleteRow_Title" xml:space="preserve"><value>Xóa mục</value></data>
   <data name="StaffFile_Delete_Title" xml:space="preserve"><value>Xóa tệp</value></data>
+  <data name="Pager_Of" xml:space="preserve"><value>trong</value></data>
+  <data name="Pager_OfMoreThan" xml:space="preserve"><value>trong hơn</value></data>
+  <data name="Pager_MoreThan" xml:space="preserve"><value>Hơn</value></data>
+  <data name="Pager_Size" xml:space="preserve"><value>Hàng mỗi trang</value></data>
+  <data name="Pager_Previous" xml:space="preserve"><value>Trước</value></data>
+  <data name="Pager_Next" xml:space="preserve"><value>Tiếp</value></data>
+  <data name="Pager_Label" xml:space="preserve"><value>Phân trang: {0}</value></data>
+  <data name="Pager_Page" xml:space="preserve"><value>Trang {0}</value></data>
+  <data name="Pager_PageOf" xml:space="preserve"><value>Trang {0}/{1}</value></data>
+  <data name="Pager_Jump" xml:space="preserve"><value>Đến trang</value></data>
+  <data name="Pager_JumpRange" xml:space="preserve"><value>Đến trang, từ 1 đến {0}</value></data>
+  <data name="Pager_Limit" xml:space="preserve"><value>Chỉ xem được {0} {1} đầu. Hãy lọc hẹp hơn để thấy phần còn lại.</value></data>
+  <data name="Noun_Person" xml:space="preserve"><value>người</value></data>
+  <data name="Noun_People" xml:space="preserve"><value>người</value></data>
+  <data name="Noun_Unit" xml:space="preserve"><value>nhóm</value></data>
+  <data name="Noun_Units" xml:space="preserve"><value>nhóm</value></data>
+  <data name="Noun_QuickReply" xml:space="preserve"><value>câu trả lời</value></data>
+  <data name="Noun_QuickReplies" xml:space="preserve"><value>câu trả lời</value></data>
 </root>

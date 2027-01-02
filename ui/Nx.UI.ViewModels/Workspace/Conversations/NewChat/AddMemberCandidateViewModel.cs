@@ -20,14 +20,14 @@ public sealed partial class AddMemberCandidateViewModel : ObservableObject
     public AddMemberCandidateViewModel(
         Guid memberId,
         string displayName,
-        string roleLabel,
+        string secondLine,
         bool isAlreadyJoined,
         string joinedLabel,
         Action onSelectionChanged)
     {
         this.MemberId = memberId;
         this.DisplayName = displayName;
-        this.RoleLabel = roleLabel;
+        this.SecondLine = secondLine;
         this.Initials = VietnameseTextFolder.ExtractInitials(displayName);
         this.ColorIndex = AvatarPalette.FromId(memberId);
         this.IsAlreadyJoined = isAlreadyJoined;
@@ -42,8 +42,8 @@ public sealed partial class AddMemberCandidateViewModel : ObservableObject
     /// <summary>Colleague display name.</summary>
     public string DisplayName { get; }
 
-    /// <summary>Organization role label.</summary>
-    public string RoleLabel { get; }
+    /// <summary>Text under the name.</summary>
+    public string SecondLine { get; }
 
     /// <summary>Avatar initials.</summary>
     public string Initials { get; }

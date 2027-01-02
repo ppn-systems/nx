@@ -2,7 +2,9 @@
 @inherits ReconnectingPage
 @inject ToastService Toasts
 @inject IJSRuntime Js
+@inject NavigationManager Nav
 @inject IStringLocalizer<Strings> L
+@using Microsoft.AspNetCore.Components.Routing
 @using System.Globalization
 
 <div class="page-header">
@@ -22,11 +24,18 @@
         <div class="field field--search">
             <label class="field__label visually-hidden" for="quick-replies-search">@L["QuickReplies_Search"]</label>
             <div class="search">
-                <input id="quick-replies-search" type="search" placeholder="@L["QuickReplies_Search"]" @bind="_screen.Query" @bind:event="oninput" />
+                <input id="quick-replies-search" type="search" placeholder="@L["QuickReplies_Search"]" @bind="_screen.Query" @bind:event="oninput" @bind:after="_pages.Restart" />
             </div>
         </div>
     </Search>
 </ListToolbar>
+
+@{
+    IReadOnlyList<QuickReplySnapshot> visible = _screen.Visible;
+    // A deletion can leave the page past the end: the last page with rows is shown. Before the replies are here, the page of
+    // the address stands.
+    int page = _screen.IsLoaded ? _pages.Fit(visible.Count) : _pages.Page;
+}
 
 <div class="table-wrap">
     <table class="grid" id="quick-replies-table">
@@ -34,7 +43,7 @@
             <tr><th>@L["QuickReplies_Body"]</th><th>@L["QuickReplies_Name"]</th><th>@L["QuickReplies_Shortcut"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
         </thead>
         <tbody>
-            @foreach (QuickReplySnapshot reply in _screen.Visible)
+            @foreach (QuickReplySnapshot reply in visible.Skip(_pages.Skip).Take(_pages.Size))
             {
                 <tr @key="reply.Id">
                     <td class="quick-text" data-label="@L["QuickReplies_Body"]"><div class="message-preview">@ListText(reply.Body)</div></td>
@@ -60,8 +69,11 @@
         </tbody>
     </table>
     <ListState IsLoading="_screen.IsLoading && !_screen.IsLoaded" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
-               IsEmpty="_screen.IsLoaded && _screen.Visible.Count == 0" EmptyText="@L[_screen.All.Count == 0 ? "QuickReplies_Empty" : "QuickReplies_NoMatch"]"
-               IsFiltered="_screen.All.Count > 0" OnClear="() => _screen.Query = string.Empty" />
+               IsEmpty="_screen.IsLoaded && visible.Count == 0" EmptyText="@L[_screen.All.Count == 0 ? "QuickReplies_Empty" : "QuickReplies_NoMatch"]"
+               IsFiltered="_screen.All.Count > 0" OnClear="ClearSearch" />
+    <Pager Form="Pager.Kind.Numbers" ListId="quick-replies-table" Page="page" Size="_pages.Size" Total="visible.Count"
+           One="@L["Noun_QuickReply"]" Many="@L["Noun_QuickReplies"]" Href="@(FreeText ? null : page => _pages.Write(Address, page: page))"
+           PageChanged="Turn" SizeChanged="_pages.Resize" />
 </div>
 
 @if (_screen.Draft is { } draft)
@@ -144,6 +156,7 @@
 
 @code {
     private QuickRepliesScreen _screen = default!;
+    private readonly PageState _pages = new();
     private int? _cursor;
 
     protected override Task ReloadAsync() => _screen.LoadAsync();
@@ -168,6 +181,11 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await base.OnAfterRenderAsync(firstRender);
+        if (_screen.IsLoaded && IsHere(Address) && _pages.Write(Address, FreeText) is { } wanted && wanted != Address)
+        {
+            Nav.NavigateTo(wanted, replace: true);
+        }
+
         if (_cursor is { } cursor && _screen.Draft is not null)
         {
             _cursor = null;
@@ -181,7 +199,37 @@
     {
         _screen = new QuickRepliesScreen(() => Session.QuickReplies, Session.Can);
         _screen.Changed += OnScreenChanged;
+        _pages.Read(Address);
+        Nav.LocationChanged += OnLocationChanged;
         await _screen.LoadAsync();
+    }
+
+    private string Address => Nav.ToBaseRelativePath(Nav.Uri);
+
+    private bool FreeText => _screen.Query.Trim().Length > 0;
+
+    private static bool IsHere(string address) => address.Split('?', '#')[0].TrimEnd('/') == "quick-replies";
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        string address = Nav.ToBaseRelativePath(e.Location);
+        if (IsHere(address))
+        {
+            _pages.Read(address, FreeText);
+            _ = InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void Turn(int page)
+    {
+        _pages.Turn(page);
+        Nav.NavigateTo(_pages.Write(Address, FreeText));
+    }
+
+    private void ClearSearch()
+    {
+        _screen.Query = string.Empty;
+        _pages.Restart();
     }
 
     protected override string BusyKey => "quick-replies";
@@ -210,6 +258,7 @@
     {
         if (disposing)
         {
+            Nav.LocationChanged -= OnLocationChanged;
             _screen.Changed -= OnScreenChanged;
             _screen.Dispose();
         }

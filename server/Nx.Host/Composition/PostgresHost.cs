@@ -176,6 +176,8 @@ internal static class PostgresHost
                     staffProtector,
                     new MemberProvisioning(stores.Members, stores.Identity.Roles, stores.Identity.Organizations, TimeProvider.System),
                     loggerFactory),
+                peopleService: IdentityComposition.CreatePeopleService(dataSource, staffProtector, loggerFactory),
+                staffReminderService: IdentityComposition.CreateStaffReminderService(dataSource),
                 staffFileService: IdentityComposition.CreateStaffFileService(
                     dataSource,
                     storage.StaffFiles,
@@ -210,9 +212,14 @@ internal static class PostgresHost
                     loggerFactory),
                 omniDealFactory: notifiers => OmnichannelComposition.CreateDealService(
                     stores.Deals,
+                    stores.Inbox,
+                    stores.Members,
+                    notifiers.Deals,
+                    TimeProvider.System,
+                    loggerFactory),
+                omniDealPipelineFactory: notifiers => OmnichannelComposition.CreateDealPipelineService(
                     stores.DealStages,
                     stores.DealPipelines,
-                    stores.Inbox,
                     stores.Members,
                     notifiers.Deals,
                     TimeProvider.System,

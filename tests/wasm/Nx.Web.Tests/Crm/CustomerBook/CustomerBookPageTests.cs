@@ -165,7 +165,7 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
         DomNode table = await page.ByIdAsync("book-table").ConfigureAwait(true);
         Assert.Equal(
             ["book-sort-Name", "book-sort-TimesBought", "book-sort-LastMessage"],
-            table.All().Where(static n => n.HasClass("book-sort")).Select(static n => n.Attribute("id")));
+            table.All().Where(static n => n.HasClass("grid__sort")).Select(static n => n.Attribute("id")));
         Assert.Equal("descending", await SortOfAsync(page, "book-sort-LastMessage").ConfigureAwait(true));
 
         await ClickAsync(page, "book-sort-Name").ConfigureAwait(true);
