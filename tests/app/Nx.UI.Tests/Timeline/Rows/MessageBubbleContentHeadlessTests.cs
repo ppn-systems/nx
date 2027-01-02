@@ -3,6 +3,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -11,6 +12,7 @@ using Nx.UI.Components.Controls.Messages;
 using Nx.UI.Components.Views.Timeline.Polls;
 using Nx.UI.Components.Views.Timeline.Rows;
 using Nx.UI.Core.Messages;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Scenes;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
@@ -76,6 +78,31 @@ public sealed class MessageBubbleContentHeadlessTests
             return Task.CompletedTask;
         }, width: 1280).ConfigureAwait(true);
     }
+
+    [Fact]
+    public async Task ASecondHeaderOrSecondTicks_TakeThePlaceOfTheFirst()
+        => _ = await SharedHeadlessSession.Instance.Dispatch(
+            () =>
+            {
+                MessageBubbleContentView body = new();
+                StackPanel line = body.FindControl<StackPanel>("MetaLine")!;
+                int parts = body.Children.Count;
+                int marks = line.Children.Count;
+                Border header = new();
+                Border ticks = new();
+
+                body.Header = new Border();
+                body.Header = header;
+                body.Ticks = new Border();
+                body.Ticks = ticks;
+
+                Assert.Equal(parts + 1, body.Children.Count);
+                Assert.Same(header, body.Children[0]);
+                Assert.Equal(marks + 1, line.Children.Count);
+                Assert.Same(ticks, line.Children[^1]);
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
 
     // The message of one kind of the phone room, of one side only.
     private static ChatMessageItem[] Of(string kind, bool mine)

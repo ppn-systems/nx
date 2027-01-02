@@ -28,12 +28,17 @@ public sealed partial class MessageBubbleContentView : BubblePanel
         }
     }
 
-    /// <summary>The row's line above the body that names the sender. Set once.</summary>
+    /// <summary>The row's line above the body that names the sender.</summary>
     public Control? Header
     {
         get;
         set
         {
+            if (field is not null)
+            {
+                _ = this.Children.Remove(field);
+            }
+
             field = value;
             if (value is not null)
             {
@@ -42,12 +47,17 @@ public sealed partial class MessageBubbleContentView : BubblePanel
         }
     }
 
-    /// <summary>The row's delivery ticks, at the end of the line with the time. Set once.</summary>
+    /// <summary>The row's delivery ticks, at the end of the line with the time.</summary>
     public Control? Ticks
     {
         get;
         set
         {
+            if (field is not null)
+            {
+                _ = MetaLine.Children.Remove(field);
+            }
+
             field = value;
             if (value is not null)
             {

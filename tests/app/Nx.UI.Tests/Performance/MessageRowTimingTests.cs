@@ -25,7 +25,8 @@ namespace Nx.UI.Tests.Performance;
 
 /// <summary>
 /// What a message row costs: one new row, the first fill of a room of 500 mixed messages and a scroll through all of
-/// it. A measurement and not a check: it runs only when NX_TEST_MEASURE names a file, and appends its numbers to it.
+/// it. A measurement tool and not a test: it asserts nothing, so no change of the product can make it fail. It does its
+/// work only when NX_TEST_MEASURE names a file, and appends its numbers to that file.
 /// </summary>
 [Collection("Headless")]
 public sealed class MessageRowTimingTests
