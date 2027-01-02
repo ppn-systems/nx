@@ -324,7 +324,7 @@ else
         }
     }
 
-    private bool LeavingLosesDraft => Session.State == AdminState.SignedIn && _screen.CanManage && _screen.IsDirty;
+    private bool LeavingLosesDraft() => Session.State == AdminState.SignedIn && _screen.CanManage && _screen.IsDirty;
 
     // Another page of the same unit keeps the draft.
     private bool IsThisUnit(string location) => IsHere(Nav.ToBaseRelativePath(Nav.ToAbsoluteUri(location).ToString()));

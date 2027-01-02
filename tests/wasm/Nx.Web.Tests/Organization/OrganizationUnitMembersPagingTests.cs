@@ -174,6 +174,64 @@ public sealed class OrganizationUnitMembersPagingTests : IAsyncLifetime, IDispos
         Assert.Equal(expected, back.Attribute("href"));
     }
 
+    [Fact]
+    public async Task LeavingWithChanges_Asks_ButNotForAnotherPageOfTheUnit_NorAfterSaving()
+    {
+        await this.ShowAsync(assigned: 60, others: 0).ConfigureAwait(true);
+        DomRenderer page = this._page!;
+        await page.ClickAsync(await FirstRemoveAsync(page).ConfigureAwait(true)).ConfigureAwait(true);
+
+        // Another page of the same unit keeps the draft and asks nothing.
+        await this.FollowAsync(page, "2").ConfigureAwait(true);
+        Assert.Equal(s_path + "?page=2", this._navigation.Relative);
+        Assert.Null(await QuestionAsync(page).ConfigureAwait(true));
+
+        await this.GoAsync(page, "units").ConfigureAwait(true);
+        DomNode question = (await QuestionAsync(page).ConfigureAwait(true))!;
+        Assert.Equal(s_path + "?page=2", this._navigation.Relative);
+        await page.ClickAsync(question.All().First(static n => n.Has("data-dialog-cancel"))).ConfigureAwait(true);
+        Assert.Null(await QuestionAsync(page).ConfigureAwait(true));
+        Assert.Equal(s_path + "?page=2", this._navigation.Relative);
+
+        await page.ClickAsync(await page.ByIdAsync("unit-members-save").ConfigureAwait(true)).ConfigureAwait(true);
+        await this.GoAsync(page, "units").ConfigureAwait(true);
+
+        Assert.Null(await QuestionAsync(page).ConfigureAwait(true));
+        Assert.Equal("units", this._navigation.Relative);
+    }
+
+    [Fact]
+    public async Task ThePeopleTickedInThePicker_AreAddedTogether_AndWaitToBeSaved()
+    {
+        await this.ShowAsync(assigned: 1, others: 3).ConfigureAwait(true);
+        DomRenderer page = this._page!;
+        await page.ClickAsync(await page.ByIdAsync("unit-members-add").ConfigureAwait(true)).ConfigureAwait(true);
+
+        foreach (int box in new[] { 0, 1 })
+        {
+            DomNode tick = (await page.ByIdAsync("unit-members-candidates").ConfigureAwait(true)).All().Where(static n => n.HasClass("act-pick")).ElementAt(box);
+            await page.RaiseAsync(tick, "onchange", new ChangeEventArgs { Value = true }).ConfigureAwait(true);
+        }
+
+        // Nothing is in the list before the choice is confirmed.
+        _ = Assert.Single(await RowsAsync(page, "unit-members-assigned").ConfigureAwait(true));
+        await page.ClickAsync(await page.ByIdAsync("unit-members-confirm").ConfigureAwait(true)).ConfigureAwait(true);
+
+        Assert.Equal(3, (await RowsAsync(page, "unit-members-assigned").ConfigureAwait(true)).Count);
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "unit-members-picker").ConfigureAwait(true));
+        Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "unit-members-save-bar").ConfigureAwait(true));
+
+        await page.ClickAsync(await page.ByIdAsync("unit-members-discard").ConfigureAwait(true)).ConfigureAwait(true);
+
+        _ = Assert.Single(await RowsAsync(page, "unit-members-assigned").ConfigureAwait(true));
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "unit-members-save-bar").ConfigureAwait(true));
+        _ = await this._units.DidNotReceiveWithAnyArgs().ChangeOrganizationUnitMembersAsync(default, default!, default!, default).ConfigureAwait(true);
+    }
+
+    private static Task<DomNode?> QuestionAsync(DomRenderer page) => page.FindAsync(static n => n.Attribute("role") == "alertdialog");
+
+    private Task GoAsync(DomRenderer page, string address) => page.Dispatcher.InvokeAsync(() => this._navigation.NavigateTo(address));
+
     private static string Name(int i) => "Member " + i.ToString("000", System.Globalization.CultureInfo.InvariantCulture);
 
     private static async Task<IReadOnlyList<string>> RowsAsync(DomRenderer page, string table)

@@ -4,7 +4,7 @@
 @* Asks before a page with unsaved changes is left. The navigation is held until the question is answered; closing the tab
    or loading another site is asked by the browser itself. *@
 
-<NavigationLock ConfirmExternalNavigation="When" OnBeforeInternalNavigation="AskAsync" />
+<NavigationLock ConfirmExternalNavigation="When()" OnBeforeInternalNavigation="AskAsync" />
 
 @if (_answer is not null)
 {
@@ -15,8 +15,8 @@
 @code {
     private TaskCompletionSource<bool>? _answer;
 
-    /// <summary>Whether leaving would lose something.</summary>
-    [Parameter, EditorRequired] public bool When { get; set; }
+    /// <summary>Whether leaving would lose something, asked at the moment of leaving: a save may just have settled it.</summary>
+    [Parameter, EditorRequired] public Func<bool> When { get; set; } = default!;
 
     /// <summary>Addresses that keep what is unsaved, such as another page of the same list.</summary>
     [Parameter] public Func<string, bool>? Keeps { get; set; }
@@ -32,7 +32,7 @@
 
     private async Task AskAsync(LocationChangingContext context)
     {
-        if (!When || Keeps?.Invoke(context.TargetLocation) == true)
+        if (!When() || Keeps?.Invoke(context.TargetLocation) == true)
         {
             return;
         }

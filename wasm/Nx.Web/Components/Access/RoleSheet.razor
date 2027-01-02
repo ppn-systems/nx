@@ -242,7 +242,7 @@ else
 
     protected override bool HasUnfinishedWork => _screen.IsDraftChanged || _screen.IsBusy;
 
-    private bool LeavingLosesDraft => Session.State == AdminState.SignedIn && _screen.CanManage && _screen.IsDraftChanged;
+    private bool LeavingLosesDraft() => Session.State == AdminState.SignedIn && _screen.CanManage && _screen.IsDraftChanged;
 
     protected override async Task OnInitializedAsync()
     {
