@@ -42,14 +42,14 @@ public sealed class PostgresDataSubjectRequestStore : IDataSubjectRequestStore
                 _ = cmd.Parameters.AddWithValue(request.OrganizationId.Value);
                 _ = cmd.Parameters.AddWithValue(request.Id);
                 _ = cmd.Parameters.AddWithValue((short)request.Kind);
-                _ = cmd.Parameters.Add(UuidParameter(request.SubjectMemberId?.Value));
-                _ = cmd.Parameters.Add(UuidParameter(request.SubjectContactId));
+                cmd.AddNullable(request.SubjectMemberId?.Value, NpgsqlDbType.Uuid);
+                cmd.AddNullable(request.SubjectContactId, NpgsqlDbType.Uuid);
                 _ = cmd.Parameters.AddWithValue((short)request.Status);
                 _ = cmd.Parameters.AddWithValue(request.RequestedBy.Value);
                 _ = cmd.Parameters.AddWithValue(request.RequestedAt);
                 _ = cmd.Parameters.AddWithValue(request.DueAt);
                 _ = cmd.Parameters.AddWithValue(request.NextAttemptAt);
-                _ = cmd.Parameters.Add(UuidParameter(request.SubjectChannelAccountId));
+                cmd.AddNullable(request.SubjectChannelAccountId, NpgsqlDbType.Uuid);
                 _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)request.SubjectProviderUserId ?? DBNull.Value });
                 object? inserted = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
                 if (inserted is Guid id)
@@ -99,7 +99,7 @@ public sealed class PostgresDataSubjectRequestStore : IDataSubjectRequestStore
         {
             using NpgsqlCommand cmd = new(DataSubjectSql.ListRequests, db.Connection, db.Transaction);
             _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.Add(UuidParameter(beforeRequestId == Guid.Empty ? null : beforeRequestId));
+            cmd.AddNullable<Guid>(beforeRequestId == Guid.Empty ? null : beforeRequestId, NpgsqlDbType.Uuid);
             _ = cmd.Parameters.AddWithValue(limit);
             List<DataSubjectRequest> items = [];
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -244,7 +244,7 @@ public sealed class PostgresDataSubjectRequestStore : IDataSubjectRequestStore
             _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = (object?)request.LockedUntil ?? DBNull.Value });
             _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = (object?)request.CompletedAt ?? DBNull.Value });
             _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = (object?)request.ExpiresAt ?? DBNull.Value });
-            _ = cmd.Parameters.Add(UuidParameter(request.ResultObjectId?.Value));
+            cmd.AddNullable(request.ResultObjectId?.Value, NpgsqlDbType.Uuid);
             _ = cmd.Parameters.AddWithValue(request.ResultSizeBytes);
             _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = request.FailureCode is { } code ? (short)code : DBNull.Value });
             _ = cmd.Parameters.AddWithValue(request.MessageCount);
@@ -283,19 +283,15 @@ public sealed class PostgresDataSubjectRequestStore : IDataSubjectRequestStore
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<DataSubjectRequest>> ListExpiredExportsAsync(OrganizationId organizationId, DateTimeOffset nowUtc, int limit, CancellationToken ct = default)
-        => DataSubjectRows.ReadRowsAsync(
-            _dataSource,
-            organizationId,
-            DataSubjectSql.ListExpiredExports,
-            cmd =>
-            {
-                _ = cmd.Parameters.AddWithValue(organizationId.Value);
-                _ = cmd.Parameters.AddWithValue(nowUtc);
-                _ = cmd.Parameters.AddWithValue(limit);
-            },
-            static r => Map(r),
-            ct);
+    public async Task<IReadOnlyList<DataSubjectRequest>> ListExpiredExportsAsync(OrganizationId organizationId, DateTimeOffset nowUtc, int limit, CancellationToken ct = default)
+    {
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = db.CreateCommand(DataSubjectSql.ListExpiredExports, organizationId.Value, nowUtc, limit);
+            return await cmd.ReadListAsync(static r => Map(r), ct).ConfigureAwait(false);
+        }
+    }
 
     /// <inheritdoc />
     public async Task<bool> QueueObjectDeletionAsync(OrganizationId organizationId, StorageObjectId objectId, DateTimeOffset nowUtc, CancellationToken ct = default)
@@ -315,9 +311,6 @@ public sealed class PostgresDataSubjectRequestStore : IDataSubjectRequestStore
 
     private static bool IsTerminal(DataSubjectRequestStatus status)
         => status is not (DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running);
-
-    private static NpgsqlParameter UuidParameter(Guid? value)
-        => new() { NpgsqlDbType = NpgsqlDbType.Uuid, Value = value is { } v ? v : DBNull.Value };
 
     private static DataSubjectRequest Map(NpgsqlDataReader r)
         => new()

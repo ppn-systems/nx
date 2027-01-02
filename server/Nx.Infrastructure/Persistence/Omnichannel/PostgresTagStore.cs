@@ -37,7 +37,7 @@ public sealed class PostgresTagStore : ITagStore
         await using (session.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(includeArchived ? TagSql.ListAll : TagSql.ListActive, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
+            cmd.AddValue(organizationId.Value);
             return await ReadTagsAsync(cmd, ct).ConfigureAwait(false);
         }
     }
@@ -70,12 +70,12 @@ public sealed class PostgresTagStore : ITagStore
                     }
 
                     using NpgsqlCommand insert = new(TagSql.InsertTag, session.Connection, session.Transaction);
-                    Add(insert, organizationId.Value);
-                    Add(insert, Guid.CreateVersion7());
-                    Add(insert, name);
-                    Add(insert, (long)colorArgb);
-                    Add(insert, now);
-                    Add(insert, by.Value);
+                    insert.AddValue(organizationId.Value);
+                    insert.AddValue(Guid.CreateVersion7());
+                    insert.AddValue(name);
+                    insert.AddValue((long)colorArgb);
+                    insert.AddValue(now);
+                    insert.AddValue(by.Value);
                     stored = (await ReadTagsAsync(insert, ct).ConfigureAwait(false))[0];
                     await WriteAuditAsync(session, organizationId, audit, stored.Id, ct).ConfigureAwait(false);
                 }
@@ -88,11 +88,11 @@ public sealed class PostgresTagStore : ITagStore
                     }
 
                     using NpgsqlCommand update = new(TagSql.UpdateTag, session.Connection, session.Transaction);
-                    Add(update, organizationId.Value);
-                    Add(update, tagId);
-                    Add(update, name);
-                    Add(update, (long)colorArgb);
-                    Add(update, now);
+                    update.AddValue(organizationId.Value);
+                    update.AddValue(tagId);
+                    update.AddValue(name);
+                    update.AddValue((long)colorArgb);
+                    update.AddValue(now);
                     stored = (await ReadTagsAsync(update, ct).ConfigureAwait(false))[0];
                     if (!string.Equals(current.Name, name, StringComparison.Ordinal) || current.ColorArgb != colorArgb)
                     {
@@ -142,10 +142,10 @@ public sealed class PostgresTagStore : ITagStore
                 }
 
                 using NpgsqlCommand cmd = new(TagSql.SetArchived, session.Connection, session.Transaction);
-                Add(cmd, organizationId.Value);
-                Add(cmd, tagId);
-                Add(cmd, archived);
-                Add(cmd, now);
+                cmd.AddValue(organizationId.Value);
+                cmd.AddValue(tagId);
+                cmd.AddValue(archived);
+                cmd.AddValue(now);
                 _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 await WriteAuditAsync(session, organizationId, audit, tagId, ct).ConfigureAwait(false);
                 await session.CommitAsync(ct).ConfigureAwait(false);
@@ -171,8 +171,8 @@ public sealed class PostgresTagStore : ITagStore
         {
             Dictionary<Guid, List<Guid>> grouped = [];
             NpgsqlBatchCommand first = session.CreateFirstCommand(TagSql.GetConversationTagIds);
-            Add(first, organizationId.Value);
-            Add(first, conversationIds.ToArray());
+            first.AddValue(organizationId.Value);
+            first.AddValue(conversationIds.ToArray());
             using NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             while (await reader.ReadAsync(ct).ConfigureAwait(false))
             {
@@ -221,20 +221,20 @@ public sealed class PostgresTagStore : ITagStore
             int removed;
             using (NpgsqlCommand delete = new(TagSql.DeleteActiveConversationTagsExcept, session.Connection, session.Transaction))
             {
-                Add(delete, organizationId.Value);
-                Add(delete, conversationId);
-                Add(delete, tags);
+                delete.AddValue(organizationId.Value);
+                delete.AddValue(conversationId);
+                delete.AddValue(tags);
                 removed = await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
             int added;
             using (NpgsqlCommand insert = new(TagSql.InsertConversationTags, session.Connection, session.Transaction))
             {
-                Add(insert, organizationId.Value);
-                Add(insert, conversationId);
-                Add(insert, tags);
-                Add(insert, by.Value);
-                Add(insert, now);
+                insert.AddValue(organizationId.Value);
+                insert.AddValue(conversationId);
+                insert.AddValue(tags);
+                insert.AddValue(by.Value);
+                insert.AddValue(now);
                 added = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
@@ -287,9 +287,9 @@ public sealed class PostgresTagStore : ITagStore
             if (remove.Length > 0)
             {
                 using NpgsqlCommand delete = new(TagSql.BulkDelete, session.Connection, session.Transaction);
-                Add(delete, organizationId.Value);
-                Add(delete, conversations);
-                Add(delete, remove);
+                delete.AddValue(organizationId.Value);
+                delete.AddValue(conversations);
+                delete.AddValue(remove);
                 await CollectAsync(delete, changed, ct).ConfigureAwait(false);
             }
 
@@ -297,11 +297,11 @@ public sealed class PostgresTagStore : ITagStore
             {
                 HashSet<Guid> grown = [];
                 using NpgsqlCommand insert = new(TagSql.BulkInsert, session.Connection, session.Transaction);
-                Add(insert, organizationId.Value);
-                Add(insert, conversations);
-                Add(insert, add);
-                Add(insert, by.Value);
-                Add(insert, now);
+                insert.AddValue(organizationId.Value);
+                insert.AddValue(conversations);
+                insert.AddValue(add);
+                insert.AddValue(by.Value);
+                insert.AddValue(now);
                 await CollectAsync(insert, grown, ct).ConfigureAwait(false);
                 if (!await AllAttachedAsync(session, organizationId, conversations, add, ct).ConfigureAwait(false))
                 {
@@ -332,16 +332,10 @@ public sealed class PostgresTagStore : ITagStore
             ? Task.CompletedTask
             : AuditLogWriter.InsertAuditLogAsync(session, organizationId, audit with { TargetId = tagId }, ct);
 
-    private static void Add(NpgsqlCommand cmd, object value)
-        => _ = cmd.Parameters.AddWithValue(value);
-
-    private static void Add(NpgsqlBatchCommand cmd, object value)
-        => _ = cmd.Parameters.AddWithValue(value);
-
     private static async Task<long> CountActiveAsync(OrganizationDbSession session, OrganizationId organizationId, CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(TagSql.CountActive, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
+        cmd.AddValue(organizationId.Value);
         return (long)(await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L);
     }
 
@@ -353,8 +347,8 @@ public sealed class PostgresTagStore : ITagStore
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, ids);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(ids);
         return (long)(await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L);
     }
 
@@ -366,9 +360,9 @@ public sealed class PostgresTagStore : ITagStore
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(TagSql.CountAttached, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, conversationIds);
-        Add(cmd, tagIds);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(conversationIds);
+        cmd.AddValue(tagIds);
         return (long)(await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L) == (long)conversationIds.Length * tagIds.Length;
     }
 
@@ -379,8 +373,8 @@ public sealed class PostgresTagStore : ITagStore
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(TagSql.LockConversations, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, conversationIds);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(conversationIds);
         HashSet<Guid> locked = [];
         await CollectAsync(cmd, locked, ct).ConfigureAwait(false);
         return locked.Count;
@@ -394,17 +388,17 @@ public sealed class PostgresTagStore : ITagStore
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(TagSql.CountConversationsOverTagLimit, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, conversationIds);
-        Add(cmd, (long)maxPerConversation);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(conversationIds);
+        cmd.AddValue((long)maxPerConversation);
         return (long)(await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L) > 0;
     }
 
     private static async Task<TagRecord?> GetLockedAsync(OrganizationDbSession session, OrganizationId organizationId, Guid tagId, CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(TagSql.GetTag, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, tagId);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(tagId);
         IReadOnlyList<TagRecord> rows = await ReadTagsAsync(cmd, ct).ConfigureAwait(false);
         return rows.Count == 0 ? null : rows[0];
     }

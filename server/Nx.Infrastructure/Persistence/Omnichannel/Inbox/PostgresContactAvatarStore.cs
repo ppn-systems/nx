@@ -43,9 +43,9 @@ public sealed class PostgresContactAvatarStore : IContactAvatarStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ContactAvatarSql.GetContactAvatarState);
-            Add(first, organizationId.Value);
-            Add(first, channelAccountId);
-            Add(first, providerUserId);
+            first.AddValue(organizationId.Value);
+            first.AddValue(channelAccountId);
+            first.AddValue(providerUserId);
 
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -137,7 +137,4 @@ public sealed class PostgresContactAvatarStore : IContactAvatarStore
         _ = queue.Parameters.AddWithValue(_timeProvider.GetUtcNow());
         _ = await queue.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
-
-    private static void Add(NpgsqlBatchCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

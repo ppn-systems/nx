@@ -46,7 +46,7 @@ public sealed class PostgresChannelPollActionStore : IChannelPollActionStore
         await using (session.ConfigureAwait(false))
         {
             Guid organization = row.OrganizationId.Value;
-            using (NpgsqlCommand hold = Command(session, ChannelPollActionSql.AccountLock, organization, row.ChannelAccountId))
+            using (NpgsqlCommand hold = session.CreateCommand(ChannelPollActionSql.AccountLock, organization, row.ChannelAccountId))
             {
                 NpgsqlDataReader held = await hold.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (held.ConfigureAwait(false))
@@ -58,7 +58,7 @@ public sealed class PostgresChannelPollActionStore : IChannelPollActionStore
                 }
             }
 
-            using (NpgsqlCommand stored = Command(session, ChannelPollActionSql.GetByClientRequest, organization, row.RequestedByMemberId.Value, row.ClientRequestId))
+            using (NpgsqlCommand stored = session.CreateCommand(ChannelPollActionSql.GetByClientRequest, organization, row.RequestedByMemberId.Value, row.ClientRequestId))
             {
                 if (await ReadOneAsync(stored, ct).ConfigureAwait(false) is not null)
                 {
@@ -68,7 +68,7 @@ public sealed class PostgresChannelPollActionStore : IChannelPollActionStore
 
             if (row.PollSeq is { } seq)
             {
-                using NpgsqlCommand poll = Command(session, ChannelPollActionSql.PollVersion, organization, row.ConversationId, seq);
+                using NpgsqlCommand poll = session.CreateCommand(ChannelPollActionSql.PollVersion, organization, row.ConversationId, seq);
                 if (await poll.ExecuteScalarAsync(ct).ConfigureAwait(false) is not int version)
                 {
                     return new ChannelPollReservation(ChannelPollReservationOutcome.NotFound);
@@ -81,8 +81,8 @@ public sealed class PostgresChannelPollActionStore : IChannelPollActionStore
             }
 
             using (NpgsqlCommand pending = row.PollSeq is { } of
-                ? Command(session, ChannelPollActionSql.PendingForPoll, organization, row.ConversationId, of)
-                : Command(session, ChannelPollActionSql.PendingCreate, organization, row.ConversationId))
+                ? session.CreateCommand(ChannelPollActionSql.PendingForPoll, organization, row.ConversationId, of)
+                : session.CreateCommand(ChannelPollActionSql.PendingCreate, organization, row.ConversationId))
             {
                 if (await pending.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null)
                 {
@@ -91,7 +91,7 @@ public sealed class PostgresChannelPollActionStore : IChannelPollActionStore
             }
 
             List<ChannelPollActionHistory> recent = [];
-            using (NpgsqlCommand history = Command(session, ChannelPollActionSql.Recent, organization, row.ChannelAccountId, row.CreatedAt - ChannelPollActionPolicy.Window))
+            using (NpgsqlCommand history = session.CreateCommand(ChannelPollActionSql.Recent, organization, row.ChannelAccountId, row.CreatedAt - ChannelPollActionPolicy.Window))
             {
                 NpgsqlDataReader reader = await history.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -115,8 +115,7 @@ public sealed class PostgresChannelPollActionStore : IChannelPollActionStore
 
             try
             {
-                using NpgsqlCommand insert = Command(
-                    session,
+                using NpgsqlCommand insert = session.CreateCommand(
                     ChannelPollActionSql.Insert,
                     organization,
                     row.Id,
@@ -139,8 +138,7 @@ public sealed class PostgresChannelPollActionStore : IChannelPollActionStore
                 return new ChannelPollReservation(ChannelPollReservationOutcome.Busy);
             }
 
-            using (NpgsqlCommand queue = Command(
-                session,
+            using (NpgsqlCommand queue = session.CreateCommand(
                 ConnectorCommandSql.InsertConnectorCommand,
                 organization,
                 command.Id,
@@ -176,7 +174,7 @@ public sealed class PostgresChannelPollActionStore : IChannelPollActionStore
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand find = Command(session, ChannelPollActionSql.UnknownSince, organizationId.Value, conversationId, pollSeq, since.ToUniversalTime());
+            using NpgsqlCommand find = session.CreateCommand(ChannelPollActionSql.UnknownSince, organizationId.Value, conversationId, pollSeq, since.ToUniversalTime());
             return await find.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
         }
     }
@@ -187,7 +185,7 @@ public sealed class PostgresChannelPollActionStore : IChannelPollActionStore
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand mark = Command(session, ChannelPollActionSql.MarkStarted, organizationId.Value, id, now.ToUniversalTime());
+            using NpgsqlCommand mark = session.CreateCommand(ChannelPollActionSql.MarkStarted, organizationId.Value, id, now.ToUniversalTime());
             int changed = await mark.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return changed > 0;
@@ -208,13 +206,13 @@ public sealed class PostgresChannelPollActionStore : IChannelPollActionStore
         {
             if (providerPollId is not null)
             {
-                using NpgsqlCommand hold = Command(session, ChannelPollActionSql.LockConversationOfAction, organizationId.Value, id);
+                using NpgsqlCommand hold = session.CreateCommand(ChannelPollActionSql.LockConversationOfAction, organizationId.Value, id);
                 _ = await hold.ExecuteScalarAsync(ct).ConfigureAwait(false);
             }
 
             Guid conversationId = Guid.Empty;
             Guid memberId = Guid.Empty;
-            using (NpgsqlCommand finish = Command(session, ChannelPollActionSql.Finish, organizationId.Value, id, (short)status, providerPollId, now.ToUniversalTime()))
+            using (NpgsqlCommand finish = session.CreateCommand(ChannelPollActionSql.Finish, organizationId.Value, id, (short)status, providerPollId, now.ToUniversalTime()))
             {
                 NpgsqlDataReader reader = await finish.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -231,7 +229,7 @@ public sealed class PostgresChannelPollActionStore : IChannelPollActionStore
 
             if (providerPollId is { } pollId)
             {
-                using NpgsqlCommand name = Command(session, ChannelPollActionSql.NameCreator, organizationId.Value, conversationId, pollId, memberId);
+                using NpgsqlCommand name = session.CreateCommand(ChannelPollActionSql.NameCreator, organizationId.Value, conversationId, pollId, memberId);
                 _ = await name.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
@@ -265,7 +263,7 @@ public sealed class PostgresChannelPollActionStore : IChannelPollActionStore
 
             if (ended.Count > 0)
             {
-                using NpgsqlCommand commands = Command(session, ChannelPollActionSql.ExpireCommands, organizationId.Value, ended.ToArray(), now.ToUniversalTime());
+                using NpgsqlCommand commands = session.CreateCommand(ChannelPollActionSql.ExpireCommands, organizationId.Value, ended.ToArray(), now.ToUniversalTime());
                 _ = await commands.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
@@ -279,7 +277,7 @@ public sealed class PostgresChannelPollActionStore : IChannelPollActionStore
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = Command(session, sql, values);
+            using NpgsqlCommand cmd = session.CreateCommand(sql, values);
             return await ReadOneAsync(cmd, ct).ConfigureAwait(false);
         }
     }
@@ -309,16 +307,5 @@ public sealed class PostgresChannelPollActionStore : IChannelPollActionStore
                 CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false),
             };
         }
-    }
-
-    private static NpgsqlCommand Command(OrganizationDbSession session, string sql, params object?[] values)
-    {
-        NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
-        foreach (object? value in values)
-        {
-            _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
-        }
-
-        return cmd;
     }
 }
