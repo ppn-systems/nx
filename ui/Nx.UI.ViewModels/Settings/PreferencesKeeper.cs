@@ -43,7 +43,8 @@ public sealed class PreferencesKeeper
 
     /// <summary>
     /// Raised after a change that no settings page made and that the app follows: a view of the customers section, or
-    /// the last sign-in.
+    /// the last sign-in. Not raised before the load, whose caller tells the app everything: until then <see cref="Current"/>
+    /// holds defaults.
     /// </summary>
     public event Action<UserPreferences>? Changed;
 
@@ -204,7 +205,10 @@ public sealed class PreferencesKeeper
     private void ChangeAndTell(Func<UserPreferences, UserPreferences> change)
     {
         this.Update(change);
-        this.Changed?.Invoke(this.Current);
+        if (this.IsLoaded)
+        {
+            this.Changed?.Invoke(this.Current);
+        }
     }
 
     // An account that has chosen nothing has no entry.

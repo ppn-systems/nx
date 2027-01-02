@@ -681,6 +681,33 @@ public sealed class RestoreEveryAccountShellTests
     }
 
     [SingleThreadFact]
+    public async Task RestoringTheAccountTheFileNames_BeforeTheLoad_WritesNothing()
+    {
+        Stored a = this.Add("a");
+        await this.RememberAsync(a.ScopeKey).ConfigureAwait(true);
+
+        // A first run leaves the file as this account writes it.
+        AppShellViewModel first = this.CreateShell();
+        await using (first.ConfigureAwait(true))
+        {
+            await first.Settings.LoadAsync().ConfigureAwait(true);
+            await first.RestoreLastSessionAsync().ConfigureAwait(true);
+        }
+
+        int saves = _preferences.Saves;
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+            Assert.NotNull(shell.ActiveWorkspace);
+
+            await shell.Settings.LoadAsync().ConfigureAwait(true);
+
+            Assert.Equal(saves, _preferences.Saves);
+        }
+    }
+
+    [SingleThreadFact]
     public async Task SigningOutAfterARestart_ForgetsTheRememberedAccount()
     {
         _ = this.Add("a");

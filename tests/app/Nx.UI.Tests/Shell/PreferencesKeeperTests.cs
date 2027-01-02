@@ -253,6 +253,23 @@ public sealed class PreferencesKeeperTests : IDisposable
     }
 
     [Fact]
+    public async Task BeforeTheLoad_NobodyIsToldTheDefaults()
+    {
+        PreferencesKeeper keeper = new(new FakeUserPreferencesStore(), startsWithSystemByDefault: false);
+        int told = 0;
+        keeper.Changed += _ => told++;
+
+        keeper.RecordLastSignIn("chat.example.com", "vi-du", "an@example.com");
+        keeper.RememberCustomerView(Scope, board: true);
+        keeper.ForgetCustomerView(Scope);
+        Assert.Equal(0, told);
+
+        await keeper.LoadAsync().ConfigureAwait(true);
+        keeper.RememberCustomerView(Scope, board: true);
+        Assert.Equal(1, told);
+    }
+
+    [Fact]
     public async Task ALanguageChosenOutsideSettings_IsWrittenWithTheNextChange()
     {
         FakeUserPreferencesStore store = new();

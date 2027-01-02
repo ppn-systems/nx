@@ -16,6 +16,9 @@ public sealed class FakeUserPreferencesStore : IUserPreferencesStore
 {
     private UserPreferences _current = new();
 
+    /// <summary>How many writes were asked for.</summary>
+    public int Saves { get; private set; }
+
     /// <inheritdoc />
     public Task<UserPreferences> LoadAsync(CancellationToken ct = default)
     {
@@ -29,6 +32,7 @@ public sealed class FakeUserPreferencesStore : IUserPreferencesStore
         ArgumentNullException.ThrowIfNull(preferences);
         _ = ct;
         _current = preferences;
+        this.Saves++;
         return Task.CompletedTask;
     }
 }
