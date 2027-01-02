@@ -38,7 +38,7 @@ namespace Nx.Shell.Services.Session;
 /// <summary>
 /// Live <see cref="IWorkspaceSession"/> wrapping a key-pinned <see cref="ISocketSession"/> over Nalix WebSocket.
 /// </summary>
-public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspaceSessionState, IChannelFriendInviteWorkspaceSession
+public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspaceSessionState
 {
     private readonly ISocketSession _socket;
     private readonly LocalizationService _loc;

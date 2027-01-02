@@ -5,11 +5,8 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
-using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Messages;
-using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace.Abstractions;
 
 namespace Nx.UI.Tests.Fixtures;
@@ -22,31 +19,22 @@ internal static class TestSessions
 {
     public static IWorkspaceSession Substitute()
     {
-        IWorkspaceSession session = (IWorkspaceSession)NSubstitute.Substitute.For(
-            [
-                typeof(IWorkspaceSession),
-                typeof(ICustomerAccessWorkspaceSession),
-                typeof(IChannelFriendInviteWorkspaceSession),
-                typeof(ICustomerExportSource),
-            ],
-            []);
+        IWorkspaceSession session = NSubstitute.Substitute.For<IWorkspaceSession>();
 
-        ILocalDataWorkspaceSession data = session;
-        _ = data.IsLocalDataOpen.Returns(true);
-        _ = data.HasAuthenticatedConnection.Returns(true);
-        _ = data.OpenLocalDataAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(true));
+        _ = session.IsLocalDataOpen.Returns(true);
+        _ = session.HasAuthenticatedConnection.Returns(true);
+        _ = session.OpenLocalDataAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(true));
 
         // No name has been learnt: every row stays as it is.
-        IMemberNameWorkspaceSession names = session;
-        _ = names.WithMemberName(Arg.Any<ChatMessageItem>()).Returns(static call => call.Arg<ChatMessageItem>());
-        _ = names.WithMemberName(Arg.Any<ConversationRoomItem>()).Returns(static call => call.Arg<ConversationRoomItem>());
-        _ = names.WithMemberName(Arg.Any<ConversationMemberItem>()).Returns(static call => call.Arg<ConversationMemberItem>());
+        _ = session.WithMemberName(Arg.Any<ChatMessageItem>()).Returns(static call => call.Arg<ChatMessageItem>());
+        _ = session.WithMemberName(Arg.Any<ConversationRoomItem>()).Returns(static call => call.Arg<ConversationRoomItem>());
+        _ = session.WithMemberName(Arg.Any<ConversationMemberItem>()).Returns(static call => call.Arg<ConversationMemberItem>());
 
         // The server's answer is what a test gave LoadMembersAsync.
         _ = session.ReloadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(async call => (true, await session.LoadMembersAsync(call.Arg<Guid>(), call.Arg<CancellationToken>()).ConfigureAwait(false)));
 
-        _ = ((IChannelFriendInviteWorkspaceSession)session).CanAnswerChannelFriendInvites.Returns((bool?)null);
+        _ = session.CanAnswerChannelFriendInvites.Returns((bool?)null);
         return session;
     }
 }

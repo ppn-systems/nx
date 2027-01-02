@@ -1021,7 +1021,7 @@ public sealed class InboxFilterViewModelTests
         {
             _inbox.Answer = static (_, _) => FakeInboxClient.Page(Room(7));
             Assignee(scene, 1);
-            ICustomerAccessWorkspaceSession access = (ICustomerAccessWorkspaceSession)scene.Session;
+            ICustomerAccessWorkspaceSession access = scene.Session;
             _ = access.IsCustomerAccessWithheld.Returns(true);
 
             access.CustomerAccessChanged += Raise.Event<Action<bool>>(true);

@@ -15,7 +15,6 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
-using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
@@ -571,7 +570,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             IsOrganizationAdmin = _session.Account.IsOrganizationAdmin,
             CanReadChannelPolls = _session.CanReadChannelPolls,
             CanActOnChannelPolls = _session.CanActOnChannelPolls,
-            CanAnswerFriendInvites = (_session as IChannelFriendInviteWorkspaceSession)?.CanAnswerChannelFriendInvites,
+            CanAnswerFriendInvites = _session.CanAnswerChannelFriendInvites,
             FriendInviteAct = this.FindFriendInviteAct,
             AnswerFriendInvite = this.AnswerFriendInvite,
             ChannelPollMemberName = _session.ChannelPollMemberName,

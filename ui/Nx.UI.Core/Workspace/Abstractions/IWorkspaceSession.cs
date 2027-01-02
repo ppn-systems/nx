@@ -42,7 +42,10 @@ public interface IWorkspaceSession
       IPushRegistrationWorkspaceSession,
       IRoomHistoryWorkspaceSession,
       IRoomMembersWorkspaceSession,
-      IMemberNameWorkspaceSession
+      IMemberNameWorkspaceSession,
+      ICustomerAccessWorkspaceSession,
+      IChannelFriendInviteWorkspaceSession,
+      ICustomerExportSource
 {
     /// <summary>Takes the overseen rooms and their messages out of memory; answers still out are dropped.</summary>
     void CloseOverseeRooms();

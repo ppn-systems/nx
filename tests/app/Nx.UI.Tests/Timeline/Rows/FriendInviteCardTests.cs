@@ -82,7 +82,7 @@ public sealed class FriendInviteCardTests
     {
         public NotifyLevelWorkspaceHarness Harness => harness;
 
-        public IChannelFriendInviteWorkspaceSession Invites => (IChannelFriendInviteWorkspaceSession)harness.Session;
+        public IChannelFriendInviteWorkspaceSession Invites => harness.Session;
 
         public FriendInviteEntryViewModel Row => harness.Vm.MessageTimeline.TimelineEntries.OfType<FriendInviteEntryViewModel>().Single();
 
@@ -110,7 +110,7 @@ public sealed class FriendInviteCardTests
     {
         IWorkspaceSession session = TestSessions.Substitute();
         _ = session.OmnichannelPermissions.Returns(permissions ?? FakeWorkspaceData.AllPermissions);
-        _ = ((IChannelFriendInviteWorkspaceSession)session).CanAnswerChannelFriendInvites.Returns(canAnswer);
+        _ = session.CanAnswerChannelFriendInvites.Returns(canAnswer);
         room ??= Customer(s_room);
         NotifyLevelWorkspaceHarness harness = new(also is null ? [room] : [room, also], dispatcher, session);
         _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>()).Returns(Task.FromResult(messages));

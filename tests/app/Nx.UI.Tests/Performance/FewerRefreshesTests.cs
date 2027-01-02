@@ -12,7 +12,6 @@ using NSubstitute;
 using Nx.Contracts.Chat.Messages;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Messages;
-using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
@@ -444,7 +443,7 @@ public sealed class FewerRefreshesTests
         await scene.Workspace.InitializeAsync().ConfigureAwait(true);
         TaskCompletionSource<IReadOnlyList<ConversationLabelItem>> labels = new();
         _ = scene.Session.LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>()).Returns(labels.Task);
-        ((ICustomerAccessWorkspaceSession)scene.Session).CustomerAccessChanged += Raise.Event<Action<bool>>(false);
+        scene.Session.CustomerAccessChanged += Raise.Event<Action<bool>>(false);
         int refreshes = 0;
         scene.Workspace.ConversationList.Refreshed += () => refreshes++;
 

@@ -510,7 +510,7 @@ public sealed partial class CustomerBookViewModelTests
     public Task CustomersGivenBack_AreReadAgain() => this.RunAsync(vm =>
     {
         this.Show(vm);
-        ICustomerAccessWorkspaceSession access = (ICustomerAccessWorkspaceSession)this._session;
+        ICustomerAccessWorkspaceSession access = this._session;
         access.CustomerAccessChanged += Raise.Event<Action<bool>>(true);
         Assert.True(vm.CustomerBook.IsRefused);
         Assert.False(vm.CustomerBook.IsLoading);
@@ -853,7 +853,7 @@ public sealed partial class CustomerBookViewModelTests
         this.Show(vm);
         this._book.Customers.Clear();
 
-        ((ICustomerAccessWorkspaceSession)this._session).CustomerAccessChanged += Raise.Event<Action<bool>>(true);
+        this._session.CustomerAccessChanged += Raise.Event<Action<bool>>(true);
 
         Assert.Empty(vm.CustomerBook.Rows);
         return Task.CompletedTask;

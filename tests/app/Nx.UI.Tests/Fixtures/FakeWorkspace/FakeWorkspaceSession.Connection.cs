@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Messages;
-using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 
@@ -16,8 +15,7 @@ namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 /// A connection that is always there, local data that is open and nothing that arrives by itself: what the app's
 /// session has when nothing happens to it.
 /// </summary>
-public sealed partial class FakeWorkspaceSession :
-    ICustomerAccessWorkspaceSession
+public sealed partial class FakeWorkspaceSession
 {
     /// <inheritdoc />
     public WorkspaceConnectionState ConnectionState => WorkspaceConnectionState.Connected;

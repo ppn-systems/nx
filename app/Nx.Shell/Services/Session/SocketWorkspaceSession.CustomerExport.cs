@@ -6,11 +6,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.DataSubjects;
-using Nx.UI.Core.Omnichannel.Abstractions;
 
 namespace Nx.Shell.Services.Session;
 
-public sealed partial class SocketWorkspaceSession : ICustomerExportSource
+public sealed partial class SocketWorkspaceSession
 {
     /// <inheritdoc />
     public async Task<OpStatus> RequestCustomerExportAsync(Guid contactId, CancellationToken ct = default)

@@ -17,7 +17,6 @@ using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Components.Views.Timeline.Rows;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
-using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
@@ -42,7 +41,7 @@ public sealed class FriendInviteLayoutHeadlessTests
     {
         IWorkspaceSession session = TestSessions.Substitute();
         _ = session.OmnichannelPermissions.Returns(FakeWorkspaceData.AllPermissions);
-        _ = ((IChannelFriendInviteWorkspaceSession)session).CanAnswerChannelFriendInvites.Returns(true);
+        _ = session.CanAnswerChannelFriendInvites.Returns(true);
         ChatMessageItem asking = new()
         {
             MessageId = s_message,

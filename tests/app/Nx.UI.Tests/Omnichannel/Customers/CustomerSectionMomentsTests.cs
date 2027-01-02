@@ -151,7 +151,7 @@ public sealed class CustomerSectionMomentsTests
         _ = session.CustomerCareClient.Returns(care);
         _ = session.CustomerBook.Returns(customers);
         ISessionConnectionWorkspaceSession connection = session;
-        ICustomerAccessWorkspaceSession access = (ICustomerAccessWorkspaceSession)session;
+        ICustomerAccessWorkspaceSession access = session;
 
         WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
         await using (vm.ConfigureAwait(true))
