@@ -1428,6 +1428,89 @@ async function layoutCheck(browser, base, watch) {
     }
 }
 
+// The last round on the pages (894): what the rules above cannot see. Each rule looks only where its parts are drawn.
+function measureRepairs() {
+    const faults = [];
+    const narrow = innerWidth < 900;
+    const shown = e => e.getClientRects().length > 0;
+    const all = selector => [...document.querySelectorAll(selector)].filter(shown);
+    const box = e => e.getBoundingClientRect();
+    const middle = e => box(e).top + box(e).height / 2;
+    const oneLine = (what, parts) => {
+        if (parts.length > 1 && Math.max(...parts.map(middle)) - Math.min(...parts.map(middle)) > 3) { faults.push(`${what} is not one line`); }
+    };
+    // The board: the dot of a step stands beside its name, and a card has the same space above its name as under its foot.
+    for (const title of all('.board__title')) { oneLine('the head of a column', [...title.children].filter(shown)); }
+    for (const card of all('.crm-card').slice(0, 3)) {
+        const name = card.querySelector('.crm-card__name');
+        const text = document.createRange();
+        text.selectNodeContents(name);
+        const above = text.getBoundingClientRect().top - box(card).top;
+        const under = box(card).bottom - Math.max(...[...card.children].filter(shown).map(e => box(e).bottom));
+        if (Math.abs(above - under) > 4) { faults.push(`a card has ${Math.round(above)}px above its name and ${Math.round(under)}px under it`); }
+    }
+    if (narrow) {
+        // The list: the step is whole, and on the line that shows.
+        for (const step of all('.book__stage')) {
+            if (step.scrollWidth > step.clientWidth + 1 || Math.abs(box(step).top - box(step.parentElement).top) > 2) { faults.push(`the step "${step.textContent}" is cut`); }
+        }
+        for (const row of all('#deal-stages-table tbody tr')) { oneLine('a step', [row.querySelector('td.stage-name'), row.querySelector('td.actions .btn, td.actions .menu__trigger')].filter(e => e && shown(e))); }
+        for (const marks of all('#people-table .person-marks')) { oneLine('the marks of a person', [...marks.querySelectorAll('.badge')].filter(shown)); }
+        if (document.getElementById('stats-members')) {
+            if (!all('#stats-period-now').length) { faults.push('the chosen period is not said'); }
+            if (all('#stats-members thead th').some(th => box(th).height > 1 && box(th).width > 1 && getComputedStyle(th.parentElement.parentElement).position !== 'absolute')) { faults.push('the table of agents still has heads'); }
+        }
+        const chooser = document.querySelector('.toolbar__end > .check + select');
+        if (chooser && shown(chooser)) { oneLine('"Chọn tất cả" and the order', [chooser, chooser.previousElementSibling]); }
+    }
+    oneLine('the acts of a customer', all('.record__acts > *'));
+    for (const cell of all('td.cell-check')) {
+        const name = cell.parentElement.querySelector('td.cell-name');
+        const tick = cell.querySelector('input');
+        if (narrow && name && tick && Math.abs(middle(tick) - middle(name)) < 12 && box(name).left - box(tick).right < 7) { faults.push('a box sticks to its name'); break; }
+    }
+    oneLine('the tabs of storage', all('#storage-views button'));
+    if (all('#storage-views button').some(b => box(b).height > 44.5)) { faults.push('a tab of storage wraps'); }
+    const facts = all('#room-panel .facts > div');
+    if (facts.length) {
+        const lines = new Map();
+        for (const fact of facts.slice(narrow ? 1 : 0)) { lines.set(Math.round(box(fact).top), (lines.get(Math.round(box(fact).top)) ?? 0) + 1); }
+        if ([...lines.values()].some(count => count !== (narrow ? 2 : 5))) { faults.push(`the facts of a room stand ${[...lines.values()].join(' and ')} in a line`); }
+    }
+    const rules = document.querySelector('.routing-rules > .choices:first-child > legend');
+    const pool = document.querySelector('.routing-rules ~ * h2, .routing-rules + * h2');
+    if (!narrow && rules && pool && Math.abs(middle(rules) - middle(pool)) > 2) { faults.push(`the heads of the two cards are ${Math.round(Math.abs(middle(rules) - middle(pool)))}px apart`); }
+    for (const group of all('.perm-group > .fold:not([open])').slice(0, 3)) {
+        const head = group.querySelector(':scope > .card__head') ?? group.querySelector(':scope > summary');
+        if (!head) { continue; }
+        const above = box(head).top - box(group).top, under = box(group).bottom - box(head).bottom;
+        if (Math.abs(above - under) > 2) { faults.push(`a folded group has ${Math.round(above)}px above its head and ${Math.round(under)}px under it`); }
+    }
+    return faults;
+}
+
+async function repairsCheck(browser, base, watch) {
+    for (const [width, height] of [[360, 780], [400, 844], [768, 1024], [1280, 800]]) {
+        const { context, page } = await newLayoutPage(browser, base, watch, width, height);
+        const faults = [];
+        let pages = 0;
+        await layoutPages(page, base, async name => {
+            pages += 1;
+            faults.push(...(await page.evaluate(measureRepairs)).map(item => `${name}: ${item}`));
+            await layoutShot(page, name, width);
+            if (name !== 'members') { return; }
+            // The bar of several chosen is one line, its menu with it.
+            await page.locator('#members-select-all').check();
+            const bar = await page.locator('.bulk-bar').evaluate(element => [...element.querySelectorAll('button')]
+                .filter(b => b.getClientRects().length > 0 && !b.closest('[role="menu"]')).map(b => Math.round(b.getBoundingClientRect().top)));
+            if (width < 900 && Math.max(...bar) - Math.min(...bar) > 3) { faults.push(`members: the bar of several chosen is on more than one line (${bar.join(', ')})`); }
+            await page.locator('#members-select-all').uncheck();
+        });
+        check(`at ${width} px the repairs of the last round hold on ${pages} pages`, pages >= 40 && faults.length === 0, [...new Set(faults)].join('; '));
+        await context.close();
+    }
+}
+
 async function layoutFlow(browser, base, watch, pg) {
     seedCustomers(pg);
     seedStorage(pg);
@@ -1456,6 +1539,7 @@ async function layoutFlow(browser, base, watch, pg) {
         await context.close();
     }
     await layoutCheck(browser, base, watch);
+    await repairsCheck(browser, base, watch);
     await pagerFlow(browser, base, watch, pg);
     removeCustomers(pg);
     clearStorage(pg);
@@ -3009,7 +3093,9 @@ async function bulkAndImport(page, base, browser) {
     await page.click('#bulk-unlock');
     await page.click('#bulk-confirm');
     await page.click('#bulk-close', { timeout: 30000 });
-    await statusBecomes(['Bulk Một', 'Bulk Hai'], 'Chưa đăng nhập hoặc chưa đổi mật khẩu');
+    // The first signed in and still has the generated password; the second never did.
+    await statusBecomes(['Bulk Một'], 'Chưa đổi mật khẩu');
+    await statusBecomes(['Bulk Hai'], 'Chưa đăng nhập');
     check('both selected accounts are unlocked', true);
 
     const roles = name => row(name).locator('td.person-roles').innerText();
