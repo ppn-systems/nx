@@ -1,0 +1,38 @@
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Identity.StaffRecords
+
+@* Deleting what is kept about a person, as the last item of the "…" menu. Where it cannot be done yet, the item stays off
+   and says why under it. *@
+
+@if (Screen.CanManage && Screen.Record is { } record && record.RecordId != Guid.Empty)
+{
+    bool allowed = Screen.CanDelete && (record.RemovableAsMistake || record.RetentionOver);
+    <div id="staff-delete" class="person-delete">
+        @if (allowed)
+        {
+            <button id="staff-delete-ask" type="button" class="menu__item menu__item--danger" @onclick="Screen.AskDelete">@L["Staff_Delete_Title"]</button>
+        }
+        else
+        {
+            <button type="button" class="menu__item menu__item--danger" disabled aria-describedby="@(Screen.CanDelete ? "staff-delete-why" : "staff-delete-admin")">@L["Staff_Delete_Title"]</button>
+        }
+        @if (!Screen.CanDelete)
+        {
+            <p id="staff-delete-admin" class="field__help">@L["Staff_Delete_NeedsAdmin"]</p>
+        }
+        else if (!allowed)
+        {
+            <p id="staff-delete-why" class="field__help">@Why(record)</p>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public StaffRecordScreen Screen { get; set; } = default!;
+
+    private string Why(StaffRecordSnapshot record)
+        => record.Leaving.Date == 0 ? L["Staff_Delete_NoLeaving"].Value
+            : Screen.RetentionMonths is not { } months ? L["Staff_Delete_NotYet"].Value
+            : months == 0 ? L["Staff_Delete_NoTerm"].Value
+            : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Staff_Delete_Term"].Value, StaffDates.Show(record.Leaving.Date), months);
+}

@@ -5,10 +5,10 @@
 {
     @if (Screen.PayInsurance is { } form)
     {
-        <form id="staff-insurance-form" class="card stack" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
+        <form id="staff-insurance-form" class="card person-form" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
             <h2>@L["Staff_Insurance"]</h2>
             <StaffProtectionNote State="record.Protection" />
-            <div class="field">
+            <div class="field person-short">
                 <label class="field__label" for="si-social">@L["Staff_SocialInsurance"]</label>
                 <select id="si-social" value="@form.Draft.SocialInsurance" @onchange="e => SetSocial(e.Value?.ToString())">
                     <option value="@StaffSocialInsurance.NotAnswered">@L["Staff_NotEntered"]</option>
@@ -19,9 +19,11 @@
             </div>
             @if (form.Draft.SocialInsurance == StaffSocialInsurance.Yes)
             {
-                <div class="field">
+                <div class="field person-short">
                     <label class="field__label" for="si-since">@L["Staff_SocialInsuranceSince"]</label>
-                    <input id="si-since" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(form.Draft.SocialInsuranceSince)" @onchange="e => Set(d => d with { SocialInsuranceSince = StaffDates.FromInput(e.Value?.ToString()) })" />
+                    <FieldError For="si-since" Error="@StaffErrorText.For(Screen, L, "si-since")" Context="invalid">
+                        <input id="si-since" @attributes="invalid" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(form.Draft.SocialInsuranceSince)" @onchange="e => Set(d => d with { SocialInsuranceSince = StaffDates.FromInput(e.Value?.ToString()) })" />
+                    </FieldError>
                     <StaffStoredValue Present="@(form.Present is null ? null : StaffDates.Show(form.Present.SocialInsuranceSince))" Typed="@StaffDates.Show(form.Draft.SocialInsuranceSince)" />
                 </div>
             }
@@ -29,7 +31,7 @@
             {
                 <StaffSecretInput Id="si-tax" Label="@L["Staff_TaxCode"]" Secret="tax" />
             }
-            <div class="field">
+            <div class="field person-short">
                 <label class="field__label" for="si-bank">@L["Staff_Bank"]</label>
                 <input id="si-bank" type="text" autocomplete="off" maxlength="@StaffLimits.MaxText" value="@form.Draft.Bank" @oninput="e => Set(d => d with { Bank = e.Value?.ToString() ?? string.Empty })" />
                 <StaffStoredValue Present="@form.Present?.Bank" Typed="@form.Draft.Bank" />
@@ -130,8 +132,10 @@
                             @if (Screen.CanManage)
                             {
                                 <td class="actions">
-                                    <button type="button" class="btn btn--secondary btn--sm act-row-edit" @onclick="() => Screen.EditPay(row.RowId)">@L["Common_Edit"]</button>
-                                    <button type="button" class="btn btn--link btn--sm act-row-delete" @onclick="() => Screen.AskDeleteRow(StaffRowKind.Pay, row.RowId)">@L["Common_Delete"]</button>
+                                    <ActionMenu Id="@("pay-menu-" + row.RowId)" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, StaffDates.Show(row.EffectiveDate))">
+                                        <button type="button" class="menu__item act-row-edit" @onclick="() => Screen.EditPay(row.RowId)">@L["Common_Edit"]</button>
+                                        <button type="button" class="menu__item menu__item--danger act-row-delete" @onclick="() => Screen.AskDeleteRow(StaffRowKind.Pay, row.RowId)">@L["Common_Delete"]</button>
+                                    </ActionMenu>
                                 </td>
                             }
                         </tr>
@@ -165,7 +169,6 @@
         }
         </ChildContent>
     </Fold>
-    <StaffRowDialog Screen="Screen" />
 }
 
 @code {

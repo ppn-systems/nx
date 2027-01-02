@@ -178,6 +178,14 @@ public sealed class MemberPageScreen
     /// <param name="ct">The caller's token.</param>
     public async Task LoadAsync(Action? memberLoaded = null, CancellationToken ct = default)
     {
+        await this.LoadMemberAsync(ct).ConfigureAwait(false);
+        memberLoaded?.Invoke();
+        await this.LoadPartsAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Loads the member alone, for a page that shows only who they are.</summary>
+    public async Task LoadMemberAsync(CancellationToken ct = default)
+    {
         _reading = true;
         try
         {
@@ -188,8 +196,11 @@ public sealed class MemberPageScreen
         {
             _reading = false;
         }
+    }
 
-        memberLoaded?.Invoke();
+    /// <summary>Loads the devices and the activity of the member that was loaded.</summary>
+    public async Task LoadPartsAsync(CancellationToken ct = default)
+    {
         if (this.State != MemberPageState.Ready)
         {
             return;

@@ -1,0 +1,14 @@
+@inject IStringLocalizer<Strings> L
+
+@* Erasing an account: the last things of the "…" menu, with deleting. *@
+
+@if (Directory.CanErase(Member))
+{
+    <button type="button" class="menu__item menu__item--danger act-erase" @onclick="() => Directory.Erase.Open(Member)">@L["Dsr_Action_Erase"]</button>
+}
+
+@code {
+    [Parameter, EditorRequired] public MemberRow Member { get; set; } = default!;
+
+    [Parameter, EditorRequired] public MembersScreen Directory { get; set; } = default!;
+}
