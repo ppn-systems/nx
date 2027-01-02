@@ -283,7 +283,7 @@ public sealed class RefusedActionTests
     public async Task ManualUnread_Refused_SaysSoInTheInbox()
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
-        _ = session.SetOmnichannelManualUnreadAsync(ChannelVmFixture.Room, Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _ = session.CustomerConversations.SetOmnichannelManualUnreadAsync(ChannelVmFixture.Room, Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Forbidden));
         _ = session.ChannelAccounts.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(session.LoadCachedRoomsAsync(CancellationToken.None));
@@ -303,7 +303,7 @@ public sealed class RefusedActionTests
     public async Task ManualUnread_Unanswered_SaysThatItIsNotKnown()
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
-        _ = session.SetOmnichannelManualUnreadAsync(ChannelVmFixture.Room, Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _ = session.CustomerConversations.SetOmnichannelManualUnreadAsync(ChannelVmFixture.Room, Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<OpStatus>(new TimeoutException()));
         _ = session.ChannelAccounts.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(session.LoadCachedRoomsAsync(CancellationToken.None));

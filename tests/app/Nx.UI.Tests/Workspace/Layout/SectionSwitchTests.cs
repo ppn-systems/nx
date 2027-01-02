@@ -560,13 +560,13 @@ public sealed class SectionSwitchTests
             vm.Customers.OpenCommand.Execute(Assert.Single(vm.Customers.Rows));
             Assert.Equal(Customer(2), vm.Room.ActiveRoomId);
             _ = await scene.Session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            _ = await scene.Session.DidNotReceive().SetOmnichannelManualUnreadAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await scene.Session.CustomerConversations.DidNotReceive().SetOmnichannelManualUnreadAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
             await shell.OpenPushTargetAsync(new ConversationPushTarget(scene.Session.Account.OrganizationId, Customer(2))).ConfigureAwait(true);
 
             Assert.Equal(WorkspaceSection.Omnichannel, vm.Navigation.ActiveSection);
             _ = await scene.Session.Received().MarkReadAsync(Customer(2), 3, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            _ = await scene.Session.Received().SetOmnichannelManualUnreadAsync(Customer(2), false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await scene.Session.CustomerConversations.Received().SetOmnichannelManualUnreadAsync(Customer(2), false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -798,7 +798,7 @@ public sealed class SectionSwitchTests
             contact.SetResult((OpStatus.Ok, string.Empty));
             await switching.ConfigureAwait(true);
 
-            _ = await scene.Session.DidNotReceive().SetOmnichannelManualUnreadAsync(Customer(0), false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await scene.Session.CustomerConversations.DidNotReceive().SetOmnichannelManualUnreadAsync(Customer(0), false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 }

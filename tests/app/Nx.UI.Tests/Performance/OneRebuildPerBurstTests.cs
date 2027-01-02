@@ -322,7 +322,7 @@ public sealed class OneRebuildPerBurstTests
         for (int i = 0; i < 100; i++)
         {
             ConversationRoomItem pushed = scene.Rooms[1 + i] with { LastActivityAtUtc = SectionScene.Now.AddSeconds(i) };
-            scene.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(pushed);
+            scene.Session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(pushed);
         }
 
         ui.RunAll();

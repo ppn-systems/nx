@@ -74,7 +74,7 @@ public sealed class WorkspaceLoadStateTests
         await vm.InitializeAsync().ConfigureAwait(true);
         TaskCompletionSource<IReadOnlyList<ChatMessageItem>> store = new();
         _ = _session.LoadCachedMessagesAsync(s_room, Arg.Any<CancellationToken>()).Returns(store.Task);
-        _session.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_room);
+        _session.CustomerConversations.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_room);
 
         await vm.DisposeAsync().ConfigureAwait(true);
         store.SetResult([Message(1), Message(2)]);
@@ -108,7 +108,7 @@ public sealed class WorkspaceLoadStateTests
         dispatcher.RunAll();
         ConversationRoomItem other = OtherRoom();
         _session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(Message(1));
-        _session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(other);
+        _session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(other);
         IReadOnlyList<ConversationLabelItem> labels = [new ConversationLabelItem { LabelId = Guid.Parse("01930000-0000-7000-8000-00000000d001"), Name = "nhãn" }];
         _session.Labels.LabelsChanged += Raise.Event<Action<IReadOnlyList<ConversationLabelItem>>>(labels);
 

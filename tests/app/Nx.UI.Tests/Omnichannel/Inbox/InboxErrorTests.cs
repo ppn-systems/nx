@@ -483,7 +483,7 @@ public sealed class InboxErrorTests
                     this.Vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
                     return this.Vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null);
                 case Writer.Assignment:
-                    _ = this.Session.SetOmnichannelAssigneesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+                    _ = this.Session.CustomerConversations.SetOmnichannelAssigneesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
                         .Returns(this.LateAssigneesAsync());
                     return this.Vm.CustomerInfo.OmnichannelAssignment.AssignToMeCommand.ExecuteAsync(null);
                 case Writer.Attachment:
@@ -572,12 +572,12 @@ public sealed class InboxErrorTests
                     await this.Vm.ConversationList.ToggleConversationPinCommand.ExecuteAsync(ChannelVmFixture.Room).ConfigureAwait(true);
                     break;
                 case Writer.Unread:
-                    _ = this.Session.SetOmnichannelManualUnreadAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+                    _ = this.Session.CustomerConversations.SetOmnichannelManualUnreadAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
                         .Returns(Task.FromResult(status));
                     await this.Vm.ConversationList.ToggleConversationUnreadCommand.ExecuteAsync(ChannelVmFixture.Room).ConfigureAwait(true);
                     break;
                 case Writer.Assignment:
-                    _ = this.Session.SetOmnichannelAssigneesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+                    _ = this.Session.CustomerConversations.SetOmnichannelAssigneesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
                         .Returns(Task.FromResult<(OpStatus, IReadOnlyList<Guid>, string)>((status, [], string.Empty)));
                     await this.Vm.CustomerInfo.OmnichannelAssignment.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
                     break;

@@ -403,7 +403,7 @@ public sealed class PhotoViewerOwnRoomTests
         vm.Room.RoomActions.ClearHistoryCommand.Execute(null);
         await vm.SelectRoomAsync(s_otherRoom).ConfigureAwait(true);
         // A catch-up of a room that is not on screen drops its rows.
-        scene.Session.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_room);
+        scene.Session.CustomerConversations.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_room);
         Assert.True(Viewer(vm).IsOpen);
 
         await vm.Room.RoomActions.Confirmation.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);

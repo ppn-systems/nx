@@ -51,7 +51,7 @@ public sealed class ConversationMarkerListTests
         _ = h.Session.ChannelAccounts.IsChannelAccountManager(Arg.Any<Guid>()).Returns(manager);
         _ = h.Session.OmnichannelPermissions.Returns(OmnichannelPermissionSet.Create(permissions));
         _ = h.Session.SetRoomPreferenceAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-        _ = h.Session.SetOmnichannelManualUnreadAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = h.Session.CustomerConversations.SetOmnichannelManualUnreadAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         await h.Vm.InitializeAsync().ConfigureAwait(true);
         h.Session.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(OmnichannelPermissionSet.Create(permissions));
         await h.Vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
@@ -59,7 +59,7 @@ public sealed class ConversationMarkerListTests
     }
 
     private static void PushRoom(NotifyLevelWorkspaceHarness h, ConversationRoomItem room)
-        => h.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room);
+        => h.Session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room);
 
     [Fact]
     public async Task PinnedOmnichannelRoom_SortsAboveNewerRoom_InItsSection()
@@ -164,7 +164,7 @@ public sealed class ConversationMarkerListTests
         {
             await h.Vm.ConversationList.ToggleConversationUnreadCommand.ExecuteAsync(s_zaloOld).ConfigureAwait(true);
 
-            _ = await h.Session.Received(1).SetOmnichannelManualUnreadAsync(s_zaloOld, true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Session.CustomerConversations.Received(1).SetOmnichannelManualUnreadAsync(s_zaloOld, true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -179,7 +179,7 @@ public sealed class ConversationMarkerListTests
         {
             await h.Vm.SelectRoomAsync(s_zaloOld).ConfigureAwait(true);
 
-            _ = await h.Session.Received(expectedCalls).SetOmnichannelManualUnreadAsync(s_zaloOld, false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Session.CustomerConversations.Received(expectedCalls).SetOmnichannelManualUnreadAsync(s_zaloOld, false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 

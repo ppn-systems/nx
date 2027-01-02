@@ -296,7 +296,7 @@ public sealed partial class CustomerListViewModelTests
         Show(vm);
         vm.Customers.OpenCommand.Execute(vm.Customers.Rows.Single(static r => r.Name == "Minh"));
 
-        this._session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(Room(s_minh));
+        this._session.CustomerConversations.OmnichannelConversationGone += Raise.Event<Action<Guid>>(Room(s_minh));
         await UntilAsync(() => !vm.Customers.Record.IsOpen).ConfigureAwait(true);
     });
 
@@ -366,7 +366,7 @@ public sealed partial class CustomerListViewModelTests
             LastActivityAtUtc = s_now,
         };
         TaskCompletionSource<(OpStatus, ConversationRoomItem?)> known = new();
-        _ = this._session.MakeOmnichannelConversationKnownAsync(older, Arg.Any<CancellationToken>()).Returns(known.Task);
+        _ = this._session.CustomerConversations.MakeOmnichannelConversationKnownAsync(older, Arg.Any<CancellationToken>()).Returns(known.Task);
         this._care.Customers.Clear();
         this._care.Customers.Add(Entry("Vy", room.ChannelContactId) with { ConversationId = older });
         Show(vm);

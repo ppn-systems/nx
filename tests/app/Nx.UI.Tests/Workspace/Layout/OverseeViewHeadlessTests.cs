@@ -385,9 +385,9 @@ public sealed class OverseeViewHeadlessTests
             await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             // A room that appears here goes above the newest server time, then another gets a newer server time.
-            list.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(EmptyListSession.Chat("kênh mới", 103));
+            list.Session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(EmptyListSession.Chat("kênh mới", 103));
             HeadlessPump.Run(4);
-            list.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(other with { LastActivityAtUtc = older.LastActivityAtUtc.AddHours(1) });
+            list.Session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(other with { LastActivityAtUtc = older.LastActivityAtUtc.AddHours(1) });
             HeadlessPump.Run(4);
 
             Assert.Equal(["kênh khác", "kênh mới", "kênh cũ", "Phòng 1", "Phòng 2"], Titles(vm));

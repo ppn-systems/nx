@@ -143,7 +143,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
             _memberDirectory.ResolveNamesAsync, _channelAccounts.IsSendUnavailable, _loc);
         this.InboxClient = _inbox;
         _markers = new ConversationMarkerSessionService(socket.Conversations, _channelRoomStore, _time, _inbox);
-        _omnichannelRooms = new OmnichannelRoomSessionService(socket.Conversations, socket.ChannelMessages, _store, _channelRoomStore, _channelAccounts, _memberDirectory, _loc, this, _inbox);
+        _omnichannelRooms = new OmnichannelRoomSessionService(socket.Conversations, socket.ChannelMessages, _store, _channelRoomStore, _channelAccounts, _memberDirectory, _loc, this, _inbox, _markers);
         _channelPush = new OmnichannelPushMapper(_channelRoomStore, _channelAccounts, _memberDirectory, _loc, this);
         _roomSync = new RoomSyncSessionService(socket.Rooms, socket.Messages, _store, _loc, _time, this, _channelRoomStore, _omnichannelRooms.AppendRoomsAsync);
         _messageSend = new ChatMessageSendService(socket.Messages, socket.ChannelMessages, _store, _time, this, _channelRoomStore);
@@ -303,6 +303,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
     /// <inheritdoc />
     public ICustomerContactWorkspaceSession CustomerContacts => _channelContacts;
+
+    /// <inheritdoc />
+    public ICustomerConversationWorkspaceSession CustomerConversations => _omnichannelRooms;
 
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {

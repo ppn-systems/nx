@@ -187,7 +187,7 @@ public sealed class CustomerListHeadHeadlessTests
             await stage.InboxAsync().ConfigureAwait(true);
             stage.AssertHead();
 
-            stage.Server.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Customer(s_first));
+            stage.Server.Session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Customer(s_first));
 
             stage.AssertHead("AddCustomerFriendButton");
         });

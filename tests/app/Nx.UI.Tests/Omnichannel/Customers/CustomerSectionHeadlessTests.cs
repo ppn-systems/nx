@@ -1072,7 +1072,7 @@ public sealed class CustomerSectionHeadlessTests
             ];
             _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
             _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
-            _ = session.MakeOmnichannelConversationKnownAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call => Task.FromResult(
+            _ = session.CustomerConversations.MakeOmnichannelConversationKnownAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call => Task.FromResult(
                 rooms.FirstOrDefault(r => r.RoomId == call.Arg<Guid>()) is { } found
                     ? (Nx.Contracts.Common.OpStatus.Ok, (ConversationRoomItem?)found)
                     : (Nx.Contracts.Common.OpStatus.NotFound, null)));

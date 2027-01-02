@@ -566,12 +566,12 @@ public sealed class CustomerEditorLoadTests
 
         // What a changed contact does: the session raises the conversation with its new values.
         public void Push(Guid roomId, string name, string phone)
-            => this.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(
+            => this.Session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(
                 _rooms.Single(r => r.RoomId == roomId) with { Title = name, ContactName = name, CustomerHandle = phone });
 
         // The conversation the server pushes once its customer was merged into another contact.
         public void Merge(Guid roomId)
-            => this.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Merged(_rooms.Single(r => r.RoomId == roomId)));
+            => this.Session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Merged(_rooms.Single(r => r.RoomId == roomId)));
 
         // The same seen only by a reload of the list, which opens nothing again.
         public void ListMerged(Guid roomId)

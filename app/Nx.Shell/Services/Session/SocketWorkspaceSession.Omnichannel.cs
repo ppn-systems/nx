@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Common;
 using Nx.Shell.Services.Omnichannel;
 using Nx.Socket.Omnichannel.Conversations;
 using Nx.Socket.Omnichannel.Messages;
@@ -16,44 +15,6 @@ namespace Nx.Shell.Services.Session;
 
 public sealed partial class SocketWorkspaceSession
 {
-    /// <inheritdoc />
-    public event Action<Guid>? OmnichannelConversationGone
-    {
-        add => _omnichannelRooms.ConversationGone += value;
-        remove => _omnichannelRooms.ConversationGone -= value;
-    }
-
-    /// <inheritdoc />
-    public event Action<Guid>? OmnichannelMessagesCaughtUp
-    {
-        add => _omnichannelRooms.MessagesCaughtUp += value;
-        remove => _omnichannelRooms.MessagesCaughtUp -= value;
-    }
-
-    /// <inheritdoc />
-    public Task<OpStatus> SetOmnichannelManualUnreadAsync(Guid roomId, bool unread, CancellationToken ct = default)
-        => _markers.SetManualUnreadAsync(roomId, unread, ct);
-
-    /// <inheritdoc />
-    public event Action<ConversationRoomItem>? OmnichannelConversationChanged
-    {
-        add => _channelRoomStore.RoomChanged += value;
-        remove => _channelRoomStore.RoomChanged -= value;
-    }
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, IReadOnlyList<Guid> AssigneeIds, string AssigneeSummary)> SetOmnichannelAssigneesAsync(
-        Guid roomId,
-        IReadOnlyList<Guid> assigneeMemberIds,
-        CancellationToken ct = default)
-        => _omnichannelRooms.SetAssigneesAsync(roomId, assigneeMemberIds, ct);
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, ConversationRoomItem? Room)> MakeOmnichannelConversationKnownAsync(Guid roomId, CancellationToken ct = default)
-        => this.IsCustomerAccessWithheld
-            ? Task.FromResult<(OpStatus, ConversationRoomItem?)>((OpStatus.NotFound, null))
-            : _omnichannelRooms.MakeKnownAsync(roomId, ct);
-
     private void OnChannelMessagePush(ChannelMessageSnapshot push)
     {
         _channelRecall.OnChannelMessage(push.MessageId, push.IsRecalled);

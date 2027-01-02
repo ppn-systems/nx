@@ -76,7 +76,7 @@ public sealed class ReplyWindowTests
             Assert.True(vm.MessageComposer.CanSendMessage);
             vm.MessageComposer.SetPublicReplyModeCommand.Execute(null);
 
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Room(time.GetUtcNow().AddHours(24)));
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Room(time.GetUtcNow().AddHours(24)));
 
             Assert.False(vm.MessageComposer.IsSendBlocked);
             Assert.True(vm.MessageComposer.CanSendMessage);
@@ -93,7 +93,7 @@ public sealed class ReplyWindowTests
         IWorkspaceSession session = CreateSession(room);
         _ = session.SendMessageAsync(default, default, default!, default, default, default!, default, default!).ReturnsForAnyArgs(call =>
         {
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room with { IsReplyRefusedAsLate = true });
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room with { IsReplyRefusedAsLate = true });
             return Task.FromResult(Refused(call.ArgAt<Guid>(0), call.ArgAt<Guid>(1), call.ArgAt<string>(2)));
         });
         // Posted work waits, as on a real UI thread where the send continues before the room's update runs.
@@ -358,7 +358,7 @@ public sealed class ReplyWindowTests
             };
             f.PushConversation(conversation);
             List<ConversationRoomItem> changes = [];
-            f.Session.OmnichannelConversationChanged += changes.Add;
+            f.Session.CustomerConversations.OmnichannelConversationChanged += changes.Add;
             _ = f.Socket.ChannelMessages.SendChannelMessageAsync(default, default, default!, default, default!, default)
                 .ReturnsForAnyArgs(_ =>
                 {
@@ -388,7 +388,7 @@ public sealed class ReplyWindowTests
             };
             f.PushConversation(conversation);
             List<ConversationRoomItem> changes = [];
-            f.Session.OmnichannelConversationChanged += changes.Add;
+            f.Session.CustomerConversations.OmnichannelConversationChanged += changes.Add;
             _ = f.Socket.ChannelMessages.SendChannelMessageAsync(default, default, default!, default, default!, default)
                 .ReturnsForAnyArgs(new SendChannelMessageOutcome(OpStatus.Conflict, Guid.Empty, 0, 0, ReplyWindowClosed: true));
 

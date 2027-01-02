@@ -362,13 +362,13 @@ public sealed class FriendInviteCardTests
             Assert.Equal(scene.Text("CustomerStrangerNameFormat", "Bích Ngọc"), open.AccessibleName);
             Assert.True(vm.Room.IsActiveCustomerStranger);
 
-            scene.Harness.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(second with { IsCustomerStranger = false });
+            scene.Harness.Session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(second with { IsCustomerStranger = false });
 
             other = vm.ConversationList.Conversations.Single(c => c.RoomId == s_other);
             Assert.False(other.IsCustomerStranger);
             Assert.Equal("Minh Quân", other.AccessibleName);
 
-            scene.Harness.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Customer(s_room, stranger: false));
+            scene.Harness.Session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Customer(s_room, stranger: false));
 
             Assert.False(vm.ConversationList.Conversations.Single(c => c.RoomId == s_room).IsCustomerStranger);
             Assert.False(vm.Room.IsActiveCustomerStranger);

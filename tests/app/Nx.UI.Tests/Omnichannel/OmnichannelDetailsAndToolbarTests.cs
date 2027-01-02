@@ -109,7 +109,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
                     UnreadCount = 1,
                     LastActivityAtUtc = time.GetUtcNow(),
                 };
-                session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(fresh);
+                session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(fresh);
 
                 Assert.Equal(before + 1, vm.ConversationList.Conversations.Count);
                 Assert.Contains(vm.ConversationList.Conversations, c => c.RoomId == fresh.RoomId);

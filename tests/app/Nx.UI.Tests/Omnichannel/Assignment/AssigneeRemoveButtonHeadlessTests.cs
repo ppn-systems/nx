@@ -134,7 +134,7 @@ public sealed class AssigneeRemoveButtonHeadlessTests
                 OmnichannelPermissionSet may = OmnichannelPermissionSet.Create(
                     OmnichannelPermissions.Read, OmnichannelPermissions.Handle, OmnichannelPermissions.Assign);
                 IWorkspaceSession session = ChannelVmFixture.CreateSession(may, assignees: [s_colleague]);
-                _ = session.SetOmnichannelAssigneesAsync(default, default!, default)
+                _ = session.CustomerConversations.SetOmnichannelAssigneesAsync(default, default!, default)
                     .ReturnsForAnyArgs(Task.FromResult<(OpStatus, IReadOnlyList<Guid>, string)>((OpStatus.Ok, [], string.Empty)));
                 WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
                 await using (vm.ConfigureAwait(true))
@@ -156,15 +156,15 @@ public sealed class AssigneeRemoveButtonHeadlessTests
                             vm.CustomerInfo.OmnichannelAssignment.AssignedAgents.Single().DisplayName,
                             view.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.Name == "RemoveQuestionText").Text,
                             StringComparison.Ordinal);
-                        _ = session.DidNotReceiveWithAnyArgs().SetOmnichannelAssigneesAsync(default, default!, default);
+                        _ = session.CustomerConversations.DidNotReceiveWithAnyArgs().SetOmnichannelAssigneesAsync(default, default!, default);
 
                         Tap(window, view.GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "KeepAssigneeButton"));
                         Assert.False(question.IsEffectivelyVisible);
-                        _ = session.DidNotReceiveWithAnyArgs().SetOmnichannelAssigneesAsync(default, default!, default);
+                        _ = session.CustomerConversations.DidNotReceiveWithAnyArgs().SetOmnichannelAssigneesAsync(default, default!, default);
 
                         Tap(window, cross);
                         Tap(window, view.GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "ConfirmRemoveAssigneeButton"));
-                        _ = session.ReceivedWithAnyArgs(1).SetOmnichannelAssigneesAsync(default, default!, default);
+                        _ = session.CustomerConversations.ReceivedWithAnyArgs(1).SetOmnichannelAssigneesAsync(default, default!, default);
                     }
                     finally
                     {

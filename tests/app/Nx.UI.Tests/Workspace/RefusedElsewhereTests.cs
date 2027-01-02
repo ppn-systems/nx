@@ -335,7 +335,7 @@ public sealed class RefusedElsewhereTests
         string name = pushedTheSavedValues ? "Draft" : "Server";
         string handle = pushedTheSavedValues ? "0900000002" : "0900000003";
 
-        session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(
+        session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(
             Customer(s_room, contact, name) with { CustomerHandle = handle });
         Settle(answer, timesOut);
         await sent.ConfigureAwait(true);
@@ -381,7 +381,7 @@ public sealed class RefusedElsewhereTests
             vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
         }
 
-        session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(
+        session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(
             Customer(s_room, anotherCustomerWhileEditing ? Guid.CreateVersion7() : contact, "Trần Văn Bình"));
 
         AssertHeader(vm, "Trần Văn Bình");
@@ -426,7 +426,7 @@ public sealed class RefusedElsewhereTests
     {
         IWorkspaceSession session = Session(Customer(s_room, Guid.CreateVersion7(), "Lan"));
         _ = session.ChannelAccounts.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
-        _ = session.SetOmnichannelAssigneesAsync(default, default!).ReturnsForAnyArgs(
+        _ = session.CustomerConversations.SetOmnichannelAssigneesAsync(default, default!).ReturnsForAnyArgs(
             async _ => (await Failing(timesOut).ConfigureAwait(true), (IReadOnlyList<Guid>)[], string.Empty));
         _ = session.SetRoomPreferenceAsync(default, default, default, default).ReturnsForAnyArgs(_ => Failing(timesOut));
         WorkspaceViewModel vm = await OpenInboxAsync(session).ConfigureAwait(true);

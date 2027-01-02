@@ -508,7 +508,7 @@ public sealed class RoomFirstLoadPushTests
             _load.SetResult(_disk);
             await vm.SelectRoomAsync(s_roomB).ConfigureAwait(true);
             _ = session.LoadCachedMessagesAsync(s_roomB, Arg.Any<CancellationToken>()).Returns(caughtUp.Task);
-            session.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_roomB);
+            session.CustomerConversations.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_roomB);
             await vm.Room.RoomActions.ClearHistoryCommand.ThenConfirmAsync(vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
             caughtUp.SetResult(_disk);
 

@@ -688,7 +688,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         if (_cache.FindRoom(roomId) is null)
         {
-            (OpStatus status, ConversationRoomItem? room) = await _session.MakeOmnichannelConversationKnownAsync(roomId).ConfigureAwait(true);
+            (OpStatus status, ConversationRoomItem? room) = await _session.CustomerConversations.MakeOmnichannelConversationKnownAsync(roomId).ConfigureAwait(true);
             if (_disposed || this.Customers.Record.Shown?.ConversationId != roomId)
             {
                 return;

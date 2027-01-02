@@ -86,7 +86,7 @@ public sealed class OmnichannelSendGuardViewModelTests
             List<string?> changed = [];
             vm.MessageComposer.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Room(sendUnavailable: true));
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Room(sendUnavailable: true));
 
             Assert.True(vm.MessageComposer.IsSendBlocked);
             Assert.False(vm.MessageComposer.CanSendMessage);
@@ -94,7 +94,7 @@ public sealed class OmnichannelSendGuardViewModelTests
             Assert.Contains(nameof(MessageComposerViewModel.IsComposerInputEnabled), changed);
             Assert.Contains(nameof(MessageComposerViewModel.CanSendMessage), changed);
 
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Room(sendUnavailable: false));
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Room(sendUnavailable: false));
 
             Assert.False(vm.MessageComposer.IsSendBlocked);
             Assert.True(vm.MessageComposer.CanSendMessage);

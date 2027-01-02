@@ -93,7 +93,7 @@ public sealed class InboxFilterViewModelTests
     private static void Dates(SectionScene scene, int choice) => Inbox(scene).Dates.Choices[choice].SelectCommand.Execute(null);
 
     private static void Push(SectionScene scene, ConversationRoomItem room)
-        => scene.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room);
+        => scene.Session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room);
 
     private static long Unix(string utc)
         => DateTimeOffset.Parse(utc, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal).ToUnixTimeMilliseconds();
@@ -547,7 +547,7 @@ public sealed class InboxFilterViewModelTests
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
         await using (scene.ConfigureAwait(true))
         {
-            _ = scene.Session.MakeOmnichannelConversationKnownAsync(Id(20), Arg.Any<CancellationToken>())
+            _ = scene.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(Id(20), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<(OpStatus, ConversationRoomItem?)>((OpStatus.Ok, Room(20))));
             _inbox.Answer = static (_, _) => FakeInboxClient.Page(Room(20));
             Tab(scene, ConversationFilterKind.NotAnswered);
@@ -566,13 +566,13 @@ public sealed class InboxFilterViewModelTests
         {
             _inbox.Answer = static (_, _) => FakeInboxClient.Page(Room(7), Room(8));
             Assignee(scene, 1);
-            scene.Session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(Id(7));
+            scene.Session.CustomerConversations.OmnichannelConversationGone += Raise.Event<Action<Guid>>(Id(7));
             Assert.Equal([Id(8)], Rows(scene));
 
             TaskCompletionSource held = new();
             _inbox.Hold = held;
             Assignee(scene, 2);
-            scene.Session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(Id(7));
+            scene.Session.CustomerConversations.OmnichannelConversationGone += Raise.Event<Action<Guid>>(Id(7));
             held.SetResult();
             await UntilAsync(() => Rows(scene).SequenceEqual([Id(8)])).ConfigureAwait(true);
         }
@@ -658,7 +658,7 @@ public sealed class InboxFilterViewModelTests
             _inbox.Hold = held;
             Assignee(scene, 2);
             Push(scene, Room(9));
-            scene.Session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(Id(9));
+            scene.Session.CustomerConversations.OmnichannelConversationGone += Raise.Event<Action<Guid>>(Id(9));
             held.SetResult();
 
             await UntilAsync(() => Rows(scene).Contains(Id(8))).ConfigureAwait(true);

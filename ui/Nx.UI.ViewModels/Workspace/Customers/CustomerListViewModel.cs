@@ -1228,7 +1228,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         _reader.UnhearAll();
         _subscriptions.Add(_client.SubscribeDealChanged(deal => _dispatcher.Post(() => this.OnDealPush(deal))));
         _subscriptions.Add(_client.SubscribeTaskChanged((contact, task) => _dispatcher.Post(() => this.OnTaskPush(contact, task))));
-        _session.OmnichannelConversationChanged += this.OnConversationPushedOffThread;
+        _session.CustomerConversations.OmnichannelConversationChanged += this.OnConversationPushedOffThread;
         _stages.EnsureLoaded();
         Guid scope = this.Chooser.Scope(this.IsBoard);
         if (scope != _scope)
@@ -1258,7 +1258,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             subscription.Dispose();
         }
 
-        _session.OmnichannelConversationChanged -= this.OnConversationPushedOffThread;
+        _session.CustomerConversations.OmnichannelConversationChanged -= this.OnConversationPushedOffThread;
         _subscriptions.Clear();
         _buckets.ClearStale();
         this.Closed.Stop();

@@ -71,7 +71,7 @@ public sealed class ChannelContactAndAccountBehaviourTests
                 ChannelSnapshots.Conv(s_roomB),
                 ChannelSnapshots.Conv(s_roomC, contact: s_otherContact)).ConfigureAwait(true);
             List<ConversationRoomItem> raised = [];
-            h.Session.OmnichannelConversationChanged += raised.Add;
+            h.Session.CustomerConversations.OmnichannelConversationChanged += raised.Add;
 
             h.PushChannelContact(new ChannelContactSnapshot(ChannelSnapshots.Contact, "Mới", "0901"));
 
@@ -105,7 +105,7 @@ public sealed class ChannelContactAndAccountBehaviourTests
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_roomA)).ConfigureAwait(true);
             int rooms = 0;
             int notices = 0;
-            h.Session.OmnichannelConversationChanged += _ => rooms++;
+            h.Session.CustomerConversations.OmnichannelConversationChanged += _ => rooms++;
             h.Session.ChannelAccounts.ChannelAccountNoticesChanged += _ => notices++;
 
             h.PushChannelAccount(ChannelSnapshots.AccountSnap(ChannelAccountState.Active));

@@ -703,7 +703,7 @@ public sealed class LiveReadTests
             }
             else if (removal == Removal.CustomerConversationGone)
             {
-                h.Session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(s_other);
+                h.Session.CustomerConversations.OmnichannelConversationGone += Raise.Event<Action<Guid>>(s_other);
             }
             else
             {

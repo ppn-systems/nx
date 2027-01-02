@@ -136,7 +136,7 @@ public sealed class OmnichannelAssignmentViewModelTests
         Harness h = new() { CanAssign = false };
         await h.Vm.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.DidNotReceiveWithAnyArgs().SetOmnichannelAssigneesAsync(default, default!, default).ConfigureAwait(true);
+        _ = await h.Session.CustomerConversations.DidNotReceiveWithAnyArgs().SetOmnichannelAssigneesAsync(default, default!, default).ConfigureAwait(true);
         Assert.Empty(h.Applied);
     }
 
@@ -144,13 +144,13 @@ public sealed class OmnichannelAssignmentViewModelTests
     public async Task AssignToMe_WhenAllowed_SendsExistingPlusSelfAndAppliesResolvedRoom()
     {
         Harness h = new();
-        _ = h.Session.SetOmnichannelAssigneesAsync(s_roomId, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        _ = h.Session.CustomerConversations.SetOmnichannelAssigneesAsync(s_roomId, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus, IReadOnlyList<Guid>, string)>((OpStatus.Ok, [s_other, s_self], "Tùng, Tôi")));
         await h.ShowAsync().ConfigureAwait(true);
 
         await h.Vm.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.Received(1).SetOmnichannelAssigneesAsync(
+        _ = await h.Session.CustomerConversations.Received(1).SetOmnichannelAssigneesAsync(
             s_roomId,
             Arg.Is<IReadOnlyList<Guid>>(ids => ids.SequenceEqual(new[] { s_other, s_self })),
             Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -165,7 +165,7 @@ public sealed class OmnichannelAssignmentViewModelTests
     public async Task AssignToMe_WhenSessionFails_AppliesNothing()
     {
         Harness h = new();
-        _ = h.Session.SetOmnichannelAssigneesAsync(s_roomId, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        _ = h.Session.CustomerConversations.SetOmnichannelAssigneesAsync(s_roomId, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus, IReadOnlyList<Guid>, string)>((OpStatus.Forbidden, [], string.Empty)));
         await h.ShowAsync().ConfigureAwait(true);
 
@@ -179,13 +179,13 @@ public sealed class OmnichannelAssignmentViewModelTests
     public async Task UnassignAll_SendsEmptyAssigneeList()
     {
         Harness h = new();
-        _ = h.Session.SetOmnichannelAssigneesAsync(s_roomId, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        _ = h.Session.CustomerConversations.SetOmnichannelAssigneesAsync(s_roomId, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus, IReadOnlyList<Guid>, string)>((OpStatus.Ok, [], string.Empty)));
         await h.ShowAsync().ConfigureAwait(true);
 
         await h.Vm.UnassignAllCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.Received(1).SetOmnichannelAssigneesAsync(
+        _ = await h.Session.CustomerConversations.Received(1).SetOmnichannelAssigneesAsync(
             s_roomId,
             Arg.Is<IReadOnlyList<Guid>>(ids => ids.Count == 0),
             Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -223,7 +223,7 @@ public sealed class OmnichannelAssignmentViewModelTests
     public async Task CandidateSelect_TogglesMemberOnAndOff()
     {
         Harness h = new();
-        _ = h.Session.SetOmnichannelAssigneesAsync(s_roomId, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        _ = h.Session.CustomerConversations.SetOmnichannelAssigneesAsync(s_roomId, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult<(OpStatus, IReadOnlyList<Guid>, string)>((OpStatus.Ok, call.ArgAt<IReadOnlyList<Guid>>(1), "x")));
         await h.ShowAsync().ConfigureAwait(true);
 
@@ -238,13 +238,13 @@ public sealed class OmnichannelAssignmentViewModelTests
     public async Task AssignedAgentRemove_SendsListWithoutThatMember()
     {
         Harness h = new(assigned: [s_other, s_third]);
-        _ = h.Session.SetOmnichannelAssigneesAsync(s_roomId, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        _ = h.Session.CustomerConversations.SetOmnichannelAssigneesAsync(s_roomId, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult<(OpStatus, IReadOnlyList<Guid>, string)>((OpStatus.Ok, call.ArgAt<IReadOnlyList<Guid>>(1), "x")));
         await h.ShowAsync().ConfigureAwait(true);
 
         await h.Vm.AssignedAgents.Single(a => a.MemberId == s_other).RemoveCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.Received(1).SetOmnichannelAssigneesAsync(
+        _ = await h.Session.CustomerConversations.Received(1).SetOmnichannelAssigneesAsync(
             s_roomId,
             Arg.Is<IReadOnlyList<Guid>>(ids => ids.SequenceEqual(new[] { s_third })),
             Arg.Any<CancellationToken>()).ConfigureAwait(true);

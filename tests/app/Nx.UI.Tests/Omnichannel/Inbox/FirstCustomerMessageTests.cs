@@ -211,7 +211,7 @@ public sealed class FirstCustomerMessageTests
             List<string> events = Watch(h);
             h.PushChannelMessage(ChannelSnapshots.Msg(s_customer, 1));
 
-            _ = await h.Session.MakeOmnichannelConversationKnownAsync(s_customer).ConfigureAwait(true);
+            _ = await h.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(s_customer).ConfigureAwait(true);
 
             Assert.Equal(["room 1", "message 1"], events);
         }
@@ -390,7 +390,7 @@ public sealed class FirstCustomerMessageTests
                     h.PushChannelMessage(ChannelSnapshots.Msg(s_customer, 2));
                 }
             };
-            _ = await h.Session.MakeOmnichannelConversationKnownAsync(s_customer).ConfigureAwait(true);
+            _ = await h.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(s_customer).ConfigureAwait(true);
 
             Assert.True(pushed);
             Assert.Equal(
@@ -426,7 +426,7 @@ public sealed class FirstCustomerMessageTests
     private static List<string> Watch(SessionHarness h)
     {
         List<string> events = [];
-        h.Session.OmnichannelConversationChanged += room => events.Add($"room {room.UnreadCount}");
+        h.Session.CustomerConversations.OmnichannelConversationChanged += room => events.Add($"room {room.UnreadCount}");
         h.Session.MessageReceived += message => events.Add($"message {message.RoomSeq}");
         return events;
     }

@@ -40,7 +40,7 @@ public sealed class MakeConversationKnownTests
         {
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_listed)).ConfigureAwait(true);
 
-            (OpStatus status, ConversationRoomItem? room) = await h.Session.MakeOmnichannelConversationKnownAsync(s_listed).ConfigureAwait(true);
+            (OpStatus status, ConversationRoomItem? room) = await h.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(s_listed).ConfigureAwait(true);
 
             Assert.Equal((OpStatus.Ok, s_listed), (status, room!.RoomId));
             _ = await h.Socket.Conversations.DidNotReceive().GetConversationAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -57,10 +57,10 @@ public sealed class MakeConversationKnownTests
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_listed)).ConfigureAwait(true);
             _ = Answering(h, ChannelSnapshots.Conv(s_old, assignees: [SessionHarness.Other]) with { UnreadCount = 2 });
             List<ConversationRoomItem> raised = [];
-            h.Session.OmnichannelConversationChanged += raised.Add;
+            h.Session.CustomerConversations.OmnichannelConversationChanged += raised.Add;
 
-            (OpStatus status, ConversationRoomItem? room) = await h.Session.MakeOmnichannelConversationKnownAsync(s_old).ConfigureAwait(true);
-            _ = await h.Session.MakeOmnichannelConversationKnownAsync(s_old).ConfigureAwait(true);
+            (OpStatus status, ConversationRoomItem? room) = await h.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(s_old).ConfigureAwait(true);
+            _ = await h.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(s_old).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
             Assert.Equal(("Khách", "Lan", 2), (room!.Title, room.AssigneeName, room.UnreadCount));
@@ -80,8 +80,8 @@ public sealed class MakeConversationKnownTests
             TaskCompletionSource<GetConversationOutcome> answer = Held(h);
             using CancellationTokenSource leave = new();
 
-            Task<(OpStatus Status, ConversationRoomItem? Room)> left = h.Session.MakeOmnichannelConversationKnownAsync(s_old, leave.Token);
-            Task<(OpStatus Status, ConversationRoomItem? Room)> stayed = h.Session.MakeOmnichannelConversationKnownAsync(s_old);
+            Task<(OpStatus Status, ConversationRoomItem? Room)> left = h.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(s_old, leave.Token);
+            Task<(OpStatus Status, ConversationRoomItem? Room)> stayed = h.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(s_old);
             await leave.CancelAsync().ConfigureAwait(true);
             // Bounded: a call that ignores its own cancellation would else wait for the answer for ever.
             _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => left.WaitAsync(TimeSpan.FromSeconds(10))).ConfigureAwait(true);
@@ -102,9 +102,9 @@ public sealed class MakeConversationKnownTests
             await h.SeedChannelRoomsAsync().ConfigureAwait(true);
             TaskCompletionSource<GetConversationOutcome> answer = Held(h);
             List<ConversationRoomItem> raised = [];
-            h.Session.OmnichannelConversationChanged += raised.Add;
+            h.Session.CustomerConversations.OmnichannelConversationChanged += raised.Add;
 
-            Task<(OpStatus Status, ConversationRoomItem? Room)> asked = h.Session.MakeOmnichannelConversationKnownAsync(s_old);
+            Task<(OpStatus Status, ConversationRoomItem? Room)> asked = h.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(s_old);
             h.PushConversationRemoved(s_old);
             answer.SetResult(new GetConversationOutcome(OpStatus.Ok, ChannelSnapshots.Conv(s_old)));
 
@@ -126,10 +126,10 @@ public sealed class MakeConversationKnownTests
             TaskCompletionSource write = new(TaskCreationOptions.RunContinuationsAsynchronously);
             store.HoldRoomWrite = write.Task;
             List<string> events = [];
-            h.Session.OmnichannelConversationChanged += _ => events.Add("changed");
-            h.Session.OmnichannelConversationGone += _ => events.Add("gone");
+            h.Session.CustomerConversations.OmnichannelConversationChanged += _ => events.Add("changed");
+            h.Session.CustomerConversations.OmnichannelConversationGone += _ => events.Add("gone");
 
-            Task<(OpStatus Status, ConversationRoomItem? Room)> asked = h.Session.MakeOmnichannelConversationKnownAsync(s_old);
+            Task<(OpStatus Status, ConversationRoomItem? Room)> asked = h.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(s_old);
             h.PushConversationRemoved(s_old);
             write.SetResult();
 
@@ -150,7 +150,7 @@ public sealed class MakeConversationKnownTests
             _ = Answering(h, ChannelSnapshots.Conv(s_old));
             h.PushConversationRemoved(s_old);
 
-            (OpStatus status, _) = await h.Session.MakeOmnichannelConversationKnownAsync(s_old).ConfigureAwait(true);
+            (OpStatus status, _) = await h.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(s_old).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
             Assert.Contains(await store.LoadRoomsAsync().ConfigureAwait(true), r => r.RoomId == s_old);
@@ -166,7 +166,7 @@ public sealed class MakeConversationKnownTests
             await h.SeedChannelRoomsAsync().ConfigureAwait(true);
             TaskCompletionSource<GetConversationOutcome> answer = Held(h);
 
-            Task<(OpStatus Status, ConversationRoomItem? Room)> asked = h.Session.MakeOmnichannelConversationKnownAsync(s_old);
+            Task<(OpStatus Status, ConversationRoomItem? Room)> asked = h.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(s_old);
             h.PushConversation(ChannelSnapshots.Conv(s_old, lastSeq: 9));
             answer.SetResult(new GetConversationOutcome(OpStatus.Ok, ChannelSnapshots.Conv(s_old, lastSeq: 3)));
 
@@ -182,9 +182,9 @@ public sealed class MakeConversationKnownTests
         await h.SeedChannelRoomsAsync().ConfigureAwait(true);
         TaskCompletionSource<GetConversationOutcome> answer = Held(h);
         List<ConversationRoomItem> raised = [];
-        h.Session.OmnichannelConversationChanged += raised.Add;
+        h.Session.CustomerConversations.OmnichannelConversationChanged += raised.Add;
 
-        Task<(OpStatus Status, ConversationRoomItem? Room)> asked = h.Session.MakeOmnichannelConversationKnownAsync(s_old);
+        Task<(OpStatus Status, ConversationRoomItem? Room)> asked = h.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(s_old);
         await h.DisposeAsync().ConfigureAwait(true);
         int written = h.Log.Count(static e => e == "UpsertRoom");
         answer.SetResult(new GetConversationOutcome(OpStatus.Ok, ChannelSnapshots.Conv(s_old)));
@@ -206,8 +206,8 @@ public sealed class MakeConversationKnownTests
                     _ => Task.FromException<GetConversationOutcome>(new IOException("offline")),
                     _ => Task.FromResult(new GetConversationOutcome(OpStatus.NotFound, null)));
 
-            (OpStatus offline, ConversationRoomItem? none) = await h.Session.MakeOmnichannelConversationKnownAsync(s_old).ConfigureAwait(true);
-            (OpStatus gone, _) = await h.Session.MakeOmnichannelConversationKnownAsync(s_old).ConfigureAwait(true);
+            (OpStatus offline, ConversationRoomItem? none) = await h.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(s_old).ConfigureAwait(true);
+            (OpStatus gone, _) = await h.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(s_old).ConfigureAwait(true);
 
             Assert.Equal((OpStatus.Unavailable, null, OpStatus.NotFound), (offline, none, gone));
         }
@@ -223,7 +223,7 @@ public sealed class MakeConversationKnownTests
             _ = Answering(h, ChannelSnapshots.Conv(s_old));
             h.PushMemberPermissions();
 
-            (OpStatus status, ConversationRoomItem? room) = await h.Session.MakeOmnichannelConversationKnownAsync(s_old).ConfigureAwait(true);
+            (OpStatus status, ConversationRoomItem? room) = await h.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(s_old).ConfigureAwait(true);
 
             Assert.Equal((OpStatus.NotFound, null), (status, room));
             _ = await h.Socket.Conversations.DidNotReceive().GetConversationAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -240,7 +240,7 @@ public sealed class MakeConversationKnownTests
             ConversationSnapshot[] page = [.. Enumerable.Range(0, 200).Select(static _ => ChannelSnapshots.Conv(Guid.CreateVersion7()))];
             await h.SeedChannelRoomsAsync(page).ConfigureAwait(true);
             _ = Answering(h, ChannelSnapshots.Conv(s_old));
-            _ = await h.Session.MakeOmnichannelConversationKnownAsync(s_old).ConfigureAwait(true);
+            _ = await h.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(s_old).ConfigureAwait(true);
             _ = await h.Session.ReloadMembersAsync(s_old).ConfigureAwait(true);
 
             IReadOnlyList<ConversationRoomItem> reloaded = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
@@ -259,7 +259,7 @@ public sealed class MakeConversationKnownTests
             h.PushChannelAccount(ChannelSnapshots.AccountSnap(ChannelAccountState.NeedsRelogin));
             _ = Answering(h, ChannelSnapshots.Conv(s_old));
 
-            (_, ConversationRoomItem? room) = await h.Session.MakeOmnichannelConversationKnownAsync(s_old).ConfigureAwait(true);
+            (_, ConversationRoomItem? room) = await h.Session.CustomerConversations.MakeOmnichannelConversationKnownAsync(s_old).ConfigureAwait(true);
 
             Assert.True(room!.IsExternalSendUnavailable);
         }

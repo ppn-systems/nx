@@ -424,7 +424,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         try
         {
             (status, resolvedIds, summary) = await _session
-                .SetOmnichannelAssigneesAsync(room.RoomId, nextIds)
+                .CustomerConversations.SetOmnichannelAssigneesAsync(room.RoomId, nextIds)
                 .ConfigureAwait(true);
         }
         catch (Exception ex) when (SessionCallGuard.IsFailure(ex))

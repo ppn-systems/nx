@@ -103,7 +103,7 @@ public sealed class RefusedRequestTests
                 () => session.SetMessagePinnedAsync(room, message, true),
                 () => session.Contacts.RemoveFriendAsync(SessionHarness.Other),
                 () => session.Contacts.RespondRoomInvitationAsync(message, true),
-                async () => (await session.SetOmnichannelAssigneesAsync(room, []).ConfigureAwait(true)).Status,
+                async () => (await session.CustomerConversations.SetOmnichannelAssigneesAsync(room, []).ConfigureAwait(true)).Status,
                 async () => (await session.Oversee.ListRoomsAsync(Guid.Empty).ConfigureAwait(true)).Status,
             ];
 

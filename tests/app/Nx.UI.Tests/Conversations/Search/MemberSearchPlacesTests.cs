@@ -179,7 +179,7 @@ public sealed class MemberSearchPlacesTests
                         static _ => { },
                         static (_, _) => { },
                         time: _time);
-                    _ = this.Session.SetOmnichannelAssigneesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+                    _ = this.Session.CustomerConversations.SetOmnichannelAssigneesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
                         .Returns(call =>
                         {
                             this.Used.AddRange(call.Arg<IReadOnlyList<Guid>>());

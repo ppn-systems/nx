@@ -385,7 +385,7 @@ public sealed partial class UnansweredSendTests
         await h.TypeAndSendAsync("Xin chào").ConfigureAwait(true);
         await h.OpenAsync(s_internal).ConfigureAwait(true);
 
-        h.Session.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_customer);
+        h.Session.CustomerConversations.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_customer);
 
         await h.AssertKeptShowsWhileLoadingAsync(s_customer).ConfigureAwait(true);
     });

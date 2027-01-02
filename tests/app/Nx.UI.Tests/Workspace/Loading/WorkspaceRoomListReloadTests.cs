@@ -142,7 +142,7 @@ public sealed class WorkspaceRoomListReloadTests
         await using (vm.ConfigureAwait(true))
         {
             this.BeginReload();
-            _session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(customer with
+            _session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(customer with
             {
                 Title = "Khách mới",
                 LastSeq = 2,
@@ -218,7 +218,7 @@ public sealed class WorkspaceRoomListReloadTests
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
             this.BeginReload();
             // The conversation arrives first: its head is ahead of what its count covers.
-            _session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(customer with { LastSeq = 2 });
+            _session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(customer with { LastSeq = 2 });
             this.Push(Message(s_second, 2) with { IsFromCustomer = true });
             this.EndReload(First(), customer);
 

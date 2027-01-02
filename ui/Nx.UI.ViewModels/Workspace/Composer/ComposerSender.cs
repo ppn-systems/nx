@@ -446,14 +446,14 @@ internal sealed class ComposerSender
             _session = session;
             _cache = cache;
             _session.RoomPreferences.RoomRemoved += this.OnRoomRemoved;
-            _session.OmnichannelConversationGone += this.OnRemoved;
+            _session.CustomerConversations.OmnichannelConversationGone += this.OnRemoved;
             _session.CustomerAccessChanged += this.OnCustomerAccessChanged;
         }
 
         public void Detach()
         {
             _session.RoomPreferences.RoomRemoved -= this.OnRoomRemoved;
-            _session.OmnichannelConversationGone -= this.OnRemoved;
+            _session.CustomerConversations.OmnichannelConversationGone -= this.OnRemoved;
             _session.CustomerAccessChanged -= this.OnCustomerAccessChanged;
         }
 

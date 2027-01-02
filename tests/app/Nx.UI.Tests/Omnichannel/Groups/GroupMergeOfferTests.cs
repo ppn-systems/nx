@@ -161,7 +161,7 @@ public sealed class GroupMergeOfferTests
             Room(s_mixedGroup, s_mixedContact, isGroup: true),
         })
         {
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room);
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room);
         }
     }
 

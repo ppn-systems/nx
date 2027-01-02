@@ -183,7 +183,7 @@ public sealed class DialogConversationTests
             await candidate.SelectCommand.ExecuteAsync(null).ConfigureAwait(true);
             await agent.RemoveCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.DidNotReceiveWithAnyArgs().SetOmnichannelAssigneesAsync(default, default!).ConfigureAwait(true);
+            _ = await session.CustomerConversations.DidNotReceiveWithAnyArgs().SetOmnichannelAssigneesAsync(default, default!).ConfigureAwait(true);
         });
 
     [Fact]

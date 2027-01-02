@@ -237,7 +237,7 @@ public sealed class OmnichannelContactWiringTests
                 LastSeq = 1,
             };
 
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(pushed);
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(pushed);
 
             Assert.Equal("Lan Anh", vm.Room.ActiveRoomTitle);
             Assert.Equal("0987654321", vm.CustomerInfo.CustomerPhone);

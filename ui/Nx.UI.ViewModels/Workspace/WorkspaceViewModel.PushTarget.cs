@@ -116,7 +116,7 @@ public sealed partial class WorkspaceViewModel
     {
         int wish = ++_wishes;
         (Guid, WorkspaceSection, bool, Guid) shownBefore = this.WhatIsShown();
-        (OpStatus status, ConversationRoomItem? room) = await _session.MakeOmnichannelConversationKnownAsync(roomId).ConfigureAwait(true);
+        (OpStatus status, ConversationRoomItem? room) = await _session.CustomerConversations.MakeOmnichannelConversationKnownAsync(roomId).ConfigureAwait(true);
 
         // The member asked for something newer or went elsewhere while the answer was on its way, or the account is gone.
         // A record opening this very conversation behind itself meanwhile is neither.

@@ -179,7 +179,7 @@ internal sealed class CustomerRowsScene
             width);
 
     public void PushConversation(ConversationRoomItem room)
-        => this.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room);
+        => this.Session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room);
 
     // Never reads Dispatcher.UIThread on a pool thread: between two dispatches of the headless session that read makes
     // a dispatcher the pool thread owns, and the next test cannot start.

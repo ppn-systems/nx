@@ -225,7 +225,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             _ = await session.LoadMessagesAsync(s_omni).ConfigureAwait(true);
 
             List<Guid> caughtUp = [];
-            session.OmnichannelMessagesCaughtUp += caughtUp.Add;
+            session.CustomerConversations.OmnichannelMessagesCaughtUp += caughtUp.Add;
 
             // The reconnect: the list says the conversation moved on; nothing opens it.
             ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 1) with { LastModSeq = 9 });
@@ -347,7 +347,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
 
         SocketWorkspaceSession session = CreateSession(socket, store);
         List<Guid> caughtUp = [];
-        session.OmnichannelMessagesCaughtUp += caughtUp.Add;
+        session.CustomerConversations.OmnichannelMessagesCaughtUp += caughtUp.Add;
         _ = await session.LoadRoomsAsync().ConfigureAwait(true);
         ValueTask disposal = session.DisposeAsync();
         page.SetResult(new SyncConversationOutcome(OpStatus.Ok, false, 5, [Msg(2, MessageDirection.Inbound)]));
@@ -370,7 +370,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
             _ = await session.LoadMembersAsync(s_omni).ConfigureAwait(true);
             List<Guid> gone = [];
-            session.OmnichannelConversationGone += gone.Add;
+            session.CustomerConversations.OmnichannelConversationGone += gone.Add;
 
             ArrangeChannelRooms(socket, Page(0));
             IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -647,7 +647,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
             (OpStatus status, IReadOnlyList<Guid> ids, string _) = await session
-                .SetOmnichannelAssigneesAsync(s_omni, [s_me])
+                .CustomerConversations.SetOmnichannelAssigneesAsync(s_omni, [s_me])
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Forbidden, status);
@@ -678,7 +678,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
             (OpStatus status, IReadOnlyList<Guid> ids, string summary) = await session
-                .SetOmnichannelAssigneesAsync(s_omni, [s_locked, s_added])
+                .CustomerConversations.SetOmnichannelAssigneesAsync(s_omni, [s_locked, s_added])
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
@@ -716,7 +716,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             // A push from before the call says nothing about its result.
             pushConv(Conv(s_omni, lastSeq: 3) with { AssigneeMemberIds = [s_locked] });
             (OpStatus status, IReadOnlyList<Guid> ids, string summary) = await session
-                .SetOmnichannelAssigneesAsync(s_omni, [s_locked, s_added])
+                .CustomerConversations.SetOmnichannelAssigneesAsync(s_omni, [s_locked, s_added])
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
@@ -799,7 +799,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
             ConversationRoomItem? raised = null;
-            session.OmnichannelConversationChanged += r => raised = r;
+            session.CustomerConversations.OmnichannelConversationChanged += r => raised = r;
 
             pushMsg(Msg(7, MessageDirection.Inbound));
             pushMsg(Msg(8, MessageDirection.Inbound));
@@ -821,7 +821,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         await using (session.ConfigureAwait(true))
         {
             ConversationRoomItem? raised = null;
-            session.OmnichannelConversationChanged += r => raised = r;
+            session.CustomerConversations.OmnichannelConversationChanged += r => raised = r;
 
             pushMsg(Msg(1, MessageDirection.Inbound));
             pushMsg(Msg(2, MessageDirection.Inbound));
@@ -1066,7 +1066,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
             List<ConversationRoomItem> changed = [];
-            session.OmnichannelConversationChanged += changed.Add;
+            session.CustomerConversations.OmnichannelConversationChanged += changed.Add;
 
             push(Account(s_accountA, "A", ChannelAccountState.NeedsRelogin));
 
@@ -1096,7 +1096,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
             List<ConversationRoomItem> changed = [];
-            session.OmnichannelConversationChanged += changed.Add;
+            session.CustomerConversations.OmnichannelConversationChanged += changed.Add;
 
             ChatMessageItem sent = await session.SendMessageAsync(s_omni, clientId, "hi", null, false, [], false, []).ConfigureAwait(true);
 
@@ -1193,7 +1193,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         {
             List<ConversationRoomItem> produced = [];
             List<ChannelAccountNoticeItem> notices = [];
-            session.OmnichannelConversationChanged += produced.Add;
+            session.CustomerConversations.OmnichannelConversationChanged += produced.Add;
             session.ChannelAccounts.ChannelAccountNoticesChanged += notices.AddRange;
             produced.AddRange(await session.LoadRoomsAsync().ConfigureAwait(true));
             push(withReason with { State = ChannelAccountState.Active });
@@ -1235,7 +1235,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             Assert.Equal("Cửa hàng", session.ChannelAccounts.FindChannelAccountName(s_accountA));
             Assert.Null(session.ChannelAccounts.FindChannelAccountName(Guid.NewGuid()));
             ConversationRoomItem? raised = null;
-            session.OmnichannelConversationChanged += r => raised = r;
+            session.CustomerConversations.OmnichannelConversationChanged += r => raised = r;
 
             contact!(new ChannelContactSnapshot(s_contact, string.Empty, string.Empty));
 

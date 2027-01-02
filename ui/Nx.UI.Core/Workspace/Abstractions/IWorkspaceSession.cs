@@ -61,6 +61,9 @@ public interface IWorkspaceSession
     /// <summary>The polls of a platform's groups.</summary>
     IChannelPollWorkspaceSession ChannelPolls { get; }
 
+    /// <summary>The customer conversations: their changes, assignees and unread marker.</summary>
+    ICustomerConversationWorkspaceSession CustomerConversations { get; }
+
     /// <summary>The customer contacts behind the conversations.</summary>
     ICustomerContactWorkspaceSession CustomerContacts { get; }
 

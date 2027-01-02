@@ -114,7 +114,7 @@ public sealed class ChannelRoomStateBehaviourTests
         SessionHarness h = new(s_read, store: store);
         await using (h.ConfigureAwait(true))
         {
-            h.Session.OmnichannelConversationChanged += _ => h.Mark("Conversation");
+            h.Session.CustomerConversations.OmnichannelConversationChanged += _ => h.Mark("Conversation");
             h.Session.Tags.LabelsChanged += _ => h.Mark("Labels");
             ConversationSnapshot push = ChannelSnapshots.Conv(s_room, tags: [s_tag]);
 

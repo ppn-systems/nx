@@ -21,24 +21,7 @@ public sealed partial class FakeWorkspaceSession
     private FakeTags? _tagCalls;
     private FakeQuickReplies? _quickReplyCalls;
 
-    /// <inheritdoc />
-    public event Action<ConversationRoomItem>? OmnichannelConversationChanged;
-
 #pragma warning disable CS0067
-    /// <inheritdoc />
-    public event Action<Guid>? OmnichannelConversationGone
-    {
-        add { }
-        remove { }
-    }
-
-    // The fake has no catch-up, so there is nothing to subscribe to.
-    /// <inheritdoc />
-    public event Action<Guid>? OmnichannelMessagesCaughtUp
-    {
-        add { }
-        remove { }
-    }
 #pragma warning restore CS0067
 
     /// <inheritdoc />
@@ -57,10 +40,6 @@ public sealed partial class FakeWorkspaceSession
     public IAgentAvailabilityClient AgentAvailabilityClient { get; } = new FakeWorkspaceAvailabilityClient();
 
     /// <inheritdoc />
-    public Task<OpStatus> SetOmnichannelManualUnreadAsync(Guid roomId, bool unread, CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
     public event Action<OmnichannelPermissionSet>? OmnichannelPermissionsChanged;
 
     /// <inheritdoc />
@@ -72,17 +51,6 @@ public sealed partial class FakeWorkspaceSession
         this.OmnichannelPermissions = permissions;
         this.OmnichannelPermissionsChanged?.Invoke(permissions);
     }
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, ConversationRoomItem? Room)> MakeOmnichannelConversationKnownAsync(Guid roomId, CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, IReadOnlyList<Guid> AssigneeIds, string AssigneeSummary)> SetOmnichannelAssigneesAsync(
-        Guid roomId,
-        IReadOnlyList<Guid> assigneeMemberIds,
-        CancellationToken ct = default)
-        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public IQuickReplyWorkspaceSession QuickReplies => _quickReplyCalls ??= new FakeQuickReplies(this);

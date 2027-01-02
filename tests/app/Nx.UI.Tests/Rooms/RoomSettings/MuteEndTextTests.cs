@@ -178,7 +178,7 @@ public sealed class MuteEndTextTests
             int raised = 0;
             h.Vm.Room.PropertyChanged += (_, e) => raised += e.PropertyName == nameof(h.Vm.Room.ActiveRoomMuteText) ? 1 : 0;
 
-            h.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Customer(s_now.AddHours(4)));
+            h.Session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Customer(s_now.AddHours(4)));
 
             Assert.True(raised >= 1);
             AssertBoth(h, "Tắt thông báo đến 20:00");

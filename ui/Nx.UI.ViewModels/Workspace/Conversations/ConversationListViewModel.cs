@@ -286,7 +286,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
         await this.ChangeMarkerAsync(
                 OmnichannelAction.Unread,
                 room.RoomId,
-                () => _session.SetOmnichannelManualUnreadAsync(room.RoomId, !room.IsMarkedUnread))
+                () => _session.CustomerConversations.SetOmnichannelManualUnreadAsync(room.RoomId, !room.IsMarkedUnread))
             .ConfigureAwait(true);
     }
 
@@ -335,7 +335,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
         {
             // Nobody asked for this: a failure is recorded and the marker stays until the room is opened again.
             _ = await SessionCallGuard
-                .RunAsync(() => _session.SetOmnichannelManualUnreadAsync(room.RoomId, false, ct), OpStatus.Unavailable)
+                .RunAsync(() => _session.CustomerConversations.SetOmnichannelManualUnreadAsync(room.RoomId, false, ct), OpStatus.Unavailable)
                 .ConfigureAwait(true);
         }
     }
