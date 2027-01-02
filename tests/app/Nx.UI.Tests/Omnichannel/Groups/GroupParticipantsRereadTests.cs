@@ -243,7 +243,7 @@ public sealed class GroupParticipantsRereadTests
     public async Task Workspace_NewCustomerSenderReads_AgentMessageDoesNot_AndTheWaitFollowsTheWorkspaceClock()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 15, 0, TimeSpan.Zero));
-        (IWorkspaceSession session, IGroupParticipantClient client) = GroupSession(withConnection: false);
+        (IWorkspaceSession session, IGroupParticipantClient client) = GroupSession();
         WorkspaceViewModel vm = await OpenAsync(session, time).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
@@ -267,8 +267,8 @@ public sealed class GroupParticipantsRereadTests
     [SingleThreadFact]
     public async Task Workspace_Reconnect_ReadsTheOpenMembersAgain()
     {
-        (IWorkspaceSession session, IGroupParticipantClient client) = GroupSession(withConnection: true);
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)session;
+        (IWorkspaceSession session, IGroupParticipantClient client) = GroupSession();
+        ISessionConnectionWorkspaceSession connection = session;
         WorkspaceViewModel vm = await OpenAsync(session, new FakeTimeProvider()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
@@ -282,9 +282,9 @@ public sealed class GroupParticipantsRereadTests
         }
     }
 
-    private static (IWorkspaceSession Session, IGroupParticipantClient Client) GroupSession(bool withConnection)
+    private static (IWorkspaceSession Session, IGroupParticipantClient Client) GroupSession()
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions, withConnection: withConnection);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         ConversationRoomItem room = session.LoadRoomsAsync(CancellationToken.None).Result.Single() with { IsGroup = true };
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));

@@ -186,9 +186,7 @@ public sealed class SharedFilterTests
             async () =>
             {
                 IWorkspaceSession session = ChannelVmFixture.CreateSession(
-                    OmnichannelPermissionSet.Create([OmnichannelPermissions.Read, OmnichannelPermissions.Handle, OmnichannelPermissions.Assign]),
-                    withConnection: true,
-                    withAccess: true);
+                    OmnichannelPermissionSet.Create([OmnichannelPermissions.Read, OmnichannelPermissions.Handle, OmnichannelPermissions.Assign]));
                 this._inbox.Answer = static (_, _) => FakeInboxClient.Page(new ConversationRoomItem
                 {
                     RoomId = s_found,

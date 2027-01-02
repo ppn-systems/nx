@@ -10,7 +10,6 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Collections;
@@ -157,9 +156,7 @@ public sealed partial class RoomMembersViewModel : ObservableObject
     public async Task<IReadOnlyList<ConversationMemberItem>?> ReloadAsync(CancellationToken ct = default)
     {
         Guid roomId = _room.ActiveRoomId;
-        (bool answered, IReadOnlyList<ConversationMemberItem> members) = _session is IRoomMembersWorkspaceSession memberships
-            ? await memberships.ReloadMembersAsync(roomId, ct).ConfigureAwait(true)
-            : (true, await _session.LoadMembersAsync(roomId, ct).ConfigureAwait(true));
+        (bool answered, IReadOnlyList<ConversationMemberItem> members) = await _session.ReloadMembersAsync(roomId, ct).ConfigureAwait(true);
 
         // Another room is on screen by now: its list stays. A stored copy does not replace what is on screen either.
         if (!answered || _room.ActiveRoomId != roomId)

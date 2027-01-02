@@ -15,7 +15,7 @@ namespace Nx.UI.ViewModels.Workspace.Customers;
 /// <summary>The form that adds a customer by hand: a name, a phone, and behind one more step the three details.</summary>
 public sealed partial class CustomerAddViewModel : ObservableObject
 {
-    private readonly ICustomerBook? _book;
+    private readonly ICustomerBook _book;
     private readonly LocalizationService _loc;
     private readonly Func<Guid, string, string, Task> _open;
 
@@ -26,7 +26,7 @@ public sealed partial class CustomerAddViewModel : ObservableObject
     private string _holderPhone = string.Empty;
 
     // "open" opens the record of a contact, with its name and the number that led to it; an empty contact only reads the book again.
-    internal CustomerAddViewModel(ICustomerBook? book, LocalizationService localization, TimeProvider time, Func<Guid, string, string, Task> open)
+    internal CustomerAddViewModel(ICustomerBook book, LocalizationService localization, TimeProvider time, Func<Guid, string, string, Task> open)
     {
         _book = book;
         _loc = localization;
@@ -130,7 +130,7 @@ public sealed partial class CustomerAddViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanSave))]
     private async Task SaveAsync()
     {
-        if (_book is null || !this.CanSave)
+        if (!this.CanSave)
         {
             return;
         }

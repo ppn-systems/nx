@@ -67,15 +67,16 @@ public sealed class WorkspaceScope : IAsyncDisposable
     public string ScopeKey => this.Workspace.Account.ScopeKey;
 
     /// <summary>
-    /// Subscribes to the session's connection, if it has one. A session the server ended before this call is reported too.
+    /// Subscribes to the session's connection. A session the server ended before this call is reported too.
     /// </summary>
     public void Watch()
     {
-        if (_disposed || _connection is not null || this.Workspace.Session is not ISessionConnectionWorkspaceSession connection)
+        if (_disposed || _connection is not null)
         {
             return;
         }
 
+        IWorkspaceSession connection = this.Workspace.Session;
         _connection = connection;
         connection.SessionEnded += this.OnSessionEnded;
         connection.ConnectionStateChanged += this.OnConnectionStateChanged;

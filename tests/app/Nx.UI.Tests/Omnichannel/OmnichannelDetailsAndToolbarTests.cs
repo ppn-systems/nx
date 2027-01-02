@@ -11,6 +11,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Fixtures.Threading;
@@ -83,7 +84,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
         FakeWorkspaceSession inner = new(time);
         await using (inner.ConfigureAwait(true))
         {
-            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+            IWorkspaceSession session = TestSessions.Substitute();
             _ = session.Account.Returns(inner.Account);
             _ = session.LoadRoomsAsync(Arg.Any<System.Threading.CancellationToken>())
                 .Returns(await inner.LoadRoomsAsync().ConfigureAwait(true));

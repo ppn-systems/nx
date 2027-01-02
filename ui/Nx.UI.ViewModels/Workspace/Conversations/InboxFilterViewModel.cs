@@ -38,7 +38,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
     private static readonly TimeSpan s_totalsGap = TimeSpan.FromSeconds(10);
 
     private readonly IOmnichannelActions _omnichannel;
-    private readonly IInboxClient? _client;
+    private readonly IInboxClient _client;
     private readonly IUIDispatcher _dispatcher;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
@@ -127,7 +127,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
             static select => new FilterChoiceViewModel(select),
             this.OnFilterChosen);
         this.Dates.DaysPicked += this.OnDaysPicked;
-        _client?.RowChanged += this.OnRowChanged;
+        _client.RowChanged += this.OnRowChanged;
 
         _tags.MaxCheckedFilters = ComposerLimits.MaxInboxTags;
         _tags.FilterRefused += this.OnTagRefused;
@@ -162,7 +162,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
 
     /// <summary>True where the server can filter, so the filter button stands in the line.</summary>
     public bool IsOffered
-        => _client is not null && _navigation.IsOmnichannelSection && this.Permissions.CanRead;
+        => _navigation.IsOmnichannelSection && this.Permissions.CanRead;
 
     /// <summary>How many choices of the panel are set.</summary>
     public int ChoiceCount
@@ -399,7 +399,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
         _rereadCall.Dispose();
         _totalsCall.Dispose();
         this.Assignee.StopPicking();
-        _client?.RowChanged -= this.OnRowChanged;
+        _client.RowChanged -= this.OnRowChanged;
 
         _tags.FilterRefused -= this.OnTagRefused;
         _navigation.PropertyChanged -= this.OnNavigationChanged;
@@ -529,7 +529,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
     // With <paramref name="after"/> the next page; without it the rows from the top, at least as many as wanted.
     private async Task ReadAsync(InboxKey? after, int wanted)
     {
-        IInboxClient client = _client!;
+        IInboxClient client = _client;
         int generation = _generation;
         _reading = true;
         _readAt = _time.GetUtcNow();
@@ -703,7 +703,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
 
     private void AskTotals()
     {
-        if (_client is null || !this.Permissions.CanRead)
+        if (!this.Permissions.CanRead)
         {
             return;
         }
@@ -731,7 +731,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
 
     private async Task ReadTotalsAsync()
     {
-        IInboxClient client = _client!;
+        IInboxClient client = _client;
         int generation = ++_totalsGeneration;
         _totalsAt = _time.GetUtcNow();
         _totalsStale = false;

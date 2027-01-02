@@ -26,6 +26,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.ViewModels.Workspace.Composer;
@@ -135,7 +136,7 @@ public sealed class ComposerLimitsTests
     [Fact]
     public async Task AddRoomMembersDialog_SelectionOverBound_IsBlocked()
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         Guid self = Guid.NewGuid();
         List<ConversationMemberItem> directory = [new ConversationMemberItem { MemberId = self, DisplayName = "Me" }];
         for (int i = 0; i < ComposerLimits.MaxMembersPerRequest + 1; i++)
@@ -167,7 +168,7 @@ public sealed class ComposerLimitsTests
     [Fact]
     public async Task CreateGroupDialog_SelectionOverBound_IsBlocked()
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         Guid self = Guid.NewGuid();
         List<ConversationMemberItem> directory = [new ConversationMemberItem { MemberId = self, DisplayName = "Me" }];
         for (int i = 0; i < ComposerLimits.MaxMembersPerRequest + 1; i++)

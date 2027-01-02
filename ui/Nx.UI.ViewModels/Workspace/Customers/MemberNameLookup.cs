@@ -13,7 +13,7 @@ namespace Nx.UI.ViewModels.Workspace.Customers;
 /// The names of members that rows of customers show. Each is asked once: a member the directory does not know stays
 /// without a name, and one that got no answer is asked again the next time.
 /// </summary>
-internal sealed class MemberNameLookup(ICustomerCareClient? client)
+internal sealed class MemberNameLookup(ICustomerCareClient client)
 {
     private readonly Dictionary<Guid, string> _names = [];
 
@@ -27,11 +27,6 @@ internal sealed class MemberNameLookup(ICustomerCareClient? client)
     /// <summary>Asks for the names that are neither held nor under way.</summary>
     public void Ask(IEnumerable<Guid> memberIds)
     {
-        if (client is null)
-        {
-            return;
-        }
-
         List<Guid> unknown = [.. memberIds.Where(id => !_names.ContainsKey(id)).Distinct()];
         if (unknown.Count == 0)
         {

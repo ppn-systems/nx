@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,12 +19,13 @@ namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
 public sealed partial class FakeWorkspaceSession
 {
-    private FakeWorkspaceCustomerCareClient? _customerCare;
+    private FakeWorkspaceCustomerCareClient _customerCare;
 
     /// <inheritdoc />
-    public ICustomerCareClient? CustomerCareClient => _customerCare;
+    public ICustomerCareClient CustomerCareClient => _customerCare;
 
     // Two customers with a conversation, and a few more so that every filter of the list has something.
+    [MemberNotNull(nameof(_customerCare))]
     private void SeedCustomerCare(DateTimeOffset now)
     {
         _customerCare = new FakeWorkspaceCustomerCareClient(_time, _meId, _rooms, room => this.OmnichannelConversationChanged?.Invoke(room));

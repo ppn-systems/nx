@@ -149,7 +149,7 @@ public sealed class GroupConversationOutboundTests
     [Fact]
     public async Task SelectingAnUnreadZaloGroup_OnlyMovesTheReadCursor_AndSendsNoSeen()
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = session.Account.Returns(TestAccounts.Descriptor(Guid.Parse("01930000-0000-7000-8000-00000000f510")));
         _ = session.OmnichannelPermissions.Returns(OmnichannelPermissionSet.Create([OmnichannelPermissions.Read, OmnichannelPermissions.Handle]));
         ConversationRoomItem room = new()

@@ -304,8 +304,7 @@ internal sealed partial class PrivacyGateCoordinator
     {
         try
         {
-            if (session is ISessionConnectionWorkspaceSession connection
-                && connection.ConnectionState != WorkspaceConnectionState.Connected)
+            if (session.ConnectionState != WorkspaceConnectionState.Connected)
             {
                 TaskCompletionSource connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
                 void OnState(WorkspaceConnectionState state)
@@ -316,10 +315,10 @@ internal sealed partial class PrivacyGateCoordinator
                     }
                 }
 
-                connection.ConnectionStateChanged += OnState;
+                session.ConnectionStateChanged += OnState;
                 try
                 {
-                    if (connection.ConnectionState == WorkspaceConnectionState.Connected)
+                    if (session.ConnectionState == WorkspaceConnectionState.Connected)
                     {
                         _ = connected.TrySetResult();
                     }
@@ -336,7 +335,7 @@ internal sealed partial class PrivacyGateCoordinator
                 }
                 finally
                 {
-                    connection.ConnectionStateChanged -= OnState;
+                    session.ConnectionStateChanged -= OnState;
                 }
             }
 
@@ -423,21 +422,15 @@ internal sealed partial class PrivacyGateCoordinator
     private async Task DiscardAsync(IWorkspaceSession session, bool unregisterPush = false)
     {
         // Only the member's own sign-out stops pushes: a replaced session shares its device registration with the newer one.
-        if (unregisterPush && session is IPushRegistrationWorkspaceSession push)
+        if (unregisterPush)
         {
             // The stored token goes before the push step, which may wait long for the network.
-            if (session is ISessionConnectionWorkspaceSession stored)
-            {
-                await BoundedSignOut.TryAsync(stored.ForgetTokenAsync, _time).ConfigureAwait(true);
-            }
+            await BoundedSignOut.TryAsync(session.ForgetTokenAsync, _time).ConfigureAwait(true);
 
-            await BoundedSignOut.TryAsync(push.UnregisterPushAsync, _time).ConfigureAwait(true);
+            await BoundedSignOut.TryAsync(session.UnregisterPushAsync, _time).ConfigureAwait(true);
         }
 
-        if (session is ISessionConnectionWorkspaceSession connection)
-        {
-            await BoundedSignOut.TryAsync(connection.SignOutAsync, _time).ConfigureAwait(true);
-        }
+        await BoundedSignOut.TryAsync(session.SignOutAsync, _time).ConfigureAwait(true);
 
         await this.ReleaseAsync(session).ConfigureAwait(true);
     }

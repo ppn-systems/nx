@@ -18,7 +18,7 @@ namespace Nx.UI.ViewModels.Workspace.Connection;
 public sealed class WorkspaceConnection : IDisposable
 {
     private readonly IUIDispatcher _dispatcher;
-    private readonly ISessionConnectionWorkspaceSession? _connection;
+    private readonly ISessionConnectionWorkspaceSession _connection;
     private readonly Action<WorkspaceConnectionState> _stateChanged;
     private readonly Action _dropped;
     private readonly Func<CancellationToken, Task> _resync;
@@ -50,23 +50,19 @@ public sealed class WorkspaceConnection : IDisposable
         _dropped = dropped;
         _resync = resync;
 
-        if (session is ISessionConnectionWorkspaceSession connection)
-        {
-            _connection = connection;
-            connection.ConnectionStateChanged += this.OnConnectionStateChanged;
-            stateChanged(connection.ConnectionState);
-        }
+        _connection = session;
+        _connection.ConnectionStateChanged += this.OnConnectionStateChanged;
+        stateChanged(_connection.ConnectionState);
     }
 
-    /// <summary>True when the session has no connection capability or its state is connected.</summary>
-    public bool IsOnline
-        => _connection is null || _connection.ConnectionState == WorkspaceConnectionState.Connected;
+    /// <summary>True when the state of the session's connection is connected.</summary>
+    public bool IsOnline => _connection.ConnectionState == WorkspaceConnectionState.Connected;
 
     /// <inheritdoc />
     public void Dispose()
     {
         _disposed = true;
-        _connection?.ConnectionStateChanged -= this.OnConnectionStateChanged;
+        _connection.ConnectionStateChanged -= this.OnConnectionStateChanged;
     }
 
     private void OnConnectionStateChanged(WorkspaceConnectionState state)

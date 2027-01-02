@@ -17,13 +17,10 @@ using Nx.Shell.Services.Session;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Omnichannel.Contacts;
 using Nx.Socket.Omnichannel.Conversations;
-using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
-using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures.Fakes;
@@ -119,9 +116,7 @@ internal static class ChannelVmFixture
         OmnichannelPermissionSet permissions,
         IReadOnlyList<QuickReplyTemplate>? replies = null,
         IReadOnlyList<ConversationLabelItem>? labels = null,
-        IReadOnlyList<Guid>? assignees = null,
-        bool withConnection = false,
-        bool withAccess = false)
+        IReadOnlyList<Guid>? assignees = null)
     {
         ConversationRoomItem room = new()
         {
@@ -137,22 +132,7 @@ internal static class ChannelVmFixture
             LastActivityAtUtc = new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero),
         };
 
-        List<Type> ports = [typeof(IWorkspaceSession), typeof(IRoomHistoryWorkspaceSession), typeof(IMemberNameWorkspaceSession)];
-        if (withConnection)
-        {
-            ports.Add(typeof(ISessionConnectionWorkspaceSession));
-        }
-
-        if (withAccess)
-        {
-            ports.Add(typeof(ICustomerAccessWorkspaceSession));
-        }
-
-        IWorkspaceSession session = (IWorkspaceSession)Substitute.For([.. ports], []);
-        IMemberNameWorkspaceSession names = (IMemberNameWorkspaceSession)session;
-        _ = names.WithMemberName(Arg.Any<ConversationRoomItem>()).Returns(static call => call.Arg<ConversationRoomItem>());
-        _ = names.WithMemberName(Arg.Any<ChatMessageItem>()).Returns(static call => call.Arg<ChatMessageItem>());
-        _ = names.WithMemberName(Arg.Any<ConversationMemberItem>()).Returns(static call => call.Arg<ConversationMemberItem>());
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = session.Account.Returns(TestAccounts.Descriptor(ChannelSessionFixture.Me));
         _ = session.OmnichannelPermissions.Returns(permissions);
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));

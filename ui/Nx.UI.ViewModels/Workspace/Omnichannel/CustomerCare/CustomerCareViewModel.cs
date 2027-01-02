@@ -37,7 +37,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     // The server answers with at most this many closed deals; a full answer may leave older ones out.
     private const int ClosedDealsPage = 20;
 
-    private readonly ICustomerCareClient? _client;
+    private readonly ICustomerCareClient _client;
     private readonly IUIDispatcher _dispatcher;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
@@ -97,11 +97,8 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         _clock = new DeadlineTimer(time, dispatcher.Post, this.NextClockChange, this.Show, TimeSpan.FromHours(1));
         this.TaskForm = new CustomerTaskFormViewModel(
             session, localization, time, this.SaveTaskAsync, this.IsReplyClosedAt);
-        if (_client is not null)
-        {
-            _subscriptions.Add(_client.SubscribeDealChanged(deal => _dispatcher.Post(() => this.OnDealChanged(deal))));
-            _subscriptions.Add(_client.SubscribeTaskChanged((contact, task) => _dispatcher.Post(() => this.OnTaskChanged(contact, task))));
-        }
+        _subscriptions.Add(_client.SubscribeDealChanged(deal => _dispatcher.Post(() => this.OnDealChanged(deal))));
+        _subscriptions.Add(_client.SubscribeTaskChanged((contact, task) => _dispatcher.Post(() => this.OnTaskChanged(contact, task))));
 
         this.Waiting = new LoadingPlaceholder(time, dispatcher.Post);
         this.Waiting.PropertyChanged += (_, _) => this.OnPropertyChanged(nameof(this.IsHoldingLayout));
@@ -328,7 +325,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         (Guid ContactId, Guid ConversationId)? record = this.RecordCustomer();
         ConversationRoomItem? room = _room.CurrentRoom is { Section: WorkspaceSection.Omnichannel, IsGroup: false } open
             && (record is null || open.RoomId == record.Value.ConversationId) ? open : null;
-        Guid contact = _client is not null && permissions.CanRead ? room?.ChannelContactId ?? record?.ContactId ?? Guid.Empty : Guid.Empty;
+        Guid contact = permissions.CanRead ? room?.ChannelContactId ?? record?.ContactId ?? Guid.Empty : Guid.Empty;
         _conversationId = room?.RoomId ?? Guid.Empty;
         this.CanEdit = permissions.CanHandle;
         if (contact == _contactId)
@@ -444,9 +441,9 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
         // Both are asked at once: one does not wait for the other.
         Task<CustomerDeals> dealsRead = SessionCallGuard
-            .RunAsync(() => _client!.LoadDealsAsync(contact), new CustomerDeals(OpStatus.Unavailable, []));
+            .RunAsync(() => _client.LoadDealsAsync(contact), new CustomerDeals(OpStatus.Unavailable, []));
         Task<CustomerTasks> tasksRead = SessionCallGuard
-            .RunAsync(() => _client!.LoadTasksAsync(contact), new CustomerTasks(OpStatus.Unavailable, null, []));
+            .RunAsync(() => _client.LoadTasksAsync(contact), new CustomerTasks(OpStatus.Unavailable, null, []));
         CustomerDeals deals = await dealsRead.ConfigureAwait(true);
         CustomerTasks tasks = await tasksRead.ConfigureAwait(true);
         if (generation != _generation || _disposed)
@@ -821,7 +818,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         }
 
         CustomerDealWriteOutcome? answer = await _writes
-            .TryDealAsync(contact, () => write(_client!), () => this.SetNotice(string.Empty))
+            .TryDealAsync(contact, () => write(_client), () => this.SetNotice(string.Empty))
             .ConfigureAwait(true);
         if (answer is null)
         {
@@ -876,7 +873,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         }
 
         CustomerTaskWriteOutcome? answer = await _writes
-            .TryTaskAsync(contact, () => write(_client!), () => this.SetNotice(string.Empty))
+            .TryTaskAsync(contact, () => write(_client), () => this.SetNotice(string.Empty))
             .ConfigureAwait(true);
         if (answer is null)
         {

@@ -53,7 +53,7 @@ namespace Nx.Socket.Connection;
 /// with strict X25519 key pinning (<c>AllowTofu = false</c>) or temporary SSH-style TOFU probing,
 /// plus <see cref="WireHello"/> negotiation.
 /// </summary>
-public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketRequestChannel
+public sealed class SocketSession : ISocketSession, ISocketRequestChannel
 {
     private const int DefaultHelloTimeoutMs = 5_000;
 

@@ -63,7 +63,7 @@ public sealed class MessageMenuListHeadlessTests
             RemovedFile = scene == "removedFile" ? RemovedFileKind.File : default,
             DeliveryState = MessageDeliveryState.Sent,
         };
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = session.OmnichannelPermissions.Returns(OmnichannelPermissionSet.Create(
             scene == "withoutRights" ? [OmnichannelPermissions.Read] : [OmnichannelPermissions.Read, OmnichannelPermissions.Handle]));
         ConversationRoomItem Shape(ConversationRoomItem room) => scene switch
@@ -163,7 +163,7 @@ public sealed class MessageMenuListHeadlessTests
     public async Task ARowThatChangesUnderTheOpenSheet_KeepsTheFocusedButton_AndShowsTheNewList()
     {
         ChatMessageItem message = Message(1, mine: true);
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
 
         await ConversationViewHost.RunAsync(() => PhoneRoom.OpenAsync([message], session: session), host =>
         {
@@ -232,7 +232,7 @@ public sealed class MessageMenuListHeadlessTests
     public async Task InTheList_ARowThatShowsAnotherMessage_HasClosedItsMenu_AndRunsNothing(string opened, string how)
     {
         ChatMessageItem[] messages = [.. Enumerable.Range(1, 60).Select(static i => Message(i, mine: true))];
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
 
         await ConversationViewHost.RunAsync(() => PhoneRoom.OpenAsync(messages, compact: false, session: session), host =>
         {
@@ -278,7 +278,7 @@ public sealed class MessageMenuListHeadlessTests
     public async Task WhatIsConfirmed_IsTheMessageThatWasChosen()
     {
         ChatMessageItem[] messages = [Message(1, mine: true), Message(2, mine: true)];
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
 
         await ConversationViewHost.RunAsync(() => PhoneRoom.OpenAsync(messages, compact: false, session: session), async host =>
         {
@@ -390,7 +390,7 @@ public sealed class MessageMenuListHeadlessTests
             (true, false, withoutTheFile ?? asOverseer),
         })
         {
-            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+            IWorkspaceSession session = TestSessions.Substitute();
             _ = session.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(held);
 
             await ConversationViewHost.RunAsync(
@@ -420,7 +420,7 @@ public sealed class MessageMenuListHeadlessTests
         {
             Attachment = ChatAttachmentPreview.Create(Guid.CreateVersion7(), "ke-hoach.pdf", "application/pdf", 2048),
         };
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = session.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(held);
 
         await ConversationViewHost.RunAsync(
@@ -496,7 +496,7 @@ public sealed class MessageMenuListHeadlessTests
         {
             Attachment = ChatAttachmentPreview.Create(Guid.CreateVersion7(), "anh.png", "image/png", 2048),
         };
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         ConversationRoomItem? room = null;
 
         await ConversationViewHost.RunAsync(

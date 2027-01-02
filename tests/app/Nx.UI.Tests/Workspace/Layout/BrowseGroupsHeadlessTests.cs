@@ -106,7 +106,7 @@ public sealed class BrowseGroupsHeadlessTests
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
         FakeWorkspaceSession fake = new(time);
         await using ConfiguredAsyncDisposable fakeScope = fake.ConfigureAwait(true);
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = session.Account.Returns(fake.Account);
         WorkspaceViewModel workspace = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
         await workspace.BrowseGroupsDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);

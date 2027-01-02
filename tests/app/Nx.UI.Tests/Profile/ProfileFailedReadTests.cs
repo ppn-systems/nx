@@ -10,6 +10,7 @@ using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Fixtures.Threading;
@@ -31,7 +32,7 @@ public sealed class ProfileFailedReadTests
     [InlineData(true)]
     public async Task AColleagueWhoseReadFails_NeverShowsThePreviousMember(bool throws)
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         ServerAccountDescriptor account = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions).Account;
         TaskCompletionSource<(OpStatus, MemberProfileModel?)> second = new();
         _ = session.GetMemberProfileAsync(s_first).Returns(Task.FromResult((

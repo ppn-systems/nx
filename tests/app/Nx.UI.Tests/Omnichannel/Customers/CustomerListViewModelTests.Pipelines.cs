@@ -11,7 +11,6 @@ using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
 using NSubstitute;
 using Nx.UI.Core.Omnichannel;
-using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures.Fakes;
@@ -242,7 +241,7 @@ public sealed partial class CustomerListViewModelTests
         Task write = reopening
             ? vm.Customers.ReopenCardCommand.ExecuteAsync(new DealReopenRequest(Won(vm).Cards[0], Guid.Empty))
             : vm.Customers.MoveToCommand.ExecuteAsync(new DealMoveRequest(vm.Customers.Columns[0].Rows[0], FakeCustomerCareClient.Quoting));
-        ((ICustomerAccessWorkspaceSession)this._session).CustomerAccessChanged += Raise.Event<Action<bool>>(true);
+        this._session.CustomerAccessChanged += Raise.Event<Action<bool>>(true);
         hold.SetResult();
         await write.ConfigureAwait(true);
 
@@ -257,12 +256,12 @@ public sealed partial class CustomerListViewModelTests
         Enter(vm);
         Assert.NotEmpty(vm.Customers.Chooser.Choices);
 
-        ((ICustomerAccessWorkspaceSession)this._session).CustomerAccessChanged += Raise.Event<Action<bool>>(true);
+        this._session.CustomerAccessChanged += Raise.Event<Action<bool>>(true);
 
         Assert.Empty(vm.Customers.Chooser.Choices);
         Assert.Empty(vm.Customers.Chooser.Title);
 
-        ((ICustomerAccessWorkspaceSession)this._session).CustomerAccessChanged += Raise.Event<Action<bool>>(false);
+        this._session.CustomerAccessChanged += Raise.Event<Action<bool>>(false);
 
         Assert.NotEmpty(vm.Customers.Chooser.Choices);
         await Task.CompletedTask.ConfigureAwait(true);
@@ -933,7 +932,7 @@ public sealed partial class CustomerListViewModelTests
         ClosedDealsColumnViewModel column = Won(vm);
         this._care.Won.Clear();
 
-        ((ICustomerAccessWorkspaceSession)this._session).CustomerAccessChanged += Raise.Event<Action<bool>>(true);
+        this._session.CustomerAccessChanged += Raise.Event<Action<bool>>(true);
 
         Assert.Empty(column.Cards);
         Assert.False(vm.Customers.Closing.IsOpen);
@@ -1096,7 +1095,7 @@ public sealed partial class CustomerListViewModelTests
 
     private void Reconnect()
     {
-        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)this._session;
+        ISessionConnectionWorkspaceSession connection = this._session;
         connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Reconnecting);
         connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
     }

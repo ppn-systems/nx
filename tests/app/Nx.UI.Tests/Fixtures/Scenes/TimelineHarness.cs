@@ -55,7 +55,7 @@ internal sealed class TimelineHarness
     [SuppressMessage("Reliability", "CA2000", Justification = "The harness holds the workspace for as long as the test runs.")]
     public static async Task<TimelineHarness> OpenAsync(Guid me, ConversationRoomItem room, IReadOnlyList<ChatMessageItem> messages, DateTimeOffset now)
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         SessionStub.SignIn(session, me);
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
         _ = session.LoadMessagesAsync(room.RoomId, Arg.Any<CancellationToken>()).Returns(Task.FromResult(messages));

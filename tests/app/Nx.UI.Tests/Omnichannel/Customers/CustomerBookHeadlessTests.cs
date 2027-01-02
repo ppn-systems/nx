@@ -784,7 +784,7 @@ public sealed class CustomerBookHeadlessTests
             string[] rights = arrange is null
                 ? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle]
                 : [OmnichannelPermissions.Read, OmnichannelPermissions.Handle, OmnichannelPermissions.Assign];
-            IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(rights), withConnection: true);
+            IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(rights));
             arrange?.Invoke(session);
             _ = session.CustomerBook.Returns(this._book);
             _ = session.CustomerCareClient.Returns(this._care);

@@ -15,6 +15,7 @@ using Nx.UI.Core.Platform;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.ViewModels.Workspace.Rooms.Board;
 using Xunit;
@@ -32,7 +33,7 @@ public sealed class RoomBoardViewModelTests
 
     private sealed class Harness
     {
-        public IWorkspaceSession Session { get; } = Substitute.For<IWorkspaceSession>();
+        public IWorkspaceSession Session { get; } = TestSessions.Substitute();
 
         public FakeActiveRoomContext Context { get; } = new();
 

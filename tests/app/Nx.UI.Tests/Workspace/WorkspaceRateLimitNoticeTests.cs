@@ -28,11 +28,11 @@ public sealed class WorkspaceRateLimitNoticeTests
     [Fact]
     public async Task RateLimited_RepeatedWithinWindow_RestartsTimer()
     {
-        IWorkspaceSession session = CreateSession(withRateLimit: true);
+        IWorkspaceSession session = CreateSession();
         WorkspaceViewModel vm = this.Create(session);
         await using (vm.ConfigureAwait(true))
         {
-            IRateLimitWorkspaceSession rl = (IRateLimitWorkspaceSession)session;
+            IRateLimitWorkspaceSession rl = session;
             rl.RateLimited += Raise.Event<Action>();
             _time.Advance(TimeSpan.FromSeconds(4));
             rl.RateLimited += Raise.Event<Action>();
@@ -46,21 +46,21 @@ public sealed class WorkspaceRateLimitNoticeTests
     [Fact]
     public async Task Dispose_UnsubscribesFromRateLimitedEvent()
     {
-        IWorkspaceSession session = CreateSession(withRateLimit: true);
+        IWorkspaceSession session = CreateSession();
         WorkspaceViewModel vm = this.Create(session);
         await vm.DisposeAsync().ConfigureAwait(true);
 
-        ((IRateLimitWorkspaceSession)session).Received(1).RateLimited -= Arg.Any<Action>();
-        ((IRateLimitWorkspaceSession)session).RateLimited += Raise.Event<Action>();
+        session.Received(1).RateLimited -= Arg.Any<Action>();
+        session.RateLimited += Raise.Event<Action>();
         Assert.False(vm.RateLimit.IsVisible);
     }
 
     [Fact]
     public async Task Dispose_StopsTheTimerOfAShownNotice()
     {
-        IWorkspaceSession session = CreateSession(withRateLimit: true);
+        IWorkspaceSession session = CreateSession();
         WorkspaceViewModel vm = this.Create(session);
-        ((IRateLimitWorkspaceSession)session).RateLimited += Raise.Event<Action>();
+        session.RateLimited += Raise.Event<Action>();
         await vm.DisposeAsync().ConfigureAwait(true);
 
         _time.Advance(TimeSpan.FromSeconds(5));
@@ -71,11 +71,9 @@ public sealed class WorkspaceRateLimitNoticeTests
     private WorkspaceViewModel Create(IWorkspaceSession session)
         => new(session, new FakeSynchronousUIDispatcher(), _loc, new FakeFilePickerService(), _time);
 
-    private static IWorkspaceSession CreateSession(bool withRateLimit)
+    private static IWorkspaceSession CreateSession()
     {
-        IWorkspaceSession session = withRateLimit
-            ? Substitute.For<IWorkspaceSession, IRateLimitWorkspaceSession>()
-            : Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         SessionStub.SignIn(session);
         return session;
     }

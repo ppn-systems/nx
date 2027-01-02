@@ -82,7 +82,7 @@ internal sealed class PostingRestrictionScene
 
     public static async Task<PostingRestrictionScene> CreateAsync(bool maySend = true, AppLocale locale = AppLocale.Vietnamese)
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         FakeRoomPresence presence = new();
         _ = session.Presence.Returns(presence);
         _ = session.Account.Returns(TestAccounts.Descriptor(s_me));

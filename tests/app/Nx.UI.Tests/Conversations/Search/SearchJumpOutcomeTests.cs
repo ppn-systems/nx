@@ -230,7 +230,7 @@ public sealed class SearchJumpOutcomeTests
         server.Next.Enqueue(page.Task);
 
         search.Jump(Old);
-        ((IRoomHistoryWorkspaceSession)server.Session).HistoryRemoved += Raise.Event<Action<RoomHistoryRemoval>>(
+        server.Session.HistoryRemoved += Raise.Event<Action<RoomHistoryRemoval>>(
             new RoomHistoryRemoval(FakeHistoryServer.Room, 0, [server.All[Old].MessageId]));
         page.SetResult(new RoomHistoryPage(OpStatus.Ok, false, [server.All[Old]]));
 

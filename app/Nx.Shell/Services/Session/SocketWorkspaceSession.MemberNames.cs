@@ -10,7 +10,6 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Contacts;
 using Nx.UI.Core.Contacts;
-using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text;
@@ -21,7 +20,7 @@ namespace Nx.Shell.Services.Session;
 /// <summary>
 /// Names of internal messages and direct rooms: the id is the fact, the name is looked up in the member directory.
 /// </summary>
-public sealed partial class SocketWorkspaceSession : IMemberNameWorkspaceSession
+public sealed partial class SocketWorkspaceSession
 {
     /// <inheritdoc />
     public event Action? MemberNamesChanged;

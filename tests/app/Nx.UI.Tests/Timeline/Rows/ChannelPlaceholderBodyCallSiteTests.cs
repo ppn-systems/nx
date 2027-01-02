@@ -145,7 +145,7 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
     [InlineData(false)]
     public async Task SidebarSearchSnippet_ShowsLocalizedTextOnlyInExternalRooms(bool external)
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         FakeTimeProvider time = new(s_now);
         ConversationRoomItem room = new()
         {
@@ -183,7 +183,7 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
     [InlineData(false)]
     public async Task InChatSearchHit_ShowsLocalizedTextOnlyInExternalRooms(bool external)
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         FakeActiveRoomContext context = new()
         {
             ActiveRoomId = s_room,
@@ -213,7 +213,7 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
     [InlineData(false)]
     public async Task PinnedBanner_OnRoomOpen_MapsSnapshotPreviewOnlyInExternalRooms(bool external)
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         SessionStub.SignIn(session, Guid.Parse("01930000-0000-7000-8000-00000000f510"));
         _ = session.OmnichannelPermissions.Returns(OmnichannelPermissionSet.Create([OmnichannelPermissions.Read]));
         ConversationRoomItem room = new()

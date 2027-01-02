@@ -22,7 +22,7 @@ namespace Nx.UI.ViewModels.Workspace.Customers;
 /// </summary>
 public sealed partial class CustomerDetailsViewModel : ObservableObject, IDisposable
 {
-    private readonly ICustomerBook? _book;
+    private readonly ICustomerBook _book;
     private readonly IUIDispatcher _dispatcher;
     private readonly LocalizationService _loc;
     private readonly WorkspaceNavigationViewModel _navigation;
@@ -180,7 +180,7 @@ public sealed partial class CustomerDetailsViewModel : ObservableObject, IDispos
     [RelayCommand]
     private async Task SaveAsync()
     {
-        if (_book is null || _details is not { } held || this.IsSaving || !this.IsEditing)
+        if (_details is not { } held || this.IsSaving || !this.IsEditing)
         {
             return;
         }
@@ -233,7 +233,7 @@ public sealed partial class CustomerDetailsViewModel : ObservableObject, IDispos
     // The record of a customer on screen, or nothing.
     private void Follow()
     {
-        Guid shown = !_locked && _book is not null && _permissions().CanRead && _record.IsOpen && _navigation.IsCrmSection
+        Guid shown = !_locked && _permissions().CanRead && _record.IsOpen && _navigation.IsCrmSection
             ? _record.ContactId
             : Guid.Empty;
         if (shown == _contactId)
@@ -246,7 +246,7 @@ public sealed partial class CustomerDetailsViewModel : ObservableObject, IDispos
         this.IsVisible = shown != Guid.Empty;
         if (this.IsVisible)
         {
-            _contacts = _book!.SubscribeContactChanged((id, name, phone) => _dispatcher.Post(() => this.OnContactPush(id, name, phone)));
+            _contacts = _book.SubscribeContactChanged((id, name, phone) => _dispatcher.Post(() => this.OnContactPush(id, name, phone)));
             this.ShowValues();
             _ = this.LoadAsync();
         }
@@ -273,7 +273,7 @@ public sealed partial class CustomerDetailsViewModel : ObservableObject, IDispos
         int generation = _generation;
         Guid contact = _contactId;
         CustomerDetailsAnswer answer = await SessionCallGuard
-            .RunAsync(() => _book!.LoadDetailsAsync(contact), new CustomerDetailsAnswer(OpStatus.Unavailable, null))
+            .RunAsync(() => _book.LoadDetailsAsync(contact), new CustomerDetailsAnswer(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
         if (generation != _generation)
         {
@@ -299,7 +299,7 @@ public sealed partial class CustomerDetailsViewModel : ObservableObject, IDispos
         }
 
         CustomerContact read = await SessionCallGuard
-            .RunAsync(() => _book!.LoadContactAsync(contact), new CustomerContact(OpStatus.Unavailable, string.Empty, string.Empty))
+            .RunAsync(() => _book.LoadContactAsync(contact), new CustomerContact(OpStatus.Unavailable, string.Empty, string.Empty))
             .ConfigureAwait(true);
         if (generation == _generation && read.Status == OpStatus.Ok)
         {

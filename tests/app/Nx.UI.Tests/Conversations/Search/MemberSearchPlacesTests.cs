@@ -16,6 +16,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.ViewModels.Workspace.Composer.Dialogs;
 using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
@@ -198,7 +199,7 @@ public sealed class MemberSearchPlacesTests
             }
         }
 
-        public IWorkspaceSession Session { get; } = Substitute.For<IWorkspaceSession>();
+        public IWorkspaceSession Session { get; } = TestSessions.Substitute();
 
         public PagedDirectory Directory { get; }
 

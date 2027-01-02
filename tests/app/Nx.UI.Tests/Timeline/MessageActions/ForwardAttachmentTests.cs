@@ -179,7 +179,7 @@ public sealed class ForwardAttachmentTests
 
         public static async Task<Harness> CreateAsync(bool blocked)
         {
-            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+            IWorkspaceSession session = TestSessions.Substitute();
             SessionStub.SignIn(session, s_me);
             List<ChatMessageItem> messages = [Msg(1, s_roomA, "see this", FileAttachment())];
             List<ConversationRoomItem> rooms =

@@ -8,8 +8,7 @@ using System.Threading.Tasks;
 namespace Nx.UI.Core.Workspace.Abstractions;
 
 /// <summary>
-/// Optional capability of an <see cref="IWorkspaceSession"/> whose connection can drop, be restored, or be ended by the server.
-/// Probed with <c>is</c>; sessions without it behave as always connected.
+/// The connection of an <see cref="IWorkspaceSession"/>, which can drop, be restored, or be ended by the server.
 /// </summary>
 public interface ISessionConnectionWorkspaceSession
 {

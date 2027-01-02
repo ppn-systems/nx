@@ -409,7 +409,7 @@ public sealed class SharingBlockedActionsTests
 
         public static async Task<Harness> CreateAsync(bool blocked, WorkspaceSection section = WorkspaceSection.InternalChat)
         {
-            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+            IWorkspaceSession session = TestSessions.Substitute();
             _ = session.Account.Returns(TestAccounts.Descriptor(s_me));
             List<ChatMessageItem> messages =
             [

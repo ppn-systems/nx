@@ -17,6 +17,7 @@ using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
@@ -300,7 +301,7 @@ public sealed class AvatarHydrationTests
             },
         ];
 
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = session.Account.Returns(CreateAccount());
         _ = session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(call => storage.DownloadObjectBytesAsync(call.ArgAt<Guid>(0), call.ArgAt<CancellationToken>(1)));

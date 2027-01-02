@@ -471,7 +471,7 @@ public sealed class WorkspaceReloadTests
         => _ = _session.LoadCachedMessagesAsync(roomId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(messages));
 
     private void Reconnect()
-        => ((ISessionConnectionWorkspaceSession)_session).ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
+        => _session.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
 
     private WorkspaceViewModel Create()
         => new(_session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), _time);
@@ -514,8 +514,8 @@ public sealed class WorkspaceReloadTests
 
     private IWorkspaceSession CreateSession()
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
-        _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
+        IWorkspaceSession session = TestSessions.Substitute();
+        _ = session.ConnectionState.Returns(WorkspaceConnectionState.Connected);
         SessionStub.SignIn(session);
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<IReadOnlyList<ConversationRoomItem>>(_rooms));
         _ = session.LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
