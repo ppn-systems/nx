@@ -47,6 +47,13 @@ public static class DealPipelineText
     /// The name of a step, with its pipeline when several are in use; null for a step that is not listed.
     /// </summary>
     public static string? Stage(IStringLocalizer<Strings> text, Guid stageId, DealPipelineCatalog listed, MemberNames names)
+        => Parts(text, stageId, listed, names) is not var (pipeline, step) ? null
+            : pipeline is null ? step : $"{pipeline} · {step}";
+
+    /// <summary>
+    /// The same two names apart, for a place that may leave the pipeline out; no pipeline while only one is in use.
+    /// </summary>
+    public static (string? Pipeline, string Step)? Parts(IStringLocalizer<Strings> text, Guid stageId, DealPipelineCatalog listed, MemberNames names)
     {
         ArgumentNullException.ThrowIfNull(listed);
         if (listed.FindByStage(stageId) is not { } pipeline)
@@ -55,6 +62,6 @@ public static class DealPipelineText
         }
 
         string step = pipeline.Stages.First(s => s.StageId == stageId).Name;
-        return listed.HasSeveral ? $"{Name(text, pipeline, listed, names)} · {step}" : step;
+        return (listed.HasSeveral ? Name(text, pipeline, listed, names) : null, step);
     }
 }

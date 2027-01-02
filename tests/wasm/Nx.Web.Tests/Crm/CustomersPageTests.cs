@@ -203,6 +203,19 @@ public sealed class CustomersPageTests : CrmHarness
     }
 
     [Fact]
+    public async Task ABoardWhoseFirstStepHoldsNobody_OpensTheFirstThatHoldsSomeone()
+    {
+        DomRenderer page = await this.ShowAsync<Customers>(Reader, arrange: data =>
+        {
+            data.Rows = [data.Binh];
+            _ = data.Customers.GetCustomerTotalsAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(new CustomerTotalsOutcome(
+                OpStatus.Ok, 1, 0, 0, 0, [new CustomerStageTotalSnapshot(Advise.StageId, 1, 0)], 0, 0, 0)));
+        }).ConfigureAwait(true);
+
+        Assert.Equal([Advise.StageId.ToString()], await ShownAsync(page).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task Move_ByTheMenu_SendsTheVersion_AndKeepsTheFocusOnTheCard()
     {
         DomRenderer page = await this.ShowAsync<Customers>(Handler).ConfigureAwait(true);
