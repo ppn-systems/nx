@@ -1535,7 +1535,7 @@ const LONG_PERSON = 'Nguyễn Hoàng Thị Phương Thảo Nguyên Khánh Mai';
 async function repairsCheck(browser, base, watch, pg) {
     const passes = [[360, 780], [400, 844], [768, 1024], [1280, 800], [1440, 900],
         [360, 780, { locale: 'en-US' }, ' in English'], [360, 780, { colorScheme: 'dark' }, ' in the dark'], [360, 780, {}, ' with long names', true]];
-    const rename = (stage, to, customer, into, person, as) => pg(`UPDATE omni_deal_stage SET name = '${to}' WHERE name = '${stage}';
+    const rename = (stage, to, customer, into, person, as) => psql(pg, 'nx_admin_smoke', `UPDATE omni_deal_stage SET name = '${to}' WHERE name = '${stage}';
         UPDATE omni_contact SET display_name = '${into}' WHERE display_name = '${customer}';
         UPDATE member SET display_name = '${as}' WHERE display_name = '${person}';
         UPDATE staff_record SET name = '${as}' WHERE name = '${person}';`);
