@@ -1,12 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-             xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
+             xmlns:filters="clr-namespace:Nx.UI.ViewModels.Workspace.Filters;assembly=Nx.UI.ViewModels"
              xmlns:labels="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations.Labels;assembly=Nx.UI.ViewModels"
              xmlns:views="clr-namespace:Nx.UI.Components.Views.Filters"
-             xmlns:rooms="clr-namespace:Nx.UI.Components.Views.Rooms"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              x:Class="Nx.UI.Components.Views.Filters.InboxFilterPanelView"
              x:DataType="vm:WorkspaceViewModel">
     <UserControl.Styles>
@@ -39,7 +37,7 @@
     </UserControl.Styles>
 
     <UserControl.DataTemplates>
-        <DataTemplate x:DataType="conversations:InboxChoiceViewModel">
+        <DataTemplate x:DataType="filters:FilterChoiceViewModel">
             <Button Classes="chip" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}">
                 <AutomationProperties.Name>
                     <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
@@ -67,38 +65,7 @@
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
 
-                <TextBlock Classes="title" Text="{Binding L.InboxChargeTitle}" />
-                <WrapPanel>
-                    <ItemsControl x:Name="InboxChargeChoices" ItemsSource="{Binding ConversationList.Inbox.ChargeChoices}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                    <ContentControl x:Name="InboxColleagueChoice" Content="{Binding ConversationList.Inbox.ColleagueChoice}"
-                                    IsVisible="{Binding ConversationList.Inbox.CanChooseColleague}" />
-                </WrapPanel>
-                <StackPanel x:Name="InboxColleaguePicker" Spacing="4" IsVisible="{Binding ConversationList.Inbox.IsPickingColleague}">
-                    <TextBox x:Name="InboxColleagueQuery" Text="{Binding ConversationList.Inbox.ColleagueQuery, Mode=TwoWay}"
-                             MaxLength="100" PlaceholderText="{Binding L.SearchPlaceholder}" FontSize="13"
-                             AutomationProperties.Name="{Binding L.InboxChargeTitle}" />
-                    <ScrollViewer MaxHeight="150" behaviors:ScrollEndBehavior.Command="{Binding ConversationList.Inbox.Search.LoadMoreCommand}">
-                        <StackPanel>
-                            <ItemsControl x:Name="InboxColleagues" ItemsSource="{Binding ConversationList.Inbox.Colleagues}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="conversations:InboxChoiceViewModel">
-                                        <Button Classes="row" HorizontalAlignment="Stretch" Command="{Binding SelectCommand}"
-                                                AutomationProperties.Name="{Binding Text}">
-                                            <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
-                                        </Button>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <rooms:MemberSearchStatusView DataContext="{Binding ConversationList.Inbox.Search}" />
-                        </StackPanel>
-                    </ScrollViewer>
-                </StackPanel>
+                <views:AssigneeFilterView DataContext="{Binding ConversationList.Inbox.Assignee}" />
 
                 <StackPanel x:Name="InboxTags">
                     <TextBlock Classes="title" Text="{Binding L.InboxTagsTitle}" />
@@ -126,20 +93,20 @@
                 </StackPanel>
 
                 <TextBlock Classes="title" Text="{Binding L.InboxDatesTitle}" />
-                <ItemsControl x:Name="InboxDateChoices" ItemsSource="{Binding ConversationList.Inbox.DateChoices}">
+                <ItemsControl x:Name="InboxDateChoices" ItemsSource="{Binding ConversationList.Inbox.Dates.Choices}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
-                <Grid x:Name="InboxDateRange" ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding ConversationList.Inbox.IsRange}">
+                <Grid x:Name="InboxDateRange" ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding ConversationList.Inbox.Dates.IsRange}">
                     <CalendarDatePicker x:Name="InboxFromDate" HorizontalAlignment="Stretch" MinWidth="0"
-                                        SelectedDate="{Binding ConversationList.Inbox.FromDate, Mode=TwoWay}"
+                                        SelectedDate="{Binding ConversationList.Inbox.Dates.FromDate, Mode=TwoWay}"
                                         SelectedDateFormat="Custom" CustomDateFormatString="dd/MM/yyyy"
                                         PlaceholderText="{Binding L.InboxDatesFrom}" AutomationProperties.Name="{Binding L.InboxDatesFrom}" />
                     <CalendarDatePicker x:Name="InboxToDate" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0"
-                                        SelectedDate="{Binding ConversationList.Inbox.ToDate, Mode=TwoWay}"
+                                        SelectedDate="{Binding ConversationList.Inbox.Dates.ToDate, Mode=TwoWay}"
                                         SelectedDateFormat="Custom" CustomDateFormatString="dd/MM/yyyy"
                                         PlaceholderText="{Binding L.InboxDatesTo}" AutomationProperties.Name="{Binding L.InboxDatesTo}" />
                 </Grid>

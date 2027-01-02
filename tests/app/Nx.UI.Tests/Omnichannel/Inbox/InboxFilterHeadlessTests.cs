@@ -28,6 +28,7 @@ using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.Scenes;
 using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Filters;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel.Inbox;
@@ -90,7 +91,7 @@ public sealed class InboxFilterHeadlessTests
             }
 
             Control panel = stage.Open();
-            stage.Inbox.DateChoices[4].SelectCommand.Execute(null);
+            stage.Inbox.Dates.Choices[4].SelectCommand.Execute(null);
             stage.Settle();
             Control[] touched = [.. panel.GetVisualDescendants().OfType<Control>().Where(static c => c is Button { TemplatedParent: null } or CheckBox or CalendarDatePicker && c.IsEffectivelyVisible)];
             Assert.True(touched.Length >= 12);
@@ -100,7 +101,7 @@ public sealed class InboxFilterHeadlessTests
             }
 
             stage.Client.Answer = static (_, _) => FakeInboxClient.Failed();
-            stage.Inbox.ChargeChoices[2].SelectCommand.Execute(null);
+            stage.Inbox.Assignee.Choices[2].SelectCommand.Execute(null);
             stage.Settle();
 
             Button retry = stage.Named<Button>("InboxFilterRetryButton");
@@ -177,21 +178,22 @@ public sealed class InboxFilterHeadlessTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public Task AColleagueIsOffered_OnlyWithTheRightToAssign(bool assigns)
+    public Task AMemberIsOffered_OnlyWithTheRightToAssign(bool assigns)
         => RunAsync(316, false, async stage =>
         {
             Control panel = stage.Open();
-            Assert.Equal(assigns, stage.In<ContentControl>(panel, "InboxColleagueChoice").IsEffectivelyVisible);
-            Assert.False(stage.In<StackPanel>(panel, "InboxColleaguePicker").IsEffectivelyVisible);
+            Assert.Equal(assigns, panel.GetVisualDescendants().OfType<Button>()
+                .Any(static b => b.DataContext is FilterChoiceViewModel { Text: "Đồng nghiệp" } && b.IsEffectivelyVisible));
+            Assert.False(stage.In<StackPanel>(panel, "MemberPicker").IsEffectivelyVisible);
             if (assigns)
             {
                 stage.Press(stage.Chip(panel, "Đồng nghiệp"));
-                Assert.True(stage.In<StackPanel>(panel, "InboxColleaguePicker").IsEffectivelyVisible);
+                Assert.True(stage.In<StackPanel>(panel, "MemberPicker").IsEffectivelyVisible);
 
                 stage.Named<Button>("InboxFilterButton").Flyout!.Hide();
                 stage.Settle();
 
-                Assert.False(stage.Inbox.IsPickingColleague);
+                Assert.False(stage.Inbox.Assignee.IsPickingMember);
             }
 
             await Task.CompletedTask.ConfigureAwait(true);
@@ -215,7 +217,7 @@ public sealed class InboxFilterHeadlessTests
         {
             stage.Client.Answer = static (_, _) => FakeInboxClient.Failed();
             stage.Scene.Rooms[1] = stage.Scene.Rooms[1];
-            stage.Inbox.ChargeChoices[2].SelectCommand.Execute(null);
+            stage.Inbox.Assignee.Choices[2].SelectCommand.Execute(null);
             stage.Settle();
 
             Grid strip = stage.Named<Grid>("InboxFilterStrip");
@@ -246,7 +248,7 @@ public sealed class InboxFilterHeadlessTests
             })];
             InboxKey key = new(first[^1].RoomId, 1);
             stage.Client.Answer = (_, after) => after is null ? new InboxPage(OpStatus.Ok, first, key) : FakeInboxClient.Page();
-            stage.Inbox.ChargeChoices[2].SelectCommand.Execute(null);
+            stage.Inbox.Assignee.Choices[2].SelectCommand.Execute(null);
             stage.Settle();
             _ = Assert.Single(stage.Client.Reads);
 
@@ -365,7 +367,7 @@ public sealed class InboxFilterHeadlessTests
         }
 
         public Button Chip(Control panel, string text)
-            => panel.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext is InboxChoiceViewModel choice && choice.Text == text);
+            => panel.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext is FilterChoiceViewModel choice && choice.Text == text);
 
         public void Press(Button button)
         {
