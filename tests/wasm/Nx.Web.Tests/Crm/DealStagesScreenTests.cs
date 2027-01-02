@@ -274,6 +274,7 @@ public sealed class DealStagesScreenTests
         Assert.False(await screen.SaveAsync());
 
         Assert.Equal(key, screen.EditorErrorKey);
+        Assert.Equal(status == OpStatus.Conflict ? FormField.Name : FormField.None, screen.FieldInError);
         Assert.Equal("Chốt", screen.Draft?.Name);
     }
 

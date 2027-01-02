@@ -8,39 +8,31 @@ namespace Nx.Web.ViewModels.Screens.StaffRecords;
 // Where the refusal of a form stands: under its field when it names one.
 public sealed partial class StaffRecordScreen
 {
+    // The field of the refusal in ActionErrorKey, asked when it is shown: a date or a figure typed since may move it.
+    private Func<string?>? _faultyField;
+
     /// <summary>
     /// Gets the element id of the field the last refusal is about, or null when it is about the form as a whole and stands
     /// above its buttons.
     /// </summary>
-    public string? ErrorFieldId => this.SignIn is { } signIn ? SignInField(signIn.ErrorKey) : this.ActionErrorKey switch
-    {
-        "Staff_Error_Name" => "sp-name",
-        "Person_Error_Email" => "sp-email",
-        "Staff_Error_CodeTaken" => "sw-code",
-        "Staff_Error_InsuranceSince" => "si-since",
-        "Staff_Error_LeavingDate" => "sl-date",
-        "Staff_Error_Date" => this.BadDateField(),
-        "Staff_Error_ContractType" => "sr-type",
-        "Staff_Error_SigningDate" => "sr-signed",
-        "Staff_Error_EffectiveDate" => "sr-effective",
-        "Staff_Error_Salary" => "sr-salary",
-        "Staff_Error_PayNeeds" => "sr-grade",
-        "Staff_Error_EventKind" => "sr-kind",
-        "Staff_Error_EventDate" => "sr-date",
-        "Staff_Error_EventText" => "sr-text",
-        "Staff_Error_Year" or "Staff_Error_YearThere" => "sr-year",
-        "Staff_Error_FiguresNeeded" or "Staff_Error_Figures" => this.Row is StaffYearForm year && StaffFigures.TryReadTenths(year.DaysOff, StaffLimits.MaxDaysOffTenths, out _) ? "sr-hours" : "sr-days",
-        _ => null,
-    };
+    public string? ErrorFieldId => this.SignIn is { } signIn
+        ? signIn.FieldInError switch
+        {
+            FormField.Name => "si-name",
+            FormField.Password => "si-password",
+            FormField.Email => "si-email",
+            FormField.None or FormField.Title or FormField.Shortcut or FormField.Body or FormField.Slug or FormField.Repeat or FormField.Start or FormField.End
+                or FormField.Host or FormField.Port or FormField.Credentials or FormField.Need or FormField.Amount or FormField.Reason or FormField.Due
+                or FormField.Note or FormField.Birthday or FormField.Phone or FormField.MaxUnreplied or FormField.Weight => null,
+            _ => null,
+        }
+        : _faultyField?.Invoke();
 
-    private static string? SignInField(string? key) => key switch
+    private void Refuse(string? key, Func<string?>? field)
     {
-        null => null,
-        "Staff_Error_Name" or "Person_Error_NameLong" => "si-name",
-        _ when key.Contains("Password", StringComparison.Ordinal) => "si-password",
-        _ when key.Contains("Email", StringComparison.Ordinal) => "si-email",
-        _ => null,
-    };
+        this.ActionErrorKey = key;
+        _faultyField = field;
+    }
 
     // The first date of the open form that the record cannot hold.
     private string? BadDateField()

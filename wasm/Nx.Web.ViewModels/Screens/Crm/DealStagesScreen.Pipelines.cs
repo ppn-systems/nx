@@ -33,6 +33,8 @@ public sealed partial class DealStagesScreen
     private const int NameTries = 3;
 
     private CancellationTokenSource? _naming;
+    // The save was refused as invalid for no reason the list shows: a member of the draft is gone.
+    private bool _refusedForMembers;
 
     /// <summary>Gets the shared pipelines in use, in order.</summary>
     public IReadOnlyList<DealPipelineSnapshot> Shared => [.. this.Pipelines.Active.Where(static p => p.OwnerMemberId == Guid.Empty)];
@@ -50,7 +52,19 @@ public sealed partial class DealStagesScreen
     public DealPipelineForm? PipelineForm { get; private set; }
 
     /// <summary>Gets the localization key of the last pipeline editor error, or null.</summary>
-    public string? PipelineErrorKey { get; private set; }
+    public string? PipelineErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.PipelineFieldInError = FormField.None;
+            _refusedForMembers = false;
+        }
+    }
+
+    /// <summary>Gets the field <see cref="PipelineErrorKey"/> is about.</summary>
+    public FormField PipelineFieldInError { get; private set; }
 
     /// <summary>Gets a value indicating whether somebody else changed the pipeline since the editor opened.</summary>
     public bool PipelineChangedElsewhere
@@ -198,7 +212,7 @@ public sealed partial class DealStagesScreen
             form.MemberIds.Clear();
             form.MemberIds.AddRange(current.MemberIds);
         }
-        else if (this.PipelineErrorKey == "Pipelines_Error_Invalid")
+        else if (_refusedForMembers)
         {
             _ = form.MemberIds.RemoveAll(id => original.MemberIds.Contains(id) && !current.MemberIds.Contains(id));
         }
@@ -227,6 +241,7 @@ public sealed partial class DealStagesScreen
         if (name.Length is < 1 or > MaxNameLength)
         {
             this.PipelineErrorKey = "Pipelines_Error_Name";
+            this.PipelineFieldInError = FormField.Name;
             return Guid.Empty;
         }
 
@@ -260,14 +275,17 @@ public sealed partial class DealStagesScreen
                 : status == OpStatus.NotFound ? "Pipelines_Error_Gone"
                 : ScreenErrors.ForStatus(status)).ConfigureAwait(false))
         {
+            this.PipelineFieldInError = answered == OpStatus.Conflict ? FormField.Name : FormField.None;
             if (answered is OpStatus.Invalid or OpStatus.NotFound or OpStatus.Forbidden)
             {
                 // The text is chosen from what the list then shows.
                 await this.LoadAsync(ct).ConfigureAwait(false);
                 if (answered == OpStatus.Invalid)
                 {
-                    this.PipelineErrorKey = (form.PipelineId == Guid.Empty ? this.LimitReached(form.Personal) : null)
-                        ?? (this.Pipelines.Find(form.PipelineId) is { IsDefault: true } && !everybody ? "Pipelines_Error_Default" : "Pipelines_Error_Invalid");
+                    string? reached = form.PipelineId == Guid.Empty ? this.LimitReached(form.Personal) : null;
+                    bool defaultNarrowed = this.Pipelines.Find(form.PipelineId) is { IsDefault: true } && !everybody;
+                    this.PipelineErrorKey = reached ?? (defaultNarrowed ? "Pipelines_Error_Default" : "Pipelines_Error_Invalid");
+                    _refusedForMembers = reached is null && !defaultNarrowed;
                 }
             }
 

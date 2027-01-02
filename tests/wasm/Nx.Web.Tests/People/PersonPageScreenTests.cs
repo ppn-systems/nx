@@ -141,11 +141,11 @@ public sealed class PersonPageScreenTests
     }
 
     [Theory]
-    [InlineData(OpStatus.Conflict, 0, "Person_Error_EmailTaken")]
-    [InlineData(OpStatus.Forbidden, 0, "Person_Error_NeedsAdmin")]
-    [InlineData(OpStatus.Stale, 0, "Staff_Error_Stale")]
-    [InlineData(OpStatus.Invalid, 12, "Error_PasswordTooShort")]
-    public async Task ASignInRefused_SaysWhy_AndForgetsThePassword(OpStatus status, int minimum, string key)
+    [InlineData(OpStatus.Conflict, 0, "Person_Error_EmailTaken", "si-email")]
+    [InlineData(OpStatus.Forbidden, 0, "Person_Error_NeedsAdmin", null)]
+    [InlineData(OpStatus.Stale, 0, "Staff_Error_Stale", null)]
+    [InlineData(OpStatus.Invalid, 12, "Error_PasswordTooShort", "si-password")]
+    public async Task ASignInRefused_SaysWhy_AndForgetsThePassword(OpStatus status, int minimum, string key, string? fieldId)
     {
         StaffRecordScreen screen = await this.OpenAsync(this._staff.Add("Lan").RecordId).ConfigureAwait(true);
         _ = this._staff.Client.GiveSignInAsync(default, default, default!, default)
@@ -155,6 +155,7 @@ public sealed class PersonPageScreenTests
         Assert.False(await screen.GiveSignInAsync().ConfigureAwait(true));
 
         Assert.Equal(key, form.ErrorKey);
+        Assert.Equal(fieldId, screen.ErrorFieldId);
         Assert.Equal(string.Empty, form.Password);
     }
 

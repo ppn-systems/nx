@@ -219,29 +219,29 @@ public sealed class ProxyDraft
         }
     }
 
-    /// <summary>Returns the localization key of what keeps the form from being sent, or null.</summary>
-    public string? Problem()
+    /// <summary>Returns the localization key of what keeps the form from being sent, or null, and the field it is about.</summary>
+    public (string? Key, FormField Field) Problem()
     {
         string name = this.Name.Trim();
         if (name.Length is < 1 or > MaxNameLength)
         {
-            return "Proxy_Error_Name";
+            return ("Proxy_Error_Name", FormField.Name);
         }
 
         string host = this.Host.Trim();
         if (host.Length is < 1 or > MaxHostLength || ProxyPaste.Parse(host).Status != ProxyPasteStatus.Plain)
         {
-            return "Proxy_Error_Host";
+            return ("Proxy_Error_Host", FormField.Host);
         }
 
         if (this.ParsedPort is < 1 or > 65535)
         {
-            return "Proxy_Error_Port";
+            return ("Proxy_Error_Port", FormField.Port);
         }
 
         if (!this.ShowsCredentialFields)
         {
-            return null;
+            return (null, FormField.None);
         }
 
         bool hasUser = this.UserName.Length > 0;
@@ -249,12 +249,12 @@ public sealed class ProxyDraft
         if (!hasUser && !hasPassword)
         {
             // A form that changes stored credentials, or moves a proxy that has them, cannot leave them out.
-            return this.HasStored ? "Proxy_Error_Retype" : null;
+            return this.HasStored ? ("Proxy_Error_Retype", FormField.Credentials) : (null, FormField.None);
         }
 
         if (!this.CanStoreCredentials)
         {
-            return "Proxy_Error_NoKey";
+            return ("Proxy_Error_NoKey", FormField.None);
         }
 
         if (!hasUser || !hasPassword
@@ -262,10 +262,10 @@ public sealed class ProxyDraft
             || Encoding.UTF8.GetByteCount(this.Password) > MaxCredentialBytes
             || (this.Kind == EgressProxyKind.Http && this.UserName.Contains(':', StringComparison.Ordinal)))
         {
-            return "Proxy_Error_Credentials";
+            return ("Proxy_Error_Credentials", FormField.Credentials);
         }
 
-        return null;
+        return (null, FormField.None);
     }
 
     /// <summary>What to send; credentials go only when their boxes are shown.</summary>

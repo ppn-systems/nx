@@ -66,7 +66,18 @@ public sealed class OrganizationUnitsScreen
     public OrganizationUnitDraft? Draft { get; private set; }
 
     /// <summary>Gets the localization key of the last editor error, or null.</summary>
-    public string? EditorErrorKey { get; private set; }
+    public string? EditorErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.FieldInError = FormField.None;
+        }
+    }
+
+    /// <summary>Gets the field <see cref="EditorErrorKey"/> is about.</summary>
+    public FormField FieldInError { get; private set; }
 
     /// <summary>Gets the unit awaiting delete confirmation, or null.</summary>
     public OrganizationUnitRow? PendingDelete { get; private set; }
@@ -152,6 +163,7 @@ public sealed class OrganizationUnitsScreen
         if (name.Length == 0)
         {
             this.EditorErrorKey = "Units_Error_NameRequired";
+            this.FieldInError = FormField.Name;
             return false;
         }
 
@@ -162,6 +174,7 @@ public sealed class OrganizationUnitsScreen
             static status => status == OpStatus.Conflict ? "Units_Error_NameInUse" : ScreenErrors.ForStatus(status)).ConfigureAwait(false);
         if (!saved)
         {
+            this.FieldInError = _command.LastStatus == OpStatus.Conflict ? FormField.Name : FormField.None;
             return false;
         }
 

@@ -13,6 +13,7 @@ using Nx.Domain.Omnichannel.QuickReplies;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Socket.Omnichannel.Abstractions;
 using Nx.Socket.Omnichannel.Messages;
+using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Screens.Omnichannel;
 using Nx.Web.ViewModels.Session;
 using Xunit;
@@ -260,6 +261,7 @@ public sealed class QuickRepliesScreenTests
         Assert.False(await screen.SaveAsync());
 
         Assert.Equal(key, screen.EditorErrorKey);
+        Assert.Equal(status == OpStatus.Conflict ? FormField.Shortcut : FormField.None, screen.FieldInError);
         Assert.Equal("vừa gõ", screen.Draft?.Body);
     }
 

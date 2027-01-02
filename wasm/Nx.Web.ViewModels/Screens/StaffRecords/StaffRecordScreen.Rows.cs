@@ -90,7 +90,8 @@ public sealed partial class StaffRecordScreen
             return;
         }
 
-        this.ActionErrorKey = form.Refusal(record);
+        (string? refused, Func<string?>? faulty) = form.Refusal(record);
+        this.Refuse(refused, faulty);
         if (this.ActionErrorKey is not null)
         {
             this.Changed?.Invoke();
@@ -188,9 +189,9 @@ public sealed partial class StaffRecordScreen
 
             if (status != OpStatus.Ok)
             {
-                this.ActionErrorKey = status == OpStatus.Conflict ? form.ConflictKey()
-                    : status == OpStatus.NotFound ? "Staff_Error_SaveGone"
-                    : ScreenErrors.ForStatus(status);
+                (string key, Func<string?>? about) = status == OpStatus.Conflict ? form.ConflictRefusal()
+                    : (status == OpStatus.NotFound ? "Staff_Error_SaveGone" : ScreenErrors.ForStatus(status), null);
+                this.Refuse(key, about);
                 return;
             }
 

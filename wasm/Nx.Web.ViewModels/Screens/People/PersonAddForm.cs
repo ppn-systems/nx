@@ -108,7 +108,18 @@ public sealed class PersonAddForm
     public bool IsBusy { get; private set; }
 
     /// <summary>Gets the localization key of why the last submit failed, or null.</summary>
-    public string? ErrorKey { get; private set; }
+    public string? ErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.FieldInError = FormField.None;
+        }
+    }
+
+    /// <summary>Gets the field <see cref="ErrorKey"/> is about.</summary>
+    public FormField FieldInError { get; private set; }
 
     /// <summary>Gets the length the last refused password needed, or <c>0</c>.</summary>
     public int MinPasswordLength { get; private set; }
@@ -199,7 +210,8 @@ public sealed class PersonAddForm
         }
 
         this.MinPasswordLength = 0;
-        this.ErrorKey = this.Refusal(name, email, password);
+        (this.ErrorKey, FormField faulty) = this.Refusal(name, email, password);
+        this.FieldInError = faulty;
         if (this.ErrorKey is not null)
         {
             return null;
@@ -238,12 +250,13 @@ public sealed class PersonAddForm
         }
     }
 
-    private string? Refusal(string name, string email, string password)
+    private (string? Key, FormField Field) Refusal(string name, string email, string password)
         => password.Length > 0 ? PersonInput.RefusalOfSignIn(name, email, password)
-            : this.ChoseSignIn ? !this.CanSignIn ? "Person_Error_NeedsAdmin" : _passwordSent ? "Person_Error_PasswordAgain" : "Person_Error_NoPassword"
-            : name.Length == 0 ? "Staff_Error_Name"
-            : email.Length > 0 && !PersonInput.IsEmail(email) ? "Person_Error_Email"
-            : null;
+            : this.ChoseSignIn ? !this.CanSignIn ? ("Person_Error_NeedsAdmin", FormField.None)
+                : (_passwordSent ? "Person_Error_PasswordAgain" : "Person_Error_NoPassword", FormField.Password)
+            : name.Length == 0 ? ("Staff_Error_Name", FormField.Name)
+            : email.Length > 0 && !PersonInput.IsEmail(email) ? ("Person_Error_Email", FormField.Email)
+            : (null, FormField.None);
 
     private async Task<PersonAdded?> SendAsync(
         IStaffRecordSocketClient client,
@@ -380,6 +393,9 @@ public sealed class PersonAddForm
             : status == OpStatus.Forbidden ? "Person_Error_NeedsAdmin"
             : status == OpStatus.Conflict ? repeated ? "Person_Error_MaybeAdded" : "Person_Error_EmailTaken"
             : ScreenErrors.ForStatus(status);
+        this.FieldInError = minLength > 0 ? FormField.Password
+            : status == OpStatus.Conflict && !repeated ? FormField.Email
+            : FormField.None;
         return null;
     }
 
@@ -432,6 +448,7 @@ public sealed class PersonAddForm
             if (status != OpStatus.Ok)
             {
                 this.ErrorKey = status == OpStatus.Conflict ? "Person_Error_EmailTaken" : ScreenErrors.ForStatus(status);
+                this.FieldInError = status == OpStatus.Conflict ? FormField.Email : FormField.None;
                 return null;
             }
         }
@@ -515,6 +532,7 @@ public sealed class PersonAddForm
 
         this.MinPasswordLength = given.MinPasswordLength;
         this.ErrorKey = given.ErrorKey;
+        this.FieldInError = given.Field;
         return given.ErrorKey is null ? new PersonAdded(_recordId, given.AccountId, given.FirstPasswordCounts) : null;
     }
 
