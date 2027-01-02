@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
+using Nx.Socket.Identity;
 using Nx.Socket.Identity.Abstractions;
 using Nx.Socket.Identity.Compliance;
 using Nx.Socket.Identity.Members;
@@ -17,7 +18,7 @@ using Nx.Web.ViewModels.Session;
 namespace Nx.Web.ViewModels.Screens.AuditLog;
 
 /// <summary>
-/// State of <c>/audit</c>. The page address holds the filters: <see cref="ShowAsync"/> applies one, and a change of
+/// State of <c>/audit</c>. The page address holds the filters and the place in the list: <see cref="ShowAsync"/> applies one, and a change of
 /// filter is a new <see cref="AuditQuery"/> the page navigates to.
 /// </summary>
 public sealed class AuditLogScreen
@@ -32,8 +33,12 @@ public sealed class AuditLogScreen
     private readonly TimeZoneInfo _zone;
     private readonly Dictionary<Guid, string> _names = [];
     private string? _address;
-    private AuditFeed? _feed;
-    private AuditFeed? _loading;
+    private readonly LoadSequence _loads = new();
+    private List<AuditRow> _rows = [];
+    // The filters and the place of the shown rows; null while nothing was answered for the asked filters.
+    private AuditQuery? _shown;
+    private AuditQuery? _asked;
+    private bool _hasMore;
     private bool _membersLoaded;
 
     /// <summary>Initializes the screen with the default filters: the last seven days in <paramref name="zone"/>.</summary>
@@ -130,16 +135,34 @@ public sealed class AuditLogScreen
     /// <summary>Gets a value indicating whether the member directory could not be loaded.</summary>
     public bool MembersFailed { get; private set; }
 
-    /// <summary>Gets the loaded rows, newest first.</summary>
-    public IReadOnlyList<AuditRow> Rows => _feed?.Rows ?? [];
+    /// <summary>Gets the shown rows, newest first: one page.</summary>
+    public IReadOnlyList<AuditRow> Rows => _rows;
 
-    /// <summary>Gets a value indicating whether the next page can be asked for.</summary>
-    public bool HasMore => _feed is { HasMore: true, Rows.Count: > 0 } && this.ErrorKey is null;
+    /// <summary>Gets how many entries match the shown filters, wherever in the list one is.</summary>
+    public PagedTotal Total { get; private set; }
 
-    /// <summary>Gets a value indicating whether a request is in flight for the shown filters.</summary>
-    public bool IsLoading => _feed is not null && ReferenceEquals(_loading, _feed);
+    /// <summary>Gets a value indicating whether entries newer than the shown ones exist.</summary>
+    public bool HasNewer => _shown is { } shown && (shown.BeforeId != Guid.Empty || (shown.AfterId != Guid.Empty && _hasMore));
 
-    /// <summary>Gets the localization key of the last error, or null. Rows shown beside it are in order, not complete.</summary>
+    /// <summary>Gets a value indicating whether entries older than the shown ones exist.</summary>
+    public bool HasOlder => _shown is { } shown && (shown.AfterId != Guid.Empty || _hasMore);
+
+    /// <summary>The place of the page newer than the shown one.</summary>
+    public AuditQuery Newer => _rows.Count == 0 ? this.Query.Filters : this.Query.Filters with { AfterId = _rows[0].Entry.Id };
+
+    /// <summary>The place of the page older than the shown one.</summary>
+    public AuditQuery Older => _rows.Count == 0 ? this.Query.Filters : this.Query.Filters with { BeforeId = _rows[^1].Entry.Id };
+
+    /// <summary>
+    /// Gets a value indicating whether the last load left the asked place for the newest entries, because nothing, or
+    /// less than a page of the newest, was there. The page then replaces its address with <see cref="Query"/>.
+    /// </summary>
+    public bool LeftPlace { get; private set; }
+
+    /// <summary>Gets a value indicating whether a request is in flight for the shown address.</summary>
+    public bool IsLoading { get; private set; }
+
+    /// <summary>Gets the localization key of the last error, or null. Rows shown beside it are the ones shown before.</summary>
     public string? ErrorKey { get; private set; }
 
     /// <summary>Returns the loaded rows grouped by day, each day once.</summary>
@@ -235,29 +258,13 @@ public sealed class AuditLogScreen
         this.CloseSearch(this.ActorSearch);
         this.CloseSearch(this.TargetSearch);
         Task members = this.LoadMembersAsync(ct);
-        await this.StartFeedAsync(ct).ConfigureAwait(false);
+        await this.LoadPageAsync(ct).ConfigureAwait(false);
         await members.ConfigureAwait(false);
         await this.NameFiltersAsync(ct).ConfigureAwait(false);
     }
 
-    /// <summary>Loads the shown filters again from the newest entry, after a reconnect.</summary>
+    /// <summary>Asks for the shown address again, after a reconnect or a failure.</summary>
     public Task ReloadAsync(CancellationToken ct = default) => this.ShowAsync(_address, ct);
-
-    /// <summary>Asks again for what is missing: the rest of a partly loaded page, or the whole first page.</summary>
-    public Task RetryAsync(CancellationToken ct = default)
-        => _feed is null ? this.ReloadAsync(ct) : this.FetchAsync(_feed, ct);
-
-    /// <summary>Loads the next (older) page.</summary>
-    public Task LoadMoreAsync(CancellationToken ct = default)
-    {
-        if (_feed is not { } feed || !this.HasMore || this.IsLoading)
-        {
-            return Task.CompletedTask;
-        }
-
-        feed.WantNextPage();
-        return this.FetchAsync(feed, ct);
-    }
 
     /// <summary>Loads the member directory once; a failed load is tried again by the next call.</summary>
     public async Task LoadMembersAsync(CancellationToken ct = default)
@@ -375,72 +382,88 @@ public sealed class AuditLogScreen
         }
     }
 
-    private Task StartFeedAsync(CancellationToken ct)
+    // One request for the page of the address. A change of filter empties the list at once; a move to another place
+    // keeps the shown rows until the answer, and a failure leaves them.
+    private async Task LoadPageAsync(CancellationToken ct)
     {
-        _feed?.IsAbandoned = true;
-
         AuditQuery query = this.Query;
-        AuditLogFilter filter = new()
+        if (_asked?.Filters != query.Filters)
         {
-            ActorMemberId = query.ActorMemberId,
-            TargetMemberId = query.TargetMemberId,
-            FromUnixMs = this.StartOfDayMs(query.From),
-            ToUnixMs = this.StartOfDayMs(query.To.AddDays(1)),
-            Limit = PageSize,
-        };
-        _feed = new AuditFeed(
-            filter,
-            query.Question == AuditQuestion.None ? [query.Action] : AuditQuery.ActionsOf(query.Question));
-        return this.FetchAsync(_feed, ct);
-    }
-
-    private async Task FetchAsync(AuditFeed feed, CancellationToken ct)
-    {
-        if (ReferenceEquals(_loading, feed))
-        {
-            return;
+            _rows = [];
+            _shown = null;
+            this.Total = default;
         }
 
-        this.ErrorKey = null;
-        IComplianceSocketClient? client = _client();
-        if (client is null)
-        {
-            this.ErrorKey = ScreenErrors.Network;
-            return;
-        }
-
-        _loading = feed;
-        string? error = null;
-        try
-        {
-            OpStatus status = await feed.LoadAsync(client, ct).ConfigureAwait(false);
-            error = status == OpStatus.Ok ? null : ScreenErrors.ForStatus(status);
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
-        {
-            error = ScreenErrors.ForException(ex);
-        }
-        finally
-        {
-            if (ReferenceEquals(_loading, feed))
+        _asked = query;
+        this.LeftPlace = false;
+        await _loads.RunAsync(
+            v => this.IsLoading = v,
+            k => this.ErrorKey = k,
+            async ticket =>
             {
-                _loading = null;
-            }
-        }
+                IComplianceSocketClient? client = _client();
+                if (client is null)
+                {
+                    this.ErrorKey = ScreenErrors.Network;
+                    return;
+                }
 
-        // An answer for filters that are no longer shown changes nothing.
-        if (!ReferenceEquals(_feed, feed))
-        {
-            return;
-        }
+                AuditQuery place = query;
+                AuditLogPage page = await client.ReadAuditLogAsync(this.FilterOf(place), ct).ConfigureAwait(false);
 
-        this.ErrorKey = error;
-        foreach (AuditRow row in feed.Rows)
-        {
-            this.Remember(row.Entry.ActorMemberId, row.Entry.ActorDisplayName);
-            this.Remember(row.Entry.TargetMemberId, row.Entry.TargetDisplayName);
-        }
+                // Nothing at the asked place, or going up a last page that is not full: the newest page says more.
+                bool leave = place != place.Filters && page.Status == OpStatus.Ok && _loads.IsCurrent(ticket)
+                    && (page.Entries.Count == 0 || (place.AfterId != Guid.Empty && !page.HasMore && page.Entries.Count < PageSize));
+                if (leave)
+                {
+                    place = place.Filters;
+                    page = await client.ReadAuditLogAsync(this.FilterOf(place), ct).ConfigureAwait(false);
+                }
+
+                // An answer for an address that is no longer shown changes nothing.
+                if (!_loads.IsCurrent(ticket))
+                {
+                    return;
+                }
+
+                if (page.Status != OpStatus.Ok)
+                {
+                    this.ErrorKey = ScreenErrors.ForStatus(page.Status);
+                    return;
+                }
+
+                if (leave)
+                {
+                    _address = place.ToAddress(this.Today);
+                    _asked = place;
+                    this.LeftPlace = true;
+                }
+
+                _shown = place;
+                _hasMore = page.HasMore;
+                this.Total = page.Total;
+                _rows = [.. page.Entries.Select(static e => new AuditRow(e))];
+                foreach (AuditRow row in _rows)
+                {
+                    this.Remember(row.Entry.ActorMemberId, row.Entry.ActorDisplayName);
+                    this.Remember(row.Entry.TargetMemberId, row.Entry.TargetDisplayName);
+                }
+            },
+            ct).ConfigureAwait(false);
     }
+
+    private AuditLogFilter FilterOf(AuditQuery query) => new()
+    {
+        ActorMemberId = query.ActorMemberId,
+        TargetMemberId = query.TargetMemberId,
+        Actions = query.Question != AuditQuestion.None ? AuditQuery.ActionsOf(query.Question)
+            : query.Action != AuditAction.None ? [query.Action] : [],
+        FromUnixMs = this.StartOfDayMs(query.From),
+        ToUnixMs = this.StartOfDayMs(query.To.AddDays(1)),
+        BeforeId = query.BeforeId,
+        AfterId = query.AfterId,
+        Limit = PageSize,
+    };
 
     private void Remember(Guid memberId, string name)
     {

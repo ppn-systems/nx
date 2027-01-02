@@ -102,7 +102,7 @@ public sealed class MemberPageRenderTests : IAsyncLifetime
         ParameterView parameters = ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(Member.MemberIdText)] = s_other.ToString() });
         _ = await renderer.Dispatcher.InvokeAsync(() => renderer.RenderComponentAsync<Member>(parameters)).ConfigureAwait(true);
         TaskCompletionSource reloaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        second.Compliance.When(c => c.ListAuditLogAsync(Arg.Is<AuditLogFilter>(f => f.TargetMemberId == s_other), Arg.Any<CancellationToken>()))
+        second.Compliance.When(c => c.ReadAuditLogAsync(Arg.Is<AuditLogFilter>(f => f.TargetMemberId == s_other), Arg.Any<CancellationToken>()))
             .Do(_ => reloaded.TrySetResult());
 
         _ = first.IsNegotiated.Returns(false);
@@ -118,7 +118,7 @@ public sealed class MemberPageRenderTests : IAsyncLifetime
         await renderer.Dispatcher.InvokeAsync(static () => { }).ConfigureAwait(true);
         _ = await second.Members.Received(1).ListMembersForAdminAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = await second.DeviceSessions.Received(1).ListMemberDeviceSessionsAsync(s_other, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await second.Compliance.Received(2).ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await second.Compliance.Received(2).ReadAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public sealed class MemberPageRenderTests : IAsyncLifetime
         IReadOnlyList<DeviceSessionSnapshot> devices = [new(Guid.CreateVersion7(), "Phone", 1, 2, false)];
         _ = session.DeviceSessions.ListMemberDeviceSessionsAsync(s_other, Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, devices)));
         IReadOnlyList<AuditEntrySnapshot> none = [];
-        _ = session.Compliance.ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, none, false)));
+        _ = session.Compliance.ReadAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(new AuditLogPage(OpStatus.Ok, none, false, default)));
         this._factory.Enqueue(session);
         return session;
     }

@@ -77,7 +77,10 @@ public enum OverviewVerdict
 
     /// <summary>Every source the member may see loaded and none needs attention.</summary>
     InOrder,
+
+    /// <summary>Nothing needs attention, but there is no channel account yet, so nobody can write in.</summary>
+    NoChannel,
 }
 
 /// <summary>One thing that needs attention: the text (<c>{0}</c> is the count) and the page that handles it.</summary>
-public sealed record OverviewAttention(string TextKey, OverviewCount Count, string Href);
+public sealed record OverviewAttention(string TextKey, OverviewCount Count, string Href, bool IsBroken = false);

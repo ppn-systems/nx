@@ -5,21 +5,38 @@
 @inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
 @using System.Globalization
+@using System.Linq
 @using Nx.Web.ViewModels.Text
 
 <div class="page-header">
     <h1>@L["Nav_Overview"]</h1>
 </div>
 
+@{
+    bool hasSide = _screen.Care.IsShown || _screen.ShowsChannels || _screen.Members.IsShown;
+    bool hasMain = _screen.Verdict != OverviewVerdict.None || _screen.ShowsStart || _screen.Activity.IsShown;
+}
+
+@if (!_screen.HasBlocks)
+{
+    <p class="muted">@L["Overview_Nothing"]</p>
+}
+
+<div class="@("overview" + (hasMain && hasSide ? " overview--two" : string.Empty))">
+@if (hasMain)
+{
 <div class="stack">
 
 @if (_screen.Verdict != OverviewVerdict.None)
 {
-    <section id="overview-verdict" class="card" aria-live="polite">
+    <section id="overview-verdict" class="card" aria-live="polite" tabindex="-1" @ref="_verdictCard">
         @switch (_screen.Verdict)
         {
             case OverviewVerdict.InOrder:
                 <p class="verdict verdict--ok">@L[_screen.InOrderKey]</p>
+                break;
+            case OverviewVerdict.NoChannel:
+                <p class="verdict">@L["Overview_NoChannel"]</p>
                 break;
             case OverviewVerdict.Checking:
                 <p class="verdict">@L["Overview_Checking"]</p>
@@ -28,13 +45,28 @@
                 <p class="verdict">@L["Overview_Incomplete"]</p>
                 break;
             default:
-                <p class="verdict verdict--attention">@L["Overview_Attention"]</p>
-                <ul class="verdict-list">
-                    @foreach (OverviewAttention item in _screen.Attention)
+                OverviewAttention[] attention = _screen.Attention;
+                int hidden = attention.Length - OverviewScreen.AttentionShown;
+                <h2>@L["Overview_Attention"]</h2>
+                <ul id="overview-attention" class="verdict-list">
+                    @foreach (OverviewAttention item in _showsAll ? attention : attention.Take(OverviewScreen.AttentionShown))
                     {
-                        <li><a href="@item.Href">@string.Format(CultureInfo.CurrentCulture, L[item.TextKey].Value, item.Count.Text)</a></li>
+                        <li @key="item.TextKey">
+                            <a class="@(item.IsBroken ? "is-broken" : null)" href="@item.Href">
+                                <span>@L[item.TextKey]</span>
+                                <strong>@CountText(item)</strong>
+                            </a>
+                        </li>
                     }
                 </ul>
+                if (hidden > 0)
+                {
+                    <div>
+                        <button id="overview-more" type="button" class="btn btn--link btn--sm btn--edge" aria-expanded="@(_showsAll ? "true" : "false")" aria-controls="overview-attention"
+                                @onclick="() => _showsAll = !_showsAll">@(_showsAll ? L["Overview_Less"].Value : string.Format(CultureInfo.CurrentCulture, L["Overview_More"].Value, hidden))</button>
+                    </div>
+                }
+
                 if (_screen.CanRetryVerdict)
                 {
                     <p class="muted">@L["Overview_Incomplete"]</p>
@@ -55,109 +87,38 @@
 
         @if (_screen.CanRetryVerdict && !_screen.IsChecking)
         {
-            <button id="overview-verdict-retry" type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.RetryVerdictAsync()">@L["State_Retry"]</button>
+            <button id="overview-verdict-retry" type="button" class="btn btn--secondary btn--sm" @onclick="RetryVerdictAsync">@L["State_Retry"]</button>
         }
     </section>
-}
-
-@if (!_screen.HasBlocks)
-{
-    <p class="muted">@L["Overview_Nothing"]</p>
 }
 
 @if (_screen.ShowsStart)
 {
     <section id="overview-start" class="card">
         <h2>@L["Overview_Start"]</h2>
-        <ul class="verdict-list">
-            <li><a id="overview-start-channel" href="channels">@L["Overview_Start_Channel"]</a></li>
+        <ul class="verdict-list overview-steps">
+            <li><a id="overview-start-channel" href="channels"><span>@L["Overview_Start_Channel"]</span></a></li>
             @if (_screen.OffersAddEmployees)
             {
-                <li><a id="overview-start-member" href="members">@L["Overview_Start_Member"]</a></li>
+                <li>
+                    <a id="overview-start-member" class="@(_screen.HasAddedEmployees ? "is-done" : null)" href="members">
+                        <span>@L["Overview_Start_Member"]</span>
+                        @if (_screen.HasAddedEmployees)
+                        {
+                            <span class="visually-hidden">@L["Overview_Start_Done"]</span>
+                        }
+                    </a>
+                </li>
             }
         </ul>
     </section>
 }
 
-@if (_screen.Care.IsShown)
-{
-    <section id="overview-care" class="card">
-        <div class="card__head">
-            <h2><a href="statistics">@L["Overview_Care"]</a></h2>
-            @if (_screen.Care.Data is { } read)
-            {
-                <span class="muted">@string.Format(CultureInfo.CurrentCulture, L["Overview_Care_ReadAt"].Value, TimeZoneInfo.ConvertTime(read.ReadAt, Time.LocalTimeZone).ToString("HH:mm", CultureInfo.InvariantCulture))</span>
-            }
-            <button id="overview-care-reload" type="button" class="btn btn--secondary btn--icon" aria-label="@L["Overview_Care_Reload"]" title="@L["Overview_Care_Reload"]" disabled="@_screen.Care.IsLoading" @onclick="() => _screen.Care.LoadAsync()">↻</button>
-        </div>
-        @if (_screen.Care.Data is { } care)
-        {
-            <dl class="figures">
-                <OverviewFigure Label="@L["Stats_Waiting"]" Value="@Number(care.Waiting)" IsWarning="care.Waiting > 0" />
-                <OverviewFigure Label="@L["Stats_Unassigned"]" Value="@Number(care.Unassigned)" />
-                <OverviewFigure Label="@L["Stats_Open"]" Value="@Number(care.Open)" />
-                <OverviewFigure Label="@L["Stats_Longest"]" Value="@(care.LongestWait is { } longest ? CareDurationFormat.Format(longest, key => L[key].Value) : "—")" IsWarning="care.LongestWait is not null" />
-            </dl>
-        }
-        <OverviewStatus HasData="_screen.Care.Data is not null" IsLoading="_screen.Care.IsLoading" ErrorKey="@_screen.Care.ErrorKey" OnRetry="() => _screen.Care.LoadAsync()" />
-    </section>
-}
-
-@if (_screen.ShowsChannels || _screen.Members.IsShown)
-{
-    ChannelFigures? channels = _screen.ChannelFigures;
-    MemberFigures? members = _screen.Members.IsShown ? _screen.Members.Data : null;
-    <section id="overview-members" class="card">
-        <h2>@L["Overview_Team"]</h2>
-        @if (channels is not null && members is not null)
-        {
-            <p class="team-line">@string.Format(CultureInfo.CurrentCulture, L["Overview_Team_Both"].Value, channels.Active, members.Active.Text)</p>
-        }
-        else if (channels is not null)
-        {
-            <p class="team-line">@string.Format(CultureInfo.CurrentCulture, L["Overview_Team_Channels"].Value, channels.Active)</p>
-        }
-        else if (members is not null)
-        {
-            <p class="team-line">@string.Format(CultureInfo.CurrentCulture, L["Overview_Team_Members"].Value, members.Active.Text)</p>
-        }
-
-        @if (channels is { Connecting: > 0 })
-        {
-            <p class="muted">@string.Format(CultureInfo.CurrentCulture, L["Overview_Team_Connecting"].Value, channels.Connecting)</p>
-        }
-
-        @if (channels is { DegradedForShort: > 0 })
-        {
-            <p class="muted">@string.Format(CultureInfo.CurrentCulture, L["Overview_Team_Degraded"].Value, channels.DegradedForShort)</p>
-        }
-
-        @if (channels is { Disabled: > 0 })
-        {
-            <p class="muted">@string.Format(CultureInfo.CurrentCulture, L["Overview_Team_Disabled"].Value, channels.Disabled)</p>
-        }
-
-        @if (members is not null && members.NotYetIn.Text != "0")
-        {
-            <p><a id="overview-not-yet-in" href="@AccountCheckRules.Address(AccountCheck.NotYetIn)">@string.Format(CultureInfo.CurrentCulture, L["Overview_Team_NotYetIn"].Value, members.NotYetIn.Text)</a></p>
-        }
-
-        @if (_screen.ShowsChannels)
-        {
-            <OverviewStatus HasData="Channels.HasLoaded" ErrorKey="@Channels.ErrorKey" OnRetry="() => Channels.LoadAsync()" />
-        }
-
-        @if (_screen.Members.IsShown)
-        {
-            <OverviewStatus HasData="_screen.Members.Data is not null" IsLoading="_screen.Members.IsLoading" ErrorKey="@_screen.Members.ErrorKey" OnRetry="() => _screen.Members.LoadAsync()" />
-        }
-    </section>
-}
-
 @if (_screen.Activity.IsShown)
 {
-    <section id="overview-activity" class="card">
+    <section id="overview-activity" class="card" tabindex="-1" @ref="_activityCard">
         <h2><a href="audit">@L["Overview_Activity"]</a></h2>
+        <OverviewStatus HasData="_screen.Activity.Data is not null" IsLoading="_screen.Activity.IsLoading" ErrorKey="@_screen.Activity.ErrorKey" FailedKey="Overview_Failed_Activity" OnRetry="() => RetryAsync(_screen.Activity.LoadAsync(), _activityCard)" />
         @if (_screen.Activity.Data is { } activity)
         {
             @if (activity.Rows.Count == 0 && !activity.OlderNotRead)
@@ -170,7 +131,7 @@
                     @foreach (AuditRow row in activity.Rows)
                     {
                         <li @key="row.Entry.Id">
-                            <span class="muted">@TimeText.Format(row.Entry.CreatedAtUnixMs, TimeZoneInfo.Local)</span>
+                            <span class="muted">@When(row.Entry.CreatedAtUnixMs)</span>
                             <span><strong>@row.Entry.ActorDisplayName</strong> <AuditSentence Row="row" /></span>
                         </li>
                     }
@@ -182,14 +143,94 @@
                 <p id="overview-older-entries" class="muted">@L["Overview_OlderEntries"] <a href="audit">@L["Nav_Audit"]</a></p>
             }
         }
-        <OverviewStatus HasData="_screen.Activity.Data is not null" IsLoading="_screen.Activity.IsLoading" ErrorKey="@_screen.Activity.ErrorKey" OnRetry="() => _screen.Activity.LoadAsync()" />
     </section>
+}
+</div>
+}
+
+@if (hasSide)
+{
+<div class="stack">
+@if (_screen.Care.IsShown)
+{
+    <section id="overview-care" class="card" tabindex="-1" @ref="_careCard">
+        <div class="card__head">
+            <h2><a href="statistics">@L["Overview_Care"]</a></h2>
+            @if (_screen.Care.Data is { } read)
+            {
+                <span class="muted">@string.Format(CultureInfo.CurrentCulture, L["Overview_Care_ReadAt"].Value, TimeZoneInfo.ConvertTime(read.ReadAt, Time.LocalTimeZone).ToString("HH:mm", CultureInfo.InvariantCulture))</span>
+            }
+            @* aria-disabled, not disabled: a disabled button drops the focus of whoever pressed it. *@
+            <button id="overview-care-reload" type="button" class="btn btn--secondary btn--icon" aria-label="@L["Overview_Care_Reload"]" title="@L["Overview_Care_Reload"]" aria-disabled="@(_screen.Care.IsLoading ? "true" : null)" @onclick="ReloadCareAsync">↻</button>
+        </div>
+        <OverviewStatus HasData="_screen.Care.Data is not null" IsLoading="_screen.Care.IsLoading" ErrorKey="@_screen.Care.ErrorKey" FailedKey="Overview_Failed_Care" OnRetry="() => RetryAsync(_screen.Care.LoadAsync(), _careCard)" />
+        @if (_screen.Care.Data is { } care)
+        {
+            <dl class="figures">
+                <OverviewFigure Label="@L["Stats_Waiting"]" Value="@Number(care.Waiting)" IsWarning="care.Waiting > 0" />
+                <OverviewFigure Label="@L["Stats_Unassigned"]" Value="@Number(care.Unassigned)" />
+                <OverviewFigure Label="@L["Stats_Open"]" Value="@Number(care.Open)" />
+                <OverviewFigure Label="@L["Stats_Longest"]" Value="@(care.LongestWait is { } longest ? CareDurationFormat.Format(longest, key => L[key].Value) : "—")" IsWarning="care.LongestWait is not null" />
+            </dl>
+        }
+    </section>
+}
+
+@if (_screen.ShowsChannels || _screen.Members.IsShown)
+{
+    ChannelFigures? channels = _screen.ChannelFigures;
+    MemberFigures? members = _screen.Members.IsShown ? _screen.Members.Data : null;
+    <section id="overview-members" class="card" tabindex="-1" @ref="_teamCard">
+        <h2>@L["Overview_Team"]</h2>
+        @if (_screen.ShowsChannels)
+        {
+            <OverviewStatus HasData="Channels.HasLoaded" ErrorKey="@Channels.ErrorKey" FailedKey="Overview_Failed_Channels" OnRetry="() => RetryAsync(Channels.LoadAsync(), _teamCard)" />
+        }
+
+        @if (_screen.Members.IsShown)
+        {
+            <OverviewStatus HasData="_screen.Members.Data is not null" IsLoading="_screen.Members.IsLoading" ErrorKey="@_screen.Members.ErrorKey" FailedKey="Overview_Failed_Members" OnRetry="() => RetryAsync(_screen.Members.LoadAsync(), _teamCard)" />
+        }
+
+        <dl class="facts overview-facts">
+            @if (channels is not null)
+            {
+                <div><dt>@L["Overview_Team_Channels"]</dt><dd>@(Number(channels.Active) + " / " + Number(Channels.Rows.Count))</dd></div>
+                @if (channels.Connecting > 0)
+                {
+                    <div><dt>@L["Overview_Team_Connecting"]</dt><dd>@Number(channels.Connecting)</dd></div>
+                }
+                @if (channels.DegradedForShort > 0)
+                {
+                    <div><dt>@L["Overview_Team_Degraded"]</dt><dd>@Number(channels.DegradedForShort)</dd></div>
+                }
+                @if (channels.Disabled > 0)
+                {
+                    <div><dt>@L["Overview_Team_Disabled"]</dt><dd>@Number(channels.Disabled)</dd></div>
+                }
+            }
+            @if (members is not null)
+            {
+                <div><dt>@L["Overview_Team_Members"]</dt><dd>@members.Active.Text</dd></div>
+                @if (members.NotYetIn.Text != "0")
+                {
+                    <div><dt>@L["Overview_NotYetIn"]</dt><dd><a id="overview-not-yet-in" href="@AccountCheckRules.Address(AccountCheck.NotYetIn)">@string.Format(CultureInfo.CurrentCulture, L["Overview_Team_NotYetIn"].Value, members.NotYetIn.Text)</a></dd></div>
+                }
+            }
+        </dl>
+    </section>
+}
+</div>
 }
 </div>
 
 @code {
     private OverviewScreen _screen = default!;
-
+    private ElementReference _verdictCard;
+    private ElementReference _activityCard;
+    private ElementReference _careCard;
+    private ElementReference _teamCard;
+    private bool _showsAll;
     protected override async Task OnInitializedAsync()
     {
         _screen = new OverviewScreen(() => Session.Compliance, () => Session.Members, () => Session.Storage, () => Session.CareReports, Channels, Reminders, Session.Can, Time);
@@ -216,4 +257,33 @@
     private void OnDataChanged() => _ = InvokeAsync(StateHasChanged);
 
     private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+    // The missing term is one thing to do, not a count of anything; storage is a share of the limit.
+    private static string? CountText(OverviewAttention item) => item.TextKey switch
+    {
+        "Overview_Item_NoTerm" => null,
+        "Overview_Item_Storage" => item.Count.Text + "%",
+        _ => item.Count.Text,
+    };
+
+    private string When(long unixMs)
+    {
+        DateTimeOffset at = TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(unixMs), Time.LocalTimeZone);
+        int ago = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Time.GetUtcNow(), Time.LocalTimeZone).DateTime).DayNumber - DateOnly.FromDateTime(at.DateTime).DayNumber;
+        string clock = at.ToString("HH:mm", CultureInfo.InvariantCulture);
+        return ago == 0 ? L["Audit_Today"].Value + " " + clock
+            : ago == 1 ? L["Audit_Yesterday"].Value + " " + clock
+            : at.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) + " " + clock;
+    }
+
+    // The button that was pressed leaves with the failure it stood for: the focus stays on its block.
+    private static async Task RetryAsync(Task load, ElementReference block)
+    {
+        await load;
+        await block.FocusAsync(preventScroll: true);
+    }
+
+    private Task RetryVerdictAsync() => RetryAsync(_screen.RetryVerdictAsync(), _verdictCard);
+
+    private Task ReloadCareAsync() => _screen.Care.IsLoading ? Task.CompletedTask : _screen.Care.LoadAsync();
 }
