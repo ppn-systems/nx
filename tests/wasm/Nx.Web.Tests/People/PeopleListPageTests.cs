@@ -114,6 +114,19 @@ public sealed class PeopleListPageTests : CrmHarness
         Assert.Equal(60, this.Session.Members.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == "SetMemberDisabledAsync"));
     }
 
+    [Theory]
+    [InlineData("bulk-lock", "Bulk_Confirm_Lock")]
+    [InlineData("bulk-unlock", "Bulk_Confirm_Unlock")]
+    public async Task TheQuestionBeforeActingOnSeveral_NamesTheAct_OnItsButton(string act, string name)
+    {
+        DomRenderer page = await this.OpenAsync(s_accounts, static staff => staff.Accounts.Add(Account("Lan", "member"))).ConfigureAwait(true);
+        await page.RaiseAsync(await page.ByIdAsync("members-select-all").ConfigureAwait(true), "onchange", new ChangeEventArgs { Value = true }).ConfigureAwait(true);
+
+        await page.ClickAsync(await page.ByIdAsync(act).ConfigureAwait(true)).ConfigureAwait(true);
+
+        Assert.Equal(name, (await page.ByIdAsync("bulk-confirm").ConfigureAwait(true)).Text.Trim());
+    }
+
     [Fact]
     public async Task ADepartmentAndASearch_NarrowTheQuestion_AndStayOutOfTheAddress()
     {

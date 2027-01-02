@@ -33,6 +33,7 @@ public sealed class MembersScreen
     private readonly MemberDialogGate _gate;
     private const string OwnerSlug = "owner";
     private readonly AccountReader? _accounts;
+    private readonly Guid _only;
     private IReadOnlyList<string> _selfRoles = [];
     private IReadOnlyList<MemberRow> _members = [];
     private readonly LoadSequence _counts = new();
@@ -52,6 +53,10 @@ public sealed class MembersScreen
     /// Accessor of the live staff record client, which answers the list of people. With it the screen is the one behind the
     /// numbered list: it keeps what <see cref="Show"/> gives it and reads accounts by their id.
     /// </param>
+    /// <param name="only">
+    /// The one account behind a member page. With <paramref name="people"/> a caller of the administrative list is answered
+    /// for this account alone, and the whole list is read only when the account is not there.
+    /// </param>
     public MembersScreen(
         Func<IMemberSocketClient?> members,
         Func<IRoleSocketClient?> roles,
@@ -61,7 +66,8 @@ public sealed class MembersScreen
         Func<bool>? isOffline = null,
         Func<TimeSpan, CancellationToken, Task>? delay = null,
         TimeProvider? time = null,
-        Func<IStaffRecordSocketClient?>? people = null)
+        Func<IStaffRecordSocketClient?>? people = null,
+        Guid only = default)
     {
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(roles);
@@ -82,6 +88,7 @@ public sealed class MembersScreen
         Func<bool> offline = isOffline ?? (static () => false);
         Func<TimeSpan, CancellationToken, Task> wait = delay ?? (static (time, ct) => Task.Delay(time, ct));
         _accounts = people is null ? null : new AccountReader(people, offline, wait);
+        _only = only;
         this.Bulk = new MemberBulk(this, members, roles, can, new BulkRunner(offline, wait));
         this.Import = new AccountImport(this, members, can, new BulkRunner(offline, wait));
         this.Search = new MemberSearch(members, time, MemberSearchSnapshot.MaxPageSize);
@@ -208,7 +215,7 @@ public sealed class MembersScreen
             return;
         }
 
-        if (_accounts is not null)
+        if (_accounts is not null && _only == Guid.Empty)
         {
             await this.RefreshAsync(roleClient, ct).ConfigureAwait(false);
             return;
@@ -222,6 +229,11 @@ public sealed class MembersScreen
                 bool loaded = false;
                 // The member a page asked for alone is read again, never carried over from an earlier load.
                 _pinned = null;
+                if (await this.LoadOnlyAsync(roleClient, ticket, ct).ConfigureAwait(false))
+                {
+                    return;
+                }
+
                 if (_can(AdminPermissions.MemberRead))
                 {
                     // The administrative list also needs member.update or member.disable on the server;
@@ -272,6 +284,39 @@ public sealed class MembersScreen
                 await this.LoadRolesAsync(roleClient, ticket, ct).ConfigureAwait(false);
             },
             ct).ConfigureAwait(false);
+    }
+
+    // Reads the one account of a member page. False leaves the load to the whole list: the caller has no administrative
+    // list, or the account is not among the people, which is how one that was erased or is gone looks from here.
+    private async Task<bool> LoadOnlyAsync(IRoleSocketClient roleClient, long ticket, CancellationToken ct)
+    {
+        if (_only == Guid.Empty || _accounts is null || !AdminRights.CanListAccounts(_can))
+        {
+            return false;
+        }
+
+        (string? error, IReadOnlyList<MemberRow> rows) = await this.ReadAsync([_only], ct).ConfigureAwait(false);
+        if (!_loads.IsCurrent(ticket))
+        {
+            return true;
+        }
+
+        if (error is not null)
+        {
+            this.ListErrorKey = error;
+            return true;
+        }
+
+        if (rows.Count == 0)
+        {
+            return false;
+        }
+
+        this.IsAdminList = true;
+        this.SetMembers(rows);
+        await this.LoadRolesAsync(roleClient, ticket, ct).ConfigureAwait(false);
+        await this.CountOwnersAsync(ct).ConfigureAwait(false);
+        return true;
     }
 
     /// <summary>Takes the accounts of the page of people shown; none for a caller without the administrative list.</summary>

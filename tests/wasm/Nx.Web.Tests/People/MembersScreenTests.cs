@@ -98,6 +98,38 @@ public sealed class MembersScreenTests
     }
 
     [Fact]
+    public async Task ThePageOfOnePerson_ReadsThatAccount_NotTheList()
+    {
+        FakeMembers fake = new();
+        Guid lan = fake.Account("Lan");
+        _ = fake.Account("Minh");
+        MembersScreen screen = One(fake, lan);
+
+        await screen.LoadAsync();
+
+        Assert.Equal("Lan", screen.Find(lan)?.DisplayName);
+        Assert.True(screen.IsAdminList);
+        _ = await fake.Client.Members.DidNotReceive().ListMembersForAdminAsync(Arg.Any<CancellationToken>());
+        Assert.Contains(lan, fake.Asked[0].AccountIds);
+    }
+
+    // The list of people leaves an erased account out; only the administrative list tells it from one that never was.
+    [Fact]
+    public async Task AnAccountTheListOfPeopleDoesNotHold_IsLookedForInTheAdministrativeList()
+    {
+        FakeMembers fake = new();
+        MembersScreen screen = One(fake, Guid.CreateVersion7());
+
+        await screen.LoadAsync();
+
+        _ = await fake.Client.Members.Received(1).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
+    }
+
+    private static MembersScreen One(FakeMembers fake, Guid only)
+        => new(() => fake.Client.Members, () => fake.Client.Roles, () => fake.Client.Compliance, node => !fake.Denied.Contains(node),
+            static () => FakeMembers.Self, people: () => fake.People, only: only);
+
+    [Fact]
     public async Task Load_OlderResponseArrivingLast_DoesNotOverwriteNewer()
     {
         ISocketSession client = Substitute.For<ISocketSession>();

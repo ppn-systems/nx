@@ -368,6 +368,10 @@
   <data name="Bulk_Body_Unlock" xml:space="preserve"><value>Mở khóa {0} tài khoản? Những người này đăng nhập lại được.</value></data>
   <data name="Bulk_Body_AddRole" xml:space="preserve"><value>Thêm vai trò này cho {0} tài khoản? Nếu có vai trò nào đang có hạn dùng, vai trò đó sẽ thành không thời hạn.</value></data>
   <data name="Bulk_Body_RemoveRole" xml:space="preserve"><value>Bỏ vai trò này của {0} tài khoản? Nếu có vai trò nào đang có hạn dùng, vai trò đó sẽ thành không thời hạn.</value></data>
+  <data name="Bulk_Confirm_Lock" xml:space="preserve"><value>Khóa {0} tài khoản</value></data>
+  <data name="Bulk_Confirm_Unlock" xml:space="preserve"><value>Mở khóa {0} tài khoản</value></data>
+  <data name="Bulk_Confirm_AddRole" xml:space="preserve"><value>Thêm vai trò cho {0} tài khoản</value></data>
+  <data name="Bulk_Confirm_RemoveRole" xml:space="preserve"><value>Bỏ vai trò của {0} tài khoản</value></data>
   <data name="Bulk_SkippedCount" xml:space="preserve"><value>Bỏ qua {0} tài khoản đã chọn:</value></data>
   <data name="Bulk_Summary" xml:space="preserve"><value>Xong: {0}. Bị từ chối: {1}. Chưa rõ kết quả: {2}. Chưa thử: {3}.</value></data>
   <data name="Bulk_State_Done" xml:space="preserve"><value>Xong</value></data>
@@ -688,7 +692,7 @@
   <data name="Routing_MaxUnreplied_Help" xml:space="preserve"><value>Từ 0 đến 10000; 0 là không giới hạn.</value></data>
   <data name="Routing_Pool" xml:space="preserve"><value>Danh sách nhân viên nhận hội thoại</value></data>
   <data name="Routing_Pool_Member" xml:space="preserve"><value>Thành viên</value></data>
-  <data name="Routing_Pool_Weight" xml:space="preserve"><value>Nhận nhiều hơn người khác</value></data>
+  <data name="Routing_Pool_Weight" xml:space="preserve"><value>Tỷ lệ nhận</value></data>
   <data name="Routing_Pool_Empty" xml:space="preserve"><value>Chưa có nhân viên nào trong danh sách.</value></data>
   <data name="Routing_MoveUp" xml:space="preserve"><value>Chuyển lên</value></data>
   <data name="Routing_MoveDown" xml:space="preserve"><value>Chuyển xuống</value></data>
@@ -708,7 +712,7 @@
   <data name="Routing_Error_AccountGone" xml:space="preserve"><value>Tài khoản kênh này không còn tồn tại.</value></data>
   <data name="Routing_Error_MaxUnreplied" xml:space="preserve"><value>Số hội thoại chưa trả lời tối đa phải từ 0 đến 10000.</value></data>
   <data name="Routing_Error_TooManyAgents" xml:space="preserve"><value>Danh sách có tối đa 200 nhân viên.</value></data>
-  <data name="Routing_Error_Weight" xml:space="preserve"><value>Số “Nhận nhiều hơn người khác” phải từ 1 đến 100.</value></data>
+  <data name="Routing_Error_Weight" xml:space="preserve"><value>Số “Tỷ lệ nhận” phải từ 1 đến 100.</value></data>
   <data name="Routing_Error_Duplicate" xml:space="preserve"><value>Một thành viên chỉ xuất hiện một lần trong danh sách.</value></data>
   <data name="Toast_RoutingSaved" xml:space="preserve"><value>Đã lưu cấu hình chia hội thoại.</value></data>
   <data name="Toast_RoutingCycleReset" xml:space="preserve"><value>Đã bắt đầu lại vòng xoay.</value></data>
@@ -1766,10 +1770,10 @@
   <data name="Staff_Manager" xml:space="preserve"><value>Quản lý trực tiếp</value></data>
   <data name="Staff_Manager_Clear" xml:space="preserve"><value>Bỏ chọn</value></data>
   <data name="Staff_Manager_Pick" xml:space="preserve"><value>Chọn quản lý</value></data>
-  <data name="Staff_Mark_Expired" xml:space="preserve"><value>đã hết hạn</value></data>
-  <data name="Staff_Mark_Expiring" xml:space="preserve"><value>sắp hết hạn</value></data>
-  <data name="Staff_Mark_Left" xml:space="preserve"><value>đã nghỉ</value></data>
-  <data name="Staff_Mark_Missing" xml:space="preserve"><value>thiếu thông tin</value></data>
+  <data name="Staff_Mark_Expired" xml:space="preserve"><value>Đã hết hạn</value></data>
+  <data name="Staff_Mark_Expiring" xml:space="preserve"><value>Sắp hết hạn</value></data>
+  <data name="Staff_Mark_Left" xml:space="preserve"><value>Đã nghỉ</value></data>
+  <data name="Staff_Mark_Missing" xml:space="preserve"><value>Thiếu thông tin</value></data>
   <data name="Staff_Marks" xml:space="preserve"><value>Cần chú ý</value></data>
   <data name="Staff_MissingData" xml:space="preserve"><value>Còn thiếu:</value></data>
   <data name="Staff_Missing_Contract" xml:space="preserve"><value>Hợp đồng lao động</value></data>
@@ -2354,6 +2358,7 @@
   <data name="Audit_PollLimit_daily_limit" xml:space="preserve"><value>Hết lượt trong ngày</value></data>
   <data name="Members_ListActions" xml:space="preserve"><value>Thao tác khác cho danh sách</value></data>
   <data name="Members_NotYetInShort" xml:space="preserve"><value>Chưa đăng nhập</value></data>
+  <data name="Members_PasswordNotChanged" xml:space="preserve"><value>Chưa đổi mật khẩu</value></data>
   <data name="Members_Unseen" xml:space="preserve"><value>Lâu không thấy</value></data>
   <data name="Bulk_LeftOut" xml:space="preserve"><value>Không chọn được {0} người: {1}.</value></data>
   <data name="Bulk_Everybody" xml:space="preserve"><value>Chọn tất cả trong {0} người khớp bộ lọc</value></data>
