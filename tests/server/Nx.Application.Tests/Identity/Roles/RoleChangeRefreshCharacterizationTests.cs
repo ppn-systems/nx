@@ -24,6 +24,7 @@ using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.Roles;
@@ -400,17 +401,7 @@ internal sealed class RoleChangeHarness
 
         IReadOnlyList<OrganizationRoleDefinition> roles = await store.ListOrganizationRolesAsync(organizationId).ConfigureAwait(false);
         OrganizationRoleDefinition ownerRole = roles.Single(static r => r.Slug == SystemRoleCatalog.OwnerSlug);
-        h.Owner = new RequestContext(
-            organizationId,
-            ownerId,
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Owner,
-            OrganizationCapabilities.None,
-            EffectivePermissionSet.FromDefinitions([ownerRole]),
-            1,
-            1UL,
-            CancellationToken.None);
+        h.Owner = TestRequests.Context(organizationId, ownerId, EffectivePermissionSet.FromDefinitions([ownerRole]), OrganizationRole.Owner);
 
         _ = await rbac.UpsertOrganizationRoleAsync(h.Owner, new UpsertOrganizationRoleCommand
         {

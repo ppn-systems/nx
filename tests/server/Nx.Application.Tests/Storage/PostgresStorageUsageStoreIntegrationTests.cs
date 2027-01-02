@@ -16,6 +16,7 @@ using Nx.Domain.Storage;
 using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 using Nx.Infrastructure.Persistence.Storage;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Storage;
@@ -195,7 +196,7 @@ public sealed class PostgresStorageUsageStoreIntegrationTests : IAsyncLifetime
         await _db.ExecAdminAsync($"INSERT INTO room (organization_id, id, kind, name, dm_low, dm_high, created_by) VALUES ('{organization.Value}', '{room}', {kind}, {(name is null ? "NULL" : $"'{name}'")}, {pair}, '{members[0].Value}');").ConfigureAwait(false);
         foreach (MemberId member in members)
         {
-            await _db.ExecAdminAsync($"INSERT INTO room_member (organization_id, room_id, member_id) VALUES ('{organization.Value}', '{room}', '{member.Value}');").ConfigureAwait(false);
+            await PostgresSeed.RoomMemberAsync(_db.Admin, organization.Value, room, member.Value).ConfigureAwait(false);
         }
 
         return room;

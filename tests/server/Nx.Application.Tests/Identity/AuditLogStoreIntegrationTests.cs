@@ -7,16 +7,12 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
-using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence.Identity;
-using Nx.Infrastructure.Persistence;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -29,55 +25,9 @@ public sealed class AuditLogStoreIntegrationTests : IAsyncLifetime
 
     private readonly PostgresTestDatabase _postgres = new();
 
-    private NpgsqlDataSource? _adminDataSource;
-    private NpgsqlDataSource? _runtimeDataSource;
+    public Task InitializeAsync() => _postgres.StartAsync();
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
-        _adminDataSource = PostgresDataSourceFactory.Create(adminConnStr);
-        await SqlMigrationRunner.MigrateAsync(_adminDataSource).ConfigureAwait(false);
-
-        NpgsqlConnection conn = await _adminDataSource.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(
-                """
-                DO $$
-                BEGIN
-                    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                        CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                    END IF;
-                END
-                $$;
-                """,
-                conn);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
-
-        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr)
-        {
-            Username = "nx_runtime",
-            Password = "nx_runtime_test",
-        };
-        _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-    }
-
-    public async Task DisposeAsync()
-    {
-        if (_runtimeDataSource is not null)
-        {
-            await _runtimeDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_adminDataSource is not null)
-        {
-            await _adminDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task ListAuditLog_FilterByActor_ReturnsOnlyThatActor()
@@ -151,7 +101,7 @@ public sealed class AuditLogStoreIntegrationTests : IAsyncLifetime
     {
         _ = await this.SeedAsync("al-immutable").ConfigureAwait(true);
 
-        NpgsqlConnection conn = await _runtimeDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection conn = await _postgres.Runtime.OpenConnectionAsync().ConfigureAwait(true);
         await using (conn.ConfigureAwait(true))
         {
             using NpgsqlCommand update = new("UPDATE audit_log SET action = 1;", conn);
@@ -166,7 +116,7 @@ public sealed class AuditLogStoreIntegrationTests : IAsyncLifetime
 
     private async Task<Seeded> SeedAsync(string slug)
     {
-        PostgresIdentityStores store = new(_runtimeDataSource!);
+        PostgresIdentityStores store = new(_postgres.Runtime);
         OrganizationId organization = OrganizationId.NewVersion7();
         MemberId actorA = MemberId.NewVersion7();
         MemberId actorB = MemberId.NewVersion7();
@@ -200,17 +150,7 @@ public sealed class AuditLogStoreIntegrationTests : IAsyncLifetime
             AuditAction action = plan[i].Action;
             await store.Credentials.CreateProvisionedMemberAsync(
                 organization,
-                new MemberRecord
-                {
-                    OrganizationId = organization,
-                    Id = plan[i].Id,
-                    DisplayName = plan[i].Name,
-                    EmailNormalized = $"{slug}-{i}@x.vn",
-                    Role = OrganizationRole.Member,
-                    Status = MemberStatus.Active,
-                    PasswordHash = "hash",
-                    CreatedAt = s_now,
-                },
+                TestMembers.Record(organization, plan[i].Id, plan[i].Name, $"{slug}-{i}@x.vn", s_now) with { PasswordHash = "hash" },
                 [new MemberRoleAssignment(memberRole, null)],
                 new AuditLogEntry
                 {

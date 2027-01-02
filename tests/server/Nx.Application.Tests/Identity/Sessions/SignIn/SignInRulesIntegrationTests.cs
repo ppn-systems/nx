@@ -22,20 +22,17 @@ using Nx.Application.Identity.Sessions;
 using Nx.Application.Tests.Identity.Organizations;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Push;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.Sessions;
 using Nx.Domain.Push;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Storage;
@@ -57,8 +54,6 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
     private readonly ISessionRealtimeControl _realtime = Substitute.For<ISessionRealtimeControl>();
     private readonly InMemoryPushDeviceRegistry _push = new();
 
-    private NpgsqlDataSource? _admin;
-    private NpgsqlDataSource? _runtime;
     private PostgresIdentityStores _stores = null!;
     private IdentitySessionService _identity = null!;
     private OrganizationSettingsService _settings = null!;
@@ -70,23 +65,8 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
     {
         TestPbkdf2Config.EnsureFastIterations();
         await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnectionString = _postgres.GetConnectionString();
-        _admin = PostgresDataSourceFactory.Create(adminConnectionString);
-        await SqlMigrationRunner.MigrateAsync(_admin).ConfigureAwait(false);
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-        NpgsqlConnectionStringBuilder runtime = new(adminConnectionString) { Username = "nx_runtime", Password = "nx_runtime_test" };
-        _runtime = PostgresDataSourceFactory.Create(runtime.ConnectionString);
 
-        _stores = new PostgresIdentityStores(_runtime);
+        _stores = new PostgresIdentityStores(_postgres.Runtime);
         MemberPermissionResolver permissions = new(_stores.Roles, _stores.RoleBatch, _stores.Members, _realtime, _time);
         _identity = new IdentitySessionService(
             _stores.Organizations, _stores.Members, _stores.Sessions, new ConnectionAuthThrottle(), permissions, _realtime, _time,
@@ -99,20 +79,7 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
         _pass = new OpenSessionPass(_stores.Organizations, _stores.Sessions, _open, _time, NullLogger.Instance);
     }
 
-    public async Task DisposeAsync()
-    {
-        if (_runtime is not null)
-        {
-            await _runtime.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_admin is not null)
-        {
-            await _admin.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task WithoutAnyChange_TheRulesAreTheOnesFromBefore()
@@ -151,7 +118,7 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
         Organization tenant = await this.SeedAsync().ConfigureAwait(true);
 
         OpStatus status = await _settings.SetSignInRulesAsync(tenant.Admin, new SignInRules(password, idle, max, devices), 0).ConfigureAwait(true);
-        PostgresException refused = await Assert.ThrowsAsync<PostgresException>(() => this.ExecAsync(
+        PostgresException refused = await Assert.ThrowsAsync<PostgresException>(() => _postgres.ExecAsync(
             $"UPDATE organization SET min_password_length = {password}, session_idle_days = {idle}, session_max_days = {max}, max_devices = {devices} WHERE id = '{tenant.Id.Value}';")).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, status);
@@ -269,7 +236,7 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
         Task<Session> two;
 
         // Holding audit_log keeps the first sign-in open, with its session written, while the second one starts.
-        NpgsqlConnection holder = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection holder = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (holder.ConfigureAwait(true))
         {
             NpgsqlTransaction hold = await holder.BeginTransactionAsync().ConfigureAwait(true);
@@ -281,9 +248,9 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
                 }
 
                 one = this.SignInAsync(tenant);
-                await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
+                await _postgres.WaitForLockWaitersAsync(1).ConfigureAwait(true);
                 two = this.SignInAsync(tenant);
-                await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
+                await _postgres.WaitForLockWaitersAsync(2).ConfigureAwait(true);
                 await hold.CommitAsync().ConfigureAwait(true);
             }
         }
@@ -353,7 +320,7 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
         Task<OpStatus> two;
 
         // Both saves read version 0 before either can write it.
-        NpgsqlConnection holder = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection holder = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (holder.ConfigureAwait(true))
         {
             NpgsqlTransaction hold = await holder.BeginTransactionAsync().ConfigureAwait(true);
@@ -366,7 +333,7 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
 
                 one = _settings.SetSignInRulesAsync(tenant.Admin, new SignInRules(12, 30, 90, 0), 0);
                 two = _settings.SetSignInRulesAsync(tenant.Admin, new SignInRules(8, 30, 90, 3), 0);
-                await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
+                await _postgres.WaitForLockWaitersAsync(2).ConfigureAwait(true);
                 await hold.CommitAsync().ConfigureAwait(true);
             }
         }
@@ -467,7 +434,7 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
         Task<Session> signIn;
 
         // The renewal waits for the first session before the sign-in does, so it is the one to get it.
-        NpgsqlConnection holder = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection holder = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (holder.ConfigureAwait(true))
         {
             NpgsqlTransaction hold = await holder.BeginTransactionAsync().ConfigureAwait(true);
@@ -480,9 +447,9 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
 
                 renewal = _stores.Sessions.RenewOpenSessionsAsync(
                     tenant.Id, [first.Id, second.Id], now, now + TimeSpan.FromDays(30), now + TimeSpan.FromDays(29));
-                await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
+                await _postgres.WaitForLockWaitersAsync(1).ConfigureAwait(true);
                 signIn = this.SignInAsync(tenant, second.Device);
-                await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
+                await _postgres.WaitForLockWaitersAsync(2).ConfigureAwait(true);
                 await hold.CommitAsync().ConfigureAwait(true);
             }
         }
@@ -512,7 +479,7 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
     {
         Task<OpStatus> save;
         Task waiting;
-        NpgsqlConnection holder = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection holder = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         await using (holder.ConfigureAwait(false))
         {
             NpgsqlTransaction hold = await holder.BeginTransactionAsync().ConfigureAwait(false);
@@ -524,11 +491,11 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
                 }
 
                 save = this.SaveAsync(tenant, rules);
-                await this.WaitForLockWaitersAsync(1).ConfigureAwait(false);
+                await _postgres.WaitForLockWaitersAsync(1).ConfigureAwait(false);
                 waiting = other();
 
                 // Either it waits for the save (the expected case) or it finishes without waiting.
-                await this.WaitForLockWaitersAsync(2, orFinished: waiting).ConfigureAwait(false);
+                await _postgres.WaitForLockWaitersAsync(2, waiting).ConfigureAwait(false);
                 await hold.CommitAsync().ConfigureAwait(false);
             }
         }
@@ -587,17 +554,7 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
         MemberId member = MemberId.NewVersion7();
         await _stores.Credentials.CreateProvisionedMemberAsync(
             organization,
-            new MemberRecord
-            {
-                OrganizationId = organization,
-                Id = member,
-                DisplayName = "Member",
-                EmailNormalized = email,
-                PasswordHash = Pbkdf2.Encoded.Hash(Password),
-                Role = role,
-                Status = MemberStatus.Active,
-                CreatedAt = _time.GetUtcNow(),
-            },
+            TestMembers.Record(organization, member, "Member", email, _time.GetUtcNow(), role) with { PasswordHash = Pbkdf2.Encoded.Hash(Password) },
             [new MemberRoleAssignment(roles.Single(r => r.Slug == roleSlug).Id, null)],
             AuditLogEntry.Create(organization, member, AuditAction.MemberProvisioned, _time.GetUtcNow(), targetMemberId: member)).ConfigureAwait(false);
         return member;
@@ -656,34 +613,6 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
             .ListAuditEntriesAsync(tenant.Id, new AuditLogQuery { Actions = [action], Limit = 50 })
             .ConfigureAwait(false);
         return [.. rows.Select(static r => r.Entry)];
-    }
-
-    private async Task ExecAsync(string sql)
-    {
-        using NpgsqlCommand command = _admin!.CreateCommand(sql);
-        _ = await command.ExecuteNonQueryAsync().ConfigureAwait(false);
-    }
-
-    private async Task WaitForLockWaitersAsync(int waiters, Task? orFinished = null)
-    {
-        for (int attempt = 0; attempt < 600; attempt++)
-        {
-            if (orFinished is { IsCompleted: true })
-            {
-                return;
-            }
-
-            using NpgsqlCommand command = _admin!.CreateCommand(
-                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock';");
-            if ((long)(await command.ExecuteScalarAsync().ConfigureAwait(false))! >= waiters)
-            {
-                return;
-            }
-
-            await Task.Delay(50).ConfigureAwait(false);
-        }
-
-        Assert.Fail($"Fewer than {waiters} sessions are waiting for a lock.");
     }
 
     private sealed record Organization(OrganizationId Id, string Slug, RequestContext Admin, MemberId Member);

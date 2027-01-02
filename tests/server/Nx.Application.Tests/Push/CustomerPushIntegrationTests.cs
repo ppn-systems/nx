@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Application.Tests.Omnichannel;
+using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
@@ -20,13 +21,12 @@ using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Inbound;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Push;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel.Conversations;
 using Nx.Infrastructure.Persistence.Omnichannel.Inbound;
 using Nx.Infrastructure.Persistence.Omnichannel.Routing;
 using Nx.Infrastructure.Persistence.Push;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Push;
@@ -45,8 +45,6 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
     private readonly PostgresTestDatabase _postgres = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 24, 8, 0, 0, TimeSpan.Zero));
 
-    private NpgsqlDataSource? _admin;
-    private NpgsqlDataSource? _runtime;
     private PostgresOmnichannelTestStores? _seed;
     private PostgresInboundMessageStore? _inbound;
     private PostgresConversationStore? _conversations;
@@ -57,44 +55,15 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
-        _admin = PostgresDataSourceFactory.Create(adminConnStr);
-        await SqlMigrationRunner.MigrateAsync(_admin).ConfigureAwait(false);
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-
-        NpgsqlConnectionStringBuilder runtime = new(adminConnStr) { Username = "nx_runtime", Password = "nx_runtime_test" };
-        _runtime = PostgresDataSourceFactory.Create(runtime.ConnectionString);
-        _seed = new PostgresOmnichannelTestStores(_runtime);
-        _inbound = new PostgresInboundMessageStore(_runtime, _time);
-        _conversations = new PostgresConversationStore(_runtime, _time);
-        _autoAssign = new PostgresAutoAssignStore(_runtime, _time);
-        _routingSettings = new PostgresRoutingSettingsStore(_runtime);
-        _push = new PostgresPushDeliveryStore(_runtime, _time);
+        _seed = new PostgresOmnichannelTestStores(_postgres.Runtime);
+        _inbound = new PostgresInboundMessageStore(_postgres.Runtime, _time);
+        _conversations = new PostgresConversationStore(_postgres.Runtime, _time);
+        _autoAssign = new PostgresAutoAssignStore(_postgres.Runtime, _time);
+        _routingSettings = new PostgresRoutingSettingsStore(_postgres.Runtime);
+        _push = new PostgresPushDeliveryStore(_postgres.Runtime, _time);
     }
 
-    public async Task DisposeAsync()
-    {
-        if (_runtime is not null)
-        {
-            await _runtime.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_admin is not null)
-        {
-            await _admin.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task CustomerMessage_QueuesOneRowForEachAssignee_AndItsReplayNone()
@@ -123,23 +92,26 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
         Guid elsewhere = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
         Guid manager = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
         // The last keeps a device only in another organization, where a member of the same id exists.
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             DELETE FROM push_device WHERE member_id IN ('{without}', '{elsewhere}');
             UPDATE push_device SET invalidated_at = now() WHERE member_id = '{invalidated}';
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{other.Id.Value}', '{elsewhere}', 'Nhân viên', 1, 2);
+            """).ConfigureAwait(true);
+        await PostgresSeed.MemberAsync(_postgres.Admin, other.Id.Value, elsewhere, "Nhân viên", OrganizationRole.Guest, MemberStatus.Active).ConfigureAwait(true);
+        await _postgres.ExecAsync(
+            $"""
             INSERT INTO push_device (organization_id, id, member_id, provider, platform, token) VALUES ('{other.Id.Value}', '{Guid.CreateVersion7()}', '{elsewhere}', 1, 1, 'tok-elsewhere');
             """).ConfigureAwait(true);
         Guid written = await this.SeedConversationAsync(tenant, "written", active, without, invalidated, elsewhere).ConfigureAwait(true);
         Guid assigned = await this.SeedConversationAsync(tenant, "assigned").ConfigureAwait(true);
         // A superuser bypasses row-level security, so only the statements' own predicates keep the devices apart.
-        _inbound = new PostgresInboundMessageStore(_admin!, _time);
-        _conversations = new PostgresConversationStore(_admin!, _time);
+        _inbound = new PostgresInboundMessageStore(_postgres.Admin, _time);
+        _conversations = new PostgresConversationStore(_postgres.Admin, _time);
 
         _ = await this.ReceiveAsync(tenant, "written", "m1").ConfigureAwait(true);
         Assert.Equal(Rows(NotificationReason.CustomerMessage, written, active), await this.RowsAsync(tenant).ConfigureAwait(true));
 
-        await this.ExecAsync("DELETE FROM notification_outbox;").ConfigureAwait(true);
+        await _postgres.ExecAsync("DELETE FROM notification_outbox;").ConfigureAwait(true);
         Assert.True(await this.AssignAsync(tenant, assigned, manager, active, without, invalidated, elsewhere).ConfigureAwait(true));
         Assert.Equal(Rows(NotificationReason.ConversationAssigned, assigned, active), await this.RowsAsync(tenant).ConfigureAwait(true));
     }
@@ -159,7 +131,7 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
 
         // Its first message is recent, so that an older one is prepended and still young enough to alert.
         Guid history = await this.SeedConversationAsync(tenant, "history", a).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE omni_message SET created_at = '{now.AddMinutes(-10):O}' WHERE conversation_id = '{history}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE omni_message SET created_at = '{now.AddMinutes(-10):O}' WHERE conversation_id = '{history}';").ConfigureAwait(true);
         ApplyInboundResult prepended = await this.ReceiveAsync(tenant, "history", "older", sentAt: now.AddMinutes(-50)).ConfigureAwait(true);
         Assert.Equal(InboundPlacement.Prepended, prepended.Placement);
 
@@ -219,7 +191,7 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
         Guid a = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
         Guid manual = await this.SeedConversationAsync(tenant, "manual", a).ConfigureAwait(true);
         Guid redistributed = await this.SeedConversationAsync(automatic, "automatic", a).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE omni_conversation SET state = {Resolved} WHERE id IN ('{manual}', '{redistributed}');").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE omni_conversation SET state = {Resolved} WHERE id IN ('{manual}', '{redistributed}');").ConfigureAwait(true);
 
         _ = await this.ReceiveAsync(tenant, "manual", "back").ConfigureAwait(true);
         _ = await this.ReceiveAsync(automatic, "automatic", "back").ConfigureAwait(true);
@@ -310,19 +282,19 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
         Guid conversation = await this.SeedConversationAsync(tenant, "t", a).ConfigureAwait(true);
         Guid unassigned = await this.SeedConversationAsync(tenant, "free").ConfigureAwait(true);
         await this.PoolAsync(tenant, b).ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             """
             CREATE FUNCTION nx_test_refuse_push() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'push refused'; END $$;
             CREATE TRIGGER nx_test_refuse_push BEFORE INSERT ON notification_outbox FOR EACH ROW EXECUTE FUNCTION nx_test_refuse_push();
             """).ConfigureAwait(true);
-        long messages = await this.CountAsync("SELECT count(*) FROM omni_message;").ConfigureAwait(true);
+        long messages = await _postgres.CountAsync("SELECT count(*) FROM omni_message;").ConfigureAwait(true);
 
         _ = await Assert.ThrowsAsync<PostgresException>(() => this.ReceiveAsync(tenant, "t", "lost")).ConfigureAwait(true);
         _ = await Assert.ThrowsAsync<PostgresException>(() => this.AssignAsync(tenant, conversation, a, a, b)).ConfigureAwait(true);
         AutoAssignRequest request = new() { Mode = RoutingMode.RoundRobin, Candidates = [b] };
         _ = await Assert.ThrowsAsync<PostgresException>(() => _autoAssign!.TryAutoAssignAsync(tenant.Id, unassigned, request)).ConfigureAwait(true);
 
-        Assert.Equal(messages, await this.CountAsync("SELECT count(*) FROM omni_message;").ConfigureAwait(true));
+        Assert.Equal(messages, await _postgres.CountAsync("SELECT count(*) FROM omni_message;").ConfigureAwait(true));
         Assert.Equal([a], (await _conversations!.GetConversationAsync(tenant.Id, conversation).ConfigureAwait(true))!.AssigneeMemberIds);
         Assert.Empty((await _conversations.GetConversationAsync(tenant.Id, unassigned).ConfigureAwait(true))!.AssigneeMemberIds);
     }
@@ -466,7 +438,7 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
         Guid conversation = await this.SeedConversationAsync(tenant, "t", deputy, junior, sameName).ConfigureAwait(true);
 
         // A superuser bypasses row-level security, so only the statements' own predicates keep the catalogs apart.
-        _inbound = new PostgresInboundMessageStore(_admin!, _time);
+        _inbound = new PostgresInboundMessageStore(_postgres.Admin, _time);
         _ = await this.ReceiveAsync(tenant, "t", "m1").ConfigureAwait(true);
 
         Assert.Equal(Rows(NotificationReason.CustomerMessage, conversation, deputy), await this.RowsAsync(tenant).ConfigureAwait(true));
@@ -490,7 +462,7 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
         Guid automatic = await this.SeedConversationAsync(tenant, "automatic").ConfigureAwait(true);
         Guid automaticFallback = await this.SeedConversationAsync(tenant, "automatic-fallback").ConfigureAwait(true);
         await this.PoolAsync(tenant, assignedRole, fallback).ConfigureAwait(true);
-        await this.ExecAsync(damage).ConfigureAwait(true);
+        await _postgres.ExecAsync(damage).ConfigureAwait(true);
 
         ApplyInboundResult received = await this.ReceiveAsync(tenant, "written", "m1").ConfigureAwait(true);
         Assert.True(await this.AssignAsync(tenant, manual, manager, assignedRole, fallback).ConfigureAwait(true));
@@ -500,7 +472,7 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
         Assert.Equal(fallback, (await _autoAssign.TryAutoAssignAsync(tenant.Id, automaticFallback, toFallback).ConfigureAwait(true)).AssignedMemberId);
 
         Assert.True(received.Created);
-        Assert.Equal(1, await this.CountAsync($"SELECT count(*) FROM omni_message WHERE id = '{received.MessageId}';").ConfigureAwait(true));
+        Assert.Equal(1, await _postgres.CountAsync($"SELECT count(*) FROM omni_message WHERE id = '{received.MessageId}';").ConfigureAwait(true));
         Assert.Equal([assignedRole, fallback], (await _conversations!.GetConversationAsync(tenant.Id, manual).ConfigureAwait(true))!.AssigneeMemberIds);
         Assert.Equal(
             Rows(NotificationReason.CustomerMessage, written, fallback)
@@ -520,7 +492,7 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
         Guid claimed = await this.SeedConversationAsync(tenant, "claimed").ConfigureAwait(true);
 
         // From here on, a read of either role table is refused.
-        await this.ExecAsync("REVOKE SELECT ON member_role, organization_role FROM nx_app;").ConfigureAwait(true);
+        await _postgres.ExecAsync("REVOKE SELECT ON member_role, organization_role FROM nx_app;").ConfigureAwait(true);
 
         _ = await this.ReceiveAsync(tenant, "unassigned", "nobody").ConfigureAwait(true);
         Assert.True(await this.AssignAsync(tenant, claimed, member, member).ConfigureAwait(true));
@@ -573,14 +545,14 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
             .ReceiveAsync(tenant, thread, "seed-" + thread, sentAt: _time.GetUtcNow().AddMinutes(-45).AddHours(-1), kind: kind)
             .ConfigureAwait(false);
         string ids = string.Join(',', assignees.Select(static id => $"'{id}'"));
-        await this.ExecAsync($"UPDATE omni_conversation SET assignee_member_ids = ARRAY[{ids}]::uuid[], state = {Open} WHERE id = '{result.ConversationId}';").ConfigureAwait(false);
+        await _postgres.ExecAsync($"UPDATE omni_conversation SET assignee_member_ids = ARRAY[{ids}]::uuid[], state = {Open} WHERE id = '{result.ConversationId}';").ConfigureAwait(false);
         return result.ConversationId;
     }
 
     private async Task<Organization> SeedOrganizationAsync(string slug)
     {
         OrganizationId id = OrganizationId.NewVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"INSERT INTO organization (id, slug, name, status) VALUES ('{id.Value}', '{slug}-{id.Value:N}', 'Organization {slug}', 1);")
             .ConfigureAwait(false);
         return new Organization(id, await this.SeedAccountAsync(id).ConfigureAwait(false));
@@ -605,7 +577,7 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
     private async Task<Guid> SeedMemberAsync(Organization tenant, string status = "2", bool erased = false)
     {
         Guid id = await this.SeedUnassignedMemberAsync(tenant, status: status, erased: erased).ConfigureAwait(false);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO organization_role (organization_id, id, slug, display_name, priority, authority_tier, permissions)
             VALUES ('{tenant.Id.Value}', '{Guid.CreateVersion7()}', 'care', 'Chăm sóc', 50, 50, ARRAY['{ReadPermission}'])
@@ -625,10 +597,10 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
     {
         Guid id = Guid.CreateVersion7();
         string erasedAt = erased ? "now()" : "NULL";
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"INSERT INTO member (organization_id, id, display_name, organization_role, capabilities, status, erased_at) VALUES ('{tenant.Id.Value}', '{id}', 'Nhân viên', {(int)role}, {(int)capabilities}, {status}, {erasedAt});")
             .ConfigureAwait(false);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"INSERT INTO push_device (organization_id, id, member_id, provider, platform, token) VALUES ('{tenant.Id.Value}', '{Guid.CreateVersion7()}', '{id}', 1, 1, 'tok-{id:N}');")
             .ConfigureAwait(false);
         return id;
@@ -643,7 +615,7 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
     {
         Guid id = Guid.CreateVersion7();
         string parents = inherits is null ? "'{}'" : $"ARRAY['{inherits}']";
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"INSERT INTO organization_role (organization_id, id, slug, display_name, priority, authority_tier, permissions, inherits) VALUES ('{tenant.Id.Value}', '{id}', '{slug}', 'Vai trò', {priority}, 50, ARRAY['{permission}'], {parents});")
             .ConfigureAwait(false);
         return id;
@@ -652,17 +624,17 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
     private Task GrantAsync(Organization tenant, Guid member, Guid role, DateTimeOffset? expiresAt = null)
     {
         string expiry = expiresAt is { } at ? $"'{at:O}'" : "NULL";
-        return this.ExecAsync(
+        return _postgres.ExecAsync(
             $"INSERT INTO member_role (organization_id, member_id, role_id, expires_at) VALUES ('{tenant.Id.Value}', '{member}', '{role}', {expiry});");
     }
 
     private Task MuteAsync(Organization tenant, Guid conversation, DateTimeOffset until)
-        => this.ExecAsync(
+        => _postgres.ExecAsync(
             $"INSERT INTO omni_conversation_marker (organization_id, conversation_id, muted_until) VALUES ('{tenant.Id.Value}', '{conversation}', '{until:O}');");
 
     private async Task<List<Row>> RowsAsync(Organization tenant)
     {
-        NpgsqlConnection connection = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection connection = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         await using (connection.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(
@@ -679,26 +651,6 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
             }
 
             return [.. rows.OrderBy(static row => row.Conversation).ThenBy(static row => row.Member)];
-        }
-    }
-
-    private async Task<long> CountAsync(string sql)
-    {
-        NpgsqlConnection connection = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (connection.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, connection);
-            return (long)(await cmd.ExecuteScalarAsync().ConfigureAwait(false))!;
-        }
-    }
-
-    private async Task ExecAsync(string sql)
-    {
-        NpgsqlConnection connection = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (connection.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, connection);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
         }
     }
 

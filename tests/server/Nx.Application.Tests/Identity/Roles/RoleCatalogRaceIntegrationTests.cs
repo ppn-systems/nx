@@ -15,10 +15,10 @@ using Nx.Application.Identity.Roles;
 using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Roles;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
@@ -263,17 +263,7 @@ public sealed class RoleCatalogRaceIntegrationTests : IAsyncLifetime
     }
 
     private static RequestContext Context(OrganizationId organization, MemberId member, OrganizationRoleDefinition[] roles)
-        => new(
-            organization,
-            member,
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            OrganizationCapabilities.None,
-            EffectivePermissionSet.FromDefinitions(roles),
-            1,
-            1UL,
-            CancellationToken.None);
+        => TestRequests.Context(organization, member, EffectivePermissionSet.FromDefinitions(roles));
 
     private static OrganizationRoleDefinition Named(IReadOnlyList<OrganizationRoleDefinition> roles, string slug)
         => roles.Single(r => r.Slug == slug);

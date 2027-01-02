@@ -20,13 +20,13 @@ using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Storage;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -335,9 +335,7 @@ public sealed class StorageLinkTests
         string slug = role == OrganizationRole.Owner ? SystemRoleCatalog.OwnerSlug : SystemRoleCatalog.MemberSlug;
         OrganizationRoleDefinition[] assigned = [.. System.Linq.Enumerable.Where(
             SystemRoleCatalog.CreateSystemRoles(organization, _time.GetUtcNow()), r => string.Equals(r.Slug, slug, StringComparison.Ordinal))];
-        return new RequestContext(
-            organization, member, DeviceSessionId.NewVersion7(), Guid.NewGuid(), role, OrganizationCapabilities.None,
-            EffectivePermissionSet.FromDefinitions(assigned), 1, 101, CancellationToken.None);
+        return TestRequests.Context(organization, member, EffectivePermissionSet.FromDefinitions(assigned), role, 101);
     }
 
     private void SeedMember(OrganizationId organization, MemberId member, string name, OrganizationRole role, MemberStatus status = MemberStatus.Active)
@@ -353,17 +351,7 @@ public sealed class StorageLinkTests
         RoleId roleId = RoleId.NewVersion7();
         _identity.CreateProvisionedMemberAsync(
             organization,
-            new MemberRecord
-            {
-                OrganizationId = organization,
-                Id = member,
-                DisplayName = name,
-                EmailNormalized = $"{name}@example.com",
-                Role = role,
-                Status = status,
-                PasswordHash = "test-hash",
-                CreatedAt = _time.GetUtcNow(),
-            },
+            TestMembers.Record(organization, member, name, $"{name}@example.com", _time.GetUtcNow(), role, status),
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {

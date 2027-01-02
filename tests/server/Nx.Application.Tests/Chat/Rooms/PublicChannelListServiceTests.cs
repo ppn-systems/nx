@@ -16,13 +16,12 @@ using Nx.Application.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat.Rooms;
@@ -98,17 +97,7 @@ public sealed class PublicChannelListServiceTests
     }
 
     private void SeedCaller(MemberStatus status)
-        => _ = _directory.GetMemberAsync(_organization, _caller, Arg.Any<CancellationToken>()).Returns(new MemberRecord
-        {
-            OrganizationId = _organization,
-            Id = _caller,
-            DisplayName = "Caller",
-            EmailNormalized = "caller@nx.vn",
-            Role = OrganizationRole.Member,
-            Status = status,
-            PasswordHash = "test-hash",
-            CreatedAt = _time.GetUtcNow(),
-        });
+        => _ = _directory.GetMemberAsync(_organization, _caller, Arg.Any<CancellationToken>()).Returns(TestMembers.Record(_organization, _caller, "Caller", "caller@nx.vn", _time.GetUtcNow(), status: status));
 
     private async Task SeedChannelsAsync(int count)
     {
@@ -142,16 +131,6 @@ public sealed class PublicChannelListServiceTests
             AuthorityTier = PermissionLevel.GUEST,
             Permissions = [permission],
         };
-        return new RequestContext(
-            _organization,
-            _caller,
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            OrganizationCapabilities.None,
-            EffectivePermissionSet.FromDefinitions([role]),
-            1,
-            1UL,
-            CancellationToken.None);
+        return TestRequests.Context(_organization, _caller, EffectivePermissionSet.FromDefinitions([role]));
     }
 }

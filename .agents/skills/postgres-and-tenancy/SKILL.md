@@ -29,7 +29,7 @@ Isolation has three layers, and a change must keep all three: the `organization_
 
 ## The trap in tests
 
-Integration tests connect as a superuser, and a superuser bypasses row-level security. A missing predicate, a missing policy or a missing grant therefore passes an ordinary integration test and fails in production. To prove isolation, either seed two organizations and assert on exact ids as organization A, or connect as the `nx_runtime` login that `PostgresTestCluster` creates.
+Integration tests connect as a superuser, and a superuser bypasses row-level security. A missing predicate, a missing policy or a missing grant therefore passes an ordinary integration test and fails in production. To prove isolation, either seed two organizations and assert on exact ids as organization A, or connect as the `nx_runtime` login (`PostgresTestDatabase.Runtime`).
 
 ## Adding a migration
 

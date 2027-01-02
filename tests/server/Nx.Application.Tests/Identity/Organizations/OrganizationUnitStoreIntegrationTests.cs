@@ -15,18 +15,17 @@ using Nx.Application.Identity.Organizations;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Tests;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Identity.Organizations;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -39,8 +38,6 @@ public sealed class OrganizationUnitStoreIntegrationTests : IAsyncLifetime
     private static readonly DateTimeOffset s_now = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
 
     private readonly PostgresTestDatabase _postgres = new();
-    private NpgsqlDataSource? _admin;
-    private NpgsqlDataSource? _runtime;
     private PostgresOrganizationUnitStore? _units;
     private PostgresIdentityStores? _identity;
     private readonly RecordingOrganizationUnitRealtime _realtime = new();
@@ -49,53 +46,17 @@ public sealed class OrganizationUnitStoreIntegrationTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await this._postgres.StartAsync().ConfigureAwait(false);
-        string adminConn = this._postgres.GetConnectionString();
-        this._admin = PostgresDataSourceFactory.Create(adminConn);
-        await SqlMigrationRunner.MigrateAsync(this._admin).ConfigureAwait(false);
-
-        NpgsqlConnection conn = await this._admin.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(
-                """
-                DO $$
-                BEGIN
-                    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                        CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                    END IF;
-                END
-                $$;
-                """,
-                conn);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
-
-        NpgsqlConnectionStringBuilder runtime = new(adminConn) { Username = "nx_runtime", Password = "nx_runtime_test" };
-        this._runtime = PostgresDataSourceFactory.Create(runtime.ConnectionString);
-        this._units = new PostgresOrganizationUnitStore(this._runtime);
-        this._identity = new PostgresIdentityStores(this._runtime);
+        this._units = new PostgresOrganizationUnitStore(_postgres.Runtime);
+        this._identity = new PostgresIdentityStores(_postgres.Runtime);
         this._service = new OrganizationUnitService(this._units, this._realtime, this._realtime, TimeProvider.System, NullLogger.Instance, Substitute.For<IRoomStore>());
     }
 
-    public async Task DisposeAsync()
-    {
-        if (this._runtime is not null)
-        {
-            await this._runtime.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (this._admin is not null)
-        {
-            await this._admin.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await this._postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task Migration_IsIdempotent_AndTablesHaveForcedRls()
     {
-        await SqlMigrationRunner.MigrateAsync(this._admin!).ConfigureAwait(true);
+        await SqlMigrationRunner.MigrateAsync(_postgres.Admin).ConfigureAwait(true);
         string migration = await System.IO.File.ReadAllTextAsync(this.FindMigrationPath()).ConfigureAwait(true);
         await this.ExecAsync(migration).ConfigureAwait(true);
         await this.ExecAsync(migration).ConfigureAwait(true);
@@ -112,7 +73,7 @@ public sealed class OrganizationUnitStoreIntegrationTests : IAsyncLifetime
         OrganizationUnitMutationOutcome unit = await this._units!.CreateUnitAsync(a.Id, a.Admin, OrganizationUnitKind.Class, "A1", s_now).ConfigureAwait(true);
         _ = await this._units.ChangeUnitMembersAsync(a.Id, a.Admin, unit.UnitId, a.Members, [], s_now).ConfigureAwait(true);
 
-        NpgsqlConnection conn = await this._runtime!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection conn = await _postgres.Runtime.OpenConnectionAsync().ConfigureAwait(true);
         await using (conn.ConfigureAwait(true))
         {
             NpgsqlTransaction tx = await conn.BeginTransactionAsync().ConfigureAwait(true);
@@ -663,7 +624,7 @@ public sealed class OrganizationUnitStoreIntegrationTests : IAsyncLifetime
         MemberId b = organization.Members[1];
         long auditBefore = await this.AuditCountAsync(organization.Id, AuditAction.OrganizationUnitMembersChanged).ConfigureAwait(true);
 
-        OrganizationDbSession disable = await OrganizationDbSession.OpenAsync(this._runtime!, organization.Id).ConfigureAwait(true);
+        OrganizationDbSession disable = await OrganizationDbSession.OpenAsync(_postgres.Runtime, organization.Id).ConfigureAwait(true);
         await using (disable.ConfigureAwait(true))
         {
             using (NpgsqlCommand update = new("UPDATE member SET status = 3 WHERE organization_id = $1 AND id = $2", disable.Connection, disable.Transaction))
@@ -816,17 +777,15 @@ public sealed class OrganizationUnitStoreIntegrationTests : IAsyncLifetime
 
             await this._identity.Credentials.CreateProvisionedMemberAsync(
                 organization,
-                new MemberRecord
-                {
-                    OrganizationId = organization,
-                    Id = id,
-                    DisplayName = $"Member {i}",
-                    EmailNormalized = $"{slug}-{i}@x.vn",
-                    Role = i == 0 ? OrganizationRole.Admin : OrganizationRole.Member,
-                    Status = MemberStatus.Active,
-                    PasswordHash = "hash",
-                    CreatedAt = s_now,
-                },
+                TestMembers.Record(
+                    organization,
+                    id,
+                    $"Member {i}",
+                    $"{slug}-{i}@x.vn",
+                    s_now,
+                    i == 0 ? OrganizationRole.Admin : OrganizationRole.Member)
+                with
+                { PasswordHash = "hash" },
                 [new MemberRoleAssignment(memberRole, null)],
                 new AuditLogEntry
                 {
@@ -849,7 +808,7 @@ public sealed class OrganizationUnitStoreIntegrationTests : IAsyncLifetime
 
     private async Task ExecAsync(string sql, params object[] args)
     {
-        NpgsqlConnection conn = await this._admin!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         await using (conn.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(sql, conn);
@@ -864,7 +823,7 @@ public sealed class OrganizationUnitStoreIntegrationTests : IAsyncLifetime
 
     private async Task<long> ScalarAsync(string sql, params object[] args)
     {
-        NpgsqlConnection conn = await this._admin!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         await using (conn.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(sql, conn);
@@ -880,7 +839,7 @@ public sealed class OrganizationUnitStoreIntegrationTests : IAsyncLifetime
     private async Task<HashSet<Guid>> GuidSetAsync(string sql, params object[] args)
     {
         HashSet<Guid> set = [];
-        NpgsqlConnection conn = await this._admin!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         await using (conn.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(sql, conn);
@@ -905,7 +864,7 @@ public sealed class OrganizationUnitStoreIntegrationTests : IAsyncLifetime
     private async Task<List<string>> StringsAsync(string sql, params object[] args)
     {
         List<string> values = [];
-        NpgsqlConnection conn = await this._admin!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         await using (conn.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(sql, conn);

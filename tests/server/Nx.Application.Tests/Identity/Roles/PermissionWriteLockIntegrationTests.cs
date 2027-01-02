@@ -17,6 +17,7 @@ using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
 using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.Roles;
@@ -72,18 +73,7 @@ public sealed class PermissionWriteLockIntegrationTests : IAsyncLifetime
         // The record carries the summary a caller computed while the assigned role still gave admin rights.
         await _harness.Identity.Credentials.CreateProvisionedMemberAsync(
             _organization,
-            new MemberRecord
-            {
-                OrganizationId = _organization,
-                Id = id,
-                DisplayName = "Late",
-                EmailNormalized = "late@nx.vn",
-                PasswordHash = "test-hash",
-                Role = OrganizationRole.Admin,
-                Capabilities = OrganizationCapabilities.Oversee,
-                Status = MemberStatus.Active,
-                CreatedAt = _harness.Now,
-            },
+            TestMembers.Record(_organization, id, "Late", "late@nx.vn", _harness.Now, OrganizationRole.Admin) with { Capabilities = OrganizationCapabilities.Oversee },
             [new MemberRoleAssignment(roles.Single(static r => r.Slug == SystemRoleCatalog.MemberSlug).Id, null)],
             AuditLogEntry.Create(_organization, _member, AuditAction.MemberProvisioned, _harness.Now, targetMemberId: id)).ConfigureAwait(true);
 

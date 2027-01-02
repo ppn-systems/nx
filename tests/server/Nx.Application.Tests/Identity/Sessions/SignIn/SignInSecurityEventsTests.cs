@@ -19,7 +19,6 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Chat.Board;
 using Nx.Domain.Chat.Labels;
@@ -29,6 +28,7 @@ using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
@@ -287,17 +287,7 @@ public sealed class SignInSecurityEventsTests
             MemberId id = MemberId.NewVersion7();
             await this.Store.CreateProvisionedMemberAsync(
                 organization.Id,
-                new MemberRecord
-                {
-                    OrganizationId = organization.Id,
-                    Id = id,
-                    DisplayName = normalized,
-                    EmailNormalized = normalized,
-                    Role = OrganizationRole.Member,
-                    Status = status,
-                    PasswordHash = password is null ? string.Empty : Pbkdf2.Encoded.Hash(password),
-                    CreatedAt = s_now,
-                },
+                TestMembers.Record(organization.Id, id, normalized, normalized, s_now, status: status) with { PasswordHash = password is null ? string.Empty : Pbkdf2.Encoded.Hash(password) },
                 [],
                 new AuditLogEntry
                 {

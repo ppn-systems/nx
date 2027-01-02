@@ -17,7 +17,6 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Chat;
@@ -27,11 +26,11 @@ using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat;
@@ -425,17 +424,7 @@ public sealed class ChatRoomServiceTests
 
         _identityStore.CreateProvisionedMemberAsync(
             organizationId,
-            new MemberRecord
-            {
-                OrganizationId = organizationId,
-                Id = memberId,
-                DisplayName = displayName,
-                EmailNormalized = email,
-                Role = role,
-                Status = MemberStatus.Active,
-                PasswordHash = "test-hash",
-                CreatedAt = now,
-            },
+            TestMembers.Record(organizationId, memberId, displayName, email, now, role),
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
@@ -462,21 +451,9 @@ public sealed class ChatRoomServiceTests
             OrganizationRole.Member => SystemRoleCatalog.MemberSlug,
             _ => SystemRoleCatalog.MemberSlug,
         };
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organizationId, DateTimeOffset.UtcNow);
-        OrganizationRoleDefinition[] assigned = [.. systemRoles.Where(r => string.Equals(r.Slug, targetSlug, StringComparison.Ordinal))];
-        EffectivePermissionSet permissions = EffectivePermissionSet.FromDefinitions(assigned);
+        EffectivePermissionSet permissions = TestRequests.SystemRolePermissions(organizationId, targetSlug);
 
-        return new RequestContext(
-            organizationId,
-            memberId,
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            role,
-            OrganizationCapabilities.None,
-            permissions,
-            1,
-            connectionKey,
-            CancellationToken.None);
+        return TestRequests.Context(organizationId, memberId, permissions, role, connectionKey);
     }
 
     private sealed class RecordingRealtimePublisher : IRealtimePublisher

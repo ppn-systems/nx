@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
@@ -12,6 +11,7 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Application.Retention;
 using Nx.Application.Tests.Fixtures;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
@@ -19,7 +19,6 @@ using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Retention;
-using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat.Rooms;
 using Nx.Infrastructure.Persistence.Identity.Members;
@@ -27,6 +26,7 @@ using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -50,34 +50,15 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
     private readonly FakeTimeProvider _time = new(s_uploaded.AddHours(25));
     private readonly FakeStoredObjectClient _inspector = new();
 
-    private NpgsqlDataSource? _admin;
-    private NpgsqlDataSource? _runtime;
-
     /// <summary>The runtime role under the application name that <see cref="PauseWritersBeforeUpdateAsync"/> stops.</summary>
     private NpgsqlDataSource? _paused;
 
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
-        _admin = PostgresDataSourceFactory.Create(adminConnStr);
-        await SqlMigrationRunner.MigrateAsync(_admin).ConfigureAwait(false);
 
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-
-        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr) { Username = "nx_runtime", Password = "nx_runtime_test" };
-        _runtime = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-        runtimeBuilder.ApplicationName = "paused-writer";
-        _paused = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
+        _paused = PostgresDataSourceFactory.Create(
+            new NpgsqlConnectionStringBuilder(_postgres.GetRuntimeConnectionString()) { ApplicationName = "paused-writer" }.ConnectionString);
     }
 
     public async Task DisposeAsync()
@@ -85,16 +66,6 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
         if (_paused is not null)
         {
             await _paused.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_runtime is not null)
-        {
-            await _runtime.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_admin is not null)
-        {
-            await _admin.DisposeAsync().ConfigureAwait(false);
         }
 
         await _postgres.DisposeAsync().ConfigureAwait(false);
@@ -138,9 +109,9 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
         Guid logoAsRoom = await this.SeedObjectAsync(s, Logo).ConfigureAwait(true);
         Guid roomAsLogo = await this.SeedObjectAsync(s, RoomPicture).ConfigureAwait(true);
         List<Guid> kept = [coverAsAvatar, avatarAsCover, logoAsRoom, roomAsLogo];
-        await this.ExecAsync($"UPDATE member SET avatar_object_id = '{coverAsAvatar}', cover_object_id = '{avatarAsCover}' WHERE organization_id = '{s.Organization.Value}';").ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE room SET avatar_object_id = '{logoAsRoom}' WHERE organization_id = '{s.Organization.Value}';").ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE organization SET logo_object_id = '{roomAsLogo}' WHERE id = '{s.Organization.Value}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE member SET avatar_object_id = '{coverAsAvatar}', cover_object_id = '{avatarAsCover}' WHERE organization_id = '{s.Organization.Value}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE room SET avatar_object_id = '{logoAsRoom}' WHERE organization_id = '{s.Organization.Value}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE organization SET logo_object_id = '{roomAsLogo}' WHERE id = '{s.Organization.Value}';").ConfigureAwait(true);
         foreach (short purpose in new[] { ChatFile, CustomerMedia, DataExport })
         {
             kept.Add(await this.SeedObjectAsync(s, purpose).ConfigureAwait(true));
@@ -160,8 +131,8 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
         Seeded roomHeld = await this.SeedAsync("roomheld").ConfigureAwait(true);
         Guid heldAvatar = await this.SeedObjectAsync(held, Avatar).ConfigureAwait(true);
         Guid heldRoomPicture = await this.SeedObjectAsync(roomHeld, RoomPicture, roomHeld.Room).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{held.Organization.Value}';").ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE room SET legal_hold = true WHERE organization_id = '{roomHeld.Organization.Value}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{held.Organization.Value}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE room SET legal_hold = true WHERE organization_id = '{roomHeld.Organization.Value}';").ConfigureAwait(true);
 
         RetentionPassResult organizationPass = await this.Service(_time).PurgeOrganizationAsync(held.Organization, default).ConfigureAwait(true);
         RetentionPassResult roomPass = await this.Service(_time).PurgeOrganizationAsync(roomHeld.Organization, default).ConfigureAwait(true);
@@ -199,11 +170,11 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
 
         Guid unused = await this.SeedObjectAsync(s, Avatar).ConfigureAwait(true);
 
-        int queued = await new PostgresRetentionStore(_runtime!)
+        int queued = await new PostgresRetentionStore(_postgres.Runtime)
             .QueueUnusedProfilePicturesAsync(s.Organization, s_uploaded.AddHours(1), _time.GetUtcNow(), 2, default).ConfigureAwait(true);
 
         Assert.Equal(1, queued);
-        Assert.Equal((short)3, await this.ScalarAsync<short>($"SELECT status FROM storage_object WHERE id = '{unused}';").ConfigureAwait(true));
+        Assert.Equal((short)3, await _postgres.ScalarAsync<short>($"SELECT status FROM storage_object WHERE id = '{unused}';").ConfigureAwait(true));
     }
 
     [Fact]
@@ -220,10 +191,10 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
             (avatar, () => this.SetProfileAsync(s, avatar, null)),
             (roomPicture, () => this.SetRoomAsync(s, roomPicture)),
             (cover, () => this.SetProfileAsync(s, null, cover)),
-            (logo, () => SetLogoAsync(s, logo, _runtime!)),
+            (logo, () => SetLogoAsync(s, logo, _postgres.Runtime)),
         })
         {
-            NpgsqlConnection sweep = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+            NpgsqlConnection sweep = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
             await using (sweep.ConfigureAwait(true))
             {
                 NpgsqlTransaction transaction = await sweep.BeginTransactionAsync().ConfigureAwait(true);
@@ -239,9 +210,9 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
             }
         }
 
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM member WHERE organization_id = '{s.Organization.Value}' AND avatar_object_id IS NULL AND cover_object_id IS NULL;").ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM organization WHERE id = '{s.Organization.Value}' AND logo_object_id IS NULL;").ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM room WHERE organization_id = '{s.Organization.Value}' AND avatar_object_id IS NULL AND meta_ver = (SELECT min(meta_ver) FROM room WHERE organization_id = '{s.Organization.Value}');").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM member WHERE organization_id = '{s.Organization.Value}' AND avatar_object_id IS NULL AND cover_object_id IS NULL;").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM organization WHERE id = '{s.Organization.Value}' AND logo_object_id IS NULL;").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM room WHERE organization_id = '{s.Organization.Value}' AND avatar_object_id IS NULL AND meta_ver = (SELECT min(meta_ver) FROM room WHERE organization_id = '{s.Organization.Value}');").ConfigureAwait(true));
     }
 
     [Fact]
@@ -250,7 +221,7 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
         Seeded s = await this.SeedAsync("inflight").ConfigureAwait(true);
         Guid avatar = await this.SeedObjectAsync(s, Avatar).ConfigureAwait(true);
 
-        NpgsqlConnection assignment = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection assignment = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (assignment.ConfigureAwait(true))
         {
             NpgsqlTransaction transaction = await assignment.BeginTransactionAsync().ConfigureAwait(true);
@@ -272,7 +243,7 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
         Guid avatar = await this.SeedObjectAsync(s, Avatar).ConfigureAwait(true);
 
         // Stops the sweep's picking statement after it took its snapshot and before it locked a row.
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             """
             CREATE FUNCTION test_pause_sweep() RETURNS boolean LANGUAGE plpgsql VOLATILE AS $f$
             BEGIN
@@ -285,13 +256,13 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
             CREATE POLICY test_pause_sweep ON storage_object AS RESTRICTIVE FOR SELECT TO nx_app USING (test_pause_sweep());
             """).ConfigureAwait(true);
 
-        NpgsqlConnection gate = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection gate = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (gate.ConfigureAwait(true))
         {
             using NpgsqlCommand close = new("SELECT pg_advisory_lock(529);", gate);
             _ = await close.ExecuteNonQueryAsync().ConfigureAwait(true);
 
-            Task<int> sweep = new PostgresRetentionStore(_runtime!)
+            Task<int> sweep = new PostgresRetentionStore(_postgres.Runtime)
                 .QueueUnusedProfilePicturesAsync(s.Organization, s_uploaded.AddHours(1), _time.GetUtcNow(), 10, default);
             await this.WaitForLockWaiterAsync(sweep).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, await this.SetProfileAsync(s, avatar, null).ConfigureAwait(true));
@@ -370,20 +341,20 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
         Guid second = await this.SeedObjectAsync(s, Avatar).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await this.SetProfileAsync(s, first, null).ConfigureAwait(true));
         Assert.Equal(OpStatus.Ok, await this.SetProfileAsync(s, second, null).ConfigureAwait(true));
-        _ = await new PostgresRetentionStore(_runtime!)
+        _ = await new PostgresRetentionStore(_postgres.Runtime)
             .QueueUnusedProfilePicturesAsync(s.Organization, s_uploaded.AddHours(1), _time.GetUtcNow(), 10, default).ConfigureAwait(true);
 
         OpStatus stale = await this.SetProfileAsync(s, first, null).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, stale);
-        Assert.Equal(second, await this.ScalarAsync<Guid>($"SELECT avatar_object_id FROM member WHERE organization_id = '{s.Organization.Value}' AND id = '{s.Member}';").ConfigureAwait(true));
+        Assert.Equal(second, await _postgres.ScalarAsync<Guid>($"SELECT avatar_object_id FROM member WHERE organization_id = '{s.Organization.Value}' AND id = '{s.Member}';").ConfigureAwait(true));
     }
 
     [Fact]
     public async Task SweepPick_ReadsThePicturesInUseOnce_EvenWhenTheyDoNotFitInHashMemory()
     {
         Seeded s = await this.SeedAsync("plan").ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO member (organization_id, id, display_name, organization_role, status, avatar_object_id)
             SELECT '{s.Organization.Value}', gen_random_uuid(), 'Member ' || i, 1, 2, gen_random_uuid()
@@ -391,7 +362,7 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
             ANALYZE member;
             """).ConfigureAwait(true);
 
-        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (conn.ConfigureAwait(true))
         {
             using NpgsqlCommand memory = new("SET work_mem = '64kB';", conn);
@@ -412,7 +383,7 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
     {
         Seeded s = await this.SeedAsync("stale").ConfigureAwait(true);
         string organization = $"'{s.Organization.Value}'";
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             ALTER TABLE member SET (autovacuum_enabled = off);
             ANALYZE member;
@@ -425,7 +396,7 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
             """).ConfigureAwait(true);
 
         await PostgresPlan.AssertReadOnceAsync(
-            _admin!,
+            _postgres.Admin,
             RetentionSql.LockUnusedProfilePictures,
             "member",
             s.Organization.Value,
@@ -454,15 +425,15 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
 
         Assert.Equal(OpStatus.Ok, await this.SetRoomAsync(s, null).ConfigureAwait(true));
 
-        Assert.Equal(picture, await this.ScalarAsync<Guid>($"SELECT avatar_object_id FROM room WHERE organization_id = '{s.Organization.Value}';").ConfigureAwait(true));
+        Assert.Equal(picture, await _postgres.ScalarAsync<Guid>($"SELECT avatar_object_id FROM room WHERE organization_id = '{s.Organization.Value}';").ConfigureAwait(true));
     }
 
     private static string Key(OrganizationId organization, Guid id) => $"{organization.Value:N}/pictures/{id:N}";
 
     private RetentionPurgeService Service(TimeProvider time)
         => new(
-            new PostgresRetentionStore(_runtime!),
-            new PostgresStorageObjectDeletionQueue(_runtime!),
+            new PostgresRetentionStore(_postgres.Runtime),
+            new PostgresStorageObjectDeletionQueue(_postgres.Runtime),
             _inspector,
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
             time,
@@ -480,13 +451,13 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
             AvatarObjectId = avatar is { } a ? new StorageObjectId(a) : null,
             CoverObjectId = cover is { } c ? new StorageObjectId(c) : null,
         };
-        (OpStatus status, _) = await new PostgresMemberCredentialStore(source ?? _runtime!).UpdateMemberProfileAsync(s.Organization, member).ConfigureAwait(false);
+        (OpStatus status, _) = await new PostgresMemberCredentialStore(source ?? _postgres.Runtime).UpdateMemberProfileAsync(s.Organization, member).ConfigureAwait(false);
         return status;
     }
 
     private async Task<OpStatus> SetRoomAsync(Seeded s, Guid? picture, NpgsqlDataSource? source = null)
     {
-        (OpStatus status, RoomRecord? _) = await new PostgresRoomModerationStore(source ?? _runtime!)
+        (OpStatus status, RoomRecord? _) = await new PostgresRoomModerationStore(source ?? _postgres.Runtime)
             .UpdateRoomProfileAsync(s.Organization, new RoomId(s.Room), "room", null, picture is { } p ? new StorageObjectId(p) : null)
             .ConfigureAwait(false);
         return status;
@@ -508,7 +479,7 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
 
     private async Task<NpgsqlConnection> CloseGateAsync()
     {
-        NpgsqlConnection gate = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection gate = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         using NpgsqlCommand close = new("SELECT pg_advisory_lock(530);", gate);
         _ = await close.ExecuteNonQueryAsync().ConfigureAwait(false);
         return gate;
@@ -519,7 +490,7 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
     /// everything it read and locked before, and before the update locks a row itself.
     /// </summary>
     private Task PauseWritersBeforeUpdateAsync(string table)
-        => this.ExecAsync(
+        => _postgres.ExecAsync(
             $"""
             CREATE FUNCTION test_pause_writer() RETURNS trigger LANGUAGE plpgsql AS $f$
             BEGIN
@@ -545,7 +516,7 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
             Task<OpStatus> first = writeBack();
             await this.WaitForLockWaiterAsync(first).ConfigureAwait(false);
             Task<OpStatus> second = replace();
-            await this.WaitForLockWaitersAsync(2, second).ConfigureAwait(false);
+            await _postgres.WaitForLockWaitersAsync(2, second).ConfigureAwait(false);
 
             _ = await this.SweepAsync(s).ConfigureAwait(false);
             await OpenGateAsync(gate).ConfigureAwait(false);
@@ -556,53 +527,34 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
     }
 
     private Task<int> SweepAsync(Seeded s)
-        => new PostgresRetentionStore(_runtime!)
+        => new PostgresRetentionStore(_postgres.Runtime)
             .QueueUnusedProfilePicturesAsync(s.Organization, s_uploaded.AddHours(1), _time.GetUtcNow(), 10, default)
             .WaitAsync(TimeSpan.FromSeconds(20));
 
     private async Task AssertStoredPictureIsCommittedAsync(string pictureId)
-        => Assert.Equal((short)2, await this.ScalarAsync<short>($"SELECT status FROM storage_object WHERE id = ({pictureId});").ConfigureAwait(false));
-
-    /// <summary>Waits until <paramref name="count"/> backends wait for a lock, or <paramref name="operation"/> ends.</summary>
-    private async Task WaitForLockWaitersAsync(long count, Task operation)
-    {
-        Stopwatch waited = Stopwatch.StartNew();
-        while (!operation.IsCompleted && await this.LockWaitersAsync().ConfigureAwait(false) < count)
-        {
-            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(20), "The lock waiters did not appear.");
-            await Task.Delay(TimeSpan.FromMilliseconds(20)).ConfigureAwait(false);
-        }
-    }
-
-    private Task<long> LockWaitersAsync()
-        => this.ScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock';");
+        => Assert.Equal((short)2, await _postgres.ScalarAsync<short>($"SELECT status FROM storage_object WHERE id = ({pictureId});").ConfigureAwait(false));
 
     /// <summary>Waits until a backend of this database waits for a lock; fails when <paramref name="operation"/> ends first.</summary>
     private async Task WaitForLockWaiterAsync(Task operation)
     {
-        Stopwatch waited = Stopwatch.StartNew();
-        while (await this.LockWaitersAsync().ConfigureAwait(false) == 0)
-        {
-            Assert.False(operation.IsCompleted, "The operation finished without waiting for the lock.");
-            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(20), "No lock waiter appeared.");
-            await Task.Delay(TimeSpan.FromMilliseconds(20)).ConfigureAwait(false);
-        }
+        await _postgres.WaitForLockWaitersAsync(operation: operation).ConfigureAwait(false);
+        Assert.False(operation.IsCompleted, "The operation finished without waiting for the lock.");
     }
 
     /// <summary>Asserts that the committed storage objects of the organization are exactly <paramref name="expected"/>.</summary>
     private async Task AssertObjectsAsync(Seeded s, IReadOnlyList<Guid> expected)
     {
-        Guid[] committed = await this.ScalarAsync<Guid[]>($"SELECT COALESCE(array_agg(id), '{{}}') FROM storage_object WHERE organization_id = '{s.Organization.Value}' AND status = 2;").ConfigureAwait(false);
+        Guid[] committed = await _postgres.ScalarAsync<Guid[]>($"SELECT COALESCE(array_agg(id), '{{}}') FROM storage_object WHERE organization_id = '{s.Organization.Value}' AND status = 2;").ConfigureAwait(false);
         Assert.Equal(expected.Order(), committed.Order());
     }
 
     private async Task<Seeded> SeedAsync(string slug)
     {
         OrganizationId organization = OrganizationId.NewVersion7();
-        await this.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}', 'Organization {slug}', 1);").ConfigureAwait(false);
+        await PostgresSeed.OrganizationAsync(_postgres.Admin, organization.Value, slug, $"Organization {slug}").ConfigureAwait(false);
         Guid member = await this.SeedMemberAsync(organization, null).ConfigureAwait(false);
         Guid room = Guid.CreateVersion7();
-        await this.ExecAsync($"INSERT INTO room (organization_id, id, kind, name, created_by) VALUES ('{organization.Value}', '{room}', 2, 'room', '{member}');").ConfigureAwait(false);
+        await PostgresSeed.RoomAsync(_postgres.Admin, organization.Value, room, RoomKind.PublicChannel, "room", member).ConfigureAwait(false);
         return new Seeded(organization, member, room);
     }
 
@@ -610,7 +562,7 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
     {
         Guid id = Guid.CreateVersion7();
         string picture = avatar is { } a ? $"'{a}'" : "NULL";
-        await this.ExecAsync($"INSERT INTO member (organization_id, id, display_name, organization_role, status, avatar_object_id) VALUES ('{organization.Value}', '{id}', 'Member', 1, 2, {picture});").ConfigureAwait(false);
+        await _postgres.ExecAsync($"INSERT INTO member (organization_id, id, display_name, organization_role, status, avatar_object_id) VALUES ('{organization.Value}', '{id}', 'Member', 1, 2, {picture});").ConfigureAwait(false);
         return id;
     }
 
@@ -619,32 +571,12 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
         Guid id = Guid.CreateVersion7();
         string committed = (committedAt ?? s_uploaded).ToString("O", CultureInfo.InvariantCulture);
         string roomId = room is { } r ? $"'{r}'" : "NULL";
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO storage_object (organization_id, id, uploader_id, room_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at, committed_at)
             VALUES ('{s.Organization.Value}', '{id}', '{s.Member}', {roomId}, {purpose}, '{Key(s.Organization, id)}', 'f.png', 'image/png', 5, 2, '{committed}', '{committed}');
             """).ConfigureAwait(false);
         return id;
-    }
-
-    private async Task<T> ScalarAsync<T>(string sql)
-    {
-        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            return (T)(await cmd.ExecuteScalarAsync().ConfigureAwait(false))!;
-        }
-    }
-
-    private async Task ExecAsync(string sql)
-    {
-        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
     }
 
     private sealed record Seeded(OrganizationId Organization, Guid Member, Guid Room);

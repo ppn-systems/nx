@@ -20,7 +20,6 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Chat.Board;
@@ -32,6 +31,7 @@ using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.Sessions;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
@@ -312,17 +312,7 @@ public sealed class IdentitySessionServiceTests
             s_now,
             AuditLogEntry.Create(organizationId, memberId, AuditAction.MemberProvisioned, s_now, targetMemberId: memberId)).ConfigureAwait(false);
 
-        return new RequestContext(
-            organizationId,
-            memberId,
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            OrganizationCapabilities.None,
-            CreateEffectivePermissions(organizationId, SystemRoleCatalog.MemberSlug),
-            1,
-            20UL,
-            CancellationToken.None);
+        return TestRequests.Context(organizationId, memberId, CreateEffectivePermissions(organizationId, SystemRoleCatalog.MemberSlug), connectionKey: 20UL);
     }
 
     private static EffectivePermissionSet CreateEffectivePermissions(OrganizationId organizationId, string roleSlug)
@@ -424,17 +414,7 @@ public sealed class IdentitySessionServiceTests
 
             await this.Store.CreateProvisionedMemberAsync(
                 organizationId,
-                new MemberRecord
-                {
-                    OrganizationId = organizationId,
-                    Id = memberId,
-                    DisplayName = normalized,
-                    EmailNormalized = normalized,
-                    Role = role,
-                    Status = MemberStatus.Active,
-                    PasswordHash = Pbkdf2.Encoded.Hash("Test-Password-123!"),
-                    CreatedAt = now,
-                },
+                TestMembers.Record(organizationId, memberId, normalized, normalized, now, role) with { PasswordHash = Pbkdf2.Encoded.Hash("Test-Password-123!") },
                 [new MemberRoleAssignment(roleId, null)],
                 new AuditLogEntry
                 {

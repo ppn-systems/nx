@@ -11,15 +11,12 @@ using Npgsql;
 using Nx.Abstractions.Persistence;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Identity.Members;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -33,7 +30,6 @@ public sealed class MemberSearchIntegrationTests : IAsyncLifetime
 
     private readonly PostgresTestDatabase _postgres = new();
 
-    private NpgsqlDataSource? _dataSource;
     private PostgresIdentityStores? _identity;
 
     // The test login bypasses row-level security, so another organization's rows are kept out by the predicate alone.
@@ -42,21 +38,11 @@ public sealed class MemberSearchIntegrationTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync().ConfigureAwait(false);
-        _dataSource = PostgresDataSourceFactory.Create(_postgres.GetConnectionString());
-        await SqlMigrationRunner.MigrateAsync(_dataSource).ConfigureAwait(false);
-        _identity = new PostgresIdentityStores(_dataSource);
-        _directory = new PostgresMemberDirectory(_dataSource);
+        _identity = new PostgresIdentityStores(_postgres.Admin);
+        _directory = new PostgresMemberDirectory(_postgres.Admin);
     }
 
-    public async Task DisposeAsync()
-    {
-        if (_dataSource is not null)
-        {
-            await _dataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task Pages_CoverMoreThan200Members_ExactlyOnce_AcrossEqualNames()
@@ -183,17 +169,7 @@ public sealed class MemberSearchIntegrationTests : IAsyncLifetime
         MemberId id = MemberId.NewVersion7();
         await _identity!.Credentials.CreateProvisionedMemberAsync(
             organization,
-            new MemberRecord
-            {
-                OrganizationId = organization,
-                Id = id,
-                DisplayName = name,
-                EmailNormalized = email,
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                PasswordHash = "hash",
-                CreatedAt = s_now,
-            },
+            TestMembers.Record(organization, id, name, email, s_now) with { PasswordHash = "hash" },
             [],
             AuditLogEntry.Create(organization, null, AuditAction.MemberProvisioned, s_now, targetMemberId: id)).ConfigureAwait(false);
         return id;
@@ -201,7 +177,7 @@ public sealed class MemberSearchIntegrationTests : IAsyncLifetime
 
     private async Task ExecuteAsync(string sql, params object[] values)
     {
-        NpgsqlCommand command = _dataSource!.CreateCommand(sql);
+        NpgsqlCommand command = _postgres.Admin.CreateCommand(sql);
         await using (command.ConfigureAwait(false))
         {
             foreach (object value in values)

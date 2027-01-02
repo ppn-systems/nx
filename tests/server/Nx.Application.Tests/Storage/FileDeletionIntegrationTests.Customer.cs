@@ -14,6 +14,8 @@ using Nx.Abstractions.Storage;
 using Nx.Application.Storage;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
@@ -23,6 +25,7 @@ using Nx.Domain.Storage;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 using Nx.Infrastructure.Persistence.Storage;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -258,9 +261,9 @@ public sealed partial class FileDeletionIntegrationTests
             async release =>
             {
                 Task<AppendOutboundResult?> send = this.SendAsync(organization, place, file, quoted: null);
-                await this.WaitForLocksAsync(1).ConfigureAwait(false);
+                await _db.Database.WaitForLockWaitersAsync(1).ConfigureAwait(false);
                 Task<FileDeletionOutcome> deleting = this.Service(TimeProvider.System).DeleteAsync(Caller(organization), [file], withCopies: false);
-                await this.WaitForLocksAsync(2).ConfigureAwait(false);
+                await _db.Database.WaitForLockWaitersAsync(2).ConfigureAwait(false);
                 await release().ConfigureAwait(false);
                 return (await deleting.WaitAsync(s_bound).ConfigureAwait(false), await send.WaitAsync(s_bound).ConfigureAwait(false));
             }).ConfigureAwait(true);
@@ -285,9 +288,9 @@ public sealed partial class FileDeletionIntegrationTests
             async release =>
             {
                 Task<FileDeletionOutcome> deleting = this.Service(TimeProvider.System).DeleteAsync(Caller(organization), [file], withCopies: false);
-                await this.WaitForLocksAsync(1).ConfigureAwait(false);
+                await _db.Database.WaitForLockWaitersAsync(1).ConfigureAwait(false);
                 Task<AppendOutboundResult?> send = this.SendAsync(organization, place, file, quoted: null);
-                await this.WaitForLocksAsync(2).ConfigureAwait(false);
+                await _db.Database.WaitForLockWaitersAsync(2).ConfigureAwait(false);
                 await release().ConfigureAwait(false);
                 return (await deleting.WaitAsync(s_bound).ConfigureAwait(false), await send.WaitAsync(s_bound).ConfigureAwait(false));
             }).ConfigureAwait(true);
@@ -311,7 +314,7 @@ public sealed partial class FileDeletionIntegrationTests
             async release =>
             {
                 Task<FileDeletionOutcome> deleting = this.Service(TimeProvider.System).DeleteAsync(Caller(organization), [file], withCopies: false);
-                await this.WaitForLocksAsync(1).ConfigureAwait(false);
+                await _db.Database.WaitForLockWaitersAsync(1).ConfigureAwait(false);
                 AppendOutboundResult? quoting = await this.SendAsync(organization, place, attachment: null, quoted: picture)
                     .WaitAsync(TimeSpan.FromSeconds(4)).ConfigureAwait(false);
                 await release().ConfigureAwait(false);
@@ -336,7 +339,7 @@ public sealed partial class FileDeletionIntegrationTests
             async release =>
             {
                 Task<FileDeletionOutcome> deleting = this.Service(TimeProvider.System).DeleteAsync(Caller(organization), [file], withCopies: false);
-                await this.WaitForLocksAsync(1).ConfigureAwait(false);
+                await _db.Database.WaitForLockWaitersAsync(1).ConfigureAwait(false);
                 await release().ConfigureAwait(false);
                 return await deleting.WaitAsync(s_bound).ConfigureAwait(false);
             }).ConfigureAwait(true);
@@ -369,23 +372,6 @@ public sealed partial class FileDeletionIntegrationTests
         }
     }
 
-    // Fails when the writers do not meet: a race that never happened proves nothing.
-    private async Task WaitForLocksAsync(int waiters)
-    {
-        for (int i = 0; i < 250; i++)
-        {
-            if (await _db.AdminScalarAsync<long>(
-                    "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").ConfigureAwait(false) >= waiters)
-            {
-                return;
-            }
-
-            await Task.Delay(TimeSpan.FromMilliseconds(20)).ConfigureAwait(false);
-        }
-
-        Assert.Fail($"Fewer than {waiters} statements are waiting for a lock.");
-    }
-
     private Task<AppendOutboundResult?> SendAsync(Organization organization, Conversation place, Guid? attachment, Guid? quoted)
         => new PostgresOutboundMessageStore(_db.Runtime, _db.Time).AppendOutboundMessageAsync(
             organization.Id,
@@ -402,13 +388,12 @@ public sealed partial class FileDeletionIntegrationTests
     {
         Guid account = Guid.CreateVersion7();
         Conversation place = new(Guid.CreateVersion7(), Guid.CreateVersion7());
+        await PostgresSeed.ChannelAccountAsync(_db.Admin, organization.Id.Value, account, ChannelKind.ZaloPersonal, "Page", ChannelAccountState.Active, organization.Members[0].Value).ConfigureAwait(false);
+        await PostgresSeed.ContactAsync(_db.Admin, organization.Id.Value, place.Contact, "Invented Customer").ConfigureAwait(false);
         await _db.ExecAdminAsync(
             $"""
-            INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, state, created_by_member_id)
-              VALUES ('{organization.Id.Value}', '{account}', 1, 'Page', 2, '{organization.Members[0].Value}');
-            INSERT INTO omni_contact (organization_id, id, display_name) VALUES ('{organization.Id.Value}', '{place.Contact}', 'Invented Customer');
             INSERT INTO omni_conversation (organization_id, id, channel_account_id, contact_id, provider_thread_id, state, kind)
-              VALUES ('{organization.Id.Value}', '{place.Id}', '{account}', '{place.Contact}', '{place.Id:N}', 1, {(int)ChannelConversationKind.Direct});
+            VALUES ('{organization.Id.Value}', '{place.Id}', '{account}', '{place.Contact}', '{place.Id:N}', 1, {(int)ChannelConversationKind.Direct});
             """).ConfigureAwait(false);
         return place;
     }

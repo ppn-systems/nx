@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat.Board;
@@ -356,7 +355,7 @@ public sealed class PostgresPollStoreIntegrationTests : IAsyncLifetime
                 }
 
                 Task<PollVoteResult> vote = this.VoteAsync(seeded, leaving, 1);
-                await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
+                await _db.Database.WaitForLockWaitersAsync(1).ConfigureAwait(true);
 
                 _ = await _db.Identity.DataSubjects.Erasure.ScrubMemberAsync(seeded.Organization, leaving, _db.Now, (byte)SessionRevokeReason.MemberErased, NoStaffFiles.Deleted)
                     .WaitAsync(s_bound).ConfigureAwait(true);
@@ -390,9 +389,9 @@ public sealed class PostgresPollStoreIntegrationTests : IAsyncLifetime
                 }
 
                 Task<PollVoteResult> vote = this.VoteAsync(seeded, leaving, 1);
-                await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
+                await _db.Database.WaitForLockWaitersAsync(1).ConfigureAwait(true);
                 Task<DataSubjectMemberScrub> scrub = _db.Identity.DataSubjects.Erasure.ScrubMemberAsync(seeded.Organization, leaving, _db.Now, (byte)SessionRevokeReason.MemberErased, NoStaffFiles.Deleted);
-                await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
+                await _db.Database.WaitForLockWaitersAsync(2).ConfigureAwait(true);
                 Assert.False(scrub.IsCompleted);
 
                 await held.RollbackAsync().ConfigureAwait(true);
@@ -406,15 +405,6 @@ public sealed class PostgresPollStoreIntegrationTests : IAsyncLifetime
         }
 
         Assert.Equal(0L, await this.CountAsync("poll_vote").ConfigureAwait(true));
-    }
-
-    private async Task WaitForLockWaitersAsync(int count)
-    {
-        using CancellationTokenSource bound = new(s_bound);
-        while (await _db.AdminScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()").ConfigureAwait(false) < count)
-        {
-            await Task.Delay(20, bound.Token).ConfigureAwait(false);
-        }
     }
 
     // What makes both tombstone sweeps take a message: an end that passed, and a history every member has cleared.

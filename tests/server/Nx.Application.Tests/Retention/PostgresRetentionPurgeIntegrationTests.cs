@@ -8,13 +8,15 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Abstractions.Persistence.Retention;
 using Nx.Application.Retention;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Retention;
 using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -30,51 +32,15 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
     private readonly FakeTimeProvider _time = new(s_now);
     private readonly FakeStoredObjectClient _inspector = new();
 
-    private NpgsqlDataSource? _admin;
-    private NpgsqlDataSource? _runtime;
+    public Task InitializeAsync() => _postgres.StartAsync();
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
-        _admin = PostgresDataSourceFactory.Create(adminConnStr);
-        await SqlMigrationRunner.MigrateAsync(_admin).ConfigureAwait(false);
-
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-
-        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr) { Username = "nx_runtime", Password = "nx_runtime_test" };
-        _runtime = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-    }
-
-    public async Task DisposeAsync()
-    {
-        if (_runtime is not null)
-        {
-            await _runtime.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_admin is not null)
-        {
-            await _admin.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task Migration_AppliedTwice_NoError()
     {
-        await SqlMigrationRunner.MigrateAsync(_admin!).ConfigureAwait(true);
-        await SqlMigrationRunner.MigrateAsync(_admin!).ConfigureAwait(true);
+        await SqlMigrationRunner.MigrateAsync(_postgres.Admin).ConfigureAwait(true);
+        await SqlMigrationRunner.MigrateAsync(_postgres.Admin).ConfigureAwait(true);
     }
 
     [Fact]
@@ -86,18 +52,18 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         Guid expired = await this.SeedMessageAsync(organization, room, member, 1, s_now.AddHours(-2), obj).ConfigureAwait(true);
         Guid fresh = await this.SeedMessageAsync(organization, room, member, 2, s_now.AddMinutes(-30)).ConfigureAwait(true);
         Guid forever = await this.SeedMessageAsync(organization, room, member, 3, null).ConfigureAwait(true);
-        await this.ExecAsync($"INSERT INTO message_mention (organization_id, room_id, seq, member_id, created_at) VALUES ('{organization.Value}', '{room}', 1, '{member}', now());").ConfigureAwait(true);
-        await this.ExecAsync($"INSERT INTO message_mention (organization_id, room_id, seq, member_id, created_at) VALUES ('{organization.Value}', '{room}', 2, '{member}', now());").ConfigureAwait(true);
+        await _postgres.ExecAsync($"INSERT INTO message_mention (organization_id, room_id, seq, member_id, created_at) VALUES ('{organization.Value}', '{room}', 1, '{member}', now());").ConfigureAwait(true);
+        await _postgres.ExecAsync($"INSERT INTO message_mention (organization_id, room_id, seq, member_id, created_at) VALUES ('{organization.Value}', '{room}', 2, '{member}', now());").ConfigureAwait(true);
 
         RetentionPassResult result = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
         Assert.Equal(1, result.MessagesTombstoned);
         Assert.Equal(1, result.ObjectsQueued);
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND id = '{expired}' AND seq = 1 AND mod_seq = 1 AND body IS NULL AND attachment_object_id IS NULL AND attachment_count = 0 AND attachment_file_name = '' AND attachment_content_type = '' AND attachment_size_bytes = 0 AND attachment_width = 0 AND attachment_height = 0;").ConfigureAwait(true));
-        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND id IN ('{fresh}', '{forever}') AND body IS NOT NULL;").ConfigureAwait(true));
-        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM message_mention WHERE organization_id = '{organization.Value}' AND seq = 1;").ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM message_mention WHERE organization_id = '{organization.Value}' AND seq = 2;").ConfigureAwait(true));
-        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND id = '{expired}' AND search_tsv <> ''::tsvector;").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND id = '{expired}' AND seq = 1 AND mod_seq = 1 AND body IS NULL AND attachment_object_id IS NULL AND attachment_count = 0 AND attachment_file_name = '' AND attachment_content_type = '' AND attachment_size_bytes = 0 AND attachment_width = 0 AND attachment_height = 0;").ConfigureAwait(true));
+        Assert.Equal(2L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND id IN ('{fresh}', '{forever}') AND body IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message_mention WHERE organization_id = '{organization.Value}' AND seq = 1;").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message_mention WHERE organization_id = '{organization.Value}' AND seq = 2;").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND id = '{expired}' AND search_tsv <> ''::tsvector;").ConfigureAwait(true));
     }
 
     [Fact]
@@ -112,14 +78,14 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         Guid kept = await this.SeedMessageAsync(organization, room, member, 3, null).ConfigureAwait(true);
         foreach (Guid message in new[] { expired, cleared, kept })
         {
-            await this.ExecAsync($"INSERT INTO message_reaction (organization_id, room_id, message_id, member_id, emoji, created_at) VALUES ('{organization.Value}', '{room}', '{message}', '{second}', 'x', now());").ConfigureAwait(true);
+            await _postgres.ExecAsync($"INSERT INTO message_reaction (organization_id, room_id, message_id, member_id, emoji, created_at) VALUES ('{organization.Value}', '{room}', '{message}', '{second}', 'x', now());").ConfigureAwait(true);
         }
 
         _ = await this.Service(clearedHistory: true).PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
-        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM message_reaction WHERE organization_id = '{organization.Value}' AND message_id IN ('{expired}', '{cleared}');").ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM message_reaction WHERE organization_id = '{organization.Value}' AND message_id = '{kept}';").ConfigureAwait(true));
-        Assert.Equal(3L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message_reaction WHERE organization_id = '{organization.Value}' AND message_id IN ('{expired}', '{cleared}');").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message_reaction WHERE organization_id = '{organization.Value}' AND message_id = '{kept}';").ConfigureAwait(true));
+        Assert.Equal(3L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
     }
 
     [Fact]
@@ -132,7 +98,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         RetentionPassResult result = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
         Assert.Equal(0, result.MessagesTombstoned);
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND body IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND body IS NOT NULL;").ConfigureAwait(true));
     }
 
     [Fact]
@@ -146,7 +112,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         _ = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
         _ = Assert.Single(_inspector.DeletedKeys);
-        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{obj}';").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{obj}';").ConfigureAwait(true));
     }
 
     [Theory]
@@ -160,21 +126,21 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         Guid room = await this.SeedRoomAsync(organization, member, cleared: cleared ? 1 : 0).ConfigureAwait(true);
         if (cleared)
         {
-            await this.ExecAsync($"UPDATE room SET history_floor_seq = 1, cleared_for_all_seq = 1 WHERE id = '{room}';").ConfigureAwait(true);
+            await _postgres.ExecAsync($"UPDATE room SET history_floor_seq = 1, cleared_for_all_seq = 1 WHERE id = '{room}';").ConfigureAwait(true);
         }
 
         _ = await this.SeedMessageAsync(organization, room, member, 1, cleared ? null : s_now.AddHours(-2)).ConfigureAwait(true);
         // With nothing else left there is no text and no object: only the removal says the row once had a file.
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"UPDATE message SET attachment_removed_at = now(), attachment_removed_by = '{member}', attachment_file_name = 'anh-gia.png'{(nothingElseLeft ? ", body = NULL, attachment_object_id = NULL" : string.Empty)} WHERE room_id = '{room}';").ConfigureAwait(true);
-        PostgresRetentionStore store = new(_runtime!);
+        PostgresRetentionStore store = new(_postgres.Runtime);
 
         TombstoneBatchResult batch = cleared
             ? await store.TombstoneClearedMessagesAsync(organization, new RoomId(room), 0, 1, s_now, 100, default).ConfigureAwait(true)
             : await store.TombstoneExpiredMessagesAsync(organization, s_now.AddHours(-1), s_now, 100, default).ConfigureAwait(true);
 
         Assert.Equal(1, batch.MessagesTombstoned);
-        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE room_id = '{room}' AND (attachment_removed_at IS NOT NULL OR attachment_removed_by IS NOT NULL OR attachment_file_name <> '');").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message WHERE room_id = '{room}' AND (attachment_removed_at IS NOT NULL OR attachment_removed_by IS NOT NULL OR attachment_file_name <> '');").ConfigureAwait(true));
     }
 
     [Fact]
@@ -185,11 +151,11 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         Guid obj = await this.SeedObjectAsync(organization, member).ConfigureAwait(true);
         _ = await this.SeedMessageAsync(organization, room, member, 1, s_now.AddHours(-2), obj).ConfigureAwait(true);
 
-        TombstoneBatchResult batch = await new PostgresRetentionStore(_runtime!)
+        TombstoneBatchResult batch = await new PostgresRetentionStore(_postgres.Runtime)
             .TombstoneExpiredMessagesAsync(organization, s_now.AddHours(-1), s_now, 100, default).ConfigureAwait(true);
 
         Assert.Equal(new TombstoneBatchResult(1, 1), batch);
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{obj}' AND status = 3 AND purge_attempts = 0 AND purge_requested_at = '{Iso(s_now)}' AND purge_next_attempt_at = '{Iso(s_now)}';").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{obj}' AND status = 3 AND purge_attempts = 0 AND purge_requested_at = '{Iso(s_now)}' AND purge_next_attempt_at = '{Iso(s_now)}';").ConfigureAwait(true));
     }
 
     [Fact]
@@ -205,7 +171,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
 
         Assert.Equal(1, result.MessagesTombstoned);
         Assert.Equal(0, result.ObjectsQueued);
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{obj}' AND status = 2;").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{obj}' AND status = 2;").ConfigureAwait(true));
         Assert.Empty(_inspector.DeletedKeys);
     }
 
@@ -221,7 +187,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
 
         Assert.Equal(1, result.MessagesTombstoned);
         Assert.Equal(0, result.ObjectsQueued);
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{media}' AND status = 2;").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{media}' AND status = 2;").ConfigureAwait(true));
     }
 
     [Fact]
@@ -236,7 +202,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         RetentionPassResult result = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
         Assert.Equal(1, result.ObjectsDeferred);
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{obj}' AND status = 3 AND purge_attempts = 1 AND purge_next_attempt_at = '{Iso(s_now.AddMinutes(2))}';").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{obj}' AND status = 3 AND purge_attempts = 1 AND purge_next_attempt_at = '{Iso(s_now.AddMinutes(2))}';").ConfigureAwait(true));
     }
 
     [Fact]
@@ -266,7 +232,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         RetentionPassResult result = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
         Assert.Equal(0, result.MessagesTombstoned);
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND body IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND body IS NOT NULL;").ConfigureAwait(true));
     }
 
     [Fact]
@@ -275,15 +241,15 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         (OrganizationId organization, Guid member) = await this.SeedOrganizationAsync("queuedhold").ConfigureAwait(true);
         Guid room = await this.SeedRoomAsync(organization, member).ConfigureAwait(true);
         Guid file = await this.SeedQueuedObjectAsync(organization, member, room).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE room SET legal_hold = true WHERE organization_id = '{organization.Value}' AND id = '{room}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE room SET legal_hold = true WHERE organization_id = '{organization.Value}' AND id = '{room}';").ConfigureAwait(true);
 
         RetentionPassResult held = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
         Assert.Equal(0, held.ObjectsDeleted);
         Assert.Empty(_inspector.DeletedKeys);
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{file}';").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{file}';").ConfigureAwait(true));
 
-        await this.ExecAsync($"UPDATE room SET legal_hold = false WHERE organization_id = '{organization.Value}' AND id = '{room}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE room SET legal_hold = false WHERE organization_id = '{organization.Value}' AND id = '{room}';").ConfigureAwait(true);
         RetentionPassResult lifted = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
         Assert.Equal(1, lifted.ObjectsDeleted);
@@ -298,14 +264,14 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         Guid open = await this.SeedRoomAsync(organization, member).ConfigureAwait(true);
         Guid heldFile = await this.SeedQueuedObjectAsync(organization, member, held).ConfigureAwait(true);
         Guid openFile = await this.SeedQueuedObjectAsync(organization, member, open).ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"UPDATE storage_object SET object_key = (SELECT object_key FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{heldFile}') WHERE organization_id = '{organization.Value}' AND id = '{openFile}';").ConfigureAwait(true);
 
         RetentionPassResult result = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
         Assert.Equal(1, result.ObjectsDeleted);
         Assert.Empty(_inspector.DeletedKeys);
-        Assert.Equal(heldFile, await this.ScalarAsync<Guid>($"SELECT id FROM storage_object WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal(heldFile, await _postgres.ScalarAsync<Guid>($"SELECT id FROM storage_object WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
     }
 
     [Fact]
@@ -318,19 +284,19 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         _ = await this.SeedAuditAsync(organization, member, 6, s_now.AddDays(-400)).ConfigureAwait(true);
         _ = await this.SeedAuditAsync(organization, member, 1, s_now.AddDays(-800)).ConfigureAwait(true);
         _ = await this.SeedSessionAsync(organization, member, s_now.AddDays(-400), revoked: true).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Value}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Value}';").ConfigureAwait(true);
 
         // Even a direct call (bypassing the PurgeAll skip) loses nothing: every statement enforces the hold itself.
         RetentionPassResult result = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
         Assert.Equal(default, result);
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND body IS NOT NULL;").ConfigureAwait(true));
-        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM device_session WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND status = 2;").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND body IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(2L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM device_session WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND status = 2;").ConfigureAwait(true));
 
         await this.Service().PurgeAllAsync(default).ConfigureAwait(true);
-        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal(2L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
     }
 
     [Fact]
@@ -348,9 +314,9 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         RetentionPassResult result = await this.Service(clearedHistory: true).PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
         Assert.Equal(5, result.MessagesTombstoned);
-        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND body IS NOT NULL AND seq > 5;").ConfigureAwait(true));
-        Assert.Equal(7L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
-        Assert.Equal(5L, await this.ScalarAsync<long>($"SELECT purged_below_seq FROM room WHERE organization_id = '{organization.Value}' AND id = '{room}';").ConfigureAwait(true));
+        Assert.Equal(2L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND body IS NOT NULL AND seq > 5;").ConfigureAwait(true));
+        Assert.Equal(7L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal(5L, await _postgres.ScalarAsync<long>($"SELECT purged_below_seq FROM room WHERE organization_id = '{organization.Value}' AND id = '{room}';").ConfigureAwait(true));
     }
 
     [Fact]
@@ -372,8 +338,8 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         RetentionPassResult result = await this.Service(clearedHistory: true).PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
         Assert.Equal(3, result.MessagesTombstoned);
-        Assert.Equal(5L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND room_id = '{keepRoom}' AND body IS NOT NULL;").ConfigureAwait(true));
-        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND room_id = '{partialRoom}' AND body IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(5L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND room_id = '{keepRoom}' AND body IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(2L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND room_id = '{partialRoom}' AND body IS NOT NULL;").ConfigureAwait(true));
     }
 
     [Fact]
@@ -391,7 +357,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
             }
         }
 
-        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (conn.ConfigureAwait(true))
         {
             NpgsqlTransaction tx = await conn.BeginTransactionAsync().ConfigureAwait(true);
@@ -405,8 +371,8 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
                 RetentionPassResult during = await this.Service(clearedHistory: true).PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
                 Assert.Equal(4, during.MessagesTombstoned);
-                Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT purged_below_seq FROM room WHERE organization_id = '{organization.Value}' AND id = '{room}';").ConfigureAwait(true));
-                Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND id = '{locked}' AND body IS NOT NULL;").ConfigureAwait(true));
+                Assert.Equal(2L, await _postgres.ScalarAsync<long>($"SELECT purged_below_seq FROM room WHERE organization_id = '{organization.Value}' AND id = '{room}';").ConfigureAwait(true));
+                Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND id = '{locked}' AND body IS NOT NULL;").ConfigureAwait(true));
                 await tx.RollbackAsync().ConfigureAwait(true);
             }
         }
@@ -414,8 +380,8 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         RetentionPassResult after = await this.Service(clearedHistory: true).PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
         Assert.Equal(1, after.MessagesTombstoned);
-        Assert.Equal(5L, await this.ScalarAsync<long>($"SELECT purged_below_seq FROM room WHERE organization_id = '{organization.Value}' AND id = '{room}';").ConfigureAwait(true));
-        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND id = '{locked}' AND body IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(5L, await _postgres.ScalarAsync<long>($"SELECT purged_below_seq FROM room WHERE organization_id = '{organization.Value}' AND id = '{room}';").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND id = '{locked}' AND body IS NOT NULL;").ConfigureAwait(true));
     }
 
     [Fact]
@@ -440,7 +406,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         Guid second = await this.SeedMemberAsync(organization, "Second").ConfigureAwait(true);
         Guid room = await this.SeedRoomAsync(organization, member, allowNewMemberHistory: true, cleared: 5).ConfigureAwait(true);
         await this.AddRoomMemberAsync(organization, room, second, cleared: 5).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE room SET history_floor_seq = 6, cleared_for_all_seq = {floor} WHERE id = '{room}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE room SET history_floor_seq = 6, cleared_for_all_seq = {floor} WHERE id = '{room}';").ConfigureAwait(true);
         Guid file = await this.SeedObjectAsync(organization, member).ConfigureAwait(true);
         _ = await this.SeedMessageAsync(organization, room, member, 1, null, file).ConfigureAwait(true);
         for (long seq = 2; seq <= 6; seq++)
@@ -452,8 +418,8 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
 
         Assert.Equal(purged, result.MessagesTombstoned);
         Assert.Equal(1, result.ObjectsQueued);
-        Assert.Equal(floor, await this.ScalarAsync<long>($"SELECT purged_below_seq FROM room WHERE id = '{room}';").ConfigureAwait(true));
-        Assert.Equal(floor + 1, await this.ScalarAsync<long>($"SELECT min(seq) FROM message WHERE room_id = '{room}' AND body IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(floor, await _postgres.ScalarAsync<long>($"SELECT purged_below_seq FROM room WHERE id = '{room}';").ConfigureAwait(true));
+        Assert.Equal(floor + 1, await _postgres.ScalarAsync<long>($"SELECT min(seq) FROM message WHERE room_id = '{room}' AND body IS NOT NULL;").ConfigureAwait(true));
     }
 
     [Theory]
@@ -463,21 +429,21 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organization, Guid member) = await this.SeedOrganizationAsync("held").ConfigureAwait(true);
         Guid room = await this.SeedRoomAsync(organization, member, legalHold: !organizationHold, allowNewMemberHistory: true, cleared: 2).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE room SET history_floor_seq = 2, cleared_for_all_seq = 2 WHERE id = '{room}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE room SET history_floor_seq = 2, cleared_for_all_seq = 2 WHERE id = '{room}';").ConfigureAwait(true);
         if (organizationHold)
         {
-            await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Value}';").ConfigureAwait(true);
+            await _postgres.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Value}';").ConfigureAwait(true);
         }
 
         _ = await this.SeedMessageAsync(organization, room, member, 1, null).ConfigureAwait(true);
         _ = await this.SeedMessageAsync(organization, room, member, 2, null).ConfigureAwait(true);
-        PostgresRetentionStore store = new(_runtime!);
+        PostgresRetentionStore store = new(_postgres.Runtime);
 
         Assert.Empty(await store.ListClearedHistoryRoomsAsync(organization, 10, default).ConfigureAwait(true));
         TombstoneBatchResult batch = await store.TombstoneClearedMessagesAsync(organization, new RoomId(room), 0, 2, s_now, 100, default).ConfigureAwait(true);
 
         Assert.Equal(0, batch.MessagesTombstoned);
-        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE room_id = '{room}' AND body IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(2L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message WHERE room_id = '{room}' AND body IS NOT NULL;").ConfigureAwait(true));
     }
 
     /// <summary>The tombstone statement judges the position itself; one read before is not trusted.</summary>
@@ -486,11 +452,11 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organization, Guid member) = await this.SeedOrganizationAsync("above").ConfigureAwait(true);
         Guid room = await this.SeedRoomAsync(organization, member, allowNewMemberHistory: true, cleared: 2).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE room SET history_floor_seq = 2, cleared_for_all_seq = 1 WHERE id = '{room}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE room SET history_floor_seq = 2, cleared_for_all_seq = 1 WHERE id = '{room}';").ConfigureAwait(true);
         _ = await this.SeedMessageAsync(organization, room, member, 1, null).ConfigureAwait(true);
         _ = await this.SeedMessageAsync(organization, room, member, 2, null).ConfigureAwait(true);
 
-        TombstoneBatchResult batch = await new PostgresRetentionStore(_runtime!)
+        TombstoneBatchResult batch = await new PostgresRetentionStore(_postgres.Runtime)
             .TombstoneClearedMessagesAsync(organization, new RoomId(room), 0, 2, s_now, 100, default).ConfigureAwait(true);
 
         Assert.Equal(0, batch.MessagesTombstoned);
@@ -501,7 +467,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organization, Guid member) = await this.SeedOrganizationAsync("empty").ConfigureAwait(true);
         Guid room = await this.SeedRoomAsync(organization, member).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE room SET history_floor_seq = 2, cleared_for_all_seq = 1 WHERE id = '{room}'; DELETE FROM room_member WHERE room_id = '{room}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE room SET history_floor_seq = 2, cleared_for_all_seq = 1 WHERE id = '{room}'; DELETE FROM room_member WHERE room_id = '{room}';").ConfigureAwait(true);
         _ = await this.SeedMessageAsync(organization, room, member, 1, null).ConfigureAwait(true);
         _ = await this.SeedMessageAsync(organization, room, member, 2, null).ConfigureAwait(true);
 
@@ -523,7 +489,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         RetentionPassResult off = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
         Assert.Equal(0, off.MessagesTombstoned);
 
-        PostgresRetentionStore store = new(_runtime!);
+        PostgresRetentionStore store = new(_postgres.Runtime);
         _ = Assert.Single(await store.ListClearedHistoryRoomsAsync(organization, 10, default).ConfigureAwait(true));
         _ = await this.Service(clearedHistory: true).PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
         Assert.Empty(await store.ListClearedHistoryRoomsAsync(organization, 10, default).ConfigureAwait(true));
@@ -541,8 +507,8 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         RetentionPassResult result = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
         Assert.Equal(2, result.AuditRowsDeleted);
-        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE organization_id = '{organization.Value}' AND id IN ('{oldSignIn}', '{veryOldOther}');").ConfigureAwait(true));
-        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE organization_id = '{organization.Value}' AND id IN ('{newSignIn}', '{oldOther}');").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE organization_id = '{organization.Value}' AND id IN ('{oldSignIn}', '{veryOldOther}');").ConfigureAwait(true));
+        Assert.Equal(2L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE organization_id = '{organization.Value}' AND id IN ('{newSignIn}', '{oldOther}');").ConfigureAwait(true));
     }
 
     [Fact]
@@ -553,7 +519,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
 
         PostgresException ex = await Assert.ThrowsAsync<PostgresException>(async () =>
         {
-            NpgsqlConnection conn = await _runtime!.OpenConnectionAsync().ConfigureAwait(false);
+            NpgsqlConnection conn = await _postgres.Runtime.OpenConnectionAsync().ConfigureAwait(false);
             await using (conn.ConfigureAwait(false))
             {
                 NpgsqlTransaction tx = await conn.BeginTransactionAsync().ConfigureAwait(false);
@@ -580,7 +546,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
 
         PostgresException ex = await Assert.ThrowsAsync<PostgresException>(async () =>
         {
-            NpgsqlConnection conn = await _runtime!.OpenConnectionAsync().ConfigureAwait(false);
+            NpgsqlConnection conn = await _postgres.Runtime.OpenConnectionAsync().ConfigureAwait(false);
             await using (conn.ConfigureAwait(false))
             {
                 NpgsqlTransaction tx = await conn.BeginTransactionAsync().ConfigureAwait(false);
@@ -595,7 +561,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         }).ConfigureAwait(true);
 
         Assert.Equal("42501", ex.SqlState);
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE organization_id = '{organizationB.Value}';").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE organization_id = '{organizationB.Value}';").ConfigureAwait(true));
     }
 
     [Fact]
@@ -609,9 +575,9 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         RetentionPassResult result = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
         Assert.Equal(2, result.DeviceSessionsDeleted);
-        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM device_session WHERE organization_id = '{organization.Value}' AND id IN ('{revoked}', '{expired}');").ConfigureAwait(true));
-        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM device_session_token_lookup WHERE organization_id = '{organization.Value}' AND session_id IN ('{revoked}', '{expired}');").ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM device_session_token_lookup WHERE organization_id = '{organization.Value}' AND session_id = '{active}';").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM device_session WHERE organization_id = '{organization.Value}' AND id IN ('{revoked}', '{expired}');").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM device_session_token_lookup WHERE organization_id = '{organization.Value}' AND session_id IN ('{revoked}', '{expired}');").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM device_session_token_lookup WHERE organization_id = '{organization.Value}' AND session_id = '{active}';").ConfigureAwait(true));
     }
 
     [Fact]
@@ -632,11 +598,11 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         RetentionPassResult result = await this.Service().PurgeOrganizationAsync(organizationA, default).ConfigureAwait(true);
 
         Assert.Equal(new RetentionPassResult(1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0), result);
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organizationB.Value}' AND body IS NOT NULL;").ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organizationB.Value}' AND status = 2;").ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE organization_id = '{organizationB.Value}';").ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM device_session WHERE organization_id = '{organizationB.Value}';").ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organizationB.Value}';").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organizationB.Value}' AND body IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organizationB.Value}' AND status = 2;").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE organization_id = '{organizationB.Value}';").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM device_session WHERE organization_id = '{organizationB.Value}';").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organizationB.Value}';").ConfigureAwait(true));
     }
 
     [Fact]
@@ -657,8 +623,8 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         RetentionPassResult result = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
         Assert.Equal(4, result.NotificationsDeleted);
-        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
-        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organization.Value}' AND id IN ('{sending}', '{recent}');").ConfigureAwait(true));
+        Assert.Equal(2L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal(2L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organization.Value}' AND id IN ('{sending}', '{recent}');").ConfigureAwait(true));
     }
 
     [Fact]
@@ -667,12 +633,12 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         (OrganizationId organization, Guid member) = await this.SeedOrganizationAsync("outboxhold").ConfigureAwait(true);
         Guid room = await this.SeedRoomAsync(organization, member).ConfigureAwait(true);
         _ = await this.SeedOutboxAsync(organization, room, member, 3, s_now.AddDays(-8)).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Value}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Value}';").ConfigureAwait(true);
 
         RetentionPassResult result = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
         Assert.Equal(0, result.NotificationsDeleted);
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
     }
 
     [Fact]
@@ -691,7 +657,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
             $"UPDATE storage_object SET status = 3 WHERE organization_id = '{organization.Value}';",
         })
         {
-            NpgsqlConnection conn = await _runtime!.OpenConnectionAsync().ConfigureAwait(true);
+            NpgsqlConnection conn = await _postgres.Runtime.OpenConnectionAsync().ConfigureAwait(true);
             await using (conn.ConfigureAwait(true))
             {
                 using NpgsqlCommand cmd = new(sql, conn);
@@ -706,16 +672,16 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
             }
         }
 
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND body IS NOT NULL;").ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM device_session WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organization.Value}' AND body IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM device_session WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
     }
 
     private static string Iso(DateTimeOffset value) => value.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss+00", CultureInfo.InvariantCulture);
 
     private RetentionPurgeService Service(bool clearedHistory = false)
         => new(
-            new PostgresRetentionStore(_runtime!),
-            new PostgresStorageObjectDeletionQueue(_runtime!),
+            new PostgresRetentionStore(_postgres.Runtime),
+            new PostgresStorageObjectDeletionQueue(_postgres.Runtime),
             _inspector,
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults with { PurgeClearedHistory = clearedHistory }),
             _time,
@@ -724,21 +690,21 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
     private async Task<(OrganizationId Organization, Guid Member)> SeedOrganizationAsync(string slug)
     {
         OrganizationId organization = OrganizationId.NewVersion7();
-        await this.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);").ConfigureAwait(false);
+        await PostgresSeed.OrganizationAsync(_postgres.Admin, organization.Value, $"{slug}-{organization.Value:N}", $"Organization {slug}").ConfigureAwait(false);
         return (organization, await this.SeedMemberAsync(organization, "Member").ConfigureAwait(false));
     }
 
     private async Task<Guid> SeedMemberAsync(OrganizationId organization, string name)
     {
         Guid id = Guid.CreateVersion7();
-        await this.ExecAsync($"INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', '{id}', '{name}', 1, 1);").ConfigureAwait(false);
+        await PostgresSeed.MemberAsync(_postgres.Admin, organization.Value, id, name, OrganizationRole.Guest, MemberStatus.Invited).ConfigureAwait(false);
         return id;
     }
 
     private async Task<Guid> SeedRoomAsync(OrganizationId organization, Guid member, bool legalHold = false, bool allowNewMemberHistory = true, long cleared = 0)
     {
         Guid id = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO room (organization_id, id, kind, name, allow_new_member_history, legal_hold, created_by)
             VALUES ('{organization.Value}', '{id}', 2, 'room', {(allowNewMemberHistory ? "true" : "false")}, {(legalHold ? "true" : "false")}, '{member}');
@@ -748,12 +714,12 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
     }
 
     private Task AddRoomMemberAsync(OrganizationId organization, Guid room, Guid member, long cleared)
-        => this.ExecAsync($"INSERT INTO room_member (organization_id, room_id, member_id, cleared_before_seq) VALUES ('{organization.Value}', '{room}', '{member}', {cleared});");
+        => _postgres.ExecAsync($"INSERT INTO room_member (organization_id, room_id, member_id, cleared_before_seq) VALUES ('{organization.Value}', '{room}', '{member}', {cleared});");
 
     private async Task<Guid> SeedObjectAsync(OrganizationId organization, Guid member, short purpose = 4)
     {
         Guid id = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at, committed_at)
             VALUES ('{organization.Value}', '{id}', '{member}', {purpose}, '{organization.Value:N}/attachments/{id:N}', 'f.bin', 'application/octet-stream', 5, 2, now(), now());
@@ -764,7 +730,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
     private async Task<Guid> SeedQueuedObjectAsync(OrganizationId organization, Guid member, Guid room)
     {
         Guid id = await this.SeedObjectAsync(organization, member).ConfigureAwait(false);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"UPDATE storage_object SET room_id = '{room}', status = 3, purge_requested_at = '{Iso(s_now)}', purge_next_attempt_at = '{Iso(s_now)}' WHERE organization_id = '{organization.Value}' AND id = '{id}';").ConfigureAwait(false);
         return id;
     }
@@ -775,7 +741,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         string expires = expiresAt is { } e ? $"'{Iso(e)}'" : "NULL";
         string attach = attachment is { } a ? $"'{a}'" : "NULL";
         string count = attachment is null ? "0" : "1";
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO message (organization_id, id, room_id, seq, mod_seq, sender_id, kind, body, attachment_count, attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes, attachment_width, attachment_height, expires_at)
             VALUES ('{organization.Value}', '{id}', '{room}', {seq}, {seq}, '{member}', 0, 'hello {seq}', {count}, {attach}, 'f.bin', 'application/octet-stream', 5, 1, 1, {expires});
@@ -786,7 +752,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
     private async Task<Guid> SeedAuditAsync(OrganizationId organization, Guid member, short action, DateTimeOffset createdAt)
     {
         Guid id = Guid.CreateVersion7();
-        await this.ExecAsync($"INSERT INTO audit_log (organization_id, id, actor_member_id, action, created_at) VALUES ('{organization.Value}', '{id}', '{member}', {action}, '{Iso(createdAt)}');").ConfigureAwait(false);
+        await _postgres.ExecAsync($"INSERT INTO audit_log (organization_id, id, actor_member_id, action, created_at) VALUES ('{organization.Value}', '{id}', '{member}', {action}, '{Iso(createdAt)}');").ConfigureAwait(false);
         return id;
     }
 
@@ -794,7 +760,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
     {
         Guid id = Guid.CreateVersion7();
         string revokedAt = revoked ? $"'{Iso(s_now.AddDays(-390))}'" : "NULL";
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO device_session (organization_id, id, member_id, device_id, device_name, token_hash, idle_expires_at, absolute_expires_at, revoked_at)
             VALUES ('{organization.Value}', '{id}', '{member}', '{Guid.CreateVersion7()}', 'dev', decode('{Guid.NewGuid():N}', 'hex'), '{Iso(absoluteExpiresAt)}', '{Iso(absoluteExpiresAt)}', {revokedAt});
@@ -807,31 +773,11 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
     private async Task<Guid> SeedOutboxAsync(OrganizationId organization, Guid room, Guid member, short state, DateTimeOffset dueAt)
     {
         Guid id = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, due_at, state)
             VALUES ('{organization.Value}', '{id}', '{member}', '{room}', 1, 1, '{Iso(dueAt)}', {state});
             """).ConfigureAwait(false);
         return id;
-    }
-
-    private async Task<T> ScalarAsync<T>(string sql)
-    {
-        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            return (T)(await cmd.ExecuteScalarAsync().ConfigureAwait(false))!;
-        }
-    }
-
-    private async Task ExecAsync(string sql)
-    {
-        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
     }
 }

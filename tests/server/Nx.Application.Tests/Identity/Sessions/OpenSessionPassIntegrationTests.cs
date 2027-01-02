@@ -13,16 +13,17 @@ using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity.Sessions;
 using Nx.Application.Tests.Push;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Push;
+using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Sessions;
 using Nx.Domain.Push;
-using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Infrastructure.Persistence.Identity;
@@ -32,6 +33,7 @@ using Nx.Infrastructure.Persistence.Push;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.Sessions;
@@ -45,52 +47,16 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
     // Whole seconds, so that values survive the microsecond precision of timestamptz.
     private readonly FakeTimeProvider _time = new(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60));
 
-    private NpgsqlDataSource? _admin;
-    private NpgsqlDataSource? _runtime;
-    private string _runtimeConnectionString = string.Empty;
+    public Task InitializeAsync() => _postgres.StartAsync();
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnectionString = _postgres.GetConnectionString();
-        _admin = PostgresDataSourceFactory.Create(adminConnectionString);
-        await SqlMigrationRunner.MigrateAsync(_admin).ConfigureAwait(false);
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-        NpgsqlConnectionStringBuilder runtime = new(adminConnectionString) { Username = "nx_runtime", Password = "nx_runtime_test" };
-        _runtimeConnectionString = runtime.ConnectionString;
-        _runtime = PostgresDataSourceFactory.Create(_runtimeConnectionString);
-    }
-
-    public async Task DisposeAsync()
-    {
-        if (_runtime is not null)
-        {
-            await _runtime.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_admin is not null)
-        {
-            await _admin.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task ConnectionOpenForMoreThanTheIdleLifetime_KeepsItsPushes()
     {
         OpenSession open = await this.SeedSessionAsync("open", idleDays: 30).ConfigureAwait(true);
         OpenSession closed = await this.SeedSessionAsync("closed", idleDays: 30).ConfigureAwait(true);
-        PostgresPushDeliveryStore push = new(_runtime!, _time);
+        PostgresPushDeliveryStore push = new(_postgres.Runtime, _time);
         await this.RegisterDeviceAndQueueAsync(push, open).ConfigureAwait(true);
         await this.RegisterDeviceAndQueueAsync(push, closed).ConfigureAwait(true);
         Connections connections = new(open);
@@ -113,7 +79,7 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
         OpenSession a = await this.SeedSessionAsync("iso-a", idleDays: 10).ConfigureAwait(true);
         OpenSession b = await this.SeedSessionAsync("iso-b", idleDays: 10).ConfigureAwait(true);
         DateTimeOffset before = await this.IdleExpiryAsync(b).ConfigureAwait(true);
-        PostgresDeviceSessionStore store = new(_runtime!);
+        PostgresDeviceSessionStore store = new(_postgres.Runtime);
         DateTimeOffset now = _time.GetUtcNow();
 
         IReadOnlyList<DeviceSessionId> live = await store.RenewOpenSessionsAsync(
@@ -133,7 +99,7 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
         Connections connections = new(session);
         DateTimeOffset expected;
         Task run;
-        NpgsqlConnection other = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection other = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (other.ConfigureAwait(true))
         {
             NpgsqlTransaction transaction = await other.BeginTransactionAsync().ConfigureAwait(true);
@@ -146,7 +112,7 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
                 expected = new DateTimeOffset((DateTime)(await change.ExecuteScalarAsync().ConfigureAwait(true))!, TimeSpan.Zero);
 
                 run = this.Pass(connections).RunOnceAsync();
-                await this.WaitForLockWaiterAsync().ConfigureAwait(true);
+                await _postgres.WaitForLockWaitersAsync().ConfigureAwait(true);
                 await transaction.CommitAsync().ConfigureAwait(true);
             }
         }
@@ -185,11 +151,11 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
             PostgresDeviceSessionStore store = new(inDeviceOrder);
             DateTimeOffset now = _time.GetUtcNow();
             // Only an active member may change the password; the seeded one is still invited.
-            await this.ExecAsync($"UPDATE member SET status = {(int)MemberStatus.Active} WHERE organization_id = '{first.OrganizationId.Value}' AND id = '{first.MemberId.Value}';").ConfigureAwait(true);
+            await _postgres.ExecAsync($"UPDATE member SET status = {(int)MemberStatus.Active} WHERE organization_id = '{first.OrganizationId.Value}' AND id = '{first.MemberId.Value}';").ConfigureAwait(true);
             MemberRecord member = (await new PostgresIdentityStores(inDeviceOrder).Members.GetMemberAsync(first.OrganizationId, first.MemberId).ConfigureAwait(true))!;
             Task<IReadOnlyList<DeviceSessionId>> pass;
             Task<IReadOnlyList<DeviceSessionId>?> revocation;
-            NpgsqlConnection other = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+            NpgsqlConnection other = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
             await using (other.ConfigureAwait(true))
             {
                 NpgsqlTransaction transaction = await other.BeginTransactionAsync().ConfigureAwait(true);
@@ -203,7 +169,7 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
 
                     pass = passStore.RenewOpenSessionsAsync(
                         first.OrganizationId, [first.SessionId, second.SessionId, third.SessionId], now, now.AddDays(30), now.AddDays(29));
-                    await this.WaitForLockWaiterAsync(1).ConfigureAwait(true);
+                    await _postgres.WaitForLockWaitersAsync(1).ConfigureAwait(true);
                     revocation = kind switch
                     {
                         "all" => AsOptional(store.RevokeAllMemberSessionsAsync(
@@ -223,7 +189,7 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
                         _ => AsOptional(new PostgresDataSubjectErasureStore(inDeviceOrder).ScrubMemberAsync(
                             first.OrganizationId, first.MemberId, now, (byte)SessionRevokeReason.MemberErased, NoStaffFiles.Deleted)),
                     };
-                    await this.WaitForLockWaiterAsync(2).ConfigureAwait(true);
+                    await _postgres.WaitForLockWaitersAsync(2).ConfigureAwait(true);
                     await transaction.CommitAsync().ConfigureAwait(true);
                 }
             }
@@ -245,7 +211,7 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
     {
         OpenSession session = await this.SeedSessionAsync("clamped", idleDays: 30).ConfigureAwait(true);
         DateTimeOffset end = _time.GetUtcNow().AddDays(10);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"UPDATE device_session SET idle_expires_at = '{end:O}', absolute_expires_at = '{end:O}', last_seen_at = '{_time.GetUtcNow():O}' WHERE organization_id = '{session.OrganizationId.Value}';")
             .ConfigureAwait(true);
         OpenSessionPass pass = this.Pass(new Connections(session));
@@ -280,12 +246,12 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
     {
         OpenSession locked = await this.SeedSessionAsync("purge", idleDays: 5, Id(1), Id(9)).ConfigureAwait(true);
         _ = await this.SeedSiblingAsync(locked, Id(2), Id(8)).ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"UPDATE device_session SET revoked_at = now() - interval '2 days' WHERE organization_id = '{locked.OrganizationId.Value}';")
             .ConfigureAwait(true);
-        PostgresRetentionStore store = new(_runtime!);
+        PostgresRetentionStore store = new(_postgres.Runtime);
         DateTimeOffset cutoff = _time.GetUtcNow().AddDays(-1);
-        NpgsqlConnection other = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection other = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (other.ConfigureAwait(true))
         {
             NpgsqlTransaction transaction = await other.BeginTransactionAsync().ConfigureAwait(true);
@@ -306,19 +272,16 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
     }
 
     private NpgsqlDataSource RuntimeDataSource(string options)
-        => PostgresDataSourceFactory.Create(new NpgsqlConnectionStringBuilder(_runtimeConnectionString) { Options = options }.ConnectionString);
+        => PostgresDataSourceFactory.Create(new NpgsqlConnectionStringBuilder(_postgres.GetRuntimeConnectionString()) { Options = options }.ConnectionString);
 
     private OpenSessionPass Pass(IOpenSessionConnections connections)
-        => new(new PostgresOrganizationStore(_runtime!), new PostgresDeviceSessionStore(_runtime!), connections, _time, NullLogger.Instance);
+        => new(new PostgresOrganizationStore(_postgres.Runtime), new PostgresDeviceSessionStore(_postgres.Runtime), connections, _time, NullLogger.Instance);
 
     private async Task<OpenSession> SeedSessionAsync(string slug, int idleDays, Guid? sessionId = null, Guid? deviceId = null)
     {
         OpenSession session = new(OrganizationId.NewVersion7(), MemberId.NewVersion7(), new DeviceSessionId(sessionId ?? Guid.CreateVersion7()));
-        await this.ExecAsync(
-            $"""
-            INSERT INTO organization (id, slug, name, status) VALUES ('{session.OrganizationId.Value}', '{slug}-{session.OrganizationId.Value:N}', 'Organization {slug}', 1);
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{session.OrganizationId.Value}', '{session.MemberId.Value}', 'Member', 1, 1);
-            """).ConfigureAwait(false);
+        await PostgresSeed.OrganizationAsync(_postgres.Admin, session.OrganizationId.Value, $"{slug}-{session.OrganizationId.Value:N}", $"Organization {slug}").ConfigureAwait(false);
+        await PostgresSeed.MemberAsync(_postgres.Admin, session.OrganizationId.Value, session.MemberId.Value, "Member", OrganizationRole.Guest, MemberStatus.Invited).ConfigureAwait(false);
         await this.InsertSessionAsync(session, idleDays, deviceId ?? Guid.NewGuid()).ConfigureAwait(false);
         return session;
     }
@@ -333,7 +296,7 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
     private Task InsertSessionAsync(OpenSession session, int idleDays, Guid deviceId)
     {
         DateTimeOffset now = _time.GetUtcNow();
-        return this.ExecAsync(
+        return _postgres.ExecAsync(
             $"""
             INSERT INTO device_session (organization_id, id, member_id, device_id, device_name, token_hash, idle_expires_at, absolute_expires_at)
             VALUES ('{session.OrganizationId.Value}', '{session.SessionId.Value}', '{session.MemberId.Value}', '{deviceId}', 'Phone', '\x00',
@@ -345,7 +308,7 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
 
     private async Task<(DateTimeOffset LastSeen, DateTimeOffset Idle, string Version)> RowAsync(OpenSession session)
     {
-        using NpgsqlCommand command = _admin!.CreateCommand(
+        using NpgsqlCommand command = _postgres.Admin.CreateCommand(
             $"SELECT last_seen_at, idle_expires_at, xmin::text FROM device_session WHERE organization_id = '{session.OrganizationId.Value}' AND id = '{session.SessionId.Value}';");
         NpgsqlDataReader reader = await command.ExecuteReaderAsync().ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
@@ -371,10 +334,10 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
             Token = session.SessionId.Value.ToString("N"),
         }).ConfigureAwait(false);
         Guid room = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await PostgresSeed.RoomAsync(_postgres.Admin, session.OrganizationId.Value, room, RoomKind.PublicChannel, "general", session.MemberId.Value).ConfigureAwait(false);
+        await PostgresSeed.RoomMemberAsync(_postgres.Admin, session.OrganizationId.Value, room, session.MemberId.Value).ConfigureAwait(false);
+        await _postgres.ExecAsync(
             $"""
-            INSERT INTO room (organization_id, id, kind, name, created_by) VALUES ('{session.OrganizationId.Value}', '{room}', 2, 'general', '{session.MemberId.Value}');
-            INSERT INTO room_member (organization_id, room_id, member_id) VALUES ('{session.OrganizationId.Value}', '{room}', '{session.MemberId.Value}');
             INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, due_at)
             VALUES ('{session.OrganizationId.Value}', '{Guid.CreateVersion7()}', '{session.MemberId.Value}', '{room}', 1, 1, now() - interval '1 second');
             """).ConfigureAwait(false);
@@ -382,26 +345,9 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
 
     private async Task<DateTimeOffset> IdleExpiryAsync(OpenSession session)
     {
-        using NpgsqlCommand command = _admin!.CreateCommand(
+        using NpgsqlCommand command = _postgres.Admin.CreateCommand(
             $"SELECT idle_expires_at FROM device_session WHERE organization_id = '{session.OrganizationId.Value}' AND id = '{session.SessionId.Value}';");
         return new DateTimeOffset((DateTime)(await command.ExecuteScalarAsync().ConfigureAwait(false))!, TimeSpan.Zero);
-    }
-
-    private async Task WaitForLockWaiterAsync(int waiters = 1)
-    {
-        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
-        using NpgsqlCommand command = _admin!.CreateCommand(
-            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock';");
-        while ((long)(await command.ExecuteScalarAsync(timeout.Token).ConfigureAwait(false))! < waiters)
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token).ConfigureAwait(false);
-        }
-    }
-
-    private async Task ExecAsync(string sql)
-    {
-        using NpgsqlCommand command = _admin!.CreateCommand(sql);
-        _ = await command.ExecuteNonQueryAsync().ConfigureAwait(false);
     }
 
     private sealed class Connections(params OpenSession[] open) : IOpenSessionConnections

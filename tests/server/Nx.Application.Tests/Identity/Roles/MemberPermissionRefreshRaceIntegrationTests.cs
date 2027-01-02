@@ -14,6 +14,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Roles;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.Roles;
@@ -44,17 +45,11 @@ public sealed class MemberPermissionRefreshRaceIntegrationTests : IAsyncLifetime
 
         (OrganizationId organization, List<MemberId> members) = await _harness.SeedOrganizationAsync("race", 2).ConfigureAwait(false);
         IReadOnlyList<OrganizationRoleDefinition> roles = await _harness.Identity.Roles.ListOrganizationRolesAsync(organization).ConfigureAwait(false);
-        _owner = new RequestContext(
+        _owner = TestRequests.Context(
             organization,
             members[0],
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Owner,
-            OrganizationCapabilities.None,
             EffectivePermissionSet.FromDefinitions([roles.Single(static r => r.Slug == SystemRoleCatalog.OwnerSlug)]),
-            1,
-            1UL,
-            System.Threading.CancellationToken.None);
+            OrganizationRole.Owner);
         _member = members[1];
         Assert.Equal(OpStatus.Ok, await _rbac.SetMemberRolesAsync(_owner, _member, [SystemRoleCatalog.AdminSlug]).ConfigureAwait(false));
         _realtime.Pushes.Clear();

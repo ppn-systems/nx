@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Chat.Messages;
@@ -20,11 +19,9 @@ using Nx.Contracts.Common;
 using Nx.Application.Retention;
 using Nx.Application.Storage;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Infrastructure.Storage;
@@ -33,6 +30,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -400,17 +398,7 @@ public sealed class AttachmentForwardServiceTests
         RoleId roleId = roles.First(r => string.Equals(r.Slug, slug, StringComparison.Ordinal)).Id;
         _identity.CreateProvisionedMemberAsync(
             _organization,
-            new MemberRecord
-            {
-                OrganizationId = _organization,
-                Id = memberId,
-                DisplayName = name,
-                EmailNormalized = $"{name.ToLowerInvariant()}@example.com",
-                Role = role,
-                Status = MemberStatus.Active,
-                PasswordHash = "test-hash",
-                CreatedAt = now,
-            },
+            TestMembers.Record(_organization, memberId, name, $"{name.ToLowerInvariant()}@example.com", now, role),
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
@@ -424,19 +412,5 @@ public sealed class AttachmentForwardServiceTests
     }
 
     private RequestContext Ctx(MemberId memberId)
-    {
-        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(_organization, DateTimeOffset.UtcNow);
-        OrganizationRoleDefinition[] assigned = [.. roles.Where(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
-        return new RequestContext(
-            _organization,
-            memberId,
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            OrganizationCapabilities.None,
-            EffectivePermissionSet.FromDefinitions(assigned),
-            1,
-            77,
-            CancellationToken.None);
-    }
+        => TestRequests.Context(_organization, memberId, TestRequests.SystemRolePermissions(_organization, SystemRoleCatalog.MemberSlug), connectionKey: 77);
 }

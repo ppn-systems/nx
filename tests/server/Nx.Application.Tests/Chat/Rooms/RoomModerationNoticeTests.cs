@@ -14,16 +14,14 @@ using Nx.Application.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -153,17 +151,7 @@ public sealed class RoomModerationNoticeTests : IDisposable
         }).ConfigureAwait(true);
         await _identity.CreateProvisionedMemberAsync(
             _organization,
-            new MemberRecord
-            {
-                OrganizationId = _organization,
-                Id = _owner,
-                DisplayName = "Owner",
-                EmailNormalized = "owner@nx.vn",
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                PasswordHash = "test-hash",
-                CreatedAt = _time.GetUtcNow(),
-            },
+            TestMembers.Record(_organization, _owner, "Owner", "owner@nx.vn", _time.GetUtcNow()),
             Array.Empty<MemberRoleAssignment>(),
             new AuditLogEntry
             {
@@ -179,15 +167,9 @@ public sealed class RoomModerationNoticeTests : IDisposable
     }
 
     private RequestContext Owner()
-        => new(
+        => TestRequests.Context(
             _organization,
             _owner,
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            OrganizationCapabilities.None,
             EffectivePermissionSet.FromDefinitions(SystemRoleCatalog.CreateSystemRoles(_organization, _time.GetUtcNow())),
-            1,
-            42,
-            CancellationToken.None);
+            connectionKey: 42);
 }

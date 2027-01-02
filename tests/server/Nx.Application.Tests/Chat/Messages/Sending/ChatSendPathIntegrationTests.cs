@@ -21,13 +21,11 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat.Labels;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Infrastructure.Migrations;
@@ -36,6 +34,7 @@ using Nx.Infrastructure.Persistence.Chat.Contacts;
 using Nx.Infrastructure.Persistence.Chat.Messages;
 using Nx.Infrastructure.Persistence.Chat.Rooms;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Storage;
@@ -58,6 +57,9 @@ internal sealed class SendPathHarness : IAsyncDisposable
 
     internal FakeTimeProvider Time => _time;
 
+    /// <summary>Gets the database on the shared server; not set for a server of its own (<c>withStatements</c>).</summary>
+    internal PostgresTestDatabase Database { get; private set; } = null!;
+
     internal NpgsqlDataSource Admin { get; private set; } = null!;
 
     internal NpgsqlDataSource Runtime { get; private set; } = null!;
@@ -78,8 +80,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
 
     internal static async Task<SendPathHarness> StartAsync(bool withStatements = false, bool withDevices = false)
     {
-        Func<ValueTask> dispose;
-        string adminConnStr;
+        SendPathHarness harness;
         if (withStatements)
         {
             // Dedicated container: pg_stat_statements preload and cluster-wide reset must not share a server with parallel classes.
@@ -88,8 +89,22 @@ internal sealed class SendPathHarness : IAsyncDisposable
                 .WithCommand("-c", "shared_preload_libraries=pg_stat_statements")
                 .Build();
             await container.StartAsync().ConfigureAwait(false);
-            dispose = container.DisposeAsync;
-            adminConnStr = container.GetConnectionString();
+            string adminConnStr = container.GetConnectionString();
+            harness = new(container.DisposeAsync) { Admin = PostgresDataSourceFactory.Create(adminConnStr), _withDevices = withDevices };
+            await SqlMigrationRunner.MigrateAsync(harness.Admin).ConfigureAwait(false);
+
+            // The shared server makes the login itself; a server of its own has none yet.
+            await harness.ExecAdminAsync(
+                """
+                CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
+                CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+                """).ConfigureAwait(false);
+            harness.RuntimeConnectionString = new NpgsqlConnectionStringBuilder(adminConnStr)
+            {
+                Username = "nx_runtime",
+                Password = "nx_runtime_test",
+            }.ConnectionString;
+            harness.Runtime = PostgresDataSourceFactory.Create(harness.RuntimeConnectionString);
         }
         else
         {
@@ -97,35 +112,16 @@ internal sealed class SendPathHarness : IAsyncDisposable
             PostgresTestDatabase database = new();
 #pragma warning restore CA2000
             await database.StartAsync().ConfigureAwait(false);
-            dispose = database.DisposeAsync;
-            adminConnStr = database.GetConnectionString();
+            harness = new(database.DisposeAsync)
+            {
+                Database = database,
+                Admin = database.Admin,
+                Runtime = database.Runtime,
+                RuntimeConnectionString = database.GetRuntimeConnectionString(),
+                _withDevices = withDevices,
+            };
         }
 
-        SendPathHarness harness = new(dispose) { Admin = PostgresDataSourceFactory.Create(adminConnStr), _withDevices = withDevices };
-        await SqlMigrationRunner.MigrateAsync(harness.Admin).ConfigureAwait(false);
-
-        await harness.ExecAdminAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-        if (withStatements)
-        {
-            await harness.ExecAdminAsync("CREATE EXTENSION IF NOT EXISTS pg_stat_statements;").ConfigureAwait(false);
-        }
-
-        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr)
-        {
-            Username = "nx_runtime",
-            Password = "nx_runtime_test",
-        };
-        harness.RuntimeConnectionString = runtimeBuilder.ConnectionString;
-        harness.Runtime = PostgresDataSourceFactory.Create(harness.RuntimeConnectionString);
         harness.Identity = new PostgresIdentityStores(harness.Runtime);
         harness.Rooms = new PostgresRoomStore(harness.Runtime);
         harness.RoomAccess = new PostgresRoomAccessStore(harness.Runtime);
@@ -317,12 +313,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
     }
 
     internal RequestContext Context(OrganizationId organization, MemberId member)
-    {
-        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(organization, this.Now);
-        EffectivePermissionSet permissions = EffectivePermissionSet.FromDefinitions(
-            [.. roles.Where(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))]);
-        return new RequestContext(organization, member, DeviceSessionId.NewVersion7(), Guid.NewGuid(), OrganizationRole.Member, OrganizationCapabilities.None, permissions, 1, 1, CancellationToken.None);
-    }
+        => TestRequests.Context(organization, member, TestRequests.SystemRolePermissions(organization, SystemRoleCatalog.MemberSlug));
 
     /// <summary>Registers a push device for the member, without which no push row is written for them.</summary>
     internal async Task<Guid> AddDeviceAsync(OrganizationId organization, MemberId member)
@@ -337,17 +328,13 @@ internal sealed class SendPathHarness : IAsyncDisposable
     {
         await this.Identity.Credentials.CreateProvisionedMemberAsync(
             organization,
-            new MemberRecord
-            {
-                OrganizationId = organization,
-                Id = memberId,
-                DisplayName = "Member " + memberId.Value.ToString("N")[..6],
-                EmailNormalized = $"{memberId.Value:N}@nx.vn",
-                Role = OrganizationRole.Member,
-                Status = status,
-                PasswordHash = "test-hash",
-                CreatedAt = this.Now,
-            },
+            TestMembers.Record(
+                organization,
+                memberId,
+                "Member " + memberId.Value.ToString("N")[..6],
+                $"{memberId.Value:N}@nx.vn",
+                this.Now,
+                status: status),
             [new MemberRoleAssignment(memberRoleId, null)],
             new AuditLogEntry
             {

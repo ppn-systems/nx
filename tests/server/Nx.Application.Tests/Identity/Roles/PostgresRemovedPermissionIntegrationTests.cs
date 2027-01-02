@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
@@ -13,10 +12,10 @@ using Nx.Application.Identity.Roles;
 using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Roles;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.Roles;
@@ -93,15 +92,5 @@ public sealed class PostgresRemovedPermissionIntegrationTests : IAsyncLifetime
         => _harness.AdminScalarAsync<string>(Stored, organization.Value, "support");
 
     private static RequestContext Context(OrganizationId organization, MemberId member, OrganizationRoleDefinition[] roles)
-        => new(
-            organization,
-            member,
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            OrganizationCapabilities.None,
-            EffectivePermissionSet.FromDefinitions(roles),
-            1,
-            1UL,
-            CancellationToken.None);
+        => TestRequests.Context(organization, member, EffectivePermissionSet.FromDefinitions(roles));
 }

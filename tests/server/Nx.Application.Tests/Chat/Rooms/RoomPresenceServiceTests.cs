@@ -15,8 +15,6 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Chat.Board;
 using Nx.Domain.Chat.Labels;
@@ -24,11 +22,11 @@ using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat.Rooms;
@@ -281,17 +279,7 @@ public sealed class RoomPresenceServiceTests
         RoleId roleId = roles.First(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
         _identity.CreateProvisionedMemberAsync(
             _organization,
-            new MemberRecord
-            {
-                OrganizationId = _organization,
-                Id = memberId,
-                DisplayName = displayName,
-                EmailNormalized = $"{memberId.Value:N}@nx.vn",
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                PasswordHash = "test-hash",
-                CreatedAt = now,
-            },
+            TestMembers.Record(_organization, memberId, displayName, $"{memberId.Value:N}@nx.vn", now),
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
@@ -323,21 +311,7 @@ public sealed class RoomPresenceServiceTests
         }).GetAwaiter().GetResult();
 
     private RequestContext Context(MemberId memberId, ulong connectionKey = 1UL)
-    {
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(_organization, _time.GetUtcNow());
-        OrganizationRoleDefinition[] assigned = [.. systemRoles.Where(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
-        return new RequestContext(
-            _organization,
-            memberId,
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            OrganizationCapabilities.None,
-            EffectivePermissionSet.FromDefinitions(assigned),
-            1,
-            connectionKey,
-            CancellationToken.None);
-    }
+        => TestRequests.Context(_organization, memberId, TestRequests.SystemRolePermissions(_organization, SystemRoleCatalog.MemberSlug), connectionKey: connectionKey);
 
     private sealed record Typing(OrganizationId Organization, RoomId Room, MemberId Member, bool IsTyping, ulong? Exclude);
 

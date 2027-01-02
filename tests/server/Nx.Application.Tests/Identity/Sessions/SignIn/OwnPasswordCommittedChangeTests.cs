@@ -16,13 +16,12 @@ using Nx.Abstractions.Persistence.Push;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity.Members;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -45,16 +44,11 @@ public sealed class OwnPasswordCommittedChangeTests
         using CancellationTokenSource request = new();
 
         IMemberDirectoryReader directory = Substitute.For<IMemberDirectoryReader>();
-        _ = directory.GetMemberAsync(organization, memberId, Arg.Any<CancellationToken>()).Returns(new MemberRecord
+        _ = directory.GetMemberAsync(organization, memberId, Arg.Any<CancellationToken>()).Returns(TestMembers.Record(organization, memberId, "Member", null, DateTimeOffset.UnixEpoch)
+        with
         {
-            OrganizationId = organization,
-            Id = memberId,
-            DisplayName = "Member",
-            Role = OrganizationRole.Member,
             PasswordHash = Pbkdf2.Encoded.Hash(Current),
             MustChangePassword = true,
-            Status = MemberStatus.Active,
-            CreatedAt = DateTimeOffset.UnixEpoch,
         });
 
         // The request is cancelled the moment the write commits.

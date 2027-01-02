@@ -9,8 +9,6 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Organizations;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Server.TestDoubles;
 using Xunit;
@@ -24,46 +22,15 @@ public sealed class OrganizationSettingsStoreIntegrationTests : IAsyncLifetime
     private static readonly DateTimeOffset s_now = new(2026, 12, 19, 12, 0, 0, TimeSpan.Zero);
 
     private readonly PostgresTestDatabase _postgres = new();
-    private NpgsqlDataSource? _admin;
-    private NpgsqlDataSource? _runtime;
     private PostgresOrganizationStore? _store;
 
     public async Task InitializeAsync()
     {
         await this._postgres.StartAsync().ConfigureAwait(false);
-        string adminConn = this._postgres.GetConnectionString();
-        this._admin = PostgresDataSourceFactory.Create(adminConn);
-        await SqlMigrationRunner.MigrateAsync(this._admin).ConfigureAwait(false);
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-
-        NpgsqlConnectionStringBuilder runtime = new(adminConn) { Username = "nx_runtime", Password = "nx_runtime_test" };
-        this._runtime = PostgresDataSourceFactory.Create(runtime.ConnectionString);
-        this._store = new PostgresOrganizationStore(this._runtime);
+        this._store = new PostgresOrganizationStore(_postgres.Runtime);
     }
 
-    public async Task DisposeAsync()
-    {
-        if (this._runtime is not null)
-        {
-            await this._runtime.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (this._admin is not null)
-        {
-            await this._admin.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await this._postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task SetChatReceiptsEnabled_UpdatesColumn_AndInsertsAuditRowInOneTransaction()
@@ -123,12 +90,12 @@ public sealed class OrganizationSettingsStoreIntegrationTests : IAsyncLifetime
     public async Task SetChatReceiptsEnabled_AuditInsertFails_RollsBackTheUpdate()
     {
         OrganizationId organization = await this.SeedOrganizationAsync("settings-rollback").ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             """
             CREATE FUNCTION nx_it_fail_audit() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN RAISE EXCEPTION 'forced audit failure'; END $$;
             """).ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             "CREATE TRIGGER nx_it_fail_audit BEFORE INSERT ON audit_log FOR EACH ROW EXECUTE FUNCTION nx_it_fail_audit();").ConfigureAwait(true);
 
         _ = await Assert.ThrowsAsync<PostgresException>(
@@ -141,7 +108,7 @@ public sealed class OrganizationSettingsStoreIntegrationTests : IAsyncLifetime
     private async Task<OrganizationId> SeedOrganizationAsync(string slug)
     {
         OrganizationId organization = OrganizationId.NewVersion7();
-        await new PostgresOrganizationStore(this._runtime!).UpsertOrganizationAsync(new OrganizationRecord
+        await new PostgresOrganizationStore(_postgres.Runtime).UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = organization,
             Slug = slug,
@@ -155,19 +122,9 @@ public sealed class OrganizationSettingsStoreIntegrationTests : IAsyncLifetime
     private async Task<bool> ReceiptsAsync(OrganizationId organization)
         => (await this._store!.GetOrganizationAsync(organization).ConfigureAwait(false))!.ChatReceiptsEnabled;
 
-    private async Task ExecAsync(string sql)
-    {
-        NpgsqlConnection conn = await this._admin!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
-    }
-
     private async Task<long> ScalarAsync(string sql, params object[] args)
     {
-        NpgsqlConnection conn = await this._admin!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         await using (conn.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(sql, conn);

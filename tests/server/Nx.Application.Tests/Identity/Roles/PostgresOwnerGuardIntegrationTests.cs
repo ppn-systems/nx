@@ -13,10 +13,9 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity.DataSubjects;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.DataSubjects;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
@@ -25,10 +24,9 @@ using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Storage;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.Roles;
@@ -44,8 +42,6 @@ public sealed class PostgresOwnerGuardIntegrationTests : IAsyncLifetime
 
     private readonly PostgresTestDatabase _postgres = new();
 
-    private NpgsqlDataSource? _adminDataSource;
-    private NpgsqlDataSource? _runtimeDataSource;
     private PostgresIdentityStores? _store;
 
     private PostgresIdentityStores Store => _store!;
@@ -53,43 +49,10 @@ public sealed class PostgresOwnerGuardIntegrationTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
-        _adminDataSource = PostgresDataSourceFactory.Create(adminConnStr);
-        await SqlMigrationRunner.MigrateAsync(_adminDataSource).ConfigureAwait(false);
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-
-        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr)
-        {
-            Username = "nx_runtime",
-            Password = "nx_runtime_test",
-        };
-        _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-        _store = new PostgresIdentityStores(_runtimeDataSource);
+        _store = new PostgresIdentityStores(_postgres.Runtime);
     }
 
-    public async Task DisposeAsync()
-    {
-        if (_runtimeDataSource is not null)
-        {
-            await _runtimeDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_adminDataSource is not null)
-        {
-            await _adminDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task Erasure_AfterTheOtherOwnerWasDisabled_IsBlocked_AndWritesNothingOfTheMember()
@@ -110,9 +73,9 @@ public sealed class PostgresOwnerGuardIntegrationTests : IAsyncLifetime
         Assert.Equal(MemberMutationStatus.Applied, disabled.Status);
         Assert.Equal(DataSubjectRequestStatus.Blocked, result.Status);
         Assert.Equal(1L, await this.PermanentActiveOwnersAsync(organization).ConfigureAwait(true));
-        Assert.True(await this.ScalarAsync<bool>("SELECT erased_at IS NULL AND email_normalized IS NOT NULL FROM member WHERE id = @m", ("m", ownerB.Value)).ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM audit_log WHERE action = @a AND target_member_id = @m", ("a", (short)AuditAction.DataSubjectRequestBlocked), ("m", ownerB.Value)).ConfigureAwait(true));
-        Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM audit_log WHERE action = @a", ("a", (short)AuditAction.MemberErased)).ConfigureAwait(true));
+        Assert.True(await _postgres.ScalarAsync<bool>("SELECT erased_at IS NULL AND email_normalized IS NOT NULL FROM member WHERE id = @m", ("m", ownerB.Value)).ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM audit_log WHERE action = @a AND target_member_id = @m", ("a", (short)AuditAction.DataSubjectRequestBlocked), ("m", ownerB.Value)).ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM audit_log WHERE action = @a", ("a", (short)AuditAction.MemberErased)).ConfigureAwait(true));
     }
 
     [Fact]
@@ -311,17 +274,7 @@ public sealed class PostgresOwnerGuardIntegrationTests : IAsyncLifetime
         MemberId id = MemberId.NewVersion7();
         await this.Store.Credentials.CreateProvisionedMemberAsync(
             organization.Id,
-            new MemberRecord
-            {
-                OrganizationId = organization.Id,
-                Id = id,
-                DisplayName = name,
-                EmailNormalized = $"{name}-{id.Value:N}@x.vn",
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                PasswordHash = "hash",
-                CreatedAt = s_now,
-            },
+            TestMembers.Record(organization.Id, id, name, $"{name}-{id.Value:N}@x.vn", s_now) with { PasswordHash = "hash" },
             [new MemberRoleAssignment(organization.Role(roleSlug), expiresAt)],
             Audit(organization, id, id, AuditAction.MemberProvisioned)).ConfigureAwait(false);
         return id;
@@ -330,7 +283,7 @@ public sealed class PostgresOwnerGuardIntegrationTests : IAsyncLifetime
     private async Task<Guid> AddObjectAsync(Organization organization, MemberId uploader)
     {
         Guid id = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             "INSERT INTO storage_object (organization_id, id, uploader_id, room_id, purpose, object_key, original_file_name, content_type, size_bytes, status, committed_at) VALUES (@o, @i, @m, NULL, 4, @k, 'a.png', 'image/png', 5, 2, now())",
             ("o", organization.Id.Value),
             ("i", id),
@@ -343,7 +296,7 @@ public sealed class PostgresOwnerGuardIntegrationTests : IAsyncLifetime
     {
         Guid id = Guid.CreateVersion7();
         object ownerValue = owner is { } member ? member.Value : DBNull.Value;
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             "INSERT INTO omni_quick_reply (organization_id, id, scope, owner_member_id, shortcut, title, body, attachment_object_ids) VALUES (@o, @i, @s, @m, @c, @c, @b, @a)",
             ("o", organization.Id.Value),
             ("i", id),
@@ -358,8 +311,8 @@ public sealed class PostgresOwnerGuardIntegrationTests : IAsyncLifetime
     private async Task AddMessageWithAttachmentAsync(Organization organization, MemberId sender, Guid attachment)
     {
         Guid room = Guid.CreateVersion7();
-        await this.ExecAsync("INSERT INTO room (organization_id, id, kind, name, created_by) VALUES (@o, @r, 2, 'general', @m)", ("o", organization.Id.Value), ("r", room), ("m", sender.Value)).ConfigureAwait(false);
-        await this.ExecAsync(
+        await PostgresSeed.RoomAsync(_postgres.Admin, organization.Id.Value, room, RoomKind.PublicChannel, "general", sender.Value).ConfigureAwait(false);
+        await _postgres.ExecAsync(
             "INSERT INTO message (organization_id, id, room_id, seq, mod_seq, sender_id, kind, body, attachment_count, attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes, created_at) VALUES (@o, @i, @r, 1, 1, @m, 0, 'see', 1, @a, 'a.png', 'image/png', 5, now())",
             ("o", organization.Id.Value),
             ("i", Guid.CreateVersion7()),
@@ -369,47 +322,17 @@ public sealed class PostgresOwnerGuardIntegrationTests : IAsyncLifetime
     }
 
     private Task<long> PermanentActiveOwnersAsync(Organization organization)
-        => this.ScalarAsync<long>(
+        => _postgres.ScalarAsync<long>(
             "SELECT count(*) FROM member m JOIN member_role mr ON mr.organization_id = m.organization_id AND mr.member_id = m.id WHERE m.organization_id = @o AND m.status = 2 AND mr.role_id = @r AND mr.expires_at IS NULL",
             ("o", organization.Id.Value),
             ("r", organization.Role(SystemRoleCatalog.OwnerSlug).Value));
 
     private async Task<StorageObjectStatus> ObjectStatusAsync(Guid id)
-        => (StorageObjectStatus)await this.ScalarAsync<short>("SELECT status FROM storage_object WHERE id = @i", ("i", id)).ConfigureAwait(false);
-
-    private async Task ExecAsync(string sql, params (string Name, object Value)[] args)
-    {
-        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            foreach ((string name, object value) in args)
-            {
-                _ = cmd.Parameters.AddWithValue(name, value);
-            }
-
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
-    }
-
-    private async Task<T> ScalarAsync<T>(string sql, params (string Name, object Value)[] args)
-    {
-        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            foreach ((string name, object value) in args)
-            {
-                _ = cmd.Parameters.AddWithValue(name, value);
-            }
-
-            return (T)(await cmd.ExecuteScalarAsync().ConfigureAwait(false))!;
-        }
-    }
+        => (StorageObjectStatus)await _postgres.ScalarAsync<short>("SELECT status FROM storage_object WHERE id = @i", ("i", id)).ConfigureAwait(false);
 
     private async Task<List<Guid>> IdsAsync(string sql)
     {
-        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         await using (conn.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(sql, conn);

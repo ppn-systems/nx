@@ -25,11 +25,11 @@ using Nx.Domain.Chat.Labels;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat.Messages.Sending;
@@ -242,10 +242,7 @@ public sealed class RoomSendPrecheckStatusTests
     private RequestContext Context(MemberId member, OrganizationRole role = OrganizationRole.Member)
     {
         string slug = role == OrganizationRole.Guest ? SystemRoleCatalog.GuestSlug : SystemRoleCatalog.MemberSlug;
-        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(_organization, DateTimeOffset.UtcNow);
-        EffectivePermissionSet permissions = EffectivePermissionSet.FromDefinitions(
-            [.. roles.Where(r => string.Equals(r.Slug, slug, StringComparison.Ordinal))]);
-        return new RequestContext(_organization, member, DeviceSessionId.NewVersion7(), Guid.NewGuid(), role, OrganizationCapabilities.None, permissions, 1, 1, default);
+        return TestRequests.Context(_organization, member, TestRequests.SystemRolePermissions(_organization, slug), role);
     }
 
     private void Seed(OrganizationId organizationId, MemberId memberId, OrganizationRole role, MemberStatus status)
@@ -264,17 +261,7 @@ public sealed class RoomSendPrecheckStatusTests
         RoleId roleId = roles.First(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
         _identityStore.CreateProvisionedMemberAsync(
             organizationId,
-            new MemberRecord
-            {
-                OrganizationId = organizationId,
-                Id = memberId,
-                DisplayName = "M",
-                EmailNormalized = $"{memberId.Value:N}@nx.vn",
-                Role = role,
-                Status = status,
-                PasswordHash = "test-hash",
-                CreatedAt = now,
-            },
+            TestMembers.Record(organizationId, memberId, "M", $"{memberId.Value:N}@nx.vn", now, role, status),
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {

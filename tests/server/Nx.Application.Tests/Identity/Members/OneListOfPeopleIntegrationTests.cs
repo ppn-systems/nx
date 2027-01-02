@@ -27,15 +27,12 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.People;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.People;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.StaffRecords;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Identity.Audit;
@@ -44,6 +41,7 @@ using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Identity.Roles;
 using Nx.Infrastructure.Persistence.Identity.StaffRecords;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 using Xunit.Abstractions;
@@ -68,40 +66,11 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
     private readonly FakeTimeProvider _time = new(s_now);
     private readonly ITestOutputHelper _output;
 
-    private NpgsqlDataSource _admin = null!;
-    private NpgsqlDataSource _runtime = null!;
-
     public OneListOfPeopleIntegrationTests(ITestOutputHelper output) => _output = output;
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnectionString = _postgres.GetConnectionString();
-        _admin = PostgresDataSourceFactory.Create(adminConnectionString);
-        await SqlMigrationRunner.MigrateAsync(_admin).ConfigureAwait(false);
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-        _runtime = PostgresDataSourceFactory.Create(new NpgsqlConnectionStringBuilder(adminConnectionString)
-        {
-            Username = "nx_runtime",
-            Password = "nx_runtime_test",
-        }.ConnectionString);
-    }
+    public Task InitializeAsync() => _postgres.StartAsync();
 
-    public async Task DisposeAsync()
-    {
-        await _runtime.DisposeAsync().ConfigureAwait(false);
-        await _admin.DisposeAsync().ConfigureAwait(false);
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task ListPeople_ShowsEveryKindOfPersonOnce_AndNothingOfAnotherOrganization()
@@ -124,7 +93,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         await this.EraseAsync(a, erased).ConfigureAwait(true);
         await this.EraseAsync(a, erasedAlone).ConfigureAwait(true);
         Guid left = await this.RecordAsync(a, "Nghỉ Rồi").ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE staff_record SET leaving_date = date '2026-01-31' WHERE id = '{left}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE staff_record SET leaving_date = date '2026-01-31' WHERE id = '{left}'").ConfigureAwait(true);
 
         Guid foreignMember = await this.MemberAsync(b, "Dung", "dung@example.test").ConfigureAwait(true);
         _ = await this.RecordAsync(b, "Cường").ConfigureAwait(true);
@@ -185,7 +154,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
             Query() with { RetentionOverOnly = true },
             .. Enum.GetValues<PeopleSignInFilter>().Where(static f => f != PeopleSignInFilter.All).Select(static f => Query() with { SignIn = f }),
         ];
-        await this.ExecAsync($"INSERT INTO staff_retention (organization_id, months) VALUES ('{organization.Id.Value}', 12)").ConfigureAwait(true);
+        await _postgres.ExecAsync($"INSERT INTO staff_retention (organization_id, months) VALUES ('{organization.Id.Value}', 12)").ConfigureAwait(true);
 
         foreach (PeopleQuery query in queries)
         {
@@ -211,7 +180,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
                 };
             }
 
-            PeoplePage full = await new PostgresPeopleStore(_runtime).ListPeopleAsync(organization.Id, this.Full(query)).ConfigureAwait(true);
+            PeoplePage full = await new PostgresPeopleStore(_postgres.Runtime).ListPeopleAsync(organization.Id, this.Full(query)).ConfigureAwait(true);
             Assert.NotEmpty(full.Rows);
             Assert.Equal(full.Rows.Select(static r => (r.RecordId, r.AccountMemberId)), paged);
             Assert.Equal(paged.Count, paged.Distinct().Count());
@@ -232,7 +201,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         Organization organization = await this.SeedOrganizationAsync().ConfigureAwait(true);
         Guid linked = await this.MemberAsync(organization, "An", "tai.khoan.an@example.test").ConfigureAwait(true);
         Guid record = await this.RecordAsync(organization, "An Hồ Sơ", linked, "rieng@example.test").ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             UPDATE staff_record SET employee_code = 'NV7', position = 'Kế toán', department = 'Phòng B', leaving_date = date '2030-01-02'
             WHERE id = '{record}';
@@ -305,11 +274,11 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         };
         foreach ((Guid member, Guid picture) in pictures)
         {
-            await this.ExecAsync($"UPDATE member SET avatar_object_id = '{picture}' WHERE id = '{member}'").ConfigureAwait(true);
+            await _postgres.ExecAsync($"UPDATE member SET avatar_object_id = '{picture}' WHERE id = '{member}'").ConfigureAwait(true);
         }
 
         // Erasure empties the picture; marked alone too, so that the read does not depend on that.
-        await this.ExecAsync($"UPDATE member SET erased_at = now() WHERE id = '{erased}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE member SET erased_at = now() WHERE id = '{erased}'").ConfigureAwait(true);
 
         MemberPicturesOutcome read = await this.Accounts()
             .GetMemberPicturesAsync(Caller(a, "member"), [new(pictured), new(locked), new(without), new(erased), new(foreign), MemberId.NewVersion7()])
@@ -340,7 +309,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         Guid pastMonth = await this.MemberAsync(organization, "M2", "m2@example.test", lastSeen: s_now - month - tick).ConfigureAwait(true);
         Guid pastQuarter = await this.MemberAsync(organization, "M3", "m3@example.test", lastSeen: s_now - quarter - tick).ConfigureAwait(true);
         Guid live = await this.MemberAsync(organization, "M4", "m4@example.test", lastSeen: s_now - quarter - tick).ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO device_session (organization_id, id, member_id, device_id, device_name, token_hash, last_seen_at, idle_expires_at, absolute_expires_at)
             VALUES ('{organization.Id.Value}', gen_random_uuid(), '{live}', gen_random_uuid(), 'Test', decode('00', 'hex'),
@@ -349,7 +318,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         Guid never = await this.MemberAsync(organization, "M5", "m5@example.test", lastSeen: null).ConfigureAwait(true);
         Guid disabled = await this.MemberAsync(organization, "M6", "m6@example.test", MemberStatus.Disabled, lastSeen: null).ConfigureAwait(true);
         Guid temporary = await this.MemberAsync(organization, "M7", "m7@example.test").ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE member SET must_change_password = true WHERE id = '{temporary}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE member SET must_change_password = true WHERE id = '{temporary}'").ConfigureAwait(true);
 
         Guid role = await this.RoleAsync(organization, "temp", 100).ConfigureAwait(true);
         Guid high = await this.RoleAsync(organization, "high", SystemRoleCatalog.AdminPriority).ConfigureAwait(true);
@@ -413,8 +382,8 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, both[0].Status);
         Assert.Equal(both[0], await service.EnsureAsync(owner, account, record).ConfigureAwait(true));
         Assert.Equal(both[0], await service.EnsureAsync(owner, account, Guid.CreateVersion7()).ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM staff_record WHERE member_id = '{account}'").ConfigureAwait(true));
-        Assert.Equal("Hạnh", await this.ScalarAsync<string>($"SELECT name FROM staff_record WHERE member_id = '{account}'").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM staff_record WHERE member_id = '{account}'").ConfigureAwait(true));
+        Assert.Equal("Hạnh", await _postgres.ScalarAsync<string>($"SELECT name FROM staff_record WHERE member_id = '{account}'").ConfigureAwait(true));
         Assert.Equal(1L, await this.AuditsAsync(AuditAction.StaffRecordCreated).ConfigureAwait(true));
 
         Guid gone = await this.MemberAsync(organization, "Đi", "di@example.test").ConfigureAwait(true);
@@ -460,13 +429,13 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
             Assert.Equal(expected, outcome.Status);
             Assert.Equal(default, outcome.MemberId);
             Assert.Equal(members, await this.MembersAsync(organization).ConfigureAwait(true));
-            Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM staff_record WHERE id = '{record}' AND member_id IS NOT NULL").ConfigureAwait(true));
+            Assert.Equal(0L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM staff_record WHERE id = '{record}' AND member_id IS NOT NULL").ConfigureAwait(true));
         }
 
         // The other way round: the account made here takes the address from a later plain creation.
         ProvisionMemberOutcome made = await service.GiveSignInAsync(owner, record, 1, account).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, made.Status);
-        Assert.Equal(made.MemberId.Value, await this.ScalarAsync<Guid>($"SELECT member_id FROM staff_record WHERE id = '{record}'").ConfigureAwait(true));
+        Assert.Equal(made.MemberId.Value, await _postgres.ScalarAsync<Guid>($"SELECT member_id FROM staff_record WHERE id = '{record}'").ConfigureAwait(true));
         MemberAccountService accounts = this.Accounts();
         Assert.Equal(OpStatus.Conflict, (await accounts.ProvisionMemberAsync(owner, account).ConfigureAwait(true)).Status);
         Assert.Equal(members + 1, await this.MembersAsync(organization).ConfigureAwait(true));
@@ -495,7 +464,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
             accounts.ProvisionMemberAsync(owner, Account("hai@example.test"))).ConfigureAwait(true);
         Assert.Equal([OpStatus.Ok, OpStatus.Conflict], plain.Select(static o => o.Status).Order());
         Assert.Equal(members + 2, await this.MembersAsync(organization).ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM staff_record WHERE member_id IS NOT NULL").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM staff_record WHERE member_id IS NOT NULL").ConfigureAwait(true));
     }
 
     [Fact]
@@ -507,7 +476,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         long members = await this.MembersAsync(organization).ConfigureAwait(true);
 
         // The role rises above the caller between the decision and the write.
-        (IStaffRecordStore store, ChangingStaffRecordStore proxy) = ChangingStaffRecordStore.Around(new PostgresStaffRecordStore(_runtime), () => this.ExecAsync(
+        (IStaffRecordStore store, ChangingStaffRecordStore proxy) = ChangingStaffRecordStore.Around(new PostgresStaffRecordStore(_postgres.Runtime), () => _postgres.ExecAsync(
             $"UPDATE organization_role SET priority = 250, revision = nextval('organization_role_revision_seq') WHERE id = '{role}'"));
         ProvisionMemberOutcome outcome = await this.Service(store).GiveSignInAsync(
             Caller(organization, "admin", HrRead, HrManage),
@@ -525,7 +494,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
     {
         Organization organization = await this.SeedOrganizationAsync().ConfigureAwait(true);
         Guid record = await this.RecordAsync(organization, "Minh").ConfigureAwait(true);
-        NpgsqlConnection holder = await _admin.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection holder = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (holder.ConfigureAwait(true))
         {
             NpgsqlTransaction transaction = await holder.BeginTransactionAsync().ConfigureAwait(true);
@@ -544,7 +513,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
                 Assert.False(writing.IsCompleted);
 
                 // While it waits, the record is still free.
-                await this.ExecAsync($"SELECT 1 FROM staff_record WHERE id = '{record}' FOR UPDATE NOWAIT").ConfigureAwait(true);
+                await _postgres.ExecAsync($"SELECT 1 FROM staff_record WHERE id = '{record}' FOR UPDATE NOWAIT").ConfigureAwait(true);
                 await transaction.RollbackAsync().ConfigureAwait(true);
                 Assert.Equal(OpStatus.Ok, (await writing.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true)).Status);
             }
@@ -580,8 +549,8 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
             (OpStatus status, Guid kept) = await service.MergeAsync(owner, first, await this.VersionAsync(first).ConfigureAwait(true), second, await this.VersionAsync(second).ConfigureAwait(true)).ConfigureAwait(true);
 
             Assert.Equal((OpStatus.Ok, full), (status, kept));
-            Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM staff_record WHERE id = '{empty}'").ConfigureAwait(true));
-            Assert.Equal("trong@example.test", await this.ScalarAsync<string>($"SELECT email FROM staff_record WHERE id = '{full}'").ConfigureAwait(true));
+            Assert.Equal(0L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM staff_record WHERE id = '{empty}'").ConfigureAwait(true));
+            Assert.Equal("trong@example.test", await _postgres.ScalarAsync<string>($"SELECT email FROM staff_record WHERE id = '{full}'").ConfigureAwait(true));
         }
 
         // Neither empty: nothing is written.
@@ -592,7 +561,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         Assert.Equal(
             (OpStatus.Conflict, Guid.Empty),
             await service.MergeAsync(owner, one, await this.VersionAsync(one).ConfigureAwait(true), two, await this.VersionAsync(two).ConfigureAwait(true)).ConfigureAwait(true));
-        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM staff_record WHERE id IN ('{one}', '{two}')").ConfigureAwait(true));
+        Assert.Equal(2L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM staff_record WHERE id IN ('{one}', '{two}')").ConfigureAwait(true));
     }
 
     [Fact]
@@ -609,7 +578,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
             Guid first = await this.RecordAsync(organization, "Một", onFirst ? account : null).ConfigureAwait(true);
             Guid second = await this.RecordAsync(organization, "Hai", onFirst ? null : account).ConfigureAwait(true);
             Assert.Equal((OpStatus.Ok, first), await service.MergeAsync(owner, first, 1, second, 1).ConfigureAwait(true));
-            Assert.Equal(account, await this.ScalarAsync<Guid>($"SELECT member_id FROM staff_record WHERE id = '{first}'").ConfigureAwait(true));
+            Assert.Equal(account, await _postgres.ScalarAsync<Guid>($"SELECT member_id FROM staff_record WHERE id = '{first}'").ConfigureAwait(true));
         }
 
         Guid x = await this.MemberAsync(organization, "X", "x@example.test").ConfigureAwait(true);
@@ -625,9 +594,9 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Invalid, (await service.MergeAsync(owner, a, 1, a, 1).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.NotFound, (await service.MergeAsync(owner, a, 1, Guid.CreateVersion7(), 1).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, (await service.MergeAsync(Caller(organization, HrRead, HrManage), a, 1, b, 1).ConfigureAwait(true)).Status);
-        await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
         Assert.Equal(OpStatus.Conflict, (await service.MergeAsync(owner, a, 1, b, 1).ConfigureAwait(true)).Status);
-        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM staff_record WHERE id IN ('{a}', '{b}')").ConfigureAwait(true));
+        Assert.Equal(2L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM staff_record WHERE id IN ('{a}', '{b}')").ConfigureAwait(true));
     }
 
     [Fact]
@@ -642,7 +611,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         Guid kept = await this.RecordAsync(organization, "Quân").ConfigureAwait(true);
         Guid going = await this.RecordAsync(organization, "Quân", holder).ConfigureAwait(true);
         string before = await this.SnapshotAsync(organization).ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             """
             CREATE FUNCTION nx_test_fault() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fault'; END $$;
             CREATE TRIGGER nx_test_fault BEFORE INSERT ON audit_log FOR EACH ROW EXECUTE FUNCTION nx_test_fault();
@@ -673,7 +642,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
             if (operation == "signin")
             {
                 // The record had this account; it is erased while a new one is given.
-                await this.ExecAsync($"UPDATE staff_record SET member_id = '{account}' WHERE id = '{bare}'").ConfigureAwait(true);
+                await _postgres.ExecAsync($"UPDATE staff_record SET member_id = '{account}' WHERE id = '{bare}'").ConfigureAwait(true);
             }
 
             List<Task> race =
@@ -692,7 +661,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
             }
 
             await Task.WhenAll(race).WaitAsync(TimeSpan.FromSeconds(60)).ConfigureAwait(true);
-            Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM staff_record WHERE member_id = '{account}'").ConfigureAwait(true));
+            Assert.Equal(0L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM staff_record WHERE member_id = '{account}'").ConfigureAwait(true));
         }
     }
 
@@ -712,9 +681,9 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, await service.WriteAsync(owner, record, 1, personal).ConfigureAwait(true));
         Assert.Equal("moi@example.test", await this.EmailAsync(record).ConfigureAwait(true));
 
-        await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
         Assert.Equal(OpStatus.Conflict, await service.WriteAsync(owner, record, 2, personal with { Email = string.Empty }).ConfigureAwait(true));
-        await this.ExecAsync($"UPDATE organization SET legal_hold = false WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE organization SET legal_hold = false WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await service.WriteAsync(owner, record, 2, personal with { Email = " " }).ConfigureAwait(true));
         Assert.Equal(string.Empty, await this.EmailAsync(record).ConfigureAwait(true));
 
@@ -722,7 +691,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         Guid stayRecord = await this.RecordAsync(organization, "Ở Lại", stays, "giu@example.test").ConfigureAwait(true);
         Guid leaves = await this.MemberAsync(organization, "Nghỉ", "nghi@example.test").ConfigureAwait(true);
         Guid leftRecord = await this.RecordAsync(organization, "Nghỉ", leaves, "bo@example.test").ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE staff_record SET leaving_date = date '2026-01-01' WHERE id = '{leftRecord}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE staff_record SET leaving_date = date '2026-01-01' WHERE id = '{leftRecord}'").ConfigureAwait(true);
         await this.EraseThroughStoreAsync(organization, stays).ConfigureAwait(true);
         await this.EraseThroughStoreAsync(organization, leaves).ConfigureAwait(true);
         Assert.Equal("giu@example.test", await this.EmailAsync(stayRecord).ConfigureAwait(true));
@@ -744,7 +713,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
             records.Add(record);
         }
 
-        AuditLogService log = new(new PostgresAuditLogReader(_runtime));
+        AuditLogService log = new(new PostgresAuditLogReader(_postgres.Runtime));
         async Task<List<AuditLogListItem>> ReadAllAsync(RequestContext caller)
         {
             List<AuditLogListItem> rows = [];
@@ -786,7 +755,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
     {
         Organization organization = await this.SeedOrganizationAsync().ConfigureAwait(true);
         await this.BulkAsync(organization, 5000).ConfigureAwait(true);
-        await this.ExecAsync($"INSERT INTO staff_retention (organization_id, months) VALUES ('{organization.Id.Value}', 12); ANALYZE").ConfigureAwait(true);
+        await _postgres.ExecAsync($"INSERT INTO staff_retention (organization_id, months) VALUES ('{organization.Id.Value}', 12); ANALYZE").ConfigureAwait(true);
 
         Type type = typeof(PostgresStaffRecordStore).Assembly.GetType("Nx.Infrastructure.Persistence.Identity.StaffRecords.StaffRecordSql", throwOnError: true)!;
         string sql = (string)type.GetField("ListPeople", BindingFlags.Static | BindingFlags.NonPublic)!.GetRawConstantValue()!;
@@ -800,7 +769,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         ];
         foreach ((string name, string search, int signIn, bool middle) in reads)
         {
-            using NpgsqlCommand command = _runtime.CreateCommand(
+            using NpgsqlCommand command = _postgres.Runtime.CreateCommand(
                 $"SELECT set_config('nx.organization_id', '{organization.Id.Value}', false); EXPLAIN (ANALYZE, BUFFERS) " + Inline(sql, organization, search, signIn, middle));
             NpgsqlDataReader reader = await command.ExecuteReaderAsync().ConfigureAwait(true);
             await using (reader.ConfigureAwait(true))
@@ -876,33 +845,23 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
             });
         }
 
-        return new RequestContext(
-            organization.Id,
-            new MemberId(organization.Actor),
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            default,
-            EffectivePermissionSet.FromDefinitions(held),
-            0,
-            1,
-            CancellationToken.None);
+        return TestRequests.Context(organization.Id, new MemberId(organization.Actor), EffectivePermissionSet.FromDefinitions(held));
     }
 
     private MemberProvisioning Provisioning()
-        => new(new PostgresMemberDirectory(_runtime), new PostgresOrganizationRoleStore(_runtime), new PostgresOrganizationStore(_runtime), _time);
+        => new(new PostgresMemberDirectory(_postgres.Runtime), new PostgresOrganizationRoleStore(_postgres.Runtime), new PostgresOrganizationStore(_postgres.Runtime), _time);
 
     private PeopleService People()
-        => new(new PostgresPeopleStore(_runtime), null, _time, NullLogger<PeopleService>.Instance);
+        => new(new PostgresPeopleStore(_postgres.Runtime), null, _time, NullLogger<PeopleService>.Instance);
 
     private StaffRecordService Service(IStaffRecordStore? store = null)
-        => new(store ?? new PostgresStaffRecordStore(_runtime), null, this.Provisioning(), _time, NullLogger<StaffRecordService>.Instance);
+        => new(store ?? new PostgresStaffRecordStore(_postgres.Runtime), null, this.Provisioning(), _time, NullLogger<StaffRecordService>.Instance);
 
     private MemberAccountService Accounts()
     {
-        PostgresIdentityStores stores = new(_runtime);
+        PostgresIdentityStores stores = new(_postgres.Runtime);
         return new MemberAccountService(
-            stores.Members, stores.Credentials, new PostgresOrganizationRoleStore(_runtime), stores.Sessions,
+            stores.Members, stores.Credentials, new PostgresOrganizationRoleStore(_postgres.Runtime), stores.Sessions,
             new RoleChangeHarness.RecordingRealtime(), _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), stores.Organizations);
     }
 
@@ -910,8 +869,8 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
     {
         OrganizationId id = OrganizationId.NewVersion7();
         Organization organization = new(id, Guid.CreateVersion7());
-        await this.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{id.Value}', 'o-{id.Value:N}', 'Organization', 1)").ConfigureAwait(false);
-        await new PostgresOrganizationRoleStore(_runtime)
+        await PostgresSeed.OrganizationAsync(_postgres.Admin, id.Value, $"o-{id.Value:N}", "Organization").ConfigureAwait(false);
+        await new PostgresOrganizationRoleStore(_postgres.Runtime)
             .EnsureSystemRolesSeededAsync(id, SystemRoleCatalog.CreateSystemRoles(id, s_now))
             .ConfigureAwait(false);
         await this.InsertMemberAsync(organization, organization.Actor, "Quản trị", "chu@example.test", MemberStatus.Active, s_now).ConfigureAwait(false);
@@ -931,7 +890,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
     }
 
     private Task InsertMemberAsync(Organization organization, Guid id, string name, string email, MemberStatus status, DateTimeOffset? lastSeen)
-        => this.ExecAsync(
+        => _postgres.ExecAsync(
             $"""
             INSERT INTO member (organization_id, id, display_name, email_normalized, organization_role, status, last_seen_at)
             VALUES ('{organization.Id.Value}', '{id}', '{name}', '{email.ToLowerInvariant()}', 1, {(int)status},
@@ -941,7 +900,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
     private async Task<Guid> RecordAsync(Organization organization, string name, Guid? account = null, string email = "")
     {
         Guid id = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO staff_record (organization_id, id, name, member_id, email, created_at, updated_at)
             VALUES ('{organization.Id.Value}', '{id}', '{name}', {(account is { } a ? "'" + a + "'" : "NULL")}, '{email.ToLowerInvariant()}', now(), now())
@@ -952,7 +911,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
     private async Task<Guid> RoleAsync(Organization organization, string slug, int priority, params string[] permissions)
     {
         Guid id = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO organization_role (organization_id, id, slug, display_name, priority, authority_tier, permissions)
             VALUES ('{organization.Id.Value}', '{id}', '{slug}', '{slug}', {priority}, {(int)PermissionLevel.USER},
@@ -962,7 +921,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
     }
 
     private Task GrantAsync(Organization organization, Guid member, Guid role, DateTimeOffset? expires)
-        => this.ExecAsync(
+        => _postgres.ExecAsync(
             $"""
             INSERT INTO member_role (organization_id, member_id, role_id, expires_at)
             VALUES ('{organization.Id.Value}', '{member}', '{role}', {(expires is { } e ? "'" + Stamp(e) + "'" : "NULL")})
@@ -972,7 +931,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         => this.EraseThroughStoreAsync(organization, member);
 
     private Task EraseThroughStoreAsync(Organization organization, Guid member)
-        => new PostgresDataSubjectErasureStore(_runtime).ScrubMemberAsync(
+        => new PostgresDataSubjectErasureStore(_postgres.Runtime).ScrubMemberAsync(
             organization.Id,
             new MemberId(member),
             s_now,
@@ -982,7 +941,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
     private Task FillAsync(Organization organization, Guid record, string filled)
     {
         string key = $"'{organization.Id.Value}', '{record}', gen_random_uuid()";
-        return this.ExecAsync(filled switch
+        return _postgres.ExecAsync(filled switch
         {
             "contract" => $"INSERT INTO staff_contract (organization_id, record_id, id, contract_type, number, signing_date) VALUES ({key}, 2, 'HD', current_date)",
             "pay" => $"INSERT INTO staff_pay (organization_id, record_id, id, effective_date, pay_grade) VALUES ({key}, current_date, 'A')",
@@ -1002,14 +961,14 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
     private async Task WaitForAdvisoryWaiterAsync()
     {
         using CancellationTokenSource stop = new(TimeSpan.FromSeconds(30));
-        while (await this.ScalarAsync<long>("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted").ConfigureAwait(false) == 0)
+        while (await _postgres.ScalarAsync<long>("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted").ConfigureAwait(false) == 0)
         {
             await Task.Delay(20, stop.Token).ConfigureAwait(false);
         }
     }
 
     private Task<string> SnapshotAsync(Organization organization)
-        => this.ScalarAsync<string>(
+        => _postgres.ScalarAsync<string>(
             $"""
             SELECT concat_ws('|',
                 (SELECT string_agg(concat_ws(',', id, member_id, version), ';' ORDER BY id) FROM staff_record WHERE organization_id = '{organization.Id.Value}'),
@@ -1018,7 +977,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
             """);
 
     private Task BulkAsync(Organization organization, int count)
-        => this.ExecAsync(
+        => _postgres.ExecAsync(
             $"""
             INSERT INTO member (organization_id, id, display_name, email_normalized, organization_role, status, last_seen_at, must_change_password)
             SELECT '{organization.Id.Value}', gen_random_uuid(), CASE WHEN g % 50 = 0 THEN 'Nguyễn Thị Đặng' ELSE 'Person ' || (g % 40) END,
@@ -1039,28 +998,16 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
             """);
 
     private Task<long> MembersAsync(Organization organization)
-        => this.ScalarAsync<long>($"SELECT count(*) FROM member WHERE organization_id = '{organization.Id.Value}'");
+        => _postgres.ScalarAsync<long>($"SELECT count(*) FROM member WHERE organization_id = '{organization.Id.Value}'");
 
     private Task<long> VersionAsync(Guid record)
-        => this.ScalarAsync<long>($"SELECT version FROM staff_record WHERE id = '{record}'");
+        => _postgres.ScalarAsync<long>($"SELECT version FROM staff_record WHERE id = '{record}'");
 
     private Task<string> EmailAsync(Guid record)
-        => this.ScalarAsync<string>($"SELECT email FROM staff_record WHERE id = '{record}'");
+        => _postgres.ScalarAsync<string>($"SELECT email FROM staff_record WHERE id = '{record}'");
 
     private Task<long> AuditsAsync(AuditAction action)
-        => this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = {(int)action}");
-
-    private async Task ExecAsync(string sql)
-    {
-        using NpgsqlCommand command = _admin.CreateCommand(sql);
-        _ = await command.ExecuteNonQueryAsync().ConfigureAwait(false);
-    }
-
-    private async Task<T> ScalarAsync<T>(string sql)
-    {
-        using NpgsqlCommand command = _admin.CreateCommand(sql);
-        return (T)(await command.ExecuteScalarAsync().ConfigureAwait(false))!;
-    }
+        => _postgres.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = {(int)action}");
 
     private sealed record Organization(OrganizationId Id, Guid Actor);
 }

@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
@@ -13,17 +12,22 @@ using Npgsql;
 using Nx.Abstractions.Persistence.Retention;
 using Nx.Application.Retention;
 using Nx.Application.Tests.Fixtures;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Inbound;
 using Nx.Domain.Omnichannel.Messaging;
 using Nx.Domain.Retention;
-using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel.Inbound;
 using Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -41,34 +45,15 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
 
     private readonly PostgresTestDatabase _postgres = new();
 
-    private NpgsqlDataSource? _admin;
-    private NpgsqlDataSource? _runtime;
-
     /// <summary>The runtime role under the application name that <see cref="PauseWritersAsync"/> stops.</summary>
     private NpgsqlDataSource? _paused;
 
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
-        _admin = PostgresDataSourceFactory.Create(adminConnStr);
-        await SqlMigrationRunner.MigrateAsync(_admin).ConfigureAwait(false);
 
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-
-        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr) { Username = "nx_runtime", Password = "nx_runtime_test" };
-        _runtime = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-        runtimeBuilder.ApplicationName = "paused-writer";
-        _paused = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
+        _paused = PostgresDataSourceFactory.Create(
+            new NpgsqlConnectionStringBuilder(_postgres.GetRuntimeConnectionString()) { ApplicationName = "paused-writer" }.ConnectionString);
     }
 
     public async Task DisposeAsync()
@@ -76,16 +61,6 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
         if (_paused is not null)
         {
             await _paused.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_runtime is not null)
-        {
-            await _runtime.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_admin is not null)
-        {
-            await _admin.DisposeAsync().ConfigureAwait(false);
         }
 
         await _postgres.DisposeAsync().ConfigureAwait(false);
@@ -121,7 +96,7 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
         _ = await this.SeedMediaAsync(s).ConfigureAwait(true);
 
         await this.StoreInMessageAsync(s, inMessage).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE omni_contact SET avatar_object_id = '{picture}' WHERE id = '{s.Contact}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE omni_contact SET avatar_object_id = '{picture}' WHERE id = '{s.Contact}';").ConfigureAwait(true);
         await this.SeedEventAsync(s, "waiting", Payload(waiting, secondOfEvent)).ConfigureAwait(true);
         await this.SeedEventAsync(s, "dead", Payload(dead), deadLettered: true).ConfigureAwait(true);
         await this.SeedEventAsync(s, "processed", Payload(processed), processed: true).ConfigureAwait(true);
@@ -144,7 +119,7 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
         Assert.Equal(0, await this.SweepAsync(s).ConfigureAwait(true));
         await this.AssertCommittedAsync(s, [copy]).ConfigureAwait(true);
 
-        Assert.Equal(1, await new PostgresInboundEventStore(_runtime!)
+        Assert.Equal(1, await new PostgresInboundEventStore(_postgres.Runtime)
             .RedactDeadLetteredInboundPayloadsAsync(s.Organization, DateTimeOffset.UtcNow.AddDays(1), 10).ConfigureAwait(true));
 
         Assert.Equal(1, await this.SweepAsync(s).ConfigureAwait(true));
@@ -158,13 +133,13 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
         Guid first = await this.SeedMediaAsync(s).ConfigureAwait(true);
         Guid ofDuplicate = await this.SeedMediaAsync(s).ConfigureAwait(true);
         Guid ofEcho = await this.SeedMediaAsync(s).ConfigureAwait(true);
-        PostgresInboundEventStore events = new(_runtime!);
+        PostgresInboundEventStore events = new(_postgres.Runtime);
 
         Assert.True(await events.TryEnqueueInboundEventAsync(s.Organization, s.Account, "key", Payload(first)).ConfigureAwait(true));
         Assert.False(await events.TryEnqueueInboundEventAsync(s.Organization, s.Account, "key", Payload(ofDuplicate)).ConfigureAwait(true));
-        await this.ApplyAsync(s, "key", first, _runtime!).ConfigureAwait(true);
+        await this.ApplyAsync(s, "key", first, _postgres.Runtime).ConfigureAwait(true);
         Assert.True(await events.TryEnqueueInboundEventAsync(s.Organization, s.Account, "echo", Payload(ofEcho)).ConfigureAwait(true));
-        await this.ApplyAsync(s, "echo", ofEcho, _runtime!).ConfigureAwait(true);
+        await this.ApplyAsync(s, "echo", ofEcho, _postgres.Runtime).ConfigureAwait(true);
 
         RetentionPassResult pass = await this.PurgeAsync(s, s_due).ConfigureAwait(true);
 
@@ -179,13 +154,13 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
         Seeded b = await this.SeedAsync("free-b").ConfigureAwait(true);
         Guid ofA = await this.SeedMediaAsync(a).ConfigureAwait(true);
         Guid ofB = await this.SeedMediaAsync(b).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{a.Organization.Value}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{a.Organization.Value}';").ConfigureAwait(true);
 
         Assert.Equal(0, await this.SweepAsync(a).ConfigureAwait(true));
         await this.AssertCommittedAsync(a, [ofA]).ConfigureAwait(true);
         await this.AssertCommittedAsync(b, [ofB]).ConfigureAwait(true);
 
-        await this.ExecAsync($"UPDATE organization SET legal_hold = false WHERE id = '{a.Organization.Value}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE organization SET legal_hold = false WHERE id = '{a.Organization.Value}';").ConfigureAwait(true);
 
         Assert.Equal(1, await this.SweepAsync(a).ConfigureAwait(true));
         await this.AssertCommittedAsync(a, []).ConfigureAwait(true);
@@ -243,8 +218,8 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
         await using (gate.ConfigureAwait(true))
         {
             Task<int> sweep = this.SweepAsync(s);
-            await this.WaitForLockWaitersAsync(1, sweep).ConfigureAwait(true);
-            await this.ApplyAsync(s, "race", copy, _runtime!).ConfigureAwait(true);
+            await _postgres.WaitForLockWaitersAsync(1, sweep).ConfigureAwait(true);
+            await this.ApplyAsync(s, "race", copy, _postgres.Runtime).ConfigureAwait(true);
 
             await OpenGateAsync(gate).ConfigureAwait(true);
 
@@ -268,7 +243,7 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
         await using (gate.ConfigureAwait(true))
         {
             Task apply = this.ApplyAsync(s, "race", copy, _paused!);
-            await this.WaitForLockWaitersAsync(1, apply).ConfigureAwait(true);
+            await _postgres.WaitForLockWaitersAsync(1, apply).ConfigureAwait(true);
 
             int queued = await this.SweepAsync(s).ConfigureAwait(true);
             await OpenGateAsync(gate).ConfigureAwait(true);
@@ -289,15 +264,15 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
         Seeded s = await this.SeedAsync("resend-late").ConfigureAwait(true);
         Guid copy = await this.SeedMediaAsync(s).ConfigureAwait(true);
 
-        NpgsqlConnection sweep = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection sweep = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (sweep.ConfigureAwait(true))
         {
             NpgsqlTransaction transaction = await sweep.BeginTransactionAsync().ConfigureAwait(true);
             using NpgsqlCommand queue = new($"UPDATE storage_object SET status = {PendingDelete} WHERE id = '{copy}';", sweep, transaction);
             _ = await queue.ExecuteNonQueryAsync().ConfigureAwait(true);
 
-            Task<bool> send = this.SendAsync(s, copy, _runtime!);
-            await this.WaitForLockWaitersAsync(1, send).ConfigureAwait(true);
+            Task<bool> send = this.SendAsync(s, copy, _postgres.Runtime);
+            await _postgres.WaitForLockWaitersAsync(1, send).ConfigureAwait(true);
             Assert.False(send.IsCompleted, "The send finished without waiting for the lock.");
             await transaction.CommitAsync().ConfigureAwait(true);
 
@@ -318,7 +293,7 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
         await using (gate.ConfigureAwait(true))
         {
             Task<bool> send = this.SendAsync(s, copy, _paused!);
-            await this.WaitForLockWaitersAsync(1, send).ConfigureAwait(true);
+            await _postgres.WaitForLockWaitersAsync(1, send).ConfigureAwait(true);
 
             int queued = await this.SweepAsync(s).ConfigureAwait(true);
             await OpenGateAsync(gate).ConfigureAwait(true);
@@ -341,8 +316,8 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
         await using (gate.ConfigureAwait(true))
         {
             Task<int> sweep = this.SweepAsync(s);
-            await this.WaitForLockWaitersAsync(1, sweep).ConfigureAwait(true);
-            Assert.True(await this.SendAsync(s, copy, _runtime!).ConfigureAwait(true));
+            await _postgres.WaitForLockWaitersAsync(1, sweep).ConfigureAwait(true);
+            Assert.True(await this.SendAsync(s, copy, _postgres.Runtime).ConfigureAwait(true));
 
             await OpenGateAsync(gate).ConfigureAwait(true);
 
@@ -356,7 +331,7 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
     public async Task SweepPick_ReadsTheUnprocessedEventsOnce_EvenWhenTheyDoNotFitInHashMemory()
     {
         Seeded s = await this.SeedAsync("plan").ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $$$"""
             INSERT INTO omni_inbound_event (organization_id, id, channel_account_id, provider_event_key, payload)
             SELECT '{{{s.Organization.Value}}}', gen_random_uuid(), '{{{s.Account}}}', 'k' || i,
@@ -365,7 +340,7 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
             ANALYZE omni_inbound_event;
             """).ConfigureAwait(true);
 
-        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (conn.ConfigureAwait(true))
         {
             using NpgsqlCommand memory = new("SET work_mem = '64kB';", conn);
@@ -390,7 +365,7 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
     {
         Seeded s = await this.SeedAsync("stale").ConfigureAwait(true);
         string organization = $"'{s.Organization.Value}'";
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             SET session_replication_role = replica;
             ALTER TABLE omni_inbound_event SET (autovacuum_enabled = off);
@@ -417,7 +392,7 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
             """).ConfigureAwait(true);
 
         await PostgresPlan.AssertReadOnceAsync(
-            _admin!,
+            _postgres.Admin,
             RetentionSql.LockUnheldCustomerMedia,
             "omni_inbound_event",
             s.Organization.Value,
@@ -449,7 +424,7 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
 
     private async Task<NpgsqlConnection> CloseGateAsync()
     {
-        NpgsqlConnection gate = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection gate = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         using NpgsqlCommand close = new("SELECT pg_advisory_lock(537);", gate);
         _ = await close.ExecuteNonQueryAsync().ConfigureAwait(false);
         return gate;
@@ -457,7 +432,7 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
 
     /// <summary>Stops a writer of <see cref="_paused"/> at the closed gate when the trigger of <paramref name="timing"/> fires.</summary>
     private Task PauseWritersAsync(string timing)
-        => this.ExecAsync(
+        => _postgres.ExecAsync(
             $"""
             CREATE FUNCTION test_pause_writer() RETURNS trigger LANGUAGE plpgsql AS $f$
             BEGIN
@@ -472,7 +447,7 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
 
     /// <summary>Stops the sweep's picking statement at the closed gate, after it took its snapshot and before it locked a row.</summary>
     private Task PauseSweepAsync()
-        => this.ExecAsync(
+        => _postgres.ExecAsync(
             """
             CREATE FUNCTION test_pause_sweep() RETURNS boolean LANGUAGE plpgsql VOLATILE AS $f$
             BEGIN
@@ -484,18 +459,6 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
             $f$;
             CREATE POLICY test_pause_sweep ON storage_object AS RESTRICTIVE FOR SELECT TO nx_app USING (test_pause_sweep());
             """);
-
-    /// <summary>Waits until <paramref name="count"/> backends wait for a lock, or <paramref name="operation"/> ends.</summary>
-    private async Task WaitForLockWaitersAsync(long count, Task operation)
-    {
-        Stopwatch waited = Stopwatch.StartNew();
-        while (!operation.IsCompleted
-            && await this.ScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock';").ConfigureAwait(false) < count)
-        {
-            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(20), "The lock waiters did not appear.");
-            await Task.Delay(TimeSpan.FromMilliseconds(20)).ConfigureAwait(false);
-        }
-    }
 
     /// <summary>Applies the event of <paramref name="key"/> as the Host does: the message commits first, then the event is marked.</summary>
     private async Task ApplyAsync(Seeded s, string key, Guid copy, NpgsqlDataSource source)
@@ -517,7 +480,7 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
                     AttachmentSizeBytes = 5,
                 })
             .ConfigureAwait(false);
-        Guid eventId = await this.ScalarAsync<Guid>($"SELECT id FROM omni_inbound_event WHERE organization_id = '{s.Organization.Value}' AND provider_event_key = '{key}';").ConfigureAwait(false);
+        Guid eventId = await _postgres.ScalarAsync<Guid>($"SELECT id FROM omni_inbound_event WHERE organization_id = '{s.Organization.Value}' AND provider_event_key = '{key}';").ConfigureAwait(false);
         await new PostgresInboundEventStore(source).MarkInboundEventProcessedAsync(s.Organization, eventId).ConfigureAwait(false);
     }
 
@@ -541,8 +504,8 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
 
     private Task<RetentionPassResult> PurgeAsync(Seeded s, DateTimeOffset now)
         => new RetentionPurgeService(
-                new PostgresRetentionStore(_runtime!),
-                new PostgresStorageObjectDeletionQueue(_runtime!),
+                new PostgresRetentionStore(_postgres.Runtime),
+                new PostgresStorageObjectDeletionQueue(_postgres.Runtime),
                 new FakeStoredObjectClient(),
                 new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
                 new FakeTimeProvider(now),
@@ -550,7 +513,7 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
             .PurgeOrganizationAsync(s.Organization, default);
 
     private Task<int> SweepAsync(Seeded s, int limit = 10)
-        => new PostgresRetentionStore(_runtime!)
+        => new PostgresRetentionStore(_postgres.Runtime)
             .QueueUnheldFilesAsync(
                 s.Organization,
                 UnheldFileKind.CustomerMedia,
@@ -562,17 +525,17 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
             .WaitAsync(TimeSpan.FromSeconds(20));
 
     private Task<long> HoldersAsync(Guid copy)
-        => this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE attachment_object_id = '{copy}';");
+        => _postgres.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE attachment_object_id = '{copy}';");
 
-    private Task<short> StatusAsync(Guid copy) => this.ScalarAsync<short>($"SELECT status FROM storage_object WHERE id = '{copy}';");
+    private Task<short> StatusAsync(Guid copy) => _postgres.ScalarAsync<short>($"SELECT status FROM storage_object WHERE id = '{copy}';");
 
     private Task<Guid[]> ObjectsAsync(Seeded s)
-        => this.ScalarAsync<Guid[]>($"SELECT COALESCE(array_agg(id), '{{}}') FROM storage_object WHERE organization_id = '{s.Organization.Value}';");
+        => _postgres.ScalarAsync<Guid[]>($"SELECT COALESCE(array_agg(id), '{{}}') FROM storage_object WHERE organization_id = '{s.Organization.Value}';");
 
     /// <summary>Asserts that the committed storage objects of the organization are exactly <paramref name="expected"/>.</summary>
     private async Task AssertCommittedAsync(Seeded s, IReadOnlyList<Guid> expected)
     {
-        Guid[] committed = await this.ScalarAsync<Guid[]>($"SELECT COALESCE(array_agg(id), '{{}}') FROM storage_object WHERE organization_id = '{s.Organization.Value}' AND status = {Committed};").ConfigureAwait(false);
+        Guid[] committed = await _postgres.ScalarAsync<Guid[]>($"SELECT COALESCE(array_agg(id), '{{}}') FROM storage_object WHERE organization_id = '{s.Organization.Value}' AND status = {Committed};").ConfigureAwait(false);
         Assert.Equal(expected.Order(), committed.Order());
     }
 
@@ -580,14 +543,11 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
     {
         Seeded s = new(OrganizationId.NewVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
         Guid tenant = s.Organization.Value;
-        await this.ExecAsync(
-            $"""
-            INSERT INTO organization (id, slug, name, status) VALUES ('{tenant}', '{slug}', 'Organization {slug}', 1);
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{tenant}', '{s.Member}', 'Member', 1, 2);
-            INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, state, created_by_member_id) VALUES ('{tenant}', '{s.Account}', 1, 'Zalo', 2, '{s.Member}');
-            INSERT INTO omni_contact (organization_id, id, display_name) VALUES ('{tenant}', '{s.Contact}', 'Placeholder');
-            INSERT INTO omni_conversation (organization_id, id, channel_account_id, contact_id, provider_thread_id, state, kind) VALUES ('{tenant}', '{s.Conversation}', '{s.Account}', '{s.Contact}', 'other', 1, 1);
-            """).ConfigureAwait(false);
+        await PostgresSeed.OrganizationAsync(_postgres.Admin, tenant, slug, $"Organization {slug}").ConfigureAwait(false);
+        await PostgresSeed.MemberAsync(_postgres.Admin, tenant, s.Member, "Member", OrganizationRole.Guest, MemberStatus.Active).ConfigureAwait(false);
+        await PostgresSeed.ChannelAccountAsync(_postgres.Admin, tenant, s.Account, ChannelKind.ZaloPersonal, "Zalo", ChannelAccountState.Active, s.Member).ConfigureAwait(false);
+        await PostgresSeed.ContactAsync(_postgres.Admin, tenant, s.Contact, "Placeholder").ConfigureAwait(false);
+        await PostgresSeed.ConversationAsync(_postgres.Admin, tenant, s.Conversation, s.Account, s.Contact, "other", ConversationState.Open, 1).ConfigureAwait(false);
         return s;
     }
 
@@ -595,7 +555,7 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
     {
         Guid id = Guid.CreateVersion7();
         string committed = (committedAt ?? s_copied).ToString("O", CultureInfo.InvariantCulture);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO storage_object (organization_id, id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at, committed_at)
             VALUES ('{s.Organization.Value}', '{id}', 5, '{s.Organization.Value:N}/omni-media/{id:N}', 'f.png', 'image/png', 5, {Committed}, '{committed}', '{committed}');
@@ -604,7 +564,7 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
     }
 
     private Task StoreInMessageAsync(Seeded s, Guid copy)
-        => this.ExecAsync(
+        => _postgres.ExecAsync(
             $"""
             INSERT INTO omni_message (organization_id, conversation_id, seq, id, direction, body, attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes, delivery_state, created_at)
             VALUES ('{s.Organization.Value}', '{s.Conversation}', 1, '{Guid.CreateVersion7()}', 1, '', '{copy}', 'f.png', 'image/png', 5, 1, now());
@@ -612,7 +572,7 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
 
     private async Task SeedEventAsync(Seeded s, string key, string payload, bool processed = false, bool deadLettered = false)
     {
-        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         await using (conn.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(
@@ -626,26 +586,6 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
             _ = cmd.Parameters.AddWithValue(s.Account);
             _ = cmd.Parameters.AddWithValue(key);
             _ = cmd.Parameters.AddWithValue(payload);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
-    }
-
-    private async Task<T> ScalarAsync<T>(string sql)
-    {
-        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            return (T)(await cmd.ExecuteScalarAsync().ConfigureAwait(false))!;
-        }
-    }
-
-    private async Task ExecAsync(string sql)
-    {
-        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
             _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
         }
     }

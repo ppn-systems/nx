@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat.Messages;
@@ -147,7 +146,7 @@ public sealed class ClearForEveryoneStoreIntegrationTests : IAsyncLifetime
                 await LockMemberAsync(other, tx, s.Room, ordered[0]).ConfigureAwait(true);
                 clear = new PostgresRoomModerationStore(dataSource)
                     .ClearHistoryForEveryoneAsync(s.Organization, s.Room, s.Owner, OrganizationRole.Member, 1, _db.Now);
-                await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
+                await _db.Database.WaitForLockWaitersAsync(1, runtimeOnly: true).ConfigureAwait(true);
                 // A clear that already held a later row would deadlock here.
                 await LockMemberAsync(other, tx, s.Room, ordered[^1]).WaitAsync(s_bound).ConfigureAwait(true);
                 await tx.CommitAsync().ConfigureAwait(true);
@@ -364,9 +363,9 @@ public sealed class ClearForEveryoneStoreIntegrationTests : IAsyncLifetime
                 await LockRoomAsync(blocker, tx, s.Room).ConfigureAwait(true);
                 // The send queues first, so it commits before the clear reads the room.
                 send = this.SendAsync(s, s.Owner, [s.Member]);
-                await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
+                await _db.Database.WaitForLockWaitersAsync(1, runtimeOnly: true).ConfigureAwait(true);
                 clear = this.ClearAsync(s, s.Owner, OrganizationRole.Member, upTo: 1);
-                await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
+                await _db.Database.WaitForLockWaitersAsync(2, runtimeOnly: true).ConfigureAwait(true);
                 await tx.CommitAsync().ConfigureAwait(true);
             }
         }
@@ -485,7 +484,7 @@ public sealed class ClearForEveryoneStoreIntegrationTests : IAsyncLifetime
             {
                 await LockRoomAsync(connection, tx, s.Room).ConfigureAwait(false);
                 pending = blocked();
-                await this.WaitForLockWaitersAsync(1).ConfigureAwait(false);
+                await _db.Database.WaitForLockWaitersAsync(1, runtimeOnly: true).ConfigureAwait(false);
                 using NpgsqlCommand cmd = new(write, connection, tx);
                 _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
                 await tx.CommitAsync().ConfigureAwait(false);
@@ -493,16 +492,6 @@ public sealed class ClearForEveryoneStoreIntegrationTests : IAsyncLifetime
         }
 
         return await pending.WaitAsync(s_bound).ConfigureAwait(false);
-    }
-
-    private async Task WaitForLockWaitersAsync(int count)
-    {
-        using CancellationTokenSource cts = new(s_bound);
-        while (await _db.AdminScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND usename = 'nx_runtime'").ConfigureAwait(false) < count)
-        {
-            cts.Token.ThrowIfCancellationRequested();
-            await Task.Yield();
-        }
     }
 
     private async Task<Scene> SeedAsync()

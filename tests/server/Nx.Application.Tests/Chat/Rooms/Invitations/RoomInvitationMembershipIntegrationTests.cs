@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat.Rooms;
@@ -189,7 +188,7 @@ public sealed class RoomInvitationMembershipIntegrationTests : IAsyncLifetime
                         remove = this.RemoveAsync(s, left: false);
                     }
 
-                    await this.WaitForLockWaitersAsync(i + 1).ConfigureAwait(true);
+                    await _db.Database.WaitForLockWaitersAsync(i + 1, runtimeOnly: true).ConfigureAwait(true);
                 }
 
                 await tx.CommitAsync().ConfigureAwait(true);
@@ -250,16 +249,6 @@ public sealed class RoomInvitationMembershipIntegrationTests : IAsyncLifetime
 
     private Task<short> StatusAsync(RoomInvitationId id)
         => _db.AdminScalarAsync<short>("SELECT status FROM room_invitation WHERE id = $1", id.Value);
-
-    private async Task WaitForLockWaitersAsync(int count)
-    {
-        using CancellationTokenSource cts = new(s_bound);
-        while (await _db.AdminScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND usename = 'nx_runtime'").ConfigureAwait(false) < count)
-        {
-            cts.Token.ThrowIfCancellationRequested();
-            await Task.Yield();
-        }
-    }
 
     private sealed record Scenario(OrganizationId Organization, RoomId Room, MemberId Owner, MemberId Invitee, MemberId Other);
 }

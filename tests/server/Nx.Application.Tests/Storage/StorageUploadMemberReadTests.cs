@@ -28,6 +28,7 @@ using Nx.Domain.Identity.Roles;
 using Nx.Infrastructure.Storage;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -290,17 +291,7 @@ public sealed class StorageUploadMemberReadTests
         RoleId roleId = systemRoles.First(r => string.Equals(r.Slug, slug, StringComparison.Ordinal)).Id;
         _identityStore.CreateProvisionedMemberAsync(
             organizationId,
-            new MemberRecord
-            {
-                OrganizationId = organizationId,
-                Id = memberId,
-                DisplayName = displayName,
-                EmailNormalized = $"{displayName.ToLowerInvariant()}@example.com",
-                Role = role,
-                Status = status,
-                PasswordHash = "test-hash",
-                CreatedAt = now,
-            },
+            TestMembers.Record(organizationId, memberId, displayName, $"{displayName.ToLowerInvariant()}@example.com", now, role, status),
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
@@ -316,21 +307,9 @@ public sealed class StorageUploadMemberReadTests
     private static RequestContext Context(OrganizationId organizationId, MemberId memberId, OrganizationRole role = OrganizationRole.Owner)
     {
         string targetSlug = role == OrganizationRole.Owner ? SystemRoleCatalog.OwnerSlug : SystemRoleCatalog.MemberSlug;
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organizationId, DateTimeOffset.UtcNow);
-        OrganizationRoleDefinition[] assigned = [.. systemRoles.Where(r => string.Equals(r.Slug, targetSlug, StringComparison.Ordinal))];
-        EffectivePermissionSet permissions = EffectivePermissionSet.FromDefinitions(assigned);
+        EffectivePermissionSet permissions = TestRequests.SystemRolePermissions(organizationId, targetSlug);
 
-        return new RequestContext(
-            organizationId,
-            memberId,
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            role,
-            OrganizationCapabilities.None,
-            permissions,
-            1,
-            101,
-            CancellationToken.None);
+        return TestRequests.Context(organizationId, memberId, permissions, role, 101);
     }
 
     private sealed class CountingMemberDirectory : IMemberDirectoryReader

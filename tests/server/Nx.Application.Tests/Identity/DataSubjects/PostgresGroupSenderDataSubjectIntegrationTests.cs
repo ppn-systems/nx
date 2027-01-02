@@ -10,19 +10,19 @@ using Npgsql;
 using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.DataSubjects;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.DataSubjects;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.DataSubjects;
@@ -35,65 +35,19 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
 
     private readonly PostgresTestDatabase _postgres = new();
 
-    private NpgsqlDataSource? _adminDataSource;
-    private NpgsqlDataSource? _runtimeDataSource;
+    public Task InitializeAsync() => _postgres.StartAsync();
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
-        _adminDataSource = PostgresDataSourceFactory.Create(adminConnStr);
-        await SqlMigrationRunner.MigrateAsync(_adminDataSource).ConfigureAwait(false);
-
-        NpgsqlConnection conn = await _adminDataSource.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(
-                """
-                DO $$
-                BEGIN
-                    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                        CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                    END IF;
-                END
-                $$;
-                """,
-                conn);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
-
-        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr)
-        {
-            Username = "nx_runtime",
-            Password = "nx_runtime_test",
-        };
-        _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-    }
-
-    public async Task DisposeAsync()
-    {
-        if (_runtimeDataSource is not null)
-        {
-            await _runtimeDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_adminDataSource is not null)
-        {
-            await _adminDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task Migration_AddsColumnsAndConstraint()
     {
-        await SqlMigrationRunner.MigrateAsync(_adminDataSource!).ConfigureAwait(true);
+        await SqlMigrationRunner.MigrateAsync(_postgres.Admin).ConfigureAwait(true);
 
-        Assert.Equal(2L, await this.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_name = 'data_subject_request' AND column_name IN ('subject_channel_account_id', 'subject_provider_user_id')").ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM pg_constraint WHERE conname = 'fk_dsr_channel_account'").ConfigureAwait(true));
-        Assert.Contains("kind = ANY (ARRAY[4, 5])", await this.ScalarAsync<string>("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ck_dsr_subject'").ConfigureAwait(true), StringComparison.Ordinal);
-        Assert.Contains("subject_provider_user_id", await this.ScalarAsync<string>("SELECT indexdef FROM pg_indexes WHERE indexname = 'ux_dsr_active'").ConfigureAwait(true), StringComparison.Ordinal);
+        Assert.Equal(2L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_name = 'data_subject_request' AND column_name IN ('subject_channel_account_id', 'subject_provider_user_id')").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM pg_constraint WHERE conname = 'fk_dsr_channel_account'").ConfigureAwait(true));
+        Assert.Contains("kind = ANY (ARRAY[4, 5])", await _postgres.ScalarAsync<string>("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ck_dsr_subject'").ConfigureAwait(true), StringComparison.Ordinal);
+        Assert.Contains("subject_provider_user_id", await _postgres.ScalarAsync<string>("SELECT indexdef FROM pg_indexes WHERE indexname = 'ux_dsr_active'").ConfigureAwait(true), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -156,10 +110,10 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
         Guid direct = await this.AddConversationAsync(seed.Organization, seed.Account, seed.Contact, isGroup: false, "direct-1").ConfigureAwait(true);
         await this.AddMessageAsync(seed.Organization, group, 1, ProviderId, "Name", "one").ConfigureAwait(true);
         await this.AddMessageAsync(seed.Organization, group, 2, ProviderId, "Name", "two (recalled)").ConfigureAwait(true);
-        await this.ExecAsync("UPDATE omni_message SET recalled_at = now() WHERE conversation_id = @c AND seq = 2", ("c", group)).ConfigureAwait(true);
+        await _postgres.ExecAsync("UPDATE omni_message SET recalled_at = now() WHERE conversation_id = @c AND seq = 2", ("c", group)).ConfigureAwait(true);
         await this.AddMessageAsync(seed.Organization, group, 3, "another", "Other", "not mine").ConfigureAwait(true);
         await this.AddMessageAsync(seed.Organization, direct, 1, ProviderId, "Name", "direct").ConfigureAwait(true);
-        await this.ExecAsync("UPDATE omni_message SET attachment_removed_at = now() WHERE conversation_id = @c AND seq = 1", ("c", group)).ConfigureAwait(true);
+        await _postgres.ExecAsync("UPDATE omni_message SET attachment_removed_at = now() WHERE conversation_id = @c AND seq = 1", ("c", group)).ConfigureAwait(true);
         Guid otherAccount = await this.AddAccountAsync(seed.Organization, seed.Member).ConfigureAwait(true);
         Guid elsewhere = await this.AddConversationAsync(seed.Organization, otherAccount, seed.Contact, isGroup: true, "group-2").ConfigureAwait(true);
         await this.AddMessageAsync(seed.Organization, elsewhere, 4, ProviderId, "Name", "other account").ConfigureAwait(true);
@@ -185,11 +139,11 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
         Guid group = await this.AddConversationAsync(seed.Organization, seed.Account, seed.Contact, isGroup: true, "group-1").ConfigureAwait(true);
         Guid media = Guid.CreateVersion7();
         await this.AddMessageAsync(seed.Organization, group, 1, ProviderId, "Nguyen Van Test", "kept body").ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             "INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status, committed_at) VALUES (@o, @i, NULL, 5, 'k/gs', 'f.jpg', 'image/jpeg', 5, 2, now())",
             ("o", seed.Organization.Value),
             ("i", media)).ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             "UPDATE omni_message SET attachment_object_id = @m, attachment_file_name = 'f.jpg', attachment_content_type = 'image/jpeg', attachment_size_bytes = 5 WHERE conversation_id = @c AND seq = 1",
             ("m", media),
             ("c", group)).ConfigureAwait(true);
@@ -197,7 +151,7 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
         int changed = await seed.Stores.DataSubjects.Erasure.AnonymiseGroupSenderBatchAsync(seed.Organization, seed.Account, ProviderId, "erased-sender:abc", 100).ConfigureAwait(true);
 
         Assert.Equal(1, changed);
-        Assert.True(await this.ScalarAsync<bool>("SELECT sender_provider_user_id = 'erased-sender:abc' AND sender_display_name IS NULL AND body = 'kept body' AND attachment_object_id = @m AND attachment_file_name = 'f.jpg' FROM omni_message WHERE conversation_id = @c AND seq = 1", ("m", media), ("c", group)).ConfigureAwait(true));
+        Assert.True(await _postgres.ScalarAsync<bool>("SELECT sender_provider_user_id = 'erased-sender:abc' AND sender_display_name IS NULL AND body = 'kept body' AND attachment_object_id = @m AND attachment_file_name = 'f.jpg' FROM omni_message WHERE conversation_id = @c AND seq = 1", ("m", media), ("c", group)).ConfigureAwait(true));
     }
 
     [Fact]
@@ -215,8 +169,8 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
         int crossed = await a.Stores.DataSubjects.Erasure.AnonymiseGroupSenderBatchAsync(a.Organization, b.Account, ProviderId, "erased-sender:x", 100).ConfigureAwait(true);
 
         Assert.Equal(0, crossed);
-        Assert.Equal("erased-sender:a", await this.ScalarAsync<string>("SELECT sender_provider_user_id FROM omni_message WHERE conversation_id = @c", ("c", groupA)).ConfigureAwait(true));
-        Assert.Equal(ProviderId, await this.ScalarAsync<string>("SELECT sender_provider_user_id FROM omni_message WHERE conversation_id = @c", ("c", groupB)).ConfigureAwait(true));
+        Assert.Equal("erased-sender:a", await _postgres.ScalarAsync<string>("SELECT sender_provider_user_id FROM omni_message WHERE conversation_id = @c", ("c", groupA)).ConfigureAwait(true));
+        Assert.Equal(ProviderId, await _postgres.ScalarAsync<string>("SELECT sender_provider_user_id FROM omni_message WHERE conversation_id = @c", ("c", groupB)).ConfigureAwait(true));
         Assert.False((await a.Stores.DataSubjects.State.GetGroupSenderStateAsync(a.Organization, b.Account, ProviderId).ConfigureAwait(true)).Exists);
     }
 
@@ -235,7 +189,7 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
         int changed = await seed.Stores.DataSubjects.Erasure.AnonymiseGroupSenderBatchAsync(seed.Organization, seed.Account, ProviderId, "erased-sender:t", 100).ConfigureAwait(true);
 
         Assert.Equal(1, changed);
-        Assert.Equal(2L, await this.ScalarAsync<long>("SELECT count(*) FROM omni_message WHERE sender_provider_user_id = @p AND sender_display_name = 'Name'", ("p", ProviderId)).ConfigureAwait(true));
+        Assert.Equal(2L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM omni_message WHERE sender_provider_user_id = @p AND sender_display_name = 'Name'", ("p", ProviderId)).ConfigureAwait(true));
     }
 
     [Fact]
@@ -255,7 +209,7 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
         int again = await erasure.AnonymiseGroupSenderBatchAsync(seed.Organization, seed.Account, ProviderId, "erased-sender:t", 2).ConfigureAwait(true);
 
         Assert.Equal([2, 2, 1, 0], [first, second, third, again]);
-        Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM omni_message WHERE sender_provider_user_id = @p", ("p", ProviderId)).ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM omni_message WHERE sender_provider_user_id = @p", ("p", ProviderId)).ConfigureAwait(true));
         _ = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => erasure.AnonymiseGroupSenderBatchAsync(seed.Organization, seed.Account, ProviderId, "erased-sender:t", 0)).ConfigureAwait(true);
     }
 
@@ -281,9 +235,9 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
         int crossed = await erasure.AnonymiseGroupMentionBatchAsync(a.Organization, b.Account, ProviderId, "erased-sender:x", 10, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal([1, 1, 0, 0], [first, second, again, crossed]);
-        Assert.Equal(2L, await this.ScalarAsync<long>("SELECT count(*) FROM omni_message_mention WHERE organization_id = @o AND provider_user_id = 'erased-sender:m'", ("o", a.Organization.Value)).ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM omni_message_mention WHERE organization_id = @o AND provider_user_id = 'another-user'", ("o", a.Organization.Value)).ConfigureAwait(true));
-        Assert.Equal(ProviderId, await this.ScalarAsync<string>("SELECT provider_user_id FROM omni_message_mention WHERE organization_id = @o", ("o", b.Organization.Value)).ConfigureAwait(true));
+        Assert.Equal(2L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM omni_message_mention WHERE organization_id = @o AND provider_user_id = 'erased-sender:m'", ("o", a.Organization.Value)).ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM omni_message_mention WHERE organization_id = @o AND provider_user_id = 'another-user'", ("o", a.Organization.Value)).ConfigureAwait(true));
+        Assert.Equal(ProviderId, await _postgres.ScalarAsync<string>("SELECT provider_user_id FROM omni_message_mention WHERE organization_id = @o", ("o", b.Organization.Value)).ConfigureAwait(true));
     }
 
     [Fact]
@@ -304,9 +258,9 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
         int changed = await seed.Stores.DataSubjects.Erasure.AnonymiseGroupMentionBatchAsync(seed.Organization, seed.Account, ProviderId, "erased-sender:m", 10, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(1, changed);
-        Assert.Equal(ProviderId, await this.ScalarAsync<string>("SELECT provider_user_id FROM omni_message_mention WHERE conversation_id = @c", ("c", direct)).ConfigureAwait(true));
-        Assert.Equal(ProviderId, await this.ScalarAsync<string>("SELECT provider_user_id FROM omni_message_mention WHERE conversation_id = @c", ("c", elsewhere)).ConfigureAwait(true));
-        Assert.Equal(3L, await this.ScalarAsync<long>("SELECT count(*) FROM omni_message WHERE organization_id = @o AND body = '@x'", ("o", seed.Organization.Value)).ConfigureAwait(true));
+        Assert.Equal(ProviderId, await _postgres.ScalarAsync<string>("SELECT provider_user_id FROM omni_message_mention WHERE conversation_id = @c", ("c", direct)).ConfigureAwait(true));
+        Assert.Equal(ProviderId, await _postgres.ScalarAsync<string>("SELECT provider_user_id FROM omni_message_mention WHERE conversation_id = @c", ("c", elsewhere)).ConfigureAwait(true));
+        Assert.Equal(3L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM omni_message WHERE organization_id = @o AND body = '@x'", ("o", seed.Organization.Value)).ConfigureAwait(true));
     }
 
     [Fact]
@@ -390,7 +344,7 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
 
     private async Task<Seed> SeedAsync(string slug)
     {
-        PostgresIdentityStores store = new(_runtimeDataSource!);
+        PostgresIdentityStores store = new(_postgres.Runtime);
         OrganizationId organization = OrganizationId.NewVersion7();
         MemberId member = MemberId.NewVersion7();
 
@@ -407,17 +361,7 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
         await store.Roles.EnsureSystemRolesSeededAsync(organization, roles).ConfigureAwait(false);
         await store.Credentials.CreateProvisionedMemberAsync(
             organization,
-            new MemberRecord
-            {
-                OrganizationId = organization,
-                Id = member,
-                DisplayName = "Member",
-                EmailNormalized = $"{slug}@x.vn",
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                PasswordHash = "hash",
-                CreatedAt = s_now,
-            },
+            TestMembers.Record(organization, member, "Member", $"{slug}@x.vn", s_now) with { PasswordHash = "hash" },
             [new MemberRoleAssignment(roles[2].Id, null)],
             new AuditLogEntry
             {
@@ -431,37 +375,26 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
 
         Guid account = await this.AddAccountAsync(organization, member).ConfigureAwait(false);
         Guid contact = Guid.CreateVersion7();
-        await this.ExecAsync("INSERT INTO omni_contact (organization_id, id, display_name) VALUES (@o, @c, 'Placeholder')", ("o", organization.Value), ("c", contact)).ConfigureAwait(false);
+        await PostgresSeed.ContactAsync(_postgres.Admin, organization.Value, contact, "Placeholder").ConfigureAwait(false);
         return new Seed(store, organization, member, account, contact);
     }
 
     private async Task<Guid> AddAccountAsync(OrganizationId organization, MemberId member)
     {
         Guid account = Guid.CreateVersion7();
-        await this.ExecAsync(
-            "INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, state, created_by_member_id) VALUES (@o, @a, 1, 'Zalo', 2, @m)",
-            ("o", organization.Value),
-            ("a", account),
-            ("m", member.Value)).ConfigureAwait(false);
+        await PostgresSeed.ChannelAccountAsync(_postgres.Admin, organization.Value, account, ChannelKind.ZaloPersonal, "Zalo", ChannelAccountState.Active, member.Value).ConfigureAwait(false);
         return account;
     }
 
     private async Task<Guid> AddConversationAsync(OrganizationId organization, Guid account, Guid contact, bool isGroup, string thread)
     {
         Guid conversation = Guid.CreateVersion7();
-        await this.ExecAsync(
-            "INSERT INTO omni_conversation (organization_id, id, channel_account_id, contact_id, provider_thread_id, state, kind) VALUES (@o, @v, @a, @c, @t, 1, @k)",
-            ("o", organization.Value),
-            ("v", conversation),
-            ("a", account),
-            ("c", contact),
-            ("t", thread),
-            ("k", (short)(isGroup ? 1 : 0))).ConfigureAwait(false);
+        await PostgresSeed.ConversationAsync(_postgres.Admin, organization.Value, conversation, account, contact, thread, ConversationState.Open, (short)(isGroup ? 1 : 0)).ConfigureAwait(false);
         return conversation;
     }
 
     private Task AddMessageAsync(OrganizationId organization, Guid conversation, long seq, string providerUserId, string displayName, string body)
-        => this.ExecAsync(
+        => _postgres.ExecAsync(
             "INSERT INTO omni_message (organization_id, conversation_id, seq, id, direction, body, delivery_state, created_at, sender_provider_user_id, sender_display_name) VALUES (@o, @v, @s, @i, 1, @b, 2, now() + (@s || ' seconds')::interval, @p, @n)",
             ("o", organization.Value),
             ("v", conversation),
@@ -472,44 +405,13 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
             ("n", displayName));
 
     private Task AddMentionAsync(OrganizationId organization, Guid conversation, long seq, short ordinal, string providerUserId)
-        => this.ExecAsync(
+        => _postgres.ExecAsync(
             "INSERT INTO omni_message_mention (organization_id, conversation_id, seq, ordinal, provider_user_id, offset_chars, length_chars) VALUES (@o, @v, @s, @n, @p, 0, 2)",
             ("o", organization.Value),
             ("v", conversation),
             ("s", seq),
             ("n", ordinal),
             ("p", providerUserId));
-
-    private async Task ExecAsync(string sql, params (string Name, object Value)[] args)
-    {
-        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            foreach ((string name, object value) in args)
-            {
-                _ = cmd.Parameters.AddWithValue(name, value);
-            }
-
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
-    }
-
-    private async Task<T> ScalarAsync<T>(string sql, params (string Name, object Value)[] args)
-    {
-        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            foreach ((string name, object value) in args)
-            {
-                _ = cmd.Parameters.AddWithValue(name, value);
-            }
-
-            object? result = await cmd.ExecuteScalarAsync().ConfigureAwait(false);
-            return (T)result!;
-        }
-    }
 
     private sealed record Seed(PostgresIdentityStores Stores, OrganizationId Organization, MemberId Member, Guid Account, Guid Contact)
     {

@@ -7,16 +7,13 @@ using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
-using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -29,7 +26,6 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
 
     private readonly PostgresTestDatabase _postgres = new();
 
-    private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
     private OrganizationId _organizationA;
     private OrganizationId _organizationB;
@@ -37,37 +33,14 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
-        _adminDataSource = PostgresDataSourceFactory.Create(adminConnStr);
-        await SqlMigrationRunner.MigrateAsync(_adminDataSource).ConfigureAwait(false);
+        await _postgres.ExecAsync(
+            """
+            CREATE SEQUENCE nx_test_probe_seq;
+            GRANT USAGE ON SEQUENCE nx_test_probe_seq TO nx_runtime;
+            """).ConfigureAwait(false);
 
-        NpgsqlConnection conn = await _adminDataSource.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(
-                """
-                DO $$
-                BEGIN
-                    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                        CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                    END IF;
-                END
-                $$;
-                CREATE SEQUENCE nx_test_probe_seq;
-                GRANT USAGE ON SEQUENCE nx_test_probe_seq TO nx_runtime;
-                """,
-                conn);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
-
-        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr)
-        {
-            Username = "nx_runtime",
-            Password = "nx_runtime_test",
-            MaxPoolSize = 1,
-        };
         _runtimeDataSource = PostgresDataSourceFactory.Create(
-            runtimeBuilder.ConnectionString,
+            new NpgsqlConnectionStringBuilder(_postgres.GetRuntimeConnectionString()) { MaxPoolSize = 1 }.ConnectionString,
             new PostgresDataSourceOptions { MaxAutoPrepare = 16, AutoPrepareMinUsages = 2 });
 
         PostgresIdentityStores identityStore = new(_runtimeDataSource);
@@ -83,11 +56,6 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
         if (_runtimeDataSource is not null)
         {
             await _runtimeDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_adminDataSource is not null)
-        {
-            await _adminDataSource.DisposeAsync().ConfigureAwait(false);
         }
 
         await _postgres.DisposeAsync().ConfigureAwait(false);
@@ -236,7 +204,7 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
             }
         }
 
-        NpgsqlConnection admin = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection admin = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (admin.ConfigureAwait(true))
         {
             using NpgsqlCommand cmd = new("SELECT is_called FROM nx_test_probe_seq;", admin);
@@ -355,17 +323,7 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
 
         await identityStore.Credentials.CreateProvisionedMemberAsync(
             organizationId,
-            new MemberRecord
-            {
-                OrganizationId = organizationId,
-                Id = memberId,
-                DisplayName = displayName,
-                EmailNormalized = $"{memberId.Value:N}@nx.vn",
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                PasswordHash = "test-hash",
-                CreatedAt = now,
-            },
+            TestMembers.Record(organizationId, memberId, displayName, $"{memberId.Value:N}@nx.vn", now),
             [new MemberRoleAssignment(memberRoleId, null)],
             new AuditLogEntry
             {

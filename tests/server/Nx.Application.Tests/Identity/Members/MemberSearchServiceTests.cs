@@ -15,13 +15,11 @@ using Nx.Abstractions.Realtime;
 using Nx.Application.Identity.Members;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Members.C2S;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Storage;
@@ -151,17 +149,7 @@ public sealed class MemberSearchServiceTests
         List<MemberRoleAssignment> assignments = [];
         await _store.CreateProvisionedMemberAsync(
             organization,
-            new MemberRecord
-            {
-                OrganizationId = organization,
-                Id = id,
-                DisplayName = name,
-                EmailNormalized = id.Value.ToString("N") + "@x.vn",
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                PasswordHash = "hash",
-                CreatedAt = DateTimeOffset.UnixEpoch,
-            },
+            TestMembers.Record(organization, id, name, id.Value.ToString("N") + "@x.vn", DateTimeOffset.UnixEpoch) with { PasswordHash = "hash" },
             assignments,
             AuditLogEntry.Create(organization, null, AuditAction.MemberProvisioned, DateTimeOffset.UnixEpoch, targetMemberId: id)).ConfigureAwait(false);
         return id;

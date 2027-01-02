@@ -13,11 +13,11 @@ using Nx.Application.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat.Rooms.Invitations;
@@ -38,14 +38,7 @@ public sealed class RoomInvitationRefusalServiceTests
         RoomId room = RoomId.NewVersion7();
         IMemberDirectoryReader directory = Substitute.For<IMemberDirectoryReader>();
         _ = directory.GetMemberAsync(organization, invitee, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<MemberRecord?>(new MemberRecord
-            {
-                OrganizationId = organization,
-                Id = invitee,
-                DisplayName = "Invitee",
-                Status = MemberStatus.Active,
-                Role = OrganizationRole.Member,
-            }));
+            .Returns(Task.FromResult<MemberRecord?>(TestMembers.Record(organization, invitee, "Invitee", null, default) with { PasswordHash = null }));
         IRoomAccessStore access = Substitute.For<IRoomAccessStore>();
         _ = access.GetRoomActorAsync(organization, room, owner, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new RoomActorRead(

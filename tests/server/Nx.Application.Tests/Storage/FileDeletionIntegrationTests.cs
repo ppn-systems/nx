@@ -29,7 +29,6 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Storage;
 using Nx.Domain.Chat.Labels;
@@ -46,6 +45,7 @@ using Nx.Infrastructure.Persistence.Retention;
 using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Omnichannel;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -293,7 +293,7 @@ public sealed partial class FileDeletionIntegrationTests : IAsyncLifetime
                 _ = await hold.ExecuteNonQueryAsync().ConfigureAwait(true);
 
                 deleting = service.DeleteAsync(Caller(organization), [sent.Object], withCopies: false);
-                await this.WaitForALockAsync().ConfigureAwait(true);
+                await _db.Database.WaitForLockWaitersAsync().ConfigureAwait(true);
                 await transaction.CommitAsync().ConfigureAwait(true);
             }
         }
@@ -497,7 +497,7 @@ public sealed partial class FileDeletionIntegrationTests : IAsyncLifetime
                 _ = await retire.ExecuteNonQueryAsync().ConfigureAwait(true);
 
                 sending = messaging.SendMessageAsync(_db.Context(organization.Id, organization.Members[1]), forward);
-                await this.WaitForALockAsync().ConfigureAwait(true);
+                await _db.Database.WaitForLockWaitersAsync().ConfigureAwait(true);
                 await transaction.CommitAsync().ConfigureAwait(true);
             }
         }
@@ -680,17 +680,7 @@ public sealed partial class FileDeletionIntegrationTests : IAsyncLifetime
                 Permissions = [.. nodes ?? [Permissions.ComplianceFileRead, Permissions.ComplianceFileDelete]],
                 CreatedAt = DateTimeOffset.UnixEpoch,
             };
-        return new RequestContext(
-            organization.Id,
-            organization.Members[0],
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            default,
-            EffectivePermissionSet.FromDefinitions([role]),
-            0,
-            1,
-            CancellationToken.None);
+        return TestRequests.Context(organization.Id, organization.Members[0], EffectivePermissionSet.FromDefinitions([role]));
     }
 
     private FileDeletionService Service(
@@ -791,20 +781,6 @@ public sealed partial class FileDeletionIntegrationTests : IAsyncLifetime
             "SELECT actor_member_id, target_member_id, target_id, detail_json::text FROM audit_log WHERE organization_id = $1 AND action = $2",
             organization.Id.Value,
             (short)AuditAction.FileDeleted);
-
-    private async Task WaitForALockAsync()
-    {
-        for (int i = 0; i < 200; i++)
-        {
-            if (await _db.AdminScalarAsync<long>(
-                    "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").ConfigureAwait(false) > 0)
-            {
-                return;
-            }
-
-            await Task.Delay(TimeSpan.FromMilliseconds(20)).ConfigureAwait(false);
-        }
-    }
 
     private sealed record Organization(OrganizationId Id, List<MemberId> Members);
 

@@ -20,14 +20,13 @@ using Nx.Application.Identity.Roles;
 using Nx.Application.Identity.Sessions;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.Sessions;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Xunit;
@@ -307,17 +306,7 @@ public sealed class MemberTargetAuthorityGuardTests
         {
             IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(organizationId).ConfigureAwait(false);
             OrganizationRoleDefinition role = roles.Single(r => r.Slug == roleSlug);
-            return new RequestContext(
-                organizationId,
-                memberId,
-                DeviceSessionId.NewVersion7(),
-                Guid.NewGuid(),
-                OrganizationRole.Member,
-                OrganizationCapabilities.None,
-                EffectivePermissionSet.FromDefinitions([role]),
-                1,
-                1UL,
-                CancellationToken.None);
+            return TestRequests.Context(organizationId, memberId, EffectivePermissionSet.FromDefinitions([role]));
         }
 
         public async Task UpsertRoleAsync(string slug, short priority, string[] permissions)
@@ -347,17 +336,7 @@ public sealed class MemberTargetAuthorityGuardTests
             MemberId id = MemberId.NewVersion7();
             await this.Store.CreateProvisionedMemberAsync(
                 organizationId,
-                new MemberRecord
-                {
-                    OrganizationId = organizationId,
-                    Id = id,
-                    DisplayName = email,
-                    EmailNormalized = email,
-                    Role = OrganizationRole.Member,
-                    Status = MemberStatus.Active,
-                    PasswordHash = Pbkdf2.Encoded.Hash("Temp-Password-123!"),
-                    CreatedAt = s_now,
-                },
+                TestMembers.Record(organizationId, id, email, email, s_now) with { PasswordHash = Pbkdf2.Encoded.Hash("Temp-Password-123!") },
                 [new MemberRoleAssignment(roleId, null)],
                 AuditLogEntry.Create(organizationId, this.Owner.MemberId, AuditAction.MemberProvisioned, s_now, targetMemberId: id)).ConfigureAwait(false);
             return id;

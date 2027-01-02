@@ -21,7 +21,6 @@ using Nx.Application.Identity.Sessions;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
@@ -29,9 +28,8 @@ using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.Sessions;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Storage;
@@ -55,44 +53,13 @@ public sealed class SignInRaceIntegrationTests : IAsyncLifetime
     // Whole seconds, so that values survive the microsecond precision of timestamptz.
     private readonly FakeTimeProvider _time = new(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
 
-    private NpgsqlDataSource? _admin;
-    private NpgsqlDataSource? _runtime;
-
     public async Task InitializeAsync()
     {
         TestPbkdf2Config.EnsureFastIterations();
         await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnectionString = _postgres.GetConnectionString();
-        _admin = PostgresDataSourceFactory.Create(adminConnectionString);
-        await SqlMigrationRunner.MigrateAsync(_admin).ConfigureAwait(false);
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-        NpgsqlConnectionStringBuilder runtime = new(adminConnectionString) { Username = "nx_runtime", Password = "nx_runtime_test" };
-        _runtime = PostgresDataSourceFactory.Create(runtime.ConnectionString);
     }
 
-    public async Task DisposeAsync()
-    {
-        if (_runtime is not null)
-        {
-            await _runtime.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_admin is not null)
-        {
-            await _admin.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Theory]
     [InlineData(Change.Disable, true)]
@@ -109,7 +76,7 @@ public sealed class SignInRaceIntegrationTests : IAsyncLifetime
         Task<SignInWithPasswordOutcome> signingIn;
 
         // The change takes the member row and then stops at a table the sign-in does not read before it asks for that row.
-        NpgsqlConnection holder = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection holder = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (holder.ConfigureAwait(true))
         {
             NpgsqlTransaction hold = await holder.BeginTransactionAsync().ConfigureAwait(true);
@@ -118,9 +85,9 @@ public sealed class SignInRaceIntegrationTests : IAsyncLifetime
                 string table = change == Change.Erasure ? "push_device" : "audit_log";
                 await LockAsync(holder, hold, $"LOCK TABLE {table} IN EXCLUSIVE MODE;").ConfigureAwait(true);
                 changing = this.ApplyAsync(s, change);
-                await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
+                await _postgres.WaitForLockWaitersAsync(1).ConfigureAwait(true);
                 signingIn = s.SignInAsync();
-                await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
+                await _postgres.WaitForLockWaitersAsync(2).ConfigureAwait(true);
                 await hold.CommitAsync().ConfigureAwait(true);
             }
         }
@@ -155,7 +122,7 @@ public sealed class SignInRaceIntegrationTests : IAsyncLifetime
         Task changing;
 
         // The sign-in takes the member row and writes the session, then stops at its audit row.
-        NpgsqlConnection holder = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection holder = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (holder.ConfigureAwait(true))
         {
             NpgsqlTransaction hold = await holder.BeginTransactionAsync().ConfigureAwait(true);
@@ -163,9 +130,9 @@ public sealed class SignInRaceIntegrationTests : IAsyncLifetime
             {
                 await LockAsync(holder, hold, "LOCK TABLE audit_log IN EXCLUSIVE MODE;").ConfigureAwait(true);
                 signingIn = s.SignInAsync();
-                await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
+                await _postgres.WaitForLockWaitersAsync(1).ConfigureAwait(true);
                 changing = this.ApplyAsync(s, change);
-                await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
+                await _postgres.WaitForLockWaitersAsync(2).ConfigureAwait(true);
                 await hold.CommitAsync().ConfigureAwait(true);
             }
         }
@@ -185,7 +152,7 @@ public sealed class SignInRaceIntegrationTests : IAsyncLifetime
         Task disabling;
         Task erasing;
 
-        NpgsqlConnection holder = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection holder = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (holder.ConfigureAwait(true))
         {
             NpgsqlTransaction hold = await holder.BeginTransactionAsync().ConfigureAwait(true);
@@ -193,9 +160,9 @@ public sealed class SignInRaceIntegrationTests : IAsyncLifetime
             {
                 await LockAsync(holder, hold, $"SELECT 1 FROM member WHERE organization_id = '{s.Organization.Value}' AND id = '{s.Member.Value}' FOR UPDATE;").ConfigureAwait(true);
                 disabling = this.ApplyAsync(s, Change.Disable);
-                await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
+                await _postgres.WaitForLockWaitersAsync(1).ConfigureAwait(true);
                 erasing = this.ApplyAsync(s, Change.Erasure);
-                await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
+                await _postgres.WaitForLockWaitersAsync(2).ConfigureAwait(true);
                 await hold.CommitAsync().ConfigureAwait(true);
             }
         }
@@ -251,7 +218,7 @@ public sealed class SignInRaceIntegrationTests : IAsyncLifetime
 
     private async Task<Seeded> SeedAsync(bool firstSignIn)
     {
-        PostgresIdentityStores stores = new(_runtime!);
+        PostgresIdentityStores stores = new(_postgres.Runtime);
         OrganizationId organization = OrganizationId.NewVersion7();
         string slug = "race-" + organization.Value.ToString("N")[20..];
         DateTimeOffset now = _time.GetUtcNow();
@@ -269,17 +236,7 @@ public sealed class SignInRaceIntegrationTests : IAsyncLifetime
         MemberId member = MemberId.NewVersion7();
         await stores.Credentials.CreateProvisionedMemberAsync(
             organization,
-            new MemberRecord
-            {
-                OrganizationId = organization,
-                Id = member,
-                DisplayName = "Member",
-                EmailNormalized = Email,
-                PasswordHash = Pbkdf2.Encoded.Hash(Password),
-                Role = OrganizationRole.Member,
-                Status = firstSignIn ? MemberStatus.Invited : MemberStatus.Active,
-                CreatedAt = now,
-            },
+            TestMembers.Record(organization, member, "Member", Email, now, status: firstSignIn ? MemberStatus.Invited : MemberStatus.Active) with { PasswordHash = Pbkdf2.Encoded.Hash(Password) },
             [new MemberRoleAssignment(roles.Single(static r => r.Slug == SystemRoleCatalog.MemberSlug).Id, null)],
             AuditLogEntry.Create(organization, member, AuditAction.MemberProvisioned, now, targetMemberId: member)).ConfigureAwait(false);
 
@@ -321,7 +278,7 @@ public sealed class SignInRaceIntegrationTests : IAsyncLifetime
                 earlier.DeviceId,
                 earlier.Role,
                 earlier.Capabilities,
-                earlier.Permissions!,
+                earlier.Permissions,
                 1,
                 1UL,
                 CancellationToken.None);
@@ -355,25 +312,8 @@ public sealed class SignInRaceIntegrationTests : IAsyncLifetime
 
     private async Task<object?> ScalarAsync(string sql)
     {
-        using NpgsqlCommand command = _admin!.CreateCommand(sql);
+        using NpgsqlCommand command = _postgres.Admin.CreateCommand(sql);
         return await command.ExecuteScalarAsync().ConfigureAwait(false);
-    }
-
-    private async Task ExecAsync(string sql)
-    {
-        using NpgsqlCommand command = _admin!.CreateCommand(sql);
-        _ = await command.ExecuteNonQueryAsync().ConfigureAwait(false);
-    }
-
-    private async Task WaitForLockWaitersAsync(int waiters)
-    {
-        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
-        using NpgsqlCommand command = _admin!.CreateCommand(
-            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock';");
-        while ((long)(await command.ExecuteScalarAsync(timeout.Token).ConfigureAwait(false))! < waiters)
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token).ConfigureAwait(false);
-        }
     }
 
     /// <summary>The change that overlaps the sign-in.</summary>

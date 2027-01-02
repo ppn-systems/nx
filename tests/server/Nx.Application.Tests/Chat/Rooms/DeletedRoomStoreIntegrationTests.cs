@@ -290,17 +290,17 @@ public sealed class DeletedRoomStoreIntegrationTests : IAsyncLifetime
                 if (deletionFirst)
                 {
                     delete = this.DeleteAsync(a);
-                    await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
+                    await _db.Database.WaitForLockWaitersAsync(1, runtimeOnly: true).ConfigureAwait(true);
                     enter = Enter();
                 }
                 else
                 {
                     enter = Enter();
-                    await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
+                    await _db.Database.WaitForLockWaitersAsync(1, runtimeOnly: true).ConfigureAwait(true);
                     delete = this.DeleteAsync(a);
                 }
 
-                await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
+                await _db.Database.WaitForLockWaitersAsync(2, runtimeOnly: true).ConfigureAwait(true);
                 await tx.CommitAsync().ConfigureAwait(true);
             }
         }
@@ -327,16 +327,6 @@ public sealed class DeletedRoomStoreIntegrationTests : IAsyncLifetime
         await notifier.Received(1).PublishRoomListChangedAsync(
             a.Organization, a.Outsider, a.Deleted, RoomListChangeKind.Joined, ct: Arg.Any<CancellationToken>()).ConfigureAwait(true);
         await notifier.Received(1).PublishRoomMembersChangedAsync(a.Organization, a.Deleted, context.ConnectionKey, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-    }
-
-    private async Task WaitForLockWaitersAsync(int count)
-    {
-        using CancellationTokenSource cts = new(TimeSpan.FromSeconds(60));
-        while (await _db.AdminScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND usename = 'nx_runtime'").ConfigureAwait(true) < count)
-        {
-            cts.Token.ThrowIfCancellationRequested();
-            await Task.Yield();
-        }
     }
 
     private sealed record Seeded(OrganizationId Organization, MemberId Owner, MemberId Member, MemberId Outsider, RoomId Live, MessageId LiveMessage, RoomId Deleted, MessageId DeletedMessage);

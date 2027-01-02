@@ -14,7 +14,6 @@ using Nx.Application.Identity.Members;
 using Nx.Application.Identity.Roles;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
@@ -23,9 +22,8 @@ using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.Sessions;
-using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence.Identity;
-using Nx.Infrastructure.Persistence;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Xunit;
@@ -39,55 +37,9 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
 
     private readonly PostgresTestDatabase _postgres = new();
 
-    private NpgsqlDataSource? _adminDataSource;
-    private NpgsqlDataSource? _runtimeDataSource;
+    public Task InitializeAsync() => _postgres.StartAsync();
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
-        _adminDataSource = PostgresDataSourceFactory.Create(adminConnStr);
-        await SqlMigrationRunner.MigrateAsync(_adminDataSource).ConfigureAwait(false);
-
-        NpgsqlConnection conn = await _adminDataSource.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(
-                """
-                DO $$
-                BEGIN
-                    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                        CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                    END IF;
-                END
-                $$;
-                """,
-                conn);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
-
-        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr)
-        {
-            Username = "nx_runtime",
-            Password = "nx_runtime_test",
-        };
-        _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-    }
-
-    public async Task DisposeAsync()
-    {
-        if (_runtimeDataSource is not null)
-        {
-            await _runtimeDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_adminDataSource is not null)
-        {
-            await _adminDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task UpdateMemberProfile_PersistsAllFieldsAndReturnsTheUpdatedRow()
@@ -366,7 +318,7 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
         if (atOnce)
         {
             // Both commands are held at the row lock, so both are in flight when either one writes.
-            NpgsqlConnection gate = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+            NpgsqlConnection gate = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
             await using (gate.ConfigureAwait(true))
             {
                 NpgsqlTransaction hold = await gate.BeginTransactionAsync().ConfigureAwait(true);
@@ -381,7 +333,7 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
 
                     Task<OpStatus> email = service.UpdateAsync(b, target, string.Empty, "right@x.vn");
                     Task<OpStatus> name = service.UpdateAsync(a, target, "New Name", string.Empty);
-                    await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
+                    await _postgres.WaitForLockWaitersAsync(2).ConfigureAwait(true);
                     await hold.CommitAsync().ConfigureAwait(true);
 
                     Assert.Equal(OpStatus.Ok, await email.ConfigureAwait(true));
@@ -415,7 +367,7 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
         RequestContext a = await ContextAsync(s, s.Owner, SystemRoleCatalog.OwnerSlug).ConfigureAwait(true);
         RequestContext b = await ContextAsync(s, second, SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
 
-        NpgsqlConnection gate = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection gate = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (gate.ConfigureAwait(true))
         {
             NpgsqlTransaction hold = await gate.BeginTransactionAsync().ConfigureAwait(true);
@@ -430,7 +382,7 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
 
                 Task<OpStatus> first = service.UpdateAsync(a, target, "New Name", string.Empty);
                 Task<OpStatus> other = service.UpdateAsync(b, target, "New Name", string.Empty);
-                await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
+                await _postgres.WaitForLockWaitersAsync(2).ConfigureAwait(true);
                 await hold.CommitAsync().ConfigureAwait(true);
 
                 Assert.Equal(OpStatus.Ok, await first.ConfigureAwait(true));
@@ -480,38 +432,12 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
     private static async Task<RequestContext> ContextAsync(Seeded s, MemberId member, string roleSlug)
     {
         IReadOnlyList<OrganizationRoleDefinition> roles = await s.Store.Roles.ListOrganizationRolesAsync(s.Organization).ConfigureAwait(true);
-        return new RequestContext(
-            s.Organization,
-            member,
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            OrganizationCapabilities.None,
-            EffectivePermissionSet.FromDefinitions([roles.Single(r => r.Slug == roleSlug)]),
-            1,
-            1UL,
-            CancellationToken.None);
-    }
-
-    private async Task WaitForLockWaitersAsync(int count)
-    {
-        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
-        while (true)
-        {
-            using NpgsqlCommand cmd = _adminDataSource!.CreateCommand(
-                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'");
-            if ((long)(await cmd.ExecuteScalarAsync(timeout.Token).ConfigureAwait(true))! >= count)
-            {
-                return;
-            }
-
-            await Task.Delay(20, timeout.Token).ConfigureAwait(true);
-        }
+        return TestRequests.Context(s.Organization, member, EffectivePermissionSet.FromDefinitions([roles.Single(r => r.Slug == roleSlug)]));
     }
 
     private async Task<List<(Guid Actor, string Detail)>> MemberUpdateAuditAsync(Seeded s, MemberId target)
     {
-        using NpgsqlCommand cmd = _adminDataSource!.CreateCommand(
+        using NpgsqlCommand cmd = _postgres.Admin.CreateCommand(
             "SELECT actor_member_id, detail_json::text FROM audit_log WHERE organization_id = $1 AND target_member_id = $2 AND action = $3");
         _ = cmd.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = s.Organization.Value });
         _ = cmd.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = target.Value });
@@ -531,7 +457,7 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
 
     private async Task<Seeded> SeedAsync(string slug)
     {
-        PostgresIdentityStores store = new(_runtimeDataSource!);
+        PostgresIdentityStores store = new(_postgres.Runtime);
         OrganizationId organization = OrganizationId.NewVersion7();
         MemberId owner = MemberId.NewVersion7();
 
@@ -592,17 +518,7 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
 
             await this.Store.Credentials.CreateProvisionedMemberAsync(
                 this.Organization,
-                new MemberRecord
-                {
-                    OrganizationId = this.Organization,
-                    Id = id,
-                    DisplayName = name,
-                    EmailNormalized = email,
-                    Role = OrganizationRole.Member,
-                    Status = MemberStatus.Active,
-                    PasswordHash = "hash",
-                    CreatedAt = s_now,
-                },
+                TestMembers.Record(this.Organization, id, name, email, s_now) with { PasswordHash = "hash" },
                 assignments,
                 AuditLogEntry.Create(this.Organization, null, AuditAction.MemberProvisioned, s_now, targetMemberId: id)).ConfigureAwait(false);
         }

@@ -23,7 +23,6 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
@@ -35,7 +34,6 @@ using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Conversations;
@@ -44,6 +42,7 @@ using Nx.Host.Composition;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.Members;
@@ -321,17 +320,7 @@ public sealed class MemberTargetValidationCharacterizationTests
         {
             IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(s_organization, DateTimeOffset.UtcNow);
             OrganizationRoleDefinition[] member = [.. roles.Where(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
-            return new RequestContext(
-                s_organization,
-                s_caller,
-                DeviceSessionId.NewVersion7(),
-                Guid.NewGuid(),
-                OrganizationRole.Member,
-                OrganizationCapabilities.None,
-                EffectivePermissionSet.FromDefinitions(member),
-                1,
-                77,
-                System.Threading.CancellationToken.None);
+            return TestRequests.Context(s_organization, s_caller, EffectivePermissionSet.FromDefinitions(member), connectionKey: 77);
         }
 
         private static RequestContext OmniCtx(params string[] permissions)
@@ -412,17 +401,7 @@ public sealed class MemberTargetValidationCharacterizationTests
         private Task SeedMemberAsync(OrganizationId organization, MemberId member, MemberStatus status)
             => _identity.CreateProvisionedMemberAsync(
                 organization,
-                new MemberRecord
-                {
-                    OrganizationId = organization,
-                    Id = member,
-                    DisplayName = "Member",
-                    EmailNormalized = $"{member.Value:N}@example.test",
-                    PasswordHash = "unused",
-                    Role = OrganizationRole.Member,
-                    Status = status,
-                    CreatedAt = _time.GetUtcNow(),
-                },
+                TestMembers.Record(organization, member, "Member", $"{member.Value:N}@example.test", _time.GetUtcNow(), status: status) with { PasswordHash = "unused" },
                 [],
                 new AuditLogEntry
                 {

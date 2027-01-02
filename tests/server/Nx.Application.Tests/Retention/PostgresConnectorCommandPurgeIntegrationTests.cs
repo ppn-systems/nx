@@ -24,13 +24,10 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Friends;
 using Nx.Domain.Retention;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel.Accounts;
 using Nx.Infrastructure.Persistence.Omnichannel.Friends;
 using Nx.Infrastructure.Persistence.Retention;
@@ -38,6 +35,7 @@ using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -53,45 +51,9 @@ public sealed class PostgresConnectorCommandPurgeIntegrationTests : IAsyncLifeti
     private readonly PostgresTestDatabase _postgres = new();
     private readonly FakeTimeProvider _time = new(s_now);
 
-    private NpgsqlDataSource? _admin;
-    private NpgsqlDataSource? _runtime;
+    public Task InitializeAsync() => _postgres.StartAsync();
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
-        _admin = PostgresDataSourceFactory.Create(adminConnStr);
-        await SqlMigrationRunner.MigrateAsync(_admin).ConfigureAwait(false);
-
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-
-        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr) { Username = "nx_runtime", Password = "nx_runtime_test" };
-        _runtime = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-    }
-
-    public async Task DisposeAsync()
-    {
-        if (_runtime is not null)
-        {
-            await _runtime.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_admin is not null)
-        {
-            await _admin.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task Pass_DeletesCommandsOfEveryStateExpiredMoreThanADayAgo_AndKeepsTheYounger()
@@ -122,7 +84,7 @@ public sealed class PostgresConnectorCommandPurgeIntegrationTests : IAsyncLifeti
         _ = await this.SeedCommandAsync(organizationB, ConnectorCommandState.Succeeded, s_cutoff.AddDays(-1), shared).ConfigureAwait(true);
         _ = await this.SeedCommandAsync(organizationA, ConnectorCommandState.Succeeded, s_cutoff.AddHours(-1), shared).ConfigureAwait(true);
 
-        int deleted = await new PostgresRetentionStore(_admin!)
+        int deleted = await new PostgresRetentionStore(_postgres.Admin)
             .PurgeConnectorCommandsAsync(organizationA, s_cutoff, 1).ConfigureAwait(true);
 
         Assert.Equal(1, deleted);
@@ -135,7 +97,7 @@ public sealed class PostgresConnectorCommandPurgeIntegrationTests : IAsyncLifeti
     {
         OrganizationId organization = await this.SeedOrganizationAsync("hold").ConfigureAwait(true);
         Guid old = await this.SeedCommandAsync(organization, ConnectorCommandState.Succeeded, s_cutoff.AddDays(-30)).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Value}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Value}';").ConfigureAwait(true);
 
         RetentionPassResult result = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
@@ -153,9 +115,9 @@ public sealed class PostgresConnectorCommandPurgeIntegrationTests : IAsyncLifeti
         _ = await this.SeedCommandAsync(organization, ConnectorCommandState.Failed, s_cutoff.AddHours(-2)).ConfigureAwait(true);
         _ = await this.SeedCommandAsync(organization, ConnectorCommandState.Expired, s_cutoff.AddHours(-3)).ConfigureAwait(true);
         Guid locked = await this.SeedCommandAsync(organization, ConnectorCommandState.Running, s_cutoff.AddHours(-4)).ConfigureAwait(true);
-        PostgresRetentionStore store = new(_runtime!);
+        PostgresRetentionStore store = new(_postgres.Runtime);
 
-        NpgsqlConnection holder = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection holder = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (holder.ConfigureAwait(true))
         {
             NpgsqlTransaction transaction = await holder.BeginTransactionAsync().ConfigureAwait(true);
@@ -183,15 +145,15 @@ public sealed class PostgresConnectorCommandPurgeIntegrationTests : IAsyncLifeti
         OrganizationId organization = await this.SeedOrganizationAsync("lookup").ConfigureAwait(true);
         MemberId agent = MemberId.NewVersion7();
         Guid account = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await PostgresSeed.MemberAsync(_postgres.Admin, organization.Value, agent.Value, "Agent", OrganizationRole.Guest, MemberStatus.Invited).ConfigureAwait(true);
+        await _postgres.ExecAsync(
             $"""
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', '{agent.Value}', 'Agent', 1, 1);
             INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, state, created_by_member_id)
             VALUES ('{organization.Value}', '{account}', {(short)ChannelKind.ZaloPersonal}, 'Shop', {(short)ChannelAccountState.Active}, '{agent.Value}');
             """).ConfigureAwait(true);
         Guid request = await this.SeedCommandAsync(
             organization, ConnectorCommandState.Succeeded, s_cutoff.AddSeconds(-1), result: $"{{\"displayName\":\"{Name}\"}}").ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO omni_channel_friend_request (organization_id, id, channel_account_id, kind, status, requested_by_member_id, created_at, updated_at)
             VALUES ('{organization.Value}', '{request}', '{account}', 1, {(short)ChannelFriendRequestStatus.Found}, '{agent.Value}', '{Iso(s_cutoff)}', '{Iso(s_cutoff)}');
@@ -233,8 +195,8 @@ public sealed class PostgresConnectorCommandPurgeIntegrationTests : IAsyncLifeti
 
     private RetentionPurgeService Service()
         => new(
-            new PostgresRetentionStore(_runtime!),
-            new PostgresStorageObjectDeletionQueue(_runtime!),
+            new PostgresRetentionStore(_postgres.Runtime),
+            new PostgresStorageObjectDeletionQueue(_postgres.Runtime),
             new FakeStoredObjectClient(),
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
             _time,
@@ -247,17 +209,7 @@ public sealed class PostgresConnectorCommandPurgeIntegrationTests : IAsyncLifeti
         InMemoryOmnichannelStore store = new();
         await identity.CreateProvisionedMemberAsync(
             organization,
-            new MemberRecord
-            {
-                OrganizationId = organization,
-                Id = agent,
-                DisplayName = "Agent",
-                EmailNormalized = "agent@example.test",
-                PasswordHash = "unused",
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                CreatedAt = s_now,
-            },
+            TestMembers.Record(organization, agent, "Agent", "agent@example.test", s_now) with { PasswordHash = "unused" },
             [],
             new AuditLogEntry
             {
@@ -270,12 +222,12 @@ public sealed class PostgresConnectorCommandPurgeIntegrationTests : IAsyncLifeti
             }).ConfigureAwait(false);
         return new ChannelFriendRequestService(
             store,
-            new PostgresChannelFriendRequestStore(_runtime!),
-            new PostgresConnectorCommandStore(_runtime!, _time),
+            new PostgresChannelFriendRequestStore(_postgres.Runtime),
+            new PostgresConnectorCommandStore(_postgres.Runtime, _time),
             identity,
             new CallerAccessGuard(identity, store),
             new ChannelFriendRequestSettings(true, 30),
-            new PostgresChannelFriendInviteStore(_runtime!),
+            new PostgresChannelFriendInviteStore(_postgres.Runtime),
             _time,
             NullLogger.Instance);
     }
@@ -283,7 +235,7 @@ public sealed class PostgresConnectorCommandPurgeIntegrationTests : IAsyncLifeti
     private async Task<OrganizationId> SeedOrganizationAsync(string slug)
     {
         OrganizationId organization = OrganizationId.NewVersion7();
-        await this.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);").ConfigureAwait(false);
+        await PostgresSeed.OrganizationAsync(_postgres.Admin, organization.Value, $"{slug}-{organization.Value:N}", $"Organization {slug}").ConfigureAwait(false);
         return organization;
     }
 
@@ -295,7 +247,7 @@ public sealed class PostgresConnectorCommandPurgeIntegrationTests : IAsyncLifeti
         string result = "{}")
     {
         Guid command = id ?? Guid.CreateVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO omni_connector_command (organization_id, id, channel_kind, kind, state, requested_by_member_id, result, created_at, updated_at, expires_at)
             VALUES ('{organization.Value}', '{command}', {(short)ChannelKind.ZaloPersonal}, {(short)ConnectorCommandKind.FindUserByPhone}, {(short)state}, '{Guid.CreateVersion7()}', '{result}', '{Iso(expiresAt)}', '{Iso(expiresAt)}', '{Iso(expiresAt)}');
@@ -305,21 +257,11 @@ public sealed class PostgresConnectorCommandPurgeIntegrationTests : IAsyncLifeti
 
     private async Task<IEnumerable<Guid>> CommandIdsAsync(OrganizationId organization)
     {
-        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         await using (conn.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new($"SELECT array_agg(id) FROM omni_connector_command WHERE organization_id = '{organization.Value}';", conn);
             return await cmd.ExecuteScalarAsync().ConfigureAwait(false) is Guid[] ids ? ids.Order().ToArray() : [];
-        }
-    }
-
-    private async Task ExecAsync(string sql)
-    {
-        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
         }
     }
 }

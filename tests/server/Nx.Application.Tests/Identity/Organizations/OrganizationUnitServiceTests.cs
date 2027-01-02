@@ -32,11 +32,11 @@ using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.Organizations;
@@ -88,17 +88,7 @@ internal sealed class OrganizationUnitHarness
         RoleId roleId = roles.First(r => string.Equals(r.Slug, slug, StringComparison.Ordinal)).Id;
         this.Identity.CreateProvisionedMemberAsync(
             organizationId,
-            new MemberRecord
-            {
-                OrganizationId = organizationId,
-                Id = memberId,
-                DisplayName = displayName,
-                EmailNormalized = $"{memberId.Value:N}@nx.vn",
-                Role = role,
-                Status = status,
-                PasswordHash = "test-hash",
-                CreatedAt = now,
-            },
+            TestMembers.Record(organizationId, memberId, displayName, $"{memberId.Value:N}@nx.vn", now, role, status),
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
@@ -147,17 +137,7 @@ internal sealed class OrganizationUnitHarness
             ]);
 
     private static RequestContext ContextFor(OrganizationId organizationId, MemberId memberId, OrganizationRole role, ulong key, OrganizationRoleDefinition[] definitions)
-        => new(
-            organizationId,
-            memberId,
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            role,
-            OrganizationCapabilities.None,
-            EffectivePermissionSet.FromDefinitions(definitions),
-            1,
-            key,
-            CancellationToken.None);
+        => TestRequests.Context(organizationId, memberId, EffectivePermissionSet.FromDefinitions(definitions), role, key);
 }
 
 /// <summary>Recording realtime publisher: room-list events and room-group joins/leaves.</summary>
