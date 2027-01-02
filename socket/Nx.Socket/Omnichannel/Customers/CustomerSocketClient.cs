@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.Customers;
@@ -62,12 +63,7 @@ internal sealed class CustomerSocketClient : ICustomerSocketClient
 
     internal static ClosedDealListOutcome CopyClosed(ListClosedDealsReply reply)
     {
-        CustomerWire[] wires = reply.Customers ?? [];
-        CustomerSnapshot[] rows = new CustomerSnapshot[wires.Length];
-        for (int i = 0; i < wires.Length; i++)
-        {
-            rows[i] = Copy(wires[i]);
-        }
+        CustomerSnapshot[] rows = reply.Customers is null ? [] : [.. reply.Customers.Select(Copy)];
 
         ClosedDealPageKey? next = reply.HasMore && rows.Length > 0 && rows[^1].Deal is { } last
             ? new ClosedDealPageKey(last.DealId, last.ClosedAtUnixMs)
@@ -98,24 +94,16 @@ internal sealed class CustomerSocketClient : ICustomerSocketClient
 
     internal static CustomerListOutcome CopyList(ListCustomersReply reply)
     {
-        CustomerWire[] wires = reply.Customers ?? [];
-        CustomerSnapshot[] rows = new CustomerSnapshot[wires.Length];
-        for (int i = 0; i < wires.Length; i++)
-        {
-            rows[i] = Copy(wires[i]);
-        }
+        CustomerSnapshot[] rows = reply.Customers is null ? [] : [.. reply.Customers.Select(Copy)];
 
         return new CustomerListOutcome(reply.Status, rows, reply.HasMore && rows.Length > 0 ? KeyOf(rows[^1]) : null);
     }
 
     internal static CustomerTotalsOutcome CopyTotals(GetCustomerTotalsReply reply)
     {
-        CustomerStageTotalWire[] wires = reply.Stages ?? [];
-        CustomerStageTotalSnapshot[] stages = new CustomerStageTotalSnapshot[wires.Length];
-        for (int i = 0; i < wires.Length; i++)
-        {
-            stages[i] = new CustomerStageTotalSnapshot(wires[i].StageId, wires[i].OpenDeals, wires[i].Amount);
-        }
+        CustomerStageTotalSnapshot[] stages = reply.Stages is null
+            ? []
+            : [.. reply.Stages.Select(static s => new CustomerStageTotalSnapshot(s.StageId, s.OpenDeals, s.Amount))];
 
         return new CustomerTotalsOutcome(reply.Status, reply.All, reply.Overdue, reply.Today, reply.WithoutFollowUp, stages, reply.WithoutDeal, reply.Won, reply.Lost);
     }

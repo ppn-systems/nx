@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -40,26 +41,18 @@ internal sealed class CareReportSocketClient : ICareReportSocketClient
 
     internal static CareReportSnapshot Copy(GetCareReportReply reply)
     {
-        CareDaySnapshot[] days = new CareDaySnapshot[reply.Days.Length];
-        for (int i = 0; i < days.Length; i++)
-        {
-            days[i] = new CareDaySnapshot(reply.Days[i].DayStartAtUnixMs, Copy(reply.Days[i].Figures));
-        }
-
-        CareMemberSnapshot[] members = new CareMemberSnapshot[reply.Members.Length];
-        for (int i = 0; i < members.Length; i++)
-        {
-            CareMemberWire member = reply.Members[i];
-            members[i] = new CareMemberSnapshot(
+        CareDaySnapshot[] days = [.. reply.Days.Select(static day => new CareDaySnapshot(day.DayStartAtUnixMs, Copy(day.Figures)))];
+        CareMemberSnapshot[] members =
+        [
+            .. reply.Members.Select(static member => new CareMemberSnapshot(
                 member.MemberId,
                 member.DisplayName,
                 member.IsErased,
                 member.Replies,
                 member.AnsweredWaits,
                 member.MedianWaitMs,
-                member.AssignedNow);
-        }
-
+                member.AssignedNow)),
+        ];
         return new CareReportSnapshot(
             reply.OpenNow,
             reply.UnassignedNow,

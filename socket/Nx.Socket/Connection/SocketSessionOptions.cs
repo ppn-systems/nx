@@ -32,6 +32,6 @@ public sealed class SocketSessionOptions
 
     internal ushort? ProtocolVersionOverride { get; init; }
 
-    /// <summary>Test-only hook invoked with the request options immediately before each SDK request.</summary>
+    /// <summary>Test-only hook invoked with the request options of each request; what it throws is the failure of that request.</summary>
     internal Action<RequestOptions>? RequestOptionsObserver { get; init; }
 }

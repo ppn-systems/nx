@@ -59,12 +59,11 @@ public sealed partial class RoomDisappearingViewModel : RoomDialogViewModel
     /// <summary>The four intervals the server accepts.</summary>
     public System.Collections.Generic.IReadOnlyList<DisappearingOptionViewModel> Options { get; }
 
-    /// <summary>True after a save failed although the dialog had been closed.</summary>
-    [ObservableProperty]
-    public partial bool IsLateFailureVisible { get; set; }
-
-    [RelayCommand]
-    private void DismissLateFailure() => this.IsLateFailureVisible = false;
+    /// <summary>
+    /// Raised with what to say when a save failed although the dialog that asked for it had been closed; an empty
+    /// sentence takes back what was said before.
+    /// </summary>
+    internal event Action<string>? Late;
 
     /// <summary>Interval currently chosen in the dialog.</summary>
     [ObservableProperty]
@@ -80,7 +79,7 @@ public sealed partial class RoomDisappearingViewModel : RoomDialogViewModel
         }
 
         this.SaveFailed = false;
-        this.IsLateFailureVisible = false;
+        this.Late?.Invoke(string.Empty);
         this.ApplySelection(room.DisappearingSeconds);
         this.Show(room.RoomId);
     }
@@ -109,7 +108,7 @@ public sealed partial class RoomDisappearingViewModel : RoomDialogViewModel
         bool saved = await this.SaveAsync(() => _commit(roomId, seconds), false).ConfigureAwait(true);
         if (opening != this.Opening)
         {
-            this.IsLateFailureVisible = !saved;
+            this.Late?.Invoke(saved ? string.Empty : this.L.SaveFailedNotice);
             return;
         }
 
