@@ -145,32 +145,36 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
 
         ConnectionAuthThrottle authThrottle = new();
 
-        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => TestHost.Build(
             Options(port),
             NullLogger.Instance,
             realtime =>
             {
-                MemberPermissionResolver permissionResolver = new(store.Roles, store.RoleBatch, store.Members, realtime, TimeProvider.System);
-                MemberAccountService members = new(store.Members, store.Credentials, store.Roles, store.Sessions, realtime, TimeProvider.System, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), store.Organizations);
-                OrganizationRbacService rbac = new(store.Roles, store.Members, permissionResolver, realtime, TimeProvider.System);
+                MemberPermissionResolver permissionResolver = new(store.Roles, store.RoleBatch, store.Members, realtime.Publisher, TimeProvider.System);
+                MemberAccountService members = new(store.Members, store.Credentials, store.Roles, store.Sessions, realtime.Publisher, TimeProvider.System, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), store.Organizations);
+                OrganizationRbacService rbac = new(store.Roles, store.Members, permissionResolver, realtime.Publisher, TimeProvider.System);
                 IdentitySessionService service = new(
                     store.Organizations,
                     store.Members,
                     store.Sessions,
                     authThrottle,
                     permissionResolver,
-                    realtime,
+                    realtime.Publisher,
                     TimeProvider.System,
                     NullLogger<IdentitySessionService>.Instance,
                     new InMemoryPushDeviceRegistry(),
                     store.AuditWriter);
-                return new IdentityServices
+
+                return new HostServices
                 {
-                    Sessions = service,
-                    Members = members,
-                    Rbac = rbac,
-                    PermissionResolver = permissionResolver,
-                    OnConnectionRemoved = authThrottle.ClearConnection,
+                    Identity = new IdentityServices
+                    {
+                        Sessions = service,
+                        Members = members,
+                        Rbac = rbac,
+                        PermissionResolver = permissionResolver,
+                        OnConnectionRemoved = authThrottle.ClearConnection,
+                    },
                 };
             })).ConfigureAwait(false);
 

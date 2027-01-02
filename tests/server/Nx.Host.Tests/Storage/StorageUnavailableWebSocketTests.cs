@@ -68,26 +68,26 @@ public sealed class StorageUnavailableWebSocketTests : IAsyncLifetime
 
         ConnectionAuthThrottle authThrottle = new();
         ILogger logger = NullLogger.Instance;
-        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => TestHost.Build(
             Options(port),
             logger,
             realtime =>
             {
-                MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime, _time);
-                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _store);
-                OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime, _time);
+                MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime.Publisher, _time);
+                MemberAccountService members = new(_store, _store, _store, _store, realtime.Publisher, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _store);
+                OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime.Publisher, _time);
                 IdentitySessionService service = new(
                     _store,
                     _store,
                     _store,
                     authThrottle,
                     permissionResolver,
-                    realtime,
+                    realtime.Publisher,
                     _time,
                     NullLogger<IdentitySessionService>.Instance,
                     new InMemoryPushDeviceRegistry(),
                     _store);
-                return new IdentityServices
+                IdentityServices identity = new()
                 {
                     Sessions = service,
                     Members = members,
@@ -95,8 +95,13 @@ public sealed class StorageUnavailableWebSocketTests : IAsyncLifetime
                     PermissionResolver = permissionResolver,
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
-            },
-            storageService: new UnavailableStorageService())).ConfigureAwait(false);
+
+                return new HostServices
+                {
+                    Identity = identity,
+                    Storage = new UnavailableStorageService(),
+                };
+            })).ConfigureAwait(false);
 
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }

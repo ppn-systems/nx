@@ -90,27 +90,27 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
         };
 
         ILogger logger = NullLogger.Instance;
-        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => TestHost.Build(
             Options(port),
             logger,
             realtime =>
             {
                 TestPbkdf2Config.EnsureFastIterations();
-                MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime, _time);
-                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _store);
-                OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime, _time);
+                MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime.Publisher, _time);
+                MemberAccountService members = new(_store, _store, _store, _store, realtime.Publisher, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _store);
+                OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime.Publisher, _time);
                 IdentitySessionService service = new(
                     _store,
                     _store,
                     _store,
                     authThrottle,
                     permissionResolver,
-                    realtime,
+                    realtime.Publisher,
                     _time,
                     NullLogger<IdentitySessionService>.Instance,
                     new InMemoryPushDeviceRegistry(),
                     _store);
-                return new IdentityServices
+                IdentityServices identity = new()
                 {
                     Sessions = service,
                     Members = members,
@@ -118,9 +118,14 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
                     PermissionResolver = permissionResolver,
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
-            },
-            auditLogService: new AuditLogService(_store),
-            privacyNoticeService: new PrivacyNoticeService(_store, _time))).ConfigureAwait(false);
+
+                return new HostServices
+                {
+                    Identity = identity,
+                    AuditLog = new AuditLogService(_store),
+                    PrivacyNotices = new PrivacyNoticeService(_store, _time),
+                };
+            })).ConfigureAwait(false);
 
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }
@@ -278,10 +283,9 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
     {
         // Cheap guard: the real composition root must pass both pieces, or production silently drops the opcodes and failure rows.
         string composition = RepositoryFiles.PathOf("server/Nx.Host/Composition");
-        string postgresHost = File.ReadAllText(Path.Combine(composition, "PostgresHost.cs"));
         string identityComposition = File.ReadAllText(Path.Combine(composition, "IdentityComposition.cs"));
 
-        Assert.Contains("privacyNoticeService: new PrivacyNoticeService(stores.Identity.PrivacyNotices", postgresHost, StringComparison.Ordinal);
+        Assert.Contains("PrivacyNotices = new PrivacyNoticeService(stores.Identity.PrivacyNotices", identityComposition, StringComparison.Ordinal);
         Assert.Contains("identity.AuditWriter", identityComposition, StringComparison.Ordinal);
     }
 

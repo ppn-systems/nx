@@ -59,10 +59,10 @@ public sealed partial class PipelineEscapeWebSocketTests : IAsyncLifetime
             MaxConnections = 16,
         };
 
-        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => TestHost.Build(
             Options(port),
             _logger,
-            configureExtraHandlers: b => _ = b
+            handlers: b => _ = b
                 .MapHandlers(() => new EscapeHandlers())
                 .ConfigureDispatchOptions(o => _ = o.WithMiddleware(new EscapingMiddleware())))).ConfigureAwait(false);
 

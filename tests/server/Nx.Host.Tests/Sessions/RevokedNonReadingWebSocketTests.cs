@@ -73,30 +73,34 @@ public sealed class RevokedNonReadingWebSocketTests : IAsyncLifetime
         };
 
         ConnectionAuthThrottle authThrottle = new();
-        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => TestHost.Build(
             Options(port),
             NullLogger.Instance,
             realtime =>
             {
-                _realtime = realtime;
-                MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime, _time);
-                return new IdentityServices
+                _realtime = realtime.Publisher;
+                MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime.Publisher, _time);
+
+                return new HostServices
                 {
-                    Sessions = new IdentitySessionService(
-                        _store,
-                        _store,
-                        _store,
-                        authThrottle,
-                        permissionResolver,
-                        realtime,
-                        _time,
-                        NullLogger<IdentitySessionService>.Instance,
-                        new InMemoryPushDeviceRegistry(),
-                        _store),
-                    Members = new MemberAccountService(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _store),
-                    Rbac = new OrganizationRbacService(_store, _store, permissionResolver, realtime, _time),
-                    PermissionResolver = permissionResolver,
-                    OnConnectionRemoved = authThrottle.ClearConnection,
+                    Identity = new IdentityServices
+                    {
+                        Sessions = new IdentitySessionService(
+                            _store,
+                            _store,
+                            _store,
+                            authThrottle,
+                            permissionResolver,
+                            realtime.Publisher,
+                            _time,
+                            NullLogger<IdentitySessionService>.Instance,
+                            new InMemoryPushDeviceRegistry(),
+                            _store),
+                        Members = new MemberAccountService(_store, _store, _store, _store, realtime.Publisher, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _store),
+                        Rbac = new OrganizationRbacService(_store, _store, permissionResolver, realtime.Publisher, _time),
+                        PermissionResolver = permissionResolver,
+                        OnConnectionRemoved = authThrottle.ClearConnection,
+                    },
                 };
             })).ConfigureAwait(false);
 
