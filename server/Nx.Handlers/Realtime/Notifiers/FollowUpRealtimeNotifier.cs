@@ -15,7 +15,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Domain.Omnichannel.Routing;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 
 namespace Nx.Handlers.Realtime.Notifiers;
 
@@ -60,7 +60,7 @@ internal sealed class FollowUpRealtimeNotifier : IFollowUpRealtimeNotifier
         {
             using PacketScope<FollowUpChangedEvent> lease = PacketFactory<FollowUpChangedEvent>.Acquire();
             lease.Value.ContactId = contactId;
-            lease.Value.Open = OmnichannelWireMapper.ToWire(open);
+            lease.Value.Open = InboxCatalogWireMapper.ToWire(open);
             foreach (Audience audience in await _fanOut.ResolveContactAudiencesAsync(organizationId, conversations, addedBy, ct).ConfigureAwait(false))
             {
                 await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
@@ -83,7 +83,7 @@ internal sealed class FollowUpRealtimeNotifier : IFollowUpRealtimeNotifier
         try
         {
             using PacketScope<FollowUpDueEvent> lease = PacketFactory<FollowUpDueEvent>.Acquire();
-            lease.Value.FollowUp = OmnichannelWireMapper.ToWire(followUp);
+            lease.Value.FollowUp = InboxCatalogWireMapper.ToWire(followUp);
             await _broadcaster
                 .MulticastAsync(_groups, RealtimeGroupNames.Member(organizationId, new MemberId(followUp.MemberId)), lease.Value, true, ct)
                 .ConfigureAwait(false);

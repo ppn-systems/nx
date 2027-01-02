@@ -16,6 +16,7 @@ using Nx.Contracts.Omnichannel.Messages.S2C;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
@@ -77,7 +78,7 @@ public sealed class OmnichannelConversationHandlers
             {
                 reply.Status = state.Status;
                 reply.Conversations = state.Status == OpStatus.Ok
-                    ? OmnichannelWireMapper.ToWire(state.Conversations)
+                    ? ConversationWireMapper.ToWire(state.Conversations)
                     : [];
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
@@ -102,7 +103,7 @@ public sealed class OmnichannelConversationHandlers
             static (GetConversationReply reply, GetConversationResult state) =>
             {
                 reply.Status = state.Status;
-                reply.Conversation = OmnichannelWireMapper.ToWireOrEmpty(state.Conversation);
+                reply.Conversation = ConversationWireMapper.ToWireOrEmpty(state.Conversation);
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
@@ -132,7 +133,7 @@ public sealed class OmnichannelConversationHandlers
                 reply.HasMore = state.HasMore;
                 reply.Cursor = state.Cursor;
                 reply.Messages = state.Status == OpStatus.Ok
-                    ? OmnichannelWireMapper.ToWire(state.Messages)
+                    ? ConversationWireMapper.ToWire(state.Messages)
                     : [];
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
@@ -148,7 +149,7 @@ public sealed class OmnichannelConversationHandlers
     public ValueTask HandleSendChannelMessageAsync(IPacketContext<SendChannelMessage> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        SendChannelMessageCommand command = OmnichannelWireMapper.ToSendChannelMessageCommand(context.Packet);
+        SendChannelMessageCommand command = ConversationWireMapper.ToSendChannelMessageCommand(context.Packet);
         return PacketReplies.ExecuteAuthenticatedReplyAsync<SendChannelMessage, SendChannelMessageReply, (IOutboundMessageService Outbound, SendChannelMessageCommand Command), AppendMessageResult>(
             context,
             _registry,

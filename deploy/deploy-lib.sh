@@ -9,7 +9,7 @@ rollback_tag_of() {
   grep '^NX_IMAGE_TAG=' "${1:?env file}" | tail -n1 | cut -d= -f2- | tr -d "'" || true
 }
 
-# normalize_ws_port <env_file>: rewrites NX_WS_PORT as the Host reads it. The compose file also gives the value to the
+# normalize_ws_port <env_file>: rewrites NX_WS_PORT to a value the Host accepts. The compose file also gives the value to the
 # kernel, which refuses what is no port number (the Host container is then not created) and reads a leading zero as
 # octal. A number with spaces, a sign or leading zeros becomes the plain number; anything else becomes empty, which is
 # the default. No value is printed.
@@ -27,7 +27,7 @@ normalize_ws_port() {
   if [ -n "$port" ]; then
     echo "NX_WS_PORT was not written as a plain port number; $file now holds the number alone." >&2
   else
-    echo "NX_WS_PORT is not a port number; the default 57300 applies, as the Host reads it." >&2
+    echo "NX_WS_PORT is not a port number; the default 57300 applies." >&2
   fi
 }
 

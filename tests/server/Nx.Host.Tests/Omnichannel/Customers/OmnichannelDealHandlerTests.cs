@@ -5,14 +5,20 @@ using System;
 using System.Linq;
 using System.Reflection;
 using Nalix.Abstractions.Networking.Packets;
+using Nalix.Hosting;
+using Nalix.Network.Connections;
+using NSubstitute;
+using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.Deals.S2C;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Deals;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Omnichannel;
 using Nx.Handlers.Security;
+using Nx.Handlers.Session;
+using Nx.Host.Composition;
 using Xunit;
 
 namespace Nx.Host.Tests.Omnichannel.Customers;
@@ -44,6 +50,29 @@ public sealed class OmnichannelDealHandlerTests
         Assert.Equal(permission, handler.GetCustomAttribute<RequirePermissionAttribute>()?.Permission);
     }
 
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public void ThePacketsOfDeals_AreAnsweredOnlyWithBothServices(bool deals, bool pipelines, bool mapped)
+    {
+        INetworkApplicationBuilder builder = Substitute.For<INetworkApplicationBuilder>();
+        HostServices services = new()
+        {
+            OmnichannelDeals = deals ? Substitute.For<IDealService>() : null,
+            OmnichannelDealPipelines = pipelines ? Substitute.For<IDealPipelineService>() : null,
+        };
+
+        using ConnectionHub hub = new();
+        using ConnectionRegistry registry = new(hub);
+
+        HandlerRegistration.Register(builder, registry, services, realtimePublisher: null);
+
+        Assert.Equal(
+            mapped,
+            builder.ReceivedCalls().Any(static c => c.GetMethodInfo().GetGenericArguments().Contains(typeof(OmnichannelDealHandlers))));
+    }
+
     [Fact]
     public void ADeal_IsOnTheWireWithEveryField()
     {
@@ -65,7 +94,7 @@ public sealed class OmnichannelDealHandlerTests
             Version = 4,
         };
 
-        DealWire wire = OmnichannelWireMapper.ToWire(deal);
+        DealWire wire = DealWireMapper.ToWire(deal);
 
         Assert.Equal(
             (deal.Id, deal.ContactId, deal.StageId, "Cần", 0L, DealOutcome.Lost, DealLostReason.Price),
@@ -73,7 +102,7 @@ public sealed class OmnichannelDealHandlerTests
         Assert.Equal(
             (deal.OpenedBy!.Value, deal.ChannelAccountId, 1L, 2L, 3L, deal.ClosedBy!.Value, 4L),
             (wire.OpenedByMemberId, wire.ChannelAccountId, wire.OpenedAtUnixMs, wire.ChangedAtUnixMs, wire.ClosedAtUnixMs, wire.ClosedByMemberId, wire.Version));
-        DealWire bare = OmnichannelWireMapper.ToWire(deal with { Amount = null, OpenedBy = null, ClosedAt = null, ClosedBy = null });
+        DealWire bare = DealWireMapper.ToWire(deal with { Amount = null, OpenedBy = null, ClosedAt = null, ClosedBy = null });
         Assert.Equal((DealWire.NoAmount, Guid.Empty, 0L, Guid.Empty), (bare.Amount, bare.OpenedByMemberId, bare.ClosedAtUnixMs, bare.ClosedByMemberId));
     }
 
@@ -95,7 +124,7 @@ public sealed class OmnichannelDealHandlerTests
         ];
 
         using ListDealPipelinesReply reply = ListDealPipelinesReply.Create();
-        reply.Pipelines = OmnichannelWireMapper.ToWire(pipelines);
+        reply.Pipelines = DealWireMapper.ToWire(pipelines);
 
         Assert.InRange(reply.Serialize().Length, 1, ClientMaxMessageBytes);
     }

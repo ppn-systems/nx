@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Globalization;
 using Nalix.Hosting;
 using Nalix.Network.Options;
 using Nalix.Runtime.Options;
@@ -34,27 +33,12 @@ internal sealed class ThrottlingOptions
     internal static ThrottlingOptions Parse(string? perIp, string? window, string? capacity, string? refill, string? aggregateMultiplier)
         => new()
         {
-            MaxConnectionsPerIp = ParseInt(perIp, MaxConnectionsPerIpVariable, 600, 1, 10_000),
-            ConnectAttemptsPerWindow = ParseInt(window, ConnectAttemptsVariable, 1500, 1, 1_000_000),
-            RateLimitCapacity = ParseInt(capacity, RateLimitCapacityVariable, 64, 1, 1_000_000),
-            RateLimitRefillPerSecond = ParseInt(refill, RateLimitRefillVariable, 32, 1, 100_000),
-            RateLimitAggregateMultiplier = ParseInt(aggregateMultiplier, RateLimitAggregateMultiplierVariable, 100, 0, 10_000),
+            MaxConnectionsPerIp = HostEnvironmentReader.ReadInt(perIp, MaxConnectionsPerIpVariable, 600, 1, 10_000),
+            ConnectAttemptsPerWindow = HostEnvironmentReader.ReadInt(window, ConnectAttemptsVariable, 1500, 1, 1_000_000),
+            RateLimitCapacity = HostEnvironmentReader.ReadInt(capacity, RateLimitCapacityVariable, 64, 1, 1_000_000),
+            RateLimitRefillPerSecond = HostEnvironmentReader.ReadInt(refill, RateLimitRefillVariable, 32, 1, 100_000),
+            RateLimitAggregateMultiplier = HostEnvironmentReader.ReadInt(aggregateMultiplier, RateLimitAggregateMultiplierVariable, 100, 0, 10_000),
         };
-
-    private static int ParseInt(string? raw, string variable, int fallback, int min, int max)
-    {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return fallback;
-        }
-
-        if (!int.TryParse(raw.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) || value < min || value > max)
-        {
-            throw new InvalidOperationException($"{variable} must be an integer from {min.ToString(CultureInfo.InvariantCulture)} to {max.ToString(CultureInfo.InvariantCulture)}.");
-        }
-
-        return value;
-    }
 
     /// <summary>Sets every connection-quota field explicitly: Nalix option instances are process-wide, so a host must not inherit a previous host's values.</summary>
     internal INetworkApplicationBuilder Apply(INetworkApplicationBuilder builder, int maxConnections)

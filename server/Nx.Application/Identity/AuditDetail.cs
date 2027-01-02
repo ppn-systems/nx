@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.Json;
 using Nx.Abstractions.Persistence.Storage;
 using Nx.Contracts.Identity.StaffRecords;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identity.Sessions;
 
@@ -505,6 +506,29 @@ internal static class AuditDetail
             w.WriteStartObject();
             w.WriteString("channelAccountId", channelAccountId);
             w.WriteString("requestId", requestId);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>
+    /// Accepted warning before a sign-in of a channel account: the platform and the version of the text as integers, and
+    /// the identifier of the account when it is a known one.
+    /// </summary>
+    public static string ChannelAccountWarning(ChannelKind kind, int warningVersion, System.Guid? channelAccountId)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("channelKind", (int)kind);
+            w.WriteNumber("warningVersion", warningVersion);
+            if (channelAccountId is { } account)
+            {
+                w.WriteString("channelAccountId", account);
+            }
+
             w.WriteEndObject();
         }
 

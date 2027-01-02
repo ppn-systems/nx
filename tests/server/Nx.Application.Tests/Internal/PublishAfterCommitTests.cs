@@ -317,7 +317,13 @@ public sealed class PublishAfterCommitTests : IAsyncLifetime
     public async Task DealSteps_ArePublished()
     {
         InMemoryDealStore deals = new(_store, _inbox);
-        DealService service = this.Deals(deals, _caller.Bind<IDealStageStore>(deals, "UpsertAsync"), _caller.Bind<IDealStore>(deals));
+        DealPipelineService service = new(
+            _caller.Bind<IDealStageStore>(deals, "UpsertAsync"),
+            _caller.Bind<IDealPipelineStore>(deals),
+            _caller.Bind<IMemberDirectoryReader>(_identity),
+            _caller.Bind<IDealRealtimeNotifier>(NSubstitute.Substitute.For<IDealRealtimeNotifier>()),
+            TimeProvider.System,
+            NullLogger<DealPipelineService>.Instance);
 
         Assert.Equal(OpStatus.Ok, (await service.UpsertStageAsync(Context, Guid.Empty, Guid.Empty, "Chờ báo giá", 1, _caller.Token).ConfigureAwait(true)).Status);
 
@@ -328,7 +334,13 @@ public sealed class PublishAfterCommitTests : IAsyncLifetime
     public async Task Deal_IsPublished()
     {
         InMemoryDealStore deals = new(_store, _inbox);
-        DealService service = this.Deals(deals, _caller.Bind<IDealStageStore>(deals), _caller.Bind<IDealStore>(deals, "OpenAsync"));
+        DealService service = new(
+            _caller.Bind<IDealStore>(deals, "OpenAsync"),
+            _caller.Bind<IInboxStore>(_inbox),
+            _caller.Bind<IMemberDirectoryReader>(_identity),
+            _caller.Bind<IDealRealtimeNotifier>(NSubstitute.Substitute.For<IDealRealtimeNotifier>()),
+            TimeProvider.System,
+            NullLogger<DealService>.Instance);
 
         Assert.Equal(OpStatus.Ok, (await service.OpenAsync(Context, _contact, _conversation, Guid.Empty, _caller.Token).ConfigureAwait(true)).Status);
 
@@ -433,15 +445,4 @@ public sealed class PublishAfterCommitTests : IAsyncLifetime
             _caller.Bind<ICatalogRealtimeNotifier>(_realtime),
             TimeProvider.System,
             NullLogger<TagService>.Instance);
-
-    private DealService Deals(InMemoryDealStore store, IDealStageStore stages, IDealStore deals)
-        => new(
-            deals,
-            stages,
-            _caller.Bind<IDealPipelineStore>(store),
-            _caller.Bind<IInboxStore>(_inbox),
-            _caller.Bind<IMemberDirectoryReader>(_identity),
-            _caller.Bind<IDealRealtimeNotifier>(NSubstitute.Substitute.For<IDealRealtimeNotifier>()),
-            TimeProvider.System,
-            NullLogger<DealService>.Instance);
 }

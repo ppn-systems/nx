@@ -9,7 +9,7 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Customers.C2S;
 using Nx.Domain.Omnichannel.Customers;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Xunit;
 
 namespace Nx.Host.Tests.Omnichannel.Customers;
@@ -17,8 +17,12 @@ namespace Nx.Host.Tests.Omnichannel.Customers;
 /// <summary>What the packets of the book of customers ask of the service, and what a customer of it looks like on the wire.</summary>
 public sealed class OmnichannelCustomerBookHandlerTests
 {
-    [Fact]
-    public void EveryFieldOfAListRequest_ReachesTheService()
+    // Two flags cannot each have their own value at once, so each is the only one set in one row.
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void EveryFieldOfAListRequest_ReachesTheService(bool unassigned, bool ascending)
     {
         using ListCustomerBook packet = new()
         {
@@ -26,22 +30,22 @@ public sealed class OmnichannelCustomerBookHandlerTests
             StageId = Guid.CreateVersion7(),
             TagIds = [Guid.CreateVersion7()],
             AssigneeMemberId = Guid.CreateVersion7(),
-            Unassigned = true,
+            Unassigned = unassigned,
             Phone = InboxPhoneFilter.WithoutPhone,
             ChannelAccountIds = [Guid.CreateVersion7()],
             Bought = CustomerBoughtFilter.NotBought,
             AddedFromUnixMs = 5,
             AddedToUnixMs = 9,
             Order = CustomerBookOrder.Name,
-            Ascending = true,
+            Ascending = ascending,
             AfterContactId = Guid.CreateVersion7(),
             AfterPosition = 77,
             Limit = 20,
-            AfterName = "an",
+            AfterName = "binh",
             Page = 3,
         };
 
-        CustomerBookRequest asked = OmnichannelWireMapper.ToRequest(packet);
+        CustomerBookRequest asked = CustomerWireMapper.ToRequest(packet);
 
         Assert.Equal(
             new CustomerBookRequest(
@@ -49,23 +53,23 @@ public sealed class OmnichannelCustomerBookHandlerTests
                 packet.StageId,
                 packet.TagIds,
                 packet.AssigneeMemberId,
-                true,
+                unassigned,
                 InboxPhoneFilter.WithoutPhone,
                 packet.ChannelAccountIds,
                 CustomerBoughtFilter.NotBought,
                 5,
                 9,
                 CustomerBookOrder.Name,
-                true,
+                ascending,
                 packet.AfterContactId,
                 77,
                 20,
-                "an",
+                "binh",
                 3),
             asked);
         Assert.Equal(
             new CustomerDetailsInput(3, 4, 2000, "a@b.vn", MemberGender.Male),
-            OmnichannelWireMapper.ToDetailsInput(3, 4, 2000, "a@b.vn", MemberGender.Male));
+            CustomerWireMapper.ToDetailsInput(3, 4, 2000, "a@b.vn", MemberGender.Male));
     }
 
     [Fact]
@@ -87,7 +91,7 @@ public sealed class OmnichannelCustomerBookHandlerTests
             ConversationId = Guid.CreateVersion7(),
         };
 
-        CustomerBookRowWire[] wire = OmnichannelWireMapper.ToWire(
+        CustomerBookRowWire[] wire = CustomerWireMapper.ToWire(
             [full, new CustomerBookRow { ContactId = Guid.CreateVersion7(), DisplayName = "Trống", AddedAt = DateTimeOffset.UnixEpoch }]);
 
         Assert.Equal(
@@ -98,11 +102,11 @@ public sealed class OmnichannelCustomerBookHandlerTests
         Assert.Equal(full.AssigneeMemberIds, wire[0].AssigneeMemberIds);
         Assert.Equal((0L, 0L), (wire[1].LastPurchaseAtUnixMs, wire[1].LastMessageAtUnixMs));
 
-        CustomerDetailsWire details = OmnichannelWireMapper.ToWire(new CustomerDetails(7, 1, 2, 1990, "c@d.vn", MemberGender.Female));
+        CustomerDetailsWire details = CustomerWireMapper.ToWire(new CustomerDetails(7, 1, 2, 1990, "c@d.vn", MemberGender.Female));
         Assert.Equal(
             (7L, (byte)1, (byte)2, (short)1990, "c@d.vn", MemberGender.Female),
             (details.Version, details.BirthDay, details.BirthMonth, details.BirthYear, details.Email, details.Gender));
-        Assert.Equal(0L, OmnichannelWireMapper.ToWire((CustomerDetails?)null).Version);
+        Assert.Equal(0L, CustomerWireMapper.ToWire((CustomerDetails?)null).Version);
     }
 
     [Fact]
@@ -120,36 +124,40 @@ public sealed class OmnichannelCustomerBookHandlerTests
             Gender = MemberGender.Male,
         };
 
-        CustomerImportLine line = Assert.Single(OmnichannelWireMapper.ToImportLines([wire]));
+        CustomerImportLine line = Assert.Single(CustomerWireMapper.ToImportLines([wire]));
 
         Assert.Equal(new CustomerImportLine(wire.Id, "Khách", "0901234567", new CustomerDetailsInput(3, 4, 2000, "a@b.vn", MemberGender.Male)), line);
     }
 
-    [Fact]
-    public void EveryFilterOfAnExport_ReachesTheService_WithNoPlaceInAList()
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void EveryFilterOfAnExport_ReachesTheService_WithNoPlaceInAList(bool unassigned, bool ascending)
     {
         using ExportCustomers packet = new()
         {
+            ExportId = Guid.CreateVersion7(),
             Text = "an",
             StageId = Guid.CreateVersion7(),
             TagIds = [Guid.CreateVersion7()],
             AssigneeMemberId = Guid.CreateVersion7(),
-            Unassigned = true,
+            Unassigned = unassigned,
             Phone = InboxPhoneFilter.WithoutPhone,
             ChannelAccountIds = [Guid.CreateVersion7()],
             Bought = CustomerBoughtFilter.NotBought,
             AddedFromUnixMs = 5,
             AddedToUnixMs = 9,
             Order = CustomerBookOrder.Name,
-            Ascending = true,
+            Ascending = ascending,
         };
 
-        CustomerBookRequest asked = OmnichannelWireMapper.ToRequest(packet);
+        CustomerBookRequest asked = CustomerWireMapper.ToRequest(packet);
 
         Assert.Equal(
             new CustomerBookRequest(
-                "an", packet.StageId, packet.TagIds, packet.AssigneeMemberId, true, InboxPhoneFilter.WithoutPhone, packet.ChannelAccountIds,
-                CustomerBoughtFilter.NotBought, 5, 9, CustomerBookOrder.Name, true, Guid.Empty, 0, 0),
+                "an", packet.StageId, packet.TagIds, packet.AssigneeMemberId, unassigned, InboxPhoneFilter.WithoutPhone, packet.ChannelAccountIds,
+                CustomerBoughtFilter.NotBought, 5, 9, CustomerBookOrder.Name, ascending, Guid.Empty, 0, 0),
             asked);
     }
 
@@ -171,7 +179,7 @@ public sealed class OmnichannelCustomerBookHandlerTests
             AddedAt = DateTimeOffset.FromUnixTimeMilliseconds(6),
         };
 
-        CustomerExportRowWire[] wire = OmnichannelWireMapper.ToWire(
+        CustomerExportRowWire[] wire = CustomerWireMapper.ToWire(
             [new CustomerExportRow(row, "0901234567"), new CustomerExportRow(new CustomerBookRow { ContactId = Guid.CreateVersion7(), DisplayName = "Trống" }, string.Empty)]);
 
         Assert.Equal(

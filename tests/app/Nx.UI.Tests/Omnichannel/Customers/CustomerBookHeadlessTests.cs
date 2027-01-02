@@ -536,20 +536,20 @@ public sealed class CustomerBookHeadlessTests
     [Theory]
     [InlineData(1280, false)]
     [InlineData(390, true)]
-    public Task TheColleaguePicker_ReadsItsSecondPageAtItsEnd_WithoutTyping(int width, bool compact)
+    public Task TheMemberPicker_ReadsItsSecondPageAtItsEnd_WithoutTyping(int width, bool compact)
     {
         PagedDirectory directory = null!;
         return this.ShowAsync(width, async (vm, window, view) =>
         {
-            Control panel = OpenColleaguePicker(vm, window, view, width);
-            ItemsControl colleagues = Find<ItemsControl>(panel, "BookColleagues");
-            Assert.Equal(PagedDirectory.PageSize, colleagues.ItemCount);
+            Control panel = OpenMemberPicker(vm, window, view, width);
+            ItemsControl members = Find<ItemsControl>(panel, "Members");
+            Assert.Equal(PagedDirectory.PageSize, members.ItemCount);
 
-            ScrollViewer scroll = Find<ScrollViewer>(panel, "BookColleagueScroll");
+            ScrollViewer scroll = Find<ScrollViewer>(panel, "MemberScroll");
             scroll.ScrollToEnd();
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal(PagedDirectory.PageSize * 2, colleagues.ItemCount);
+            Assert.Equal(PagedDirectory.PageSize * 2, members.ItemCount);
             Assert.Equal([string.Empty, string.Empty], directory.Requests);
             await Task.CompletedTask.ConfigureAwait(true);
         }, compact, session => directory = new PagedDirectory(session));
@@ -558,13 +558,13 @@ public sealed class CustomerBookHeadlessTests
     [Theory]
     [InlineData("desktop", 1280, false)]
     [InlineData("phone390", 390, true)]
-    public Task TheColleaguePicker_SaysLoadingFailureAndNoMatch(string device, int width, bool compact)
+    public Task TheMemberPicker_SaysLoadingFailureAndNoMatch(string device, int width, bool compact)
     {
         PagedDirectory directory = null!;
         TaskCompletionSource answer = null!;
         return this.ShowAsync(width, async (vm, window, view) =>
         {
-            Control panel = OpenColleaguePicker(vm, window, view, width);
+            Control panel = OpenMemberPicker(vm, window, view, width);
             Window shown = (Window)TopLevel.GetTopLevel(compact ? panel : view)!;
             shown.SetRenderScaling(2);
             MemberSearchStatusView status = Find<MemberSearchStatusView>(panel, null);
@@ -573,14 +573,14 @@ public sealed class CustomerBookHeadlessTests
             {
                 status.BringIntoView();
                 Dispatcher.UIThread.RunJobs();
-                ViewPictures.Save(shown, $"book-{device}-colleagues-{state}");
+                ViewPictures.Save(shown, $"book-{device}-members-{state}");
             }
 
             Assert.True(Says(this._loc.MemberSearchLoading));
             Draw("loading");
 
             directory.Failing = true;
-            Task first = vm.CustomerBook.Search.Settled;
+            Task first = vm.CustomerBook.Assignee.Search.Settled;
             answer.SetResult();
             await first.ConfigureAwait(true);
             Dispatcher.UIThread.RunJobs();
@@ -592,17 +592,17 @@ public sealed class CustomerBookHeadlessTests
 
             directory.Failing = false;
             Press(shown, status.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible));
-            Assert.Equal(PagedDirectory.PageSize, Find<ItemsControl>(panel, "BookColleagues").ItemCount);
+            Assert.Equal(PagedDirectory.PageSize, Find<ItemsControl>(panel, "Members").ItemCount);
             Assert.False(Says(this._loc.MemberSearchFailed));
 
-            Find<TextBox>(panel, "BookColleagueSearch").Text = "khong co ai";
+            Find<TextBox>(panel, "MemberQuery").Text = "khong co ai";
             Dispatcher.UIThread.RunJobs();
             this._time.Advance(MemberSearch.Debounce);
-            await vm.CustomerBook.Search.Settled.ConfigureAwait(true);
+            await vm.CustomerBook.Assignee.Search.Settled.ConfigureAwait(true);
             Dispatcher.UIThread.RunJobs();
 
             Assert.True(Says(this._loc.MemberSearchNoMatches));
-            Assert.Equal(0, Find<ItemsControl>(panel, "BookColleagues").ItemCount);
+            Assert.Equal(0, Find<ItemsControl>(panel, "Members").ItemCount);
             Draw("empty");
         }, compact, session =>
         {
@@ -611,14 +611,14 @@ public sealed class CustomerBookHeadlessTests
         });
     }
 
-    // The filter, in its flyout or in the sheet of a phone, with "a colleague" chosen.
-    private static Control OpenColleaguePicker(WorkspaceViewModel vm, Window window, Control view, int width)
+    // The filter, in its flyout or in the sheet of a phone, with "a member" chosen.
+    private static Control OpenMemberPicker(WorkspaceViewModel vm, Window window, Control view, int width)
     {
         Button filter = Find<Button>(view, "BookFilterButton");
         Press(window, filter);
         Control panel = filter.Flyout is Flyout flyout ? (Control)flyout.Content! : PhoneSheet.Show(vm, width, 720);
-        Button colleague = Find<ItemsControl>(panel, "BookChargeChoices").GetVisualDescendants().OfType<Button>().Last();
-        Press((Window)TopLevel.GetTopLevel(colleague)!, colleague);
+        Button member = Find<ItemsControl>(panel, "AssigneeChoices").GetVisualDescendants().OfType<Button>().Last();
+        Press((Window)TopLevel.GetTopLevel(member)!, member);
         return panel;
     }
 

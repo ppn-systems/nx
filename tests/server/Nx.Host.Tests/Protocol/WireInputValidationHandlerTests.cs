@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Identity.Audit.C2S;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Common;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Xunit;
 
 namespace Nx.Host.Tests.Protocol;

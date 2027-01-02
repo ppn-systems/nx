@@ -12,7 +12,7 @@ using Nx.Contracts.Omnichannel.QuickReplies.S2C;
 using Nx.Contracts.Omnichannel.Tags.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Tags;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 
 namespace Nx.Handlers.Realtime.Notifiers;
 
@@ -38,7 +38,7 @@ internal sealed class CatalogRealtimeNotifier : ICatalogRealtimeNotifier
             organizationId,
             static () => PacketFactory<TagsChangedEvent>.Acquire(),
             tags,
-            static (packet, catalog) => packet.Tags = OmnichannelWireMapper.ToWire(catalog),
+            static (packet, catalog) => packet.Tags = InboxCatalogWireMapper.ToWire(catalog),
             ct).ConfigureAwait(false);
     }
 
