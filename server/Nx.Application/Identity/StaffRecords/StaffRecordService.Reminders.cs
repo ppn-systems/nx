@@ -129,7 +129,7 @@ public sealed partial class StaffRecordService
                         : new StaffReminderDecision(
                             OpStatus.Ok,
                             until,
-                            Audit(
+                            StaffRecordAudit.Entry(
                                 context,
                                 AuditAction.StaffReminderChanged,
                                 recordId,
