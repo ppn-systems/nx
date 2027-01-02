@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text;
@@ -17,6 +18,7 @@ namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
 public sealed partial class FakeWorkspaceSession
 {
+    private FakeContacts? _contactsCalls;
     private readonly Dictionary<Guid, FriendContactItem> _friends = [];
     private readonly List<FriendRequestItem> _incomingRequests = [];
     private readonly List<FriendRequestItem> _outgoingRequests = [];
@@ -31,9 +33,6 @@ public sealed partial class FakeWorkspaceSession
     private readonly Guid _thaoHienId = Guid.Parse("01930000-0000-7000-8000-000000000108");
     private readonly Guid _doThiToiId = Guid.Parse("01930000-0000-7000-8000-000000000109");
     private readonly Guid _thanhHungId = Guid.Parse("01930000-0000-7000-8000-000000000110");
-
-    /// <inheritdoc />
-    public event Action? ContactsChanged;
 
     /// <summary>Gets whether the signed-in user of the fake allows 1-1 messages from non-friend colleagues.</summary>
     public bool AllowStrangerMessages => _allowStrangerMessages;
@@ -52,146 +51,155 @@ public sealed partial class FakeWorkspaceSession
     }
 
     /// <inheritdoc />
-    public Task<ContactsSnapshot> LoadContactsAsync(CancellationToken ct = default)
+    public IContactWorkspaceSession Contacts => _contactsCalls ??= new FakeContacts(this);
+
+    private sealed class FakeContacts(FakeWorkspaceSession session) : IContactWorkspaceSession
     {
-        _ = ct;
-        return Task.FromResult(new ContactsSnapshot
+        /// <inheritdoc />
+        public event Action? ContactsChanged;
+
+        /// <inheritdoc />
+        public Task<ContactsSnapshot> LoadContactsAsync(CancellationToken ct = default)
         {
-            AllowStrangerMessages = _allowStrangerMessages,
-            Friends = [.. _friends.Values],
-            IncomingRequests = [.. _incomingRequests],
-            OutgoingRequests = [.. _outgoingRequests],
-            RoomInvitations = [.. _roomInvitations],
-        });
-    }
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, Guid RequestId, bool AutoAccepted)> SendFriendRequestAsync(
-        Guid targetMemberId,
-        string greeting,
-        string source,
-        CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<OpStatus> RespondFriendRequestAsync(Guid requestId, bool accept, CancellationToken ct = default)
-    {
-        _ = ct;
-        int index = _incomingRequests.FindIndex(r => r.RequestId == requestId);
-        if (index < 0)
-        {
-            return Task.FromResult(OpStatus.NotFound);
-        }
-
-        FriendRequestItem request = _incomingRequests[index];
-        _incomingRequests.RemoveAt(index);
-
-        if (accept)
-        {
-            this.PromoteToFriend(request.PeerMemberId, request.PeerDisplayName, request.PeerEmail);
-        }
-
-        this.ContactsChanged?.Invoke();
-        return Task.FromResult(OpStatus.Ok);
-    }
-
-    /// <inheritdoc />
-    public Task<OpStatus> CancelFriendRequestAsync(Guid requestId, CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<OpStatus> RemoveFriendAsync(Guid peerMemberId, CancellationToken ct = default)
-    {
-        _ = ct;
-        if (!_friends.Remove(peerMemberId))
-        {
-            return Task.FromResult(OpStatus.NotFound);
-        }
-
-        this.SyncDirectRoomStrangerFlags();
-        this.ContactsChanged?.Invoke();
-        return Task.FromResult(OpStatus.Ok);
-    }
-
-    /// <inheritdoc />
-    public Task<OpStatus> SendRoomInvitationAsync(Guid roomId, Guid inviteeMemberId, CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<OpStatus> RespondRoomInvitationAsync(Guid invitationId, bool accept, CancellationToken ct = default)
-    {
-        _ = ct;
-        int index = _roomInvitations.FindIndex(i => i.InvitationId == invitationId);
-        if (index < 0)
-        {
-            return Task.FromResult(OpStatus.NotFound);
-        }
-
-        RoomInvitationItem inv = _roomInvitations[index];
-        _roomInvitations.RemoveAt(index);
-
-        if (accept && !_rooms.ContainsKey(inv.RoomId))
-        {
-            DateTimeOffset now = _time.GetUtcNow();
-            _rooms[inv.RoomId] = new ConversationRoomItem
+            _ = ct;
+            return Task.FromResult(new ContactsSnapshot
             {
-                RoomId = inv.RoomId,
-                Section = WorkspaceSection.InternalChat,
-                Kind = ConversationKind.PrivateChannel,
-                Title = inv.RoomName,
-                Topic = "Nhóm phối hợp công việc",
-                AvatarColorIndex = inv.AvatarColorIndex,
-                LastSeq = 1,
-                LastReadSeq = 0,
-                UnreadCount = 1,
-                MemberCount = inv.MemberCount + 1,
-                LastMessageSenderPrefix = inv.InviterDisplayName + ": ",
-                LastMessagePreview = "Chào mừng bạn đã tham gia nhóm!",
-                LastActivityAtUtc = now,
-            };
-            _members[inv.RoomId] =
-            [
-                new ConversationMemberItem
-                {
-                    MemberId = _meId,
-                    DisplayName = this.Account.DisplayName,
-                    AvatarColorIndex = 0,
-                },
-                new ConversationMemberItem
-                {
-                    MemberId = inv.InviterMemberId,
-                    DisplayName = inv.InviterDisplayName,
-                    Role = RoomMemberRole.Owner,
-                    AvatarColorIndex = AvatarPalette.FromId(inv.InviterMemberId),
-                },
-            ];
-            _messages[inv.RoomId] =
-            [
-                new ChatMessageItem
-                {
-                    MessageId = Guid.CreateVersion7(),
-                    RoomId = inv.RoomId,
-                    RoomSeq = 1,
-                    SenderId = inv.InviterMemberId,
-                    SenderName = inv.InviterDisplayName,
-                    SenderColorIndex = AvatarPalette.FromId(inv.InviterMemberId),
-                    Body = "Chào mừng bạn đã tham gia nhóm!",
-                    CreatedAtUtc = now,
-                },
-            ];
+                AllowStrangerMessages = session._allowStrangerMessages,
+                Friends = [.. session._friends.Values],
+                IncomingRequests = [.. session._incomingRequests],
+                OutgoingRequests = [.. session._outgoingRequests],
+                RoomInvitations = [.. session._roomInvitations],
+            });
         }
 
-        this.ContactsChanged?.Invoke();
-        return Task.FromResult(OpStatus.Ok);
-    }
+        /// <inheritdoc />
+        public Task<(OpStatus Status, Guid RequestId, bool AutoAccepted)> SendFriendRequestAsync(
+            Guid targetMemberId,
+            string greeting,
+            string source,
+            CancellationToken ct = default)
+            => throw new NotSupportedException();
 
-    /// <inheritdoc />
-    public Task<OpStatus> SetStrangerMessagingPrivacyAsync(bool allowStrangerMessages, CancellationToken ct = default)
-    {
-        _ = ct;
-        _allowStrangerMessages = allowStrangerMessages;
-        this.ContactsChanged?.Invoke();
-        return Task.FromResult(OpStatus.Ok);
+        /// <inheritdoc />
+        public Task<OpStatus> RespondFriendRequestAsync(Guid requestId, bool accept, CancellationToken ct = default)
+        {
+            _ = ct;
+            int index = session._incomingRequests.FindIndex(r => r.RequestId == requestId);
+            if (index < 0)
+            {
+                return Task.FromResult(OpStatus.NotFound);
+            }
+
+            FriendRequestItem request = session._incomingRequests[index];
+            session._incomingRequests.RemoveAt(index);
+
+            if (accept)
+            {
+                session.PromoteToFriend(request.PeerMemberId, request.PeerDisplayName, request.PeerEmail);
+            }
+
+            this.ContactsChanged?.Invoke();
+            return Task.FromResult(OpStatus.Ok);
+        }
+
+        /// <inheritdoc />
+        public Task<OpStatus> CancelFriendRequestAsync(Guid requestId, CancellationToken ct = default)
+            => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public Task<OpStatus> RemoveFriendAsync(Guid peerMemberId, CancellationToken ct = default)
+        {
+            _ = ct;
+            if (!session._friends.Remove(peerMemberId))
+            {
+                return Task.FromResult(OpStatus.NotFound);
+            }
+
+            session.SyncDirectRoomStrangerFlags();
+            this.ContactsChanged?.Invoke();
+            return Task.FromResult(OpStatus.Ok);
+        }
+
+        /// <inheritdoc />
+        public Task<OpStatus> SendRoomInvitationAsync(Guid roomId, Guid inviteeMemberId, CancellationToken ct = default)
+            => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public Task<OpStatus> RespondRoomInvitationAsync(Guid invitationId, bool accept, CancellationToken ct = default)
+        {
+            _ = ct;
+            int index = session._roomInvitations.FindIndex(i => i.InvitationId == invitationId);
+            if (index < 0)
+            {
+                return Task.FromResult(OpStatus.NotFound);
+            }
+
+            RoomInvitationItem inv = session._roomInvitations[index];
+            session._roomInvitations.RemoveAt(index);
+
+            if (accept && !session._rooms.ContainsKey(inv.RoomId))
+            {
+                DateTimeOffset now = session._time.GetUtcNow();
+                session._rooms[inv.RoomId] = new ConversationRoomItem
+                {
+                    RoomId = inv.RoomId,
+                    Section = WorkspaceSection.InternalChat,
+                    Kind = ConversationKind.PrivateChannel,
+                    Title = inv.RoomName,
+                    Topic = "Nhóm phối hợp công việc",
+                    AvatarColorIndex = inv.AvatarColorIndex,
+                    LastSeq = 1,
+                    LastReadSeq = 0,
+                    UnreadCount = 1,
+                    MemberCount = inv.MemberCount + 1,
+                    LastMessageSenderPrefix = inv.InviterDisplayName + ": ",
+                    LastMessagePreview = "Chào mừng bạn đã tham gia nhóm!",
+                    LastActivityAtUtc = now,
+                };
+                session._members[inv.RoomId] =
+                [
+                    new ConversationMemberItem
+                    {
+                        MemberId = session._meId,
+                        DisplayName = session.Account.DisplayName,
+                        AvatarColorIndex = 0,
+                    },
+                    new ConversationMemberItem
+                    {
+                        MemberId = inv.InviterMemberId,
+                        DisplayName = inv.InviterDisplayName,
+                        Role = RoomMemberRole.Owner,
+                        AvatarColorIndex = AvatarPalette.FromId(inv.InviterMemberId),
+                    },
+                ];
+                session._messages[inv.RoomId] =
+                [
+                    new ChatMessageItem
+                    {
+                        MessageId = Guid.CreateVersion7(),
+                        RoomId = inv.RoomId,
+                        RoomSeq = 1,
+                        SenderId = inv.InviterMemberId,
+                        SenderName = inv.InviterDisplayName,
+                        SenderColorIndex = AvatarPalette.FromId(inv.InviterMemberId),
+                        Body = "Chào mừng bạn đã tham gia nhóm!",
+                        CreatedAtUtc = now,
+                    },
+                ];
+            }
+
+            this.ContactsChanged?.Invoke();
+            return Task.FromResult(OpStatus.Ok);
+        }
+
+        /// <inheritdoc />
+        public Task<OpStatus> SetStrangerMessagingPrivacyAsync(bool allowStrangerMessages, CancellationToken ct = default)
+        {
+            _ = ct;
+            session._allowStrangerMessages = allowStrangerMessages;
+            this.ContactsChanged?.Invoke();
+            return Task.FromResult(OpStatus.Ok);
+        }
     }
 
     private void SeedContacts(DateTimeOffset now)

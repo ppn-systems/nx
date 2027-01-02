@@ -531,7 +531,7 @@ public sealed class CustomerEditorLoadTests
             _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([first, second]));
             _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([first, second]));
             // Without it a sync stops before it reaches the open conversation.
-            _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
+            _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
             _ = session.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(call => h.LoadAsync(call.Arg<Guid>()));
             _ = session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -578,7 +578,7 @@ public sealed class CustomerEditorLoadTests
         {
             _ = this.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(
                 [.. _rooms.Select(r => r.RoomId == roomId ? Merged(r) : r)]));
-            this.Session.ContactsChanged += Raise.Event<Action>();
+            this.Session.Contacts.ContactsChanged += Raise.Event<Action>();
         }
 
         private static ConversationRoomItem Merged(ConversationRoomItem room)

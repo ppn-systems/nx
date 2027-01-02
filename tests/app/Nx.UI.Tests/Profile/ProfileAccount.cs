@@ -29,16 +29,16 @@ internal sealed class ProfileAccount
             BirthYear = 1990,
             AvatarBytes = picture is { } shade ? [shade] : null,
         };
-        _ = this.Probe.Session.GetMemberProfileAsync(default).ReturnsForAnyArgs(async call =>
+        _ = this.Probe.Session.Profile.GetMemberProfileAsync(default).ReturnsForAnyArgs(async call =>
         {
             _ = await this.Answer.ConfigureAwait(true);
             return (this.ReadStatus, this.ReadStatus == OpStatus.Ok ? profile : null);
         });
         // Answered at once, so that Answer holds back the change itself.
-        _ = this.Probe.Session.ReadOwnProfileAsync().ReturnsForAnyArgs((OpStatus.Ok, profile));
-        _ = this.Probe.Session.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
+        _ = this.Probe.Session.Profile.ReadOwnProfileAsync().ReturnsForAnyArgs((OpStatus.Ok, profile));
+        _ = this.Probe.Session.Profile.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
             .ReturnsForAnyArgs(async _ => (await this.Answer.ConfigureAwait(true), (MemberProfileModel?)profile));
-        _ = this.Probe.Session.UploadProfileImageAsync(default, default!)
+        _ = this.Probe.Session.Profile.UploadProfileImageAsync(default, default!)
             .ReturnsForAnyArgs(async _ => (await this.Answer.ConfigureAwait(true), Guid.CreateVersion7()));
     }
 

@@ -281,7 +281,7 @@ public sealed class ProfileAccountLifetimeTests
         {
             ProfileAccount account = new(Old, "Old", picture: null);
             Guid colleague = Guid.CreateVersion7();
-            _ = account.Probe.Session.GetMemberProfileAsync(colleague).Returns(Task.FromResult((
+            _ = account.Probe.Session.Profile.GetMemberProfileAsync(colleague).Returns(Task.FromResult((
                 OpStatus.Ok,
                 (MemberProfileModel?)new MemberProfileModel { MemberId = colleague, DisplayName = "Colleague", AvatarBytes = [9] })));
             await shell.AttachSessionAsync(account.Probe.Session).ConfigureAwait(true);

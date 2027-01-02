@@ -142,7 +142,7 @@ public sealed class SectionSwitchTests
     public async Task AGroupTakenAway_LeavesNoBoardBehind()
     {
         SectionScene scene = await StartAsync(arrange: static s =>
-            _ = s.Session.LoadRoomBoardItemsAsync(Internal(0), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<RoomBoardEntryItem>>(
+            _ = s.Session.RoomBoard.LoadRoomBoardItemsAsync(Internal(0), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<RoomBoardEntryItem>>(
                 [new RoomBoardEntryItem { ItemId = Guid.CreateVersion7(), RoomId = Internal(0), AuthorId = Guid.CreateVersion7(), AuthorName = "Đồng nghiệp", Title = "ghi chú", Content = "nội dung", UpdatedAtUtc = SectionScene.Now }]))).ConfigureAwait(true);
         await using (scene.ConfigureAwait(true))
         {

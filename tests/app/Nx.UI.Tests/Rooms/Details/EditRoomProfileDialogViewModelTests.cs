@@ -69,12 +69,12 @@ public sealed class EditRoomProfileDialogViewModelTests
 
         public Harness(OpStatus updateStatus = OpStatus.Ok)
         {
-            _ = this.Session.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            _ = this.Session.RoomManagement.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(updateStatus);
-            _ = this.Session.UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>())
+            _ = this.Session.RoomManagement.UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Ok, s_newAvatar));
             this.Vm = new EditRoomProfileDialogViewModel(
-                this.Session,
+                this.Session.RoomManagement,
                 new LocalizationService(),
                 this.Context.Find,
                 _ =>
@@ -131,7 +131,7 @@ public sealed class EditRoomProfileDialogViewModelTests
 
         await h.Vm.SaveCommand.ExecuteAsync(null);
 
-        _ = await h.Session.Received(1).UpdateRoomProfileAsync(s_roomId, "Kênh mới", "Chủ đề mới", s_oldAvatar, Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.Received(1).UpdateRoomProfileAsync(s_roomId, "Kênh mới", "Chủ đề mới", s_oldAvatar, Arg.Any<CancellationToken>());
         (ConversationRoomItem room, byte[]? avatar) = Assert.Single(h.Saved);
         Assert.Equal("Kênh mới", room.Title);
         Assert.Equal("Chủ đề mới", room.Topic);
@@ -151,7 +151,7 @@ public sealed class EditRoomProfileDialogViewModelTests
 
         Assert.True(h.Vm.IsOpen);
         Assert.Empty(h.Saved);
-        _ = await h.Session.DidNotReceive().UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.DidNotReceive().UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -165,7 +165,7 @@ public sealed class EditRoomProfileDialogViewModelTests
         Assert.True(h.Vm.IsOpen);
         Assert.True(h.Vm.SaveFailed);
         Assert.Empty(h.Saved);
-        _ = await h.Session.DidNotReceive().UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.DidNotReceive().UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -202,7 +202,7 @@ public sealed class EditRoomProfileDialogViewModelTests
         Assert.Equal(1, h.PickerCalls);
         Assert.Same(bytes, h.Vm.AvatarBytes);
         Assert.Equal(s_oldAvatar, h.Vm.AvatarObjectId);
-        _ = await h.Session.DidNotReceive().UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.DidNotReceive().UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public sealed class EditRoomProfileDialogViewModelTests
 
         await h.Vm.PickAvatarCommand.ExecuteAsync(null);
 
-        _ = await h.Session.Received(1).UploadRoomAvatarAsync(s_roomId, file, Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.Received(1).UploadRoomAvatarAsync(s_roomId, file, Arg.Any<CancellationToken>());
         Assert.Equal(s_newAvatar, h.Vm.AvatarObjectId);
         Assert.Same(file.Data, h.Vm.AvatarBytes);
     }
@@ -231,8 +231,8 @@ public sealed class EditRoomProfileDialogViewModelTests
         h.Vm.Name = "Kênh mới";
         await h.Vm.SaveCommand.ExecuteAsync(null);
 
-        _ = await h.Session.Received(1).UploadRoomAvatarAsync(s_roomId, h.Picked!, Arg.Any<CancellationToken>());
-        _ = await h.Session.Received(1).UpdateRoomProfileAsync(s_roomId, "Kênh mới", "Chủ đề cũ", s_newAvatar, Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.Received(1).UploadRoomAvatarAsync(s_roomId, h.Picked!, Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.Received(1).UpdateRoomProfileAsync(s_roomId, "Kênh mới", "Chủ đề cũ", s_newAvatar, Arg.Any<CancellationToken>());
         Assert.Equal(s_roomId, Assert.Single(h.Saved).Room.RoomId);
     }
 
@@ -246,7 +246,7 @@ public sealed class EditRoomProfileDialogViewModelTests
 
         await h.Vm.SaveCommand.ExecuteAsync(null);
 
-        _ = await h.Session.Received(1).UpdateRoomProfileAsync(s_roomId, "Tên từ nơi khác", "Chủ đề mới", s_oldAvatar, Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.Received(1).UpdateRoomProfileAsync(s_roomId, "Tên từ nơi khác", "Chủ đề mới", s_oldAvatar, Arg.Any<CancellationToken>());
         ConversationRoomItem saved = Assert.Single(h.Saved).Room;
         Assert.Equal("Tên từ nơi khác", saved.Title);
         Assert.Equal("Chủ đề mới", saved.Topic);
@@ -268,7 +268,7 @@ public sealed class EditRoomProfileDialogViewModelTests
 
         await h.Vm.SaveCommand.ExecuteAsync(null);
 
-        _ = await h.Session.Received(1).UpdateRoomProfileAsync(s_roomId, now, "Chủ đề mới", s_oldAvatar, Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.Received(1).UpdateRoomProfileAsync(s_roomId, now, "Chủ đề mới", s_oldAvatar, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -281,7 +281,7 @@ public sealed class EditRoomProfileDialogViewModelTests
 
         await h.Vm.SaveCommand.ExecuteAsync(null);
 
-        _ = await h.Session.Received(1).UpdateRoomProfileAsync(s_roomId, "Kênh mới", "Chủ đề từ nơi khác", s_newAvatar, Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.Received(1).UpdateRoomProfileAsync(s_roomId, "Kênh mới", "Chủ đề từ nơi khác", s_newAvatar, Arg.Any<CancellationToken>());
         (ConversationRoomItem room, byte[]? avatar) = Assert.Single(h.Saved);
         Assert.Equal(s_newAvatar, room.AvatarObjectId);
         Assert.Null(avatar);
@@ -297,7 +297,7 @@ public sealed class EditRoomProfileDialogViewModelTests
 
         await h.Vm.SaveCommand.ExecuteAsync(null);
 
-        _ = await h.Session.Received(1).UpdateRoomProfileAsync(s_roomId, "Tên gõ ở đây", "Chủ đề cũ", s_oldAvatar, Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.Received(1).UpdateRoomProfileAsync(s_roomId, "Tên gõ ở đây", "Chủ đề cũ", s_oldAvatar, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -305,7 +305,7 @@ public sealed class EditRoomProfileDialogViewModelTests
     {
         Harness h = new();
         TaskCompletionSource<OpStatus> answer = new();
-        _ = h.Session.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = h.Session.RoomManagement.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(answer.Task);
         h.Vm.Open(NewRoom(), null, "KC", 1);
         h.Vm.Name = "Kênh mới";
@@ -329,7 +329,7 @@ public sealed class EditRoomProfileDialogViewModelTests
 
         await h.Vm.SaveCommand.ExecuteAsync(null);
 
-        _ = await h.Session.Received(1).UpdateRoomProfileAsync(s_roomId, "Kênh cũ", string.Empty, s_oldAvatar, Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.Received(1).UpdateRoomProfileAsync(s_roomId, "Kênh cũ", string.Empty, s_oldAvatar, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -344,7 +344,7 @@ public sealed class EditRoomProfileDialogViewModelTests
         picker.SetResult(NewFile());
         await picking.ConfigureAwait(true);
 
-        _ = await h.Session.DidNotReceive().UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.DidNotReceive().UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

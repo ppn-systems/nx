@@ -141,7 +141,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             status => _omnichannel.Fail(OmnichannelAction.QuickReplyDelete, Guid.Empty, status),
             this.PreviewQuickReply);
         this.QuickBoardDialog = new QuickBoardDialogViewModel(
-            _session,
+            _session.RoomBoard,
             _loc,
             time,
             _room,

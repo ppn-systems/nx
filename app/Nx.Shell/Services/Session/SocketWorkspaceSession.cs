@@ -22,6 +22,7 @@ using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Identity.Members;
 using Nx.Socket.Sessions;
 using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Messages.Abstractions;
@@ -98,10 +99,10 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         _store.FilesReleased += _objectTransfer.Release;
         _quickReplies = new QuickReplySessionService(socket.QuickReplies, this);
         _contacts = new ContactSessionService(socket.Contacts, _store, this);
-        _profile = new ProfileSessionService(socket.Members, _objectTransfer, this);
+        _profile = new ProfileSessionService(socket.Members, _objectTransfer, this, this.WithProfileNameLearnt);
         _channelRoomStore = new ChannelRoomStore(_store, _time) { AfterRoomChanged = this.ReleaseWaiting };
         _store.IsTaken = _channelRoomStore.IsTaken;
-        _roomManagement = new RoomManagementSessionService(socket.Rooms, _objectTransfer, _loc, _time, _store, (room, upTo) => _roomSync!.KeepCleared(room, upTo));
+        _roomManagement = new RoomManagementSessionService(socket.Rooms, _objectTransfer, _loc, _time, _store, (room, upTo) => _roomSync!.KeepCleared(room, upTo), (roomId, removal) => _roomList!.RunOwnRemovalAsync(roomId, removal));
         _attachments = new AttachmentSessionService(socket.Messages, socket.ChannelMessages, _objectTransfer, _channelRoomStore, _store, this, _time);
         _search = new MessageSearchSessionService(socket.Messages, _loc, this);
         _tags = new TagSessionService(socket.Tags, this, _channelRoomStore);
@@ -232,6 +233,18 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
     /// <inheritdoc />
     public IInboxClient InboxClient { get; }
+
+    /// <inheritdoc />
+    public IContactWorkspaceSession Contacts => _contacts;
+
+    /// <inheritdoc />
+    public IProfileWorkspaceSession Profile => _profile;
+
+    /// <inheritdoc />
+    public IRoomManagementWorkspaceSession RoomManagement => _roomManagement;
+
+    /// <inheritdoc />
+    public IRoomBoardWorkspaceSession RoomBoard => _roomManagement;
 
     /// <inheritdoc />
     public IConversationLabelWorkspaceSession Labels => _labels;

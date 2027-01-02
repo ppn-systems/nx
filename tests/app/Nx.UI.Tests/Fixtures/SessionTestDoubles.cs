@@ -655,27 +655,27 @@ internal static class RoomManagementPassThroughCases
         {
             case "AddRoomMembersAsync":
                 _ = socket.Rooms.AddRoomMembersAsync(room, Arg.Is<Guid[]>(a => a.SequenceEqual(new[] { other })), ct).Returns(expected);
-                actual = target.AddRoomMembersAsync(room, [other], ct);
+                actual = target.RoomManagement.AddRoomMembersAsync(room, [other], ct);
                 _ = socket.Rooms.Received(1).AddRoomMembersAsync(room, Arg.Is<Guid[]>(a => a.SequenceEqual(new[] { other })), ct);
                 break;
             case "RemoveRoomMemberAsync":
                 _ = socket.Rooms.RemoveRoomMemberAsync(room, other, ct).Returns(expected);
-                actual = target.RemoveRoomMemberAsync(room, other, ct);
+                actual = target.RoomManagement.RemoveRoomMemberAsync(room, other, ct);
                 _ = socket.Rooms.Received(1).RemoveRoomMemberAsync(room, other, ct);
                 break;
             case "SetRoomMemberRoleAsync":
                 _ = socket.Rooms.SetRoomMemberRoleAsync(room, other, RoomMemberRole.Moderator, ct).Returns(expected);
-                actual = target.SetRoomMemberRoleAsync(room, other, RoomMemberRole.Moderator, ct);
+                actual = target.RoomManagement.SetRoomMemberRoleAsync(room, other, RoomMemberRole.Moderator, ct);
                 _ = socket.Rooms.Received(1).SetRoomMemberRoleAsync(room, other, RoomMemberRole.Moderator, ct);
                 break;
             case "UpdateRoomProfileAsync":
                 _ = socket.Rooms.UpdateRoomProfileAsync(room, "Tên", "Chủ đề", other, ct).Returns(expected);
-                actual = target.UpdateRoomProfileAsync(room, "Tên", "Chủ đề", other, ct);
+                actual = target.RoomManagement.UpdateRoomProfileAsync(room, "Tên", "Chủ đề", other, ct);
                 _ = socket.Rooms.Received(1).UpdateRoomProfileAsync(room, "Tên", "Chủ đề", other, ct);
                 break;
             case "UpdateRoomManagementAsync":
                 _ = socket.Rooms.UpdateRoomManagementAsync(room, RoomMemberPermissions.SendMessages, true, false, 3600, ct).Returns(expected);
-                actual = target.UpdateRoomManagementAsync(room, RoomMemberPermissions.SendMessages, true, false, 3600, ct);
+                actual = target.RoomManagement.UpdateRoomManagementAsync(room, RoomMemberPermissions.SendMessages, true, false, 3600, ct);
                 _ = socket.Rooms.Received(1).UpdateRoomManagementAsync(room, RoomMemberPermissions.SendMessages, true, false, 3600, ct);
                 break;
             case "LeaveRoomAsync":
@@ -685,7 +685,7 @@ internal static class RoomManagementPassThroughCases
                 break;
             case "DeleteRoomAsync":
                 _ = socket.Rooms.DeleteRoomAsync(room, ct).Returns(expected);
-                actual = target.DeleteRoomAsync(room, ct);
+                actual = target.RoomManagement.DeleteRoomAsync(room, ct);
                 _ = socket.Rooms.Received(1).DeleteRoomAsync(room, ct);
                 break;
             case "SetRoomPreferenceAsync":
@@ -700,7 +700,7 @@ internal static class RoomManagementPassThroughCases
                 break;
             case "SetRoomSharingBlockedAsync":
                 _ = socket.Rooms.SetRoomSharingBlockedAsync(room, true, ct).Returns(expected);
-                actual = target.SetRoomSharingBlockedAsync(room, true, ct);
+                actual = target.RoomManagement.SetRoomSharingBlockedAsync(room, true, ct);
                 _ = socket.Rooms.Received(1).SetRoomSharingBlockedAsync(room, true, ct);
                 break;
             case "ClearRoomHistoryAsync":
@@ -720,7 +720,7 @@ internal static class RoomManagementPassThroughCases
                 break;
             case "DeleteRoomBoardItemAsync":
                 _ = socket.Rooms.DeleteRoomBoardItemAsync(room, other, ct).Returns(expected);
-                actual = target.DeleteRoomBoardItemAsync(room, other, ct);
+                actual = target.RoomBoard.DeleteRoomBoardItemAsync(room, other, ct);
                 _ = socket.Rooms.Received(1).DeleteRoomBoardItemAsync(room, other, ct);
                 break;
             default:

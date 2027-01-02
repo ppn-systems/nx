@@ -464,8 +464,8 @@ public sealed class RestoreEveryAccountShellTests
         Stored b = this.Add("b");
         byte[] picture = [1, 2, 3];
         bool isConnected = false;
-        _ = a.Probe.Session.GetMemberProfileAsync(default).ReturnsForAnyArgs(_ => Profile(isConnected, picture));
-        _ = b.Probe.Session.GetMemberProfileAsync(default).ReturnsForAnyArgs(_ => Profile(isConnected, [9]));
+        _ = a.Probe.Session.Profile.GetMemberProfileAsync(default).ReturnsForAnyArgs(_ => Profile(isConnected, picture));
+        _ = b.Probe.Session.Profile.GetMemberProfileAsync(default).ReturnsForAnyArgs(_ => Profile(isConnected, [9]));
         AppShellViewModel shell = this.CreateShell();
         await using (shell.ConfigureAwait(true))
         {
@@ -475,12 +475,12 @@ public sealed class RestoreEveryAccountShellTests
 
             // Another account's connection asks for nothing.
             b.Probe.ChangeState(WorkspaceConnectionState.Connected);
-            _ = b.Probe.Session.DidNotReceiveWithAnyArgs().GetMemberProfileAsync(default);
+            _ = b.Probe.Session.Profile.DidNotReceiveWithAnyArgs().GetMemberProfileAsync(default);
             a.Probe.ChangeState(WorkspaceConnectionState.Connected);
 
             Assert.Equal(picture, shell.ActiveAccountAvatarBytes);
             a.Probe.ChangeState(WorkspaceConnectionState.Connected);
-            _ = a.Probe.Session.ReceivedWithAnyArgs(2).GetMemberProfileAsync(default);
+            _ = a.Probe.Session.Profile.ReceivedWithAnyArgs(2).GetMemberProfileAsync(default);
         }
     }
 
@@ -1208,7 +1208,7 @@ public sealed class RestoreEveryAccountShellTests
         _ = this.Add("a");
         Stored b = this.Add("b").Hold();
         byte[] picture = [4, 5];
-        _ = b.Probe.Session.GetMemberProfileAsync(default).ReturnsForAnyArgs(_ => Profile(isConnected: true, picture));
+        _ = b.Probe.Session.Profile.GetMemberProfileAsync(default).ReturnsForAnyArgs(_ => Profile(isConnected: true, picture));
         AppShellViewModel shell = this.CreateShell();
         await using (shell.ConfigureAwait(true))
         {

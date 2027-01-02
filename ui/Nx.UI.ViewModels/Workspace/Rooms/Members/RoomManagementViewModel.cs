@@ -9,7 +9,7 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.ViewModels.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace.Rooms.Members;
@@ -17,7 +17,7 @@ namespace Nx.UI.ViewModels.Workspace.Rooms.Members;
 /// <summary>Group-management switches of the details drawer; each toggle saves the room. One save per room runs at a time.</summary>
 public sealed partial class RoomManagementViewModel : ObservableObject
 {
-    private readonly IWorkspaceSession _session;
+    private readonly IRoomManagementWorkspaceSession _session;
     private readonly IActiveRoomContext _room;
     private readonly Func<Guid, ConversationRoomItem?> _findRoom;
     private readonly Func<bool> _canManage;
@@ -29,7 +29,7 @@ public sealed partial class RoomManagementViewModel : ObservableObject
 
     /// <summary>Creates the switches over the active-room context.</summary>
     public RoomManagementViewModel(
-        IWorkspaceSession session,
+        IRoomManagementWorkspaceSession session,
         IActiveRoomContext room,
         Func<Guid, ConversationRoomItem?> findRoom,
         Func<bool> canManage,

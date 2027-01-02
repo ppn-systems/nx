@@ -56,8 +56,8 @@ public sealed class NewDirectChatDialogViewModelTests
                     new ConversationMemberItem { MemberId = s_anna, DisplayName = "Anna" },
                     new ConversationMemberItem { MemberId = s_tung, DisplayName = "Nguyễn Văn Tùng" },
                 ], s_self);
-            _ = this.Session.RespondFriendRequestAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-            _ = this.Session.CancelFriendRequestAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = this.Session.Contacts.RespondFriendRequestAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = this.Session.Contacts.CancelFriendRequestAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
             this.Vm = new NewDirectChatDialogViewModel(
                 this.Session,
                 this.Loc,
@@ -198,7 +198,7 @@ public sealed class NewDirectChatDialogViewModelTests
 
         await h.Vm.Colleagues[0].AcceptRequestCommand.ExecuteAsync(null);
 
-        _ = await h.Session.Received(1).RespondFriendRequestAsync(s_request, true, Arg.Any<CancellationToken>());
+        _ = await h.Session.Contacts.Received(1).RespondFriendRequestAsync(s_request, true, Arg.Any<CancellationToken>());
         Assert.Equal(1, h.RefreshCalls);
     }
 
@@ -206,7 +206,7 @@ public sealed class NewDirectChatDialogViewModelTests
     public async Task AcceptRequest_Failure_DoesNotRefreshContacts()
     {
         Harness h = new() { Relationship = (ContactRelationshipKind.PendingIncoming, s_request) };
-        _ = h.Session.RespondFriendRequestAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Forbidden);
+        _ = h.Session.Contacts.RespondFriendRequestAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Forbidden);
         await h.OpenAsync();
 
         await h.Vm.Colleagues[0].AcceptRequestCommand.ExecuteAsync(null);
@@ -222,7 +222,7 @@ public sealed class NewDirectChatDialogViewModelTests
 
         await h.Vm.Colleagues[0].CancelRequestCommand.ExecuteAsync(null);
 
-        _ = await h.Session.Received(1).CancelFriendRequestAsync(s_request, Arg.Any<CancellationToken>());
+        _ = await h.Session.Contacts.Received(1).CancelFriendRequestAsync(s_request, Arg.Any<CancellationToken>());
         Assert.Equal(1, h.RefreshCalls);
     }
 

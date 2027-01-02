@@ -155,10 +155,10 @@ public sealed class WorkspaceCrossAreaBehaviourTests
         IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         Guid colleague = Guid.NewGuid();
         DirectoryStub.Answers(session, [new ConversationMemberItem { MemberId = colleague, DisplayName = "Bình" }]);
-        _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot()));
-        _ = session.SendFriendRequestAsync(colleague, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(call =>
+        _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot()));
+        _ = session.Contacts.SendFriendRequestAsync(colleague, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
-            _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot
+            _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot
             {
                 OutgoingRequests = [new FriendRequestItem { RequestId = Guid.NewGuid(), PeerMemberId = colleague, PeerDisplayName = "Bình" }],
             }));

@@ -154,4 +154,7 @@ internal sealed class ContactSessionService : IContactWorkspaceSession
         => _socket.SetStrangerMessagingPrivacyAsync(allowStrangerMessages, ct);
 
     internal void OnContactsChanged() => this.ContactsChanged?.Invoke();
+
+    // The session says that the room list is stale; those who listen here load the contacts and the rooms again.
+    internal void OnRoomListStale() => this.ContactsChanged?.Invoke();
 }

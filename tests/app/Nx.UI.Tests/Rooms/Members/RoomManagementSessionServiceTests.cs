@@ -41,7 +41,7 @@ public sealed class RoomManagementSessionServiceTests
     {
         transfer = new WorkspaceObjectTransferService(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
         LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
-        return new RoomManagementSessionService(socket.Rooms, transfer, localization ?? new LocalizationService(), TimeProvider.System, store, static (_, _) => { });
+        return new RoomManagementSessionService(socket.Rooms, transfer, localization ?? new LocalizationService(), TimeProvider.System, store, static (_, _) => { }, static (_, removal) => removal());
     }
 
     [Fact]

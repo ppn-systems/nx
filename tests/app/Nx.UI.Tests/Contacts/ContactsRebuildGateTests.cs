@@ -96,7 +96,7 @@ public sealed class ContactsRebuildGateTests
     public Task ChannelRenamedOrMemberCountChanged_RebuildsContacts()
         => RunAsync(async (h, counter) =>
         {
-            _ = h.Session.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            _ = h.Session.RoomManagement.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult(OpStatus.Ok));
             Guid active = h.Vm.Room.ActiveRoomId;
             Assert.Contains(h.Vm.Contacts.Groups.JoinedGroups, g => g.RoomId == active);
@@ -124,8 +124,8 @@ public sealed class ContactsRebuildGateTests
             {
                 Friends = [new FriendContactItem { MemberId = friendId, DisplayName = "Ban be" }],
             };
-            _ = h.Session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(snapshot));
-            h.Session.ContactsChanged += Raise.Event<Action>();
+            _ = h.Session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(snapshot));
+            h.Session.Contacts.ContactsChanged += Raise.Event<Action>();
             Assert.Equal(1, counter.Count);
             Assert.True(h.Vm.Contacts.IsFriend(friendId));
             await Task.CompletedTask.ConfigureAwait(true);

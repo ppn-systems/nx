@@ -43,7 +43,7 @@ public sealed class ContactAndManagementBehaviourTests
         await using (h.ConfigureAwait(true))
         {
             int raised = 0;
-            h.Session.ContactsChanged += () => raised++;
+            h.Session.Contacts.ContactsChanged += () => raised++;
 
             Arrange(h, OpStatus.Forbidden);
             await Invoke(h, call).ConfigureAwait(true);
@@ -62,12 +62,12 @@ public sealed class ContactAndManagementBehaviourTests
         await using (h.ConfigureAwait(true))
         {
             int raised = 0;
-            h.Session.ContactsChanged += () => raised++;
+            h.Session.Contacts.ContactsChanged += () => raised++;
             _ = h.Socket.Contacts.SendRoomInvitationAsync(s_id, s_id, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
             _ = h.Socket.Contacts.SetStrangerMessagingPrivacyAsync(true, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
-            Assert.Equal(OpStatus.Ok, await h.Session.SendRoomInvitationAsync(s_id, s_id).ConfigureAwait(true));
-            Assert.Equal(OpStatus.Ok, await h.Session.SetStrangerMessagingPrivacyAsync(true).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await h.Session.Contacts.SendRoomInvitationAsync(s_id, s_id).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await h.Session.Contacts.SetStrangerMessagingPrivacyAsync(true).ConfigureAwait(true));
 
             Assert.Equal(0, raised);
         }
@@ -80,11 +80,55 @@ public sealed class ContactAndManagementBehaviourTests
         await using (h.ConfigureAwait(true))
         {
             int raised = 0;
-            h.Session.ContactsChanged += () => raised++;
+            h.Session.Contacts.ContactsChanged += () => raised++;
 
             h.PushContacts();
 
             Assert.Equal(1, raised);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StaleRoomList_AfterAClear_ReachesAListenerOfContactsChangedOnce(bool forEveryone)
+    {
+        SessionHarness h = new([]);
+        await using (h.ConfigureAwait(true))
+        {
+            int raised = 0;
+            int removed = 0;
+            void Listen() => raised++;
+            void Removed() => removed++;
+            h.Session.Contacts.ContactsChanged += Listen;
+            h.Session.Contacts.ContactsChanged += Removed;
+            h.Session.Contacts.ContactsChanged -= Removed;
+            _ = h.Socket.Rooms.ClearRoomHistoryAsync(SessionHarness.Room, 2, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = h.Socket.Rooms.ClearRoomHistoryForEveryoneAsync(SessionHarness.Room, 2, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+
+            OpStatus status = forEveryone
+                ? await h.Session.ClearRoomHistoryForEveryoneAsync(SessionHarness.Room, 2).ConfigureAwait(true)
+                : await h.Session.ClearRoomHistoryAsync(SessionHarness.Room, 2).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, status);
+            Assert.Equal((1, 0), (raised, removed));
+        }
+    }
+
+    [Fact]
+    public async Task GetMemberProfile_TeachesTheSessionTheName()
+    {
+        SessionHarness h = new([]);
+        await using (h.ConfigureAwait(true))
+        {
+            ChatMessageItem message = new() { MessageId = Guid.CreateVersion7(), RoomId = SessionHarness.Room, RoomSeq = 1, SenderId = SessionHarness.Other, SenderName = string.Empty };
+            _ = h.Socket.Members.GetMemberProfileAsync(SessionHarness.Other, Arg.Any<CancellationToken>())
+                .Returns((OpStatus.Ok, Snapshot("Tên đã đọc") with { MemberId = SessionHarness.Other }));
+            Assert.NotEqual("Tên đã đọc", h.Session.WithMemberName(message).SenderName);
+
+            _ = await h.Session.Profile.GetMemberProfileAsync(SessionHarness.Other).ConfigureAwait(true);
+
+            Assert.Equal("Tên đã đọc", h.Session.WithMemberName(message).SenderName);
         }
     }
 
@@ -100,7 +144,7 @@ public sealed class ContactAndManagementBehaviourTests
                 .Returns((OpStatus.Ok, Snapshot("Tên mới")));
 
             (OpStatus status, MemberProfileModel? profile) = await h.Session
-                .UpdateOwnProfileAsync("Tên mới", "", MemberGender.Unspecified, 1, 1, 2000, "", Guid.Empty, Guid.Empty)
+                .Profile.UpdateOwnProfileAsync("Tên mới", "", MemberGender.Unspecified, 1, 1, 2000, "", Guid.Empty, Guid.Empty)
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
@@ -121,7 +165,7 @@ public sealed class ContactAndManagementBehaviourTests
                 .Returns((OpStatus.Forbidden, null));
 
             (OpStatus status, MemberProfileModel? profile) = await h.Session
-                .UpdateOwnProfileAsync("Khác", "", MemberGender.Unspecified, 1, 1, 2000, "", Guid.Empty, Guid.Empty)
+                .Profile.UpdateOwnProfileAsync("Khác", "", MemberGender.Unspecified, 1, 1, 2000, "", Guid.Empty, Guid.Empty)
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Forbidden, status);
@@ -139,7 +183,7 @@ public sealed class ContactAndManagementBehaviourTests
             _ = h.Socket.Members.GetMemberProfileAsync(Guid.Empty, Arg.Any<CancellationToken>())
                 .Returns((OpStatus.NotFound, null));
 
-            (OpStatus status, MemberProfileModel? profile) = await h.Session.GetMemberProfileAsync().ConfigureAwait(true);
+            (OpStatus status, MemberProfileModel? profile) = await h.Session.Profile.GetMemberProfileAsync().ConfigureAwait(true);
 
             Assert.Equal(OpStatus.NotFound, status);
             Assert.Null(profile);
@@ -256,11 +300,11 @@ public sealed class ContactAndManagementBehaviourTests
     private static Task Invoke(SessionHarness h, string call)
         => call switch
         {
-            "SendFriendRequest" => h.Session.SendFriendRequestAsync(s_id, "hi", "src"),
-            "RespondFriendRequest" => h.Session.RespondFriendRequestAsync(s_id, true),
-            "CancelFriendRequest" => h.Session.CancelFriendRequestAsync(s_id),
-            "RemoveFriend" => h.Session.RemoveFriendAsync(s_id),
-            "RespondRoomInvitation" => h.Session.RespondRoomInvitationAsync(s_id, true),
+            "SendFriendRequest" => h.Session.Contacts.SendFriendRequestAsync(s_id, "hi", "src"),
+            "RespondFriendRequest" => h.Session.Contacts.RespondFriendRequestAsync(s_id, true),
+            "CancelFriendRequest" => h.Session.Contacts.CancelFriendRequestAsync(s_id),
+            "RemoveFriend" => h.Session.Contacts.RemoveFriendAsync(s_id),
+            "RespondRoomInvitation" => h.Session.Contacts.RespondRoomInvitationAsync(s_id, true),
             _ => throw new ArgumentOutOfRangeException(nameof(call), call, "Unknown call."),
         };
 }

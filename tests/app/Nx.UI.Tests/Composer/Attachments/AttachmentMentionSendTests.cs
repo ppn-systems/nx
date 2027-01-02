@@ -227,7 +227,7 @@ public sealed class AttachmentMentionSendTests
             _ = session.LoadCachedMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(members));
             _ = session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(members));
             _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>()).Returns(Task.FromResult(page));
-            _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
+            _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
             _ = session.LoadKeptMessagesAsync(Arg.Any<CancellationToken>()).Returns(call => disk.LoadKeptMessagesAsync(call.Arg<CancellationToken>()));
             _ = session.SaveKeptMessageAsync(Arg.Any<KeptMessage>(), Arg.Any<CancellationToken>()).Returns(call => disk.SaveKeptMessageAsync(call.Arg<KeptMessage>()));
             _ = session.RemoveKeptMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())

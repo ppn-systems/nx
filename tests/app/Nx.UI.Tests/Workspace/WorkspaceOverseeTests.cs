@@ -260,7 +260,7 @@ public sealed class WorkspaceOverseeTests
             await ws.SelectRoomAsync(s_gone.RoomId).ConfigureAwait(true);
             await ws.SelectRoomAsync(keepsOneOpen ? s_seen.RoomId : s_own.RoomId).ConfigureAwait(true);
 
-            list.Session.ContactsChanged += Raise.Event<Action>();
+            list.Session.Contacts.ContactsChanged += Raise.Event<Action>();
 
             // Once for each room that went with none left; saying it again changes nothing.
             Assert.Equal(!keepsOneOpen, list.Session.ReceivedCalls().Any(static c => c.GetMethodInfo().Name == "CloseOverseeRooms"));
@@ -288,7 +288,7 @@ public sealed class WorkspaceOverseeTests
             await ToggleAsync(ws).ConfigureAwait(true);
             list.Served(s_own, s_other, s_seen with { IsOverseeReadOnly = false });
 
-            list.Session.ContactsChanged += Raise.Event<Action>();
+            list.Session.Contacts.ContactsChanged += Raise.Event<Action>();
 
             list.Session.Received().CloseOverseeRooms();
             Assert.False(ws.Oversee.IsOpen);

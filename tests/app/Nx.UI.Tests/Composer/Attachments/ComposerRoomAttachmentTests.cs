@@ -426,7 +426,7 @@ public sealed class ComposerRoomAttachmentTests
             this.SetRooms(this.InternalRoom, this.CustomerRoom);
             this.Presence = Substitute.For<IRoomPresenceSource>();
             _ = this.Session.Presence.Returns(this.Presence);
-            _ = this.Session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
+            _ = this.Session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
             _ = this.Session.LeaveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
             ChatMessageItem sent = new() { MessageId = Guid.CreateVersion7(), RoomId = s_customer, RoomSeq = 2, SenderId = Guid.CreateVersion7(), SenderName = "Tôi", Body = "Xin chào", CreatedAtUtc = s_now };
             _ = this.Session.SendMessageAsync(
@@ -501,7 +501,7 @@ public sealed class ComposerRoomAttachmentTests
         public void PushRooms(params ConversationRoomItem[] rooms)
         {
             this.SetRooms(rooms);
-            this.Session.ContactsChanged += Raise.Event<Action>();
+            this.Session.Contacts.ContactsChanged += Raise.Event<Action>();
         }
 
         private static PickedMediaFile Media(string name, string contentType)

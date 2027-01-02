@@ -311,7 +311,7 @@ public sealed class WorkspaceRoomListReloadTests
             TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> server = _held!;
             // Whatever is asked for after the held request fails and gets the stored list.
             _held = null;
-            _session.ContactsChanged += Raise.Event<Action>();
+            _session.Contacts.ContactsChanged += Raise.Event<Action>();
 
             server.SetResult([First(), Second() with { LastSeq = 6, UnreadCount = 5 }]);
 
@@ -336,7 +336,7 @@ public sealed class WorkspaceRoomListReloadTests
             }
             else
             {
-                _session.ContactsChanged += Raise.Event<Action>();
+                _session.Contacts.ContactsChanged += Raise.Event<Action>();
             }
 
             _held = null;
@@ -458,7 +458,7 @@ public sealed class WorkspaceRoomListReloadTests
         _ = _session.OpenDirectConversationAsync(s_peer, Arg.Any<CancellationToken>()).Returns(Task.FromResult<ConversationRoomItem?>(
             Room(opened, "trò chuyện", s_now.AddHours(clockOffsetHours)) with { Kind = ConversationKind.Direct, PeerMemberId = s_peer }));
         _messages[opened] = [];
-        _ = _session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot
+        _ = _session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot
         {
             Friends = [new FriendContactItem { MemberId = s_peer, DisplayName = "Đồng nghiệp", Email = "a@example.test" }],
         }));

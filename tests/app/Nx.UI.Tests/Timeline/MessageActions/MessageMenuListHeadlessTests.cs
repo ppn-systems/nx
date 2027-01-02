@@ -511,7 +511,7 @@ public sealed class MessageMenuListHeadlessTests
                     // The room list is read again, as after a push, and answers the same room with the other flag.
                     _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>())
                         .Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room! with { IsOverseeReadOnly = overseen }]));
-                    session.ContactsChanged += Raise.Event<Action>();
+                    session.Contacts.ContactsChanged += Raise.Event<Action>();
                     host.Pump();
 
                     Assert.True(viewer.IsOpen);

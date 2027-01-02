@@ -173,7 +173,7 @@ public sealed partial class AddRoomMembersDialogViewModel : ObservableObject
         ConversationRoomItem? room = _findRoom(roomId) is { Kind: ConversationKind.PublicChannel or ConversationKind.PrivateChannel } found ? found : null;
         OpStatus refusal = room is null ? OpStatus.NotFound : _mayAdd?.Invoke(room) == false ? OpStatus.Forbidden : OpStatus.Ok;
         if (!await this.Notice
-                .RunAsync(() => refusal == OpStatus.Ok ? _session.AddRoomMembersAsync(roomId, toAdd, ct) : Task.FromResult(refusal))
+                .RunAsync(() => refusal == OpStatus.Ok ? _session.RoomManagement.AddRoomMembersAsync(roomId, toAdd, ct) : Task.FromResult(refusal))
                 .ConfigureAwait(true))
         {
             return;

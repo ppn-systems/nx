@@ -197,7 +197,7 @@ public sealed class ContactsLoadStateHeadlessTests
             {
                 EmptyListSession server = new();
                 TaskCompletionSource<ContactsSnapshot> answer = new();
-                _ = server.Session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(answer.Task);
+                _ = server.Session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(answer.Task);
                 WorkspaceViewModel vm = server.Create(new LocalizationService { Locale = AppLocale.Vietnamese });
                 await using (vm.ConfigureAwait(true))
                 {

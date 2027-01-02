@@ -143,7 +143,7 @@ public sealed class DirectRoomNameTests
         _ = scene.Harness.Socket.Members.GetMemberProfileAsync(s_lan, Arg.Any<CancellationToken>())
             .Returns((OpStatus.Ok, Profile(answered)));
 
-        _ = await scene.Harness.Session.GetMemberProfileAsync(s_lan).ConfigureAwait(true);
+        _ = await scene.Harness.Session.Profile.GetMemberProfileAsync(s_lan).ConfigureAwait(true);
 
         // Only an erasure leaves a member without a name.
         string shown = answered.Length == 0 ? new LocalizationService().Get("ErasedMemberName") : answered;
@@ -164,7 +164,7 @@ public sealed class DirectRoomNameTests
         // Even a name that came with a refusal is not taken.
         _ = scene.Harness.Socket.Members.GetMemberProfileAsync(s_lan, Arg.Any<CancellationToken>())
             .Returns((status, Profile("Lan")));
-        _ = await scene.Harness.Session.GetMemberProfileAsync(s_lan).ConfigureAwait(true);
+        _ = await scene.Harness.Session.Profile.GetMemberProfileAsync(s_lan).ConfigureAwait(true);
         scene.Ui.RunAll();
 
         scene.AssertOpen(s_standIn);
@@ -180,7 +180,7 @@ public sealed class DirectRoomNameTests
         _ = scene.Harness.Socket.Members.GetMemberProfileAsync(s_lan, Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("offline"));
 
-        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => scene.Harness.Session.GetMemberProfileAsync(s_lan)).ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => scene.Harness.Session.Profile.GetMemberProfileAsync(s_lan)).ConfigureAwait(true);
         scene.Ui.RunAll();
 
         scene.AssertOpen(s_standIn);
