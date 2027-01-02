@@ -59,7 +59,7 @@ internal sealed class DesktopAccount
         _ = this.Session.LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
         _ = this.Session.LoadCachedMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
         _ = this.Session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
-        _ = this.Session.ListAnnouncementsAsync(Arg.Any<CancellationToken>())
+        _ = this.Session.Announcements.ListAnnouncementsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus, IReadOnlyList<AnnouncementItem>)>((OpStatus.Ok, [])));
     }
 

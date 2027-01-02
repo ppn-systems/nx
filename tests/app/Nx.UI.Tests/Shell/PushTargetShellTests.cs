@@ -386,7 +386,7 @@ public sealed class PushTargetShellTests
             Assert.True(shell.Settings.IsAnnouncementsSection);
             Assert.True(shell.Settings.IsSettingsDetailPaneVisible);
             Assert.Same(target.Announcements, shell.Settings.Announcements);
-            _ = await _second.Session.Received(1).ListAnnouncementsAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await _second.Session.Announcements.Received(1).ListAnnouncementsAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -739,7 +739,7 @@ public sealed class PushTargetShellTests
             SessionStub.SignIn(this.Session, Guid.CreateVersion7(), scopeKey: scopeKey, organizationId: organizationId);
             _ = this.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => this.Snapshot());
             _ = this.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => this.Snapshot());
-            _ = this.Session.ListAnnouncementsAsync(Arg.Any<CancellationToken>())
+            _ = this.Session.Announcements.ListAnnouncementsAsync(Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<(OpStatus, IReadOnlyList<AnnouncementItem>)>((OpStatus.Ok, [])));
         }
 

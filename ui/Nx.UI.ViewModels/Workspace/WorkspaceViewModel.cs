@@ -459,7 +459,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.RateLimited += this.OnRateLimited;
         _session.OrganizationProfile.OrganizationProfileChanged += this.OnOrganizationProfileChanged;
         this.ApplyOrganizationProfile();
-        this.Announcements = new AnnouncementsViewModel(_session, _dispatcher, _loc, _time);
+        this.Announcements = new AnnouncementsViewModel(_session.Announcements, _dispatcher, _loc, _time);
         this.DeviceSessions = new DeviceSessionsViewModel(_session.DeviceSessions, _loc, _time);
     }
 

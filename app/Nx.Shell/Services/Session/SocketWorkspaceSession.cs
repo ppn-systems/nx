@@ -73,6 +73,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     private readonly ChannelPollSessionService _channelPolls;
     private readonly ChannelFriendInviteSessionService _friendInvites;
     private readonly MemberDirectoryService _memberDirectory;
+    private readonly AnnouncementSessionService _announcements;
     private readonly OrganizationProfileSessionService _organizationProfile;
     private readonly DeviceSessionService _deviceSessions;
     private readonly OverseeSessionService _oversee;
@@ -176,7 +177,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         _subscriptions.Add(_socket.Roles.SubscribeMemberPermissionsChanged(this.OnMemberPermissionsPush));
         _subscriptions.Add(_socket.Roles.SubscribeOrganizationAdminChanged(this.OnOrganizationAdminPush));
         _subscriptions.Add(_socket.Settings.SubscribeOrganizationProfileChanged(this.OnOrganizationProfilePush));
-        _subscriptions.Add(_socket.Announcements.SubscribeAnnouncementsChanged(this.OnAnnouncementsPush));
+        _announcements = new AnnouncementSessionService(socket.Announcements);
+        _subscriptions.Add(_socket.Announcements.SubscribeAnnouncementsChanged(_announcements.RaiseChanged));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeConversationHistoryFetchFinished(history.OnFinished));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelPollChanged(_channelPolls.OnChanged));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelPollReadFinished(_channelPolls.OnFinished));
@@ -287,6 +289,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
     /// <inheritdoc />
     public IOrganizationProfileWorkspaceSession OrganizationProfile => _organizationProfile;
+
+    /// <inheritdoc />
+    public IAnnouncementWorkspaceSession Announcements => _announcements;
 
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {

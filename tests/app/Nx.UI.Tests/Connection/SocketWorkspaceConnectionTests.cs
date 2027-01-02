@@ -271,7 +271,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
         await using (f.Session.ConfigureAwait(true))
         {
             TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            f.Session.AnnouncementsChanged += () => changed.TrySetResult();
+            f.Session.Announcements.AnnouncementsChanged += () => changed.TrySetResult();
 
             // No push arrives: what changed while the device was away is learnt from signing in again.
             f.Lifecycle.Resume(f.Entry("stored-token"));
