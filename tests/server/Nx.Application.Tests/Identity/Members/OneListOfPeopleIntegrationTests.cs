@@ -15,10 +15,12 @@ using Nalix.Abstractions.Security;
 using Npgsql;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity.Members;
+using Nx.Abstractions.Identity.People;
 using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Application.Identity;
 using Nx.Application.Identity.Members;
+using Nx.Application.Identity.People;
 using Nx.Application.Identity.StaffRecords;
 using Nx.Application.Tests.Identity.Roles;
 using Nx.Contracts.Common;
@@ -125,8 +127,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         Guid foreignMember = await this.MemberAsync(b, "Dung", "dung@example.test").ConfigureAwait(true);
         _ = await this.RecordAsync(b, "Cường").ConfigureAwait(true);
 
-        StaffRecordService service = this.Service();
-        PeopleOutcome all = await service.ListPeopleAsync(Caller(a, "owner"), Query()).ConfigureAwait(true);
+        PeopleOutcome all = await this.People().ListPeopleAsync(Caller(a, "owner"), Query()).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, all.Status);
         Assert.False(all.HasMore);
@@ -144,17 +145,17 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
 
         // With the member search alone a locked account is in no answer of its own, and one with a record reads like any other.
         RequestContext reader = Caller(a, HrRead, MemberRead);
-        PeopleOutcome seen = await service.ListPeopleAsync(reader, Query()).ConfigureAwait(true);
+        PeopleOutcome seen = await this.People().ListPeopleAsync(reader, Query()).ConfigureAwait(true);
         Assert.DoesNotContain(seen.Rows, r => r.AccountMemberId == lockedAlone);
         Assert.Empty(seen.Accounts);
         PeopleRow lockedRow = Assert.Single(seen.Rows, r => r.RecordId == lockedRecord);
         Assert.Equal((locked, "Khoá Hai", "Khoá Hai", "khoa2@example.test"), (lockedRow.AccountMemberId, lockedRow.Name, lockedRow.AccountName, lockedRow.AccountEmail));
         foreach (string search in new[] { "khoa mot", "khoa1@example" })
         {
-            Assert.Empty((await service.ListPeopleAsync(reader, Query(search)).ConfigureAwait(true)).Rows);
+            Assert.Empty((await this.People().ListPeopleAsync(reader, Query(search)).ConfigureAwait(true)).Rows);
         }
 
-        Assert.Empty((await service.ListPeopleAsync(reader, Query() with { AccountMemberId = lockedAlone }).ConfigureAwait(true)).Rows);
+        Assert.Empty((await this.People().ListPeopleAsync(reader, Query() with { AccountMemberId = lockedAlone }).ConfigureAwait(true)).Rows);
     }
 
     [Fact]
@@ -169,7 +170,6 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         _ = await this.MemberAsync(organization, "Trùng Tên", "t1@example.test").ConfigureAwait(true);
         _ = await this.MemberAsync(organization, "Trùng Tên", "t2@example.test").ConfigureAwait(true);
 
-        StaffRecordService service = this.Service();
         RequestContext owner = Caller(organization, "owner");
         PeopleQuery[] queries =
         [
@@ -191,7 +191,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
             PeopleQuery next = query;
             while (true)
             {
-                PeopleOutcome page = await service.ListPeopleAsync(owner, next).ConfigureAwait(true);
+                PeopleOutcome page = await this.People().ListPeopleAsync(owner, next).ConfigureAwait(true);
                 Assert.Equal(OpStatus.Ok, page.Status);
                 Assert.True(page.Rows.Count <= StaffRecordPolicy.PageSize);
                 paged.AddRange(page.Rows.Select(static r => (r.RecordId, r.AccountMemberId)));
@@ -238,10 +238,9 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
             VALUES ('{organization.Id.Value}', '{record}', gen_random_uuid(), 2, 'HD', date '2026-01-01', date '2026-07-01');
             """).ConfigureAwait(true);
         Guid alone = await this.MemberAsync(organization, "Bảo", "bao@example.test").ConfigureAwait(true);
-        StaffRecordService service = this.Service();
         RequestContext caller = Caller(organization, who.Split(',', StringSplitOptions.RemoveEmptyEntries));
 
-        PeopleOutcome all = await service.ListPeopleAsync(caller, Query()).ConfigureAwait(true);
+        PeopleOutcome all = await this.People().ListPeopleAsync(caller, Query()).ConfigureAwait(true);
         Assert.Equal(records ? OpStatus.Ok : OpStatus.Forbidden, all.Status);
         foreach (PeopleSignInFilter filter in Enum.GetValues<PeopleSignInFilter>())
         {
@@ -252,7 +251,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
                 PeopleSignInFilter.Locked or PeopleSignInFilter.NotYetIn or PeopleSignInFilter.Unseen30Days
                     or PeopleSignInFilter.Unseen90Days or PeopleSignInFilter.RoleEnding or _ => administers,
             });
-            PeopleOutcome filtered = await service.ListPeopleAsync(caller, Query() with { SignIn = filter }).ConfigureAwait(true);
+            PeopleOutcome filtered = await this.People().ListPeopleAsync(caller, Query() with { SignIn = filter }).ConfigureAwait(true);
             Assert.Equal(allowed ? OpStatus.Ok : OpStatus.Forbidden, filtered.Status);
         }
 
@@ -272,14 +271,14 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         Assert.Equal(administers, all.Accounts.Count > 0);
 
         // By account e-mail only with the member search; by the record's own e-mail with the record right.
-        Assert.Equal(accounts, (await service.ListPeopleAsync(caller, Query("tai.khoan.an@")).ConfigureAwait(true)).Rows.Count == 1);
-        _ = Assert.Single((await service.ListPeopleAsync(caller, Query("rieng@")).ConfigureAwait(true)).Rows);
+        Assert.Equal(accounts, (await this.People().ListPeopleAsync(caller, Query("tai.khoan.an@")).ConfigureAwait(true)).Rows.Count == 1);
+        _ = Assert.Single((await this.People().ListPeopleAsync(caller, Query("rieng@")).ConfigureAwait(true)).Rows);
 
         // One person, by either id.
-        Assert.Equal(row, Assert.Single((await service.ListPeopleAsync(caller, Query("nobody") with { RecordId = record }).ConfigureAwait(true)).Rows));
-        Assert.Equal(row, Assert.Single((await service.ListPeopleAsync(caller, Query() with { AccountMemberId = linked }).ConfigureAwait(true)).Rows));
-        Assert.Equal(accounts ? 1 : 0, (await service.ListPeopleAsync(caller, Query() with { AccountMemberId = alone }).ConfigureAwait(true)).Rows.Count);
-        Assert.Equal(OpStatus.Invalid, (await service.ListPeopleAsync(caller, Query() with { RecordId = record, AccountMemberId = linked }).ConfigureAwait(true)).Status);
+        Assert.Equal(row, Assert.Single((await this.People().ListPeopleAsync(caller, Query("nobody") with { RecordId = record }).ConfigureAwait(true)).Rows));
+        Assert.Equal(row, Assert.Single((await this.People().ListPeopleAsync(caller, Query() with { AccountMemberId = linked }).ConfigureAwait(true)).Rows));
+        Assert.Equal(accounts ? 1 : 0, (await this.People().ListPeopleAsync(caller, Query() with { AccountMemberId = alone }).ConfigureAwait(true)).Rows.Count);
+        Assert.Equal(OpStatus.Invalid, (await this.People().ListPeopleAsync(caller, Query() with { RecordId = record, AccountMemberId = linked }).ConfigureAwait(true)).Status);
     }
 
     [Fact]
@@ -319,7 +318,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
             Sorted([(pictured, pictures[pictured]), (locked, pictures[locked])]),
             Sorted(read.Pictures.Select(static p => (p.Key.Value, p.Value.Value))));
 
-        PeopleOutcome all = await this.Service().ListPeopleAsync(Caller(a, "owner"), Query()).ConfigureAwait(true);
+        PeopleOutcome all = await this.People().ListPeopleAsync(Caller(a, "owner"), Query()).ConfigureAwait(true);
         Assert.Equal(pictures[pictured], Assert.Single(all.Rows, r => r.RecordId == record).AccountAvatarObjectId);
         Assert.Equal(pictures[locked], Assert.Single(all.Rows, r => r.AccountMemberId == locked).AccountAvatarObjectId);
         Assert.Equal(Guid.Empty, Assert.Single(all.Rows, r => r.AccountMemberId == without).AccountAvatarObjectId);
@@ -366,10 +365,9 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         await this.GrantAsync(organization, almost, below, null).ConfigureAwait(true);
         await this.GrantAsync(organization, was, high, s_now).ConfigureAwait(true);
 
-        StaffRecordService service = this.Service();
         RequestContext owner = Caller(organization, "owner");
         async Task<HashSet<Guid>> InAsync(PeopleSignInFilter filter)
-            => [.. (await service.ListPeopleAsync(owner, Query() with { SignIn = filter }).ConfigureAwait(false)).Rows.Select(static r => r.AccountMemberId)];
+            => [.. (await this.People().ListPeopleAsync(owner, Query() with { SignIn = filter }).ConfigureAwait(false)).Rows.Select(static r => r.AccountMemberId)];
 
         Assert.Equal<IEnumerable<Guid>>(new HashSet<Guid> { pastMonth, pastQuarter }.Order(), (await InAsync(PeopleSignInFilter.Unseen30Days).ConfigureAwait(true)).Order());
         Assert.Equal([pastQuarter], await InAsync(PeopleSignInFilter.Unseen90Days).ConfigureAwait(true));
@@ -891,6 +889,9 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
 
     private MemberProvisioning Provisioning()
         => new(new PostgresMemberDirectory(_runtime), new PostgresOrganizationRoleStore(_runtime), new PostgresOrganizationStore(_runtime), _time);
+
+    private PeopleService People()
+        => new(new PostgresStaffRecordStore(_runtime), null, _time, NullLogger<PeopleService>.Instance);
 
     private StaffRecordService Service(IStaffRecordStore? store = null)
         => new(store ?? new PostgresStaffRecordStore(_runtime), null, this.Provisioning(), _time, NullLogger<StaffRecordService>.Instance);

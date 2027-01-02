@@ -2,7 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Abstractions.Identity.StaffRecords;
+using Nx.Abstractions.Identity.People;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.People;
 using Nx.Contracts.Identity.StaffRecords;

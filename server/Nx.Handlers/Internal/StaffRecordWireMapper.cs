@@ -3,6 +3,7 @@
 
 using System;
 using System.Linq;
+using Nx.Abstractions.Identity.People;
 using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;

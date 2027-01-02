@@ -176,6 +176,7 @@ internal static class PostgresHost
                     staffProtector,
                     new MemberProvisioning(stores.Members, stores.Identity.Roles, stores.Identity.Organizations, TimeProvider.System),
                     loggerFactory),
+                peopleService: IdentityComposition.CreatePeopleService(dataSource, staffProtector, loggerFactory),
                 staffFileService: IdentityComposition.CreateStaffFileService(
                     dataSource,
                     storage.StaffFiles,

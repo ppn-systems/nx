@@ -24,9 +24,6 @@ public interface IStaffRecordService
     /// </summary>
     Task<OpStatus> CreateAsync(RequestContext context, Guid recordId, string name, string email, CancellationToken ct = default);
 
-    /// <summary>Lists one page of people.</summary>
-    Task<PeopleOutcome> ListPeopleAsync(RequestContext context, PeopleQuery query, CancellationToken ct = default);
-
     /// <summary>Names the record of an account, making it under <paramref name="recordId"/> when there is none.</summary>
     Task<(OpStatus Status, Guid RecordId)> EnsureAsync(RequestContext context, Guid accountMemberId, Guid recordId, CancellationToken ct = default);
 

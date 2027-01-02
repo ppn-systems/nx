@@ -11,6 +11,7 @@ using Nalix.Abstractions.Security;
 using Nalix.Codec.DataFrames;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity.Members;
+using Nx.Abstractions.Identity.People;
 using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -31,14 +32,17 @@ public sealed partial class StaffRecordHandlers
     private static readonly ProvisionMemberOutcome s_badRoles = new(OpStatus.Invalid, default);
 
     private readonly IStaffRecordService _service;
+    private readonly IPeopleService _people;
     private readonly ConnectionRegistry _registry;
 
-    internal StaffRecordHandlers(IStaffRecordService service, ConnectionRegistry registry)
+    internal StaffRecordHandlers(IStaffRecordService service, IPeopleService people, ConnectionRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(people);
         ArgumentNullException.ThrowIfNull(registry);
 
         _service = service;
+        _people = people;
         _registry = registry;
     }
 
@@ -148,10 +152,10 @@ public sealed partial class StaffRecordHandlers
         ArgumentNullException.ThrowIfNull(context);
 
         PeopleQuery query = StaffRecordWireMapper.ToQuery(context.Packet);
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListPeople, ListPeopleReply, (IStaffRecordService Service, PeopleQuery Query), PeopleOutcome>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListPeople, ListPeopleReply, (IPeopleService Service, PeopleQuery Query), PeopleOutcome>(
             context,
             _registry,
-            (_service, query),
+            (_people, query),
             static (rc, state, ct) => state.Service.ListPeopleAsync(rc, state.Query, ct),
             static (reply, outcome) => StaffRecordWireMapper.Fill(reply, outcome),
             static (reply, _) => StaffRecordWireMapper.Fill(reply, PeopleOutcome.Refused(OpStatus.Unauthorized)));

@@ -5,6 +5,7 @@ using Nx.Abstractions.Identity;
 using Nx.Abstractions.Identity.Members;
 using Nx.Abstractions.Identity.Organizations;
 using Nx.Abstractions.Identity.Sessions;
+using Nx.Abstractions.Identity.People;
 using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Omnichannel.Accounts;
@@ -96,6 +97,9 @@ internal sealed record HostServices
 
     /// <summary>Gets the staff record service.</summary>
     public IStaffRecordService? StaffRecords { get; init; }
+
+    /// <summary>Gets the service of the list of people.</summary>
+    public IPeopleService? People { get; init; }
 
     public IStaffFileService? StaffFiles { get; init; }
 

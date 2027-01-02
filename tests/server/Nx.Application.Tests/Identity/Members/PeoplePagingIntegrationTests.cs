@@ -12,9 +12,8 @@ using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Npgsql;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identity.StaffRecords;
-using Nx.Application.Identity.Members;
-using Nx.Application.Identity.StaffRecords;
+using Nx.Abstractions.Identity.People;
+using Nx.Application.Identity.People;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.People;
@@ -26,8 +25,6 @@ using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.StaffRecords;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Identity.Members;
-using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Identity.Roles;
 using Nx.Infrastructure.Persistence.Identity.StaffRecords;
 using Nx.Server.TestDoubles;
@@ -131,9 +128,8 @@ public sealed class PeoplePagingIntegrationTests : IAsyncLifetime
     public async Task AReaderOfAccountsOnly_IsGivenActiveAccounts_AndNothingOfAnyRecord()
     {
         Organization organization = await this.SeedCrowdAsync().ConfigureAwait(true);
-        StaffRecordService service = this.Service();
 
-        PeopleOutcome page = await service.ListPeopleAsync(Caller(organization, MemberRead), Query() with { Page = 1, Limit = 100 }).ConfigureAwait(true);
+        PeopleOutcome page = await this.People().ListPeopleAsync(Caller(organization, MemberRead), Query() with { Page = 1, Limit = 100 }).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, page.Status);
         Assert.Equal(await this.ScalarAsync<long>($"SELECT count(*) FROM member WHERE organization_id = '{organization.Id.Value}' AND status = 2").ConfigureAwait(true), page.Rows.Count);
@@ -146,16 +142,15 @@ public sealed class PeoplePagingIntegrationTests : IAsyncLifetime
         Assert.Empty(page.Departments);
 
         // The name of a record is not searched for somebody who may not see records.
-        PeopleOutcome byRecordName = await service.ListPeopleAsync(Caller(organization, MemberRead), Query("hoso") with { Page = 1 }).ConfigureAwait(true);
+        PeopleOutcome byRecordName = await this.People().ListPeopleAsync(Caller(organization, MemberRead), Query("hoso") with { Page = 1 }).ConfigureAwait(true);
         Assert.Empty(byRecordName.Rows);
-        Assert.NotEmpty((await service.ListPeopleAsync(Caller(organization, "owner"), Query("hoso") with { Page = 1 }).ConfigureAwait(true)).Rows);
+        Assert.NotEmpty((await this.People().ListPeopleAsync(Caller(organization, "owner"), Query("hoso") with { Page = 1 }).ConfigureAwait(true)).Rows);
     }
 
     [Fact]
     public async Task AskingForWhatARightDoesNotCover_IsRefused_NotIgnored()
     {
         Organization organization = await this.SeedCrowdAsync().ConfigureAwait(true);
-        StaffRecordService service = this.Service();
         PeopleQuery[] aboutRecords =
         [
             Query() with { MissingOnly = true }, Query() with { ContractExpiringDays = 30 }, Query() with { RetentionOverOnly = true },
@@ -166,28 +161,28 @@ public sealed class PeoplePagingIntegrationTests : IAsyncLifetime
         ];
         foreach (PeopleQuery query in aboutRecords)
         {
-            Assert.Equal(OpStatus.Forbidden, (await service.ListPeopleAsync(Caller(organization, MemberRead, MemberUpdate), query).ConfigureAwait(true)).Status);
-            Assert.NotEqual(OpStatus.Forbidden, (await service.ListPeopleAsync(Caller(organization, "owner"), query).ConfigureAwait(true)).Status);
+            Assert.Equal(OpStatus.Forbidden, (await this.People().ListPeopleAsync(Caller(organization, MemberRead, MemberUpdate), query).ConfigureAwait(true)).Status);
+            Assert.NotEqual(OpStatus.Forbidden, (await this.People().ListPeopleAsync(Caller(organization, "owner"), query).ConfigureAwait(true)).Status);
         }
 
         Guid role = Guid.CreateVersion7();
-        Assert.Equal(OpStatus.Forbidden, (await service.ListPeopleAsync(Caller(organization, MemberRead), Query() with { RoleId = role }).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, (await service.ListPeopleAsync(Caller(organization, MemberRead, MemberUpdate), Query() with { RoleId = role }).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, (await service.ListPeopleAsync(Caller(organization, HrRead), Query() with { RoleId = role }).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, (await service.ListPeopleAsync(Caller(organization, MemberRead), Query() with { Page = 1, Sort = PeopleSort.LastSignIn }).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, (await service.ListPeopleAsync(Caller(organization, HrRead), Query() with { Page = 1, Sort = PeopleSort.LastSignIn }).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, (await service.ListPeopleAsync(Caller(organization, "organization.role.read"), Query()).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await this.People().ListPeopleAsync(Caller(organization, MemberRead), Query() with { RoleId = role }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await this.People().ListPeopleAsync(Caller(organization, MemberRead, MemberUpdate), Query() with { RoleId = role }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await this.People().ListPeopleAsync(Caller(organization, HrRead), Query() with { RoleId = role }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await this.People().ListPeopleAsync(Caller(organization, MemberRead), Query() with { Page = 1, Sort = PeopleSort.LastSignIn }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await this.People().ListPeopleAsync(Caller(organization, HrRead), Query() with { Page = 1, Sort = PeopleSort.LastSignIn }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await this.People().ListPeopleAsync(Caller(organization, "organization.role.read"), Query()).ConfigureAwait(true)).Status);
     }
 
     [Fact]
     public async Task AnotherOrganization_AddsNoRowNoTotalAndNoDepartment()
     {
         Organization a = await this.SeedCrowdAsync().ConfigureAwait(true);
-        PeopleOutcome before = await this.Service().ListPeopleAsync(Caller(a, "owner"), Query() with { Page = 1, Limit = 100 }).ConfigureAwait(true);
+        PeopleOutcome before = await this.People().ListPeopleAsync(Caller(a, "owner"), Query() with { Page = 1, Limit = 100 }).ConfigureAwait(true);
         Organization b = await this.SeedCrowdAsync().ConfigureAwait(true);
         await this.ExecAsync($"UPDATE staff_record SET department = 'Chi nhánh khác' WHERE organization_id = '{b.Id.Value}'").ConfigureAwait(true);
 
-        PeopleOutcome after = await this.Service().ListPeopleAsync(Caller(a, "owner"), Query() with { Page = 1, Limit = 100 }).ConfigureAwait(true);
+        PeopleOutcome after = await this.People().ListPeopleAsync(Caller(a, "owner"), Query() with { Page = 1, Limit = 100 }).ConfigureAwait(true);
 
         Assert.Equal(before.Total, after.Total);
         Assert.Equal(before.Departments, after.Departments);
@@ -204,8 +199,8 @@ public sealed class PeoplePagingIntegrationTests : IAsyncLifetime
             _ = await this.RecordAsync(organization, "aa", department: department).ConfigureAwait(true);
         }
 
-        PeopleOutcome page = await this.Service().ListPeopleAsync(Caller(organization, "owner"), Query() with { Page = 1 }).ConfigureAwait(true);
-        PeopleOutcome sales = await this.Service().ListPeopleAsync(Caller(organization, "owner"), Query() with { Page = 1, Department = "  sALes " }).ConfigureAwait(true);
+        PeopleOutcome page = await this.People().ListPeopleAsync(Caller(organization, "owner"), Query() with { Page = 1 }).ConfigureAwait(true);
+        PeopleOutcome sales = await this.People().ListPeopleAsync(Caller(organization, "owner"), Query() with { Page = 1, Department = "  sALes " }).ConfigureAwait(true);
 
         Assert.Equal(["sales", "kho", "ops"], page.Departments.Select(static d => d.ToLowerInvariant()));
         Assert.Equal(new PageTotal(3, false), sales.Total);
@@ -227,7 +222,7 @@ public sealed class PeoplePagingIntegrationTests : IAsyncLifetime
             ('{organization.Id.Value}', '{ended}', '{role}', '{Stamp(s_now.AddDays(-1))}')
             """).ConfigureAwait(true);
 
-        PeopleOutcome page = await this.Service().ListPeopleAsync(Caller(organization, "owner"), Query() with { Page = 1, RoleId = role }).ConfigureAwait(true);
+        PeopleOutcome page = await this.People().ListPeopleAsync(Caller(organization, "owner"), Query() with { Page = 1, RoleId = role }).ConfigureAwait(true);
 
         Assert.Equal([holds], page.Rows.Select(static r => r.AccountMemberId));
         Assert.Equal(new PageTotal(1, false), page.Total);
@@ -245,10 +240,9 @@ public sealed class PeoplePagingIntegrationTests : IAsyncLifetime
         Guid foreign = await this.MemberAsync(other, "aa").ConfigureAwait(true);
         Guid record = await this.RecordAsync(organization, "aa", first).ConfigureAwait(true);
         Guid[] asked = [locked, second, foreign, Guid.CreateVersion7(), first, first];
-        StaffRecordService service = this.Service();
 
-        PeopleOutcome owner = await service.ListPeopleAsync(Caller(organization, "owner"), Query() with { AccountIds = asked }).ConfigureAwait(true);
-        PeopleOutcome reader = await service.ListPeopleAsync(Caller(organization, MemberRead), Query() with { AccountIds = asked }).ConfigureAwait(true);
+        PeopleOutcome owner = await this.People().ListPeopleAsync(Caller(organization, "owner"), Query() with { AccountIds = asked }).ConfigureAwait(true);
+        PeopleOutcome reader = await this.People().ListPeopleAsync(Caller(organization, MemberRead), Query() with { AccountIds = asked }).ConfigureAwait(true);
 
         Assert.Equal([(record, first), (Guid.Empty, second), (Guid.Empty, locked)], owner.Rows.Select(static r => (r.RecordId, r.AccountMemberId)));
         Assert.Equal([(Guid.Empty, first), (Guid.Empty, second)], reader.Rows.Select(static r => (r.RecordId, r.AccountMemberId)));
@@ -263,7 +257,7 @@ public sealed class PeoplePagingIntegrationTests : IAsyncLifetime
         ];
         foreach (PeopleQuery query in besides)
         {
-            Assert.Equal(OpStatus.Invalid, (await service.ListPeopleAsync(Caller(organization, "owner"), query).ConfigureAwait(true)).Status);
+            Assert.Equal(OpStatus.Invalid, (await this.People().ListPeopleAsync(Caller(organization, "owner"), query).ConfigureAwait(true)).Status);
         }
     }
 
@@ -281,7 +275,7 @@ public sealed class PeoplePagingIntegrationTests : IAsyncLifetime
             VALUES ('{organization.Id.Value}', gen_random_uuid(), '{bySession}', gen_random_uuid(), 'x', '\\x01', '{Stamp(s_now.AddDays(-1))}', '{Stamp(s_now.AddDays(1))}', '{Stamp(s_now.AddDays(1))}')
             """).ConfigureAwait(true);
 
-        PeopleOutcome page = await this.Service()
+        PeopleOutcome page = await this.People()
             .ListPeopleAsync(Caller(organization, "owner"), Query() with { Page = 1, Sort = PeopleSort.LastSignIn, Descending = true })
             .ConfigureAwait(true);
 
@@ -292,13 +286,12 @@ public sealed class PeoplePagingIntegrationTests : IAsyncLifetime
     public async Task PagesStopAtTheRowCap_AndAPagePastTheEndIsEmptyWithTheTrueTotal()
     {
         Organization organization = await this.SeedCrowdAsync().ConfigureAwait(true);
-        StaffRecordService service = this.Service();
         RequestContext owner = Caller(organization, "owner");
         int everybody = (await this.PeopleAsync(organization).ConfigureAwait(true)).Count;
 
         foreach (PeopleQuery last in (PeopleQuery[])[Query() with { Page = 100, Limit = 100 }, Query() with { Page = 200, Limit = 50 }, Query() with { Page = 50 }])
         {
-            PeopleOutcome page = await service.ListPeopleAsync(owner, last).ConfigureAwait(true);
+            PeopleOutcome page = await this.People().ListPeopleAsync(owner, last).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, page.Status);
             Assert.Empty(page.Rows);
             Assert.False(page.HasMore);
@@ -313,7 +306,7 @@ public sealed class PeoplePagingIntegrationTests : IAsyncLifetime
         ];
         foreach (PeopleQuery query in refused)
         {
-            Assert.Equal(OpStatus.Invalid, (await service.ListPeopleAsync(owner, query).ConfigureAwait(true)).Status);
+            Assert.Equal(OpStatus.Invalid, (await this.People().ListPeopleAsync(owner, query).ConfigureAwait(true)).Status);
         }
     }
 
@@ -347,22 +340,21 @@ public sealed class PeoplePagingIntegrationTests : IAsyncLifetime
             records.Add(await this.RecordAsync(organization, name).ConfigureAwait(true));
         }
 
-        StaffRecordService service = this.Service();
         RequestContext owner = Caller(organization, "owner");
         PeopleQuery query = Query() with { Limit = 2 };
-        int before = (await service.ListPeopleAsync(owner, query with { Page = 1 }).ConfigureAwait(true)).Total.Total;
+        int before = (await this.People().ListPeopleAsync(owner, query with { Page = 1 }).ConfigureAwait(true)).Total.Total;
 
         await this.DeleteRecordAsync(records[0]).ConfigureAwait(true);
-        PeopleOutcome second = await service.ListPeopleAsync(owner, query with { Page = 2 }).ConfigureAwait(true);
+        PeopleOutcome second = await this.People().ListPeopleAsync(owner, query with { Page = 2 }).ConfigureAwait(true);
         Assert.Equal(before - 1, second.Total.Total);
 
         // Six people were here, so page three held two; with two of them gone it is empty and tells the four that remain.
         await this.DeleteRecordAsync(records[1]).ConfigureAwait(true);
-        PeopleOutcome third = await service.ListPeopleAsync(owner, query with { Page = 3 }).ConfigureAwait(true);
+        PeopleOutcome third = await this.People().ListPeopleAsync(owner, query with { Page = 3 }).ConfigureAwait(true);
         Assert.Empty(third.Rows);
         Assert.Equal(before - 2, third.Total.Total);
 
-        PeopleOutcome first = await service.ListPeopleAsync(owner, query).ConfigureAwait(true);
+        PeopleOutcome first = await this.People().ListPeopleAsync(owner, query).ConfigureAwait(true);
         _ = await this.RecordAsync(organization, "aa").ConfigureAwait(true);
         _ = await this.RecordAsync(organization, "gg").ConfigureAwait(true);
         await this.DeleteRecordAsync(records[2]).ConfigureAwait(true);
@@ -447,12 +439,11 @@ public sealed class PeoplePagingIntegrationTests : IAsyncLifetime
 
     private async Task<(List<PeopleRow> Rows, List<PageTotal> Totals)> ByPagesAsync(RequestContext context, PeopleQuery query, int limit)
     {
-        StaffRecordService service = this.Service();
         List<PeopleRow> rows = [];
         List<PageTotal> totals = [];
         for (int page = 1; ; page++)
         {
-            PeopleOutcome outcome = await service.ListPeopleAsync(context, query with { Page = page, Limit = limit }).ConfigureAwait(false);
+            PeopleOutcome outcome = await this.People().ListPeopleAsync(context, query with { Page = page, Limit = limit }).ConfigureAwait(false);
             Assert.Equal(OpStatus.Ok, outcome.Status);
             rows.AddRange(outcome.Rows);
             totals.Add(outcome.Total);
@@ -465,11 +456,10 @@ public sealed class PeoplePagingIntegrationTests : IAsyncLifetime
 
     private async Task<List<PeopleRow>> ByCursorAsync(RequestContext context, PeopleQuery query)
     {
-        StaffRecordService service = this.Service();
         List<PeopleRow> rows = [];
         while (true)
         {
-            PeopleOutcome page = await service.ListPeopleAsync(context, query with { Limit = 4 }).ConfigureAwait(false);
+            PeopleOutcome page = await this.People().ListPeopleAsync(context, query with { Limit = 4 }).ConfigureAwait(false);
             Assert.Equal(OpStatus.Ok, page.Status);
             rows.AddRange(page.Rows);
             if (!page.HasMore)
@@ -487,13 +477,8 @@ public sealed class PeoplePagingIntegrationTests : IAsyncLifetime
         }
     }
 
-    private StaffRecordService Service()
-        => new(
-            new PostgresStaffRecordStore(_runtime),
-            null,
-            new MemberProvisioning(new PostgresMemberDirectory(_runtime), new PostgresOrganizationRoleStore(_runtime), new PostgresOrganizationStore(_runtime), _time),
-            _time,
-            NullLogger<StaffRecordService>.Instance);
+    private PeopleService People()
+        => new(new PostgresStaffRecordStore(_runtime), null, _time, NullLogger<PeopleService>.Instance);
 
     private static RequestContext Caller(Organization organization, params string[] who)
     {
