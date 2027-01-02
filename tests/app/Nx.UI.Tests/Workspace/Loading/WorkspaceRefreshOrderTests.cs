@@ -62,7 +62,7 @@ public sealed class WorkspaceRefreshOrderTests
         Task load = vm.InitializeAsync();
 
         _ = await session.Labels.Received(1).LoadLabelsAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await session.Received(1).LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await session.Tags.Received(1).LoadLabelsAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = await session.Received(1).LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = await session.Received(1).LoadContactsAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
         replies.SetResult(new LoadQuickRepliesResult(Nx.Contracts.Common.OpStatus.Ok, []));

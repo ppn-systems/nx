@@ -234,6 +234,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     /// <inheritdoc />
     public IConversationLabelWorkspaceSession Labels => _labels;
 
+    /// <inheritdoc />
+    public IConversationLabelWorkspaceSession Tags => _tags;
+
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
         get => this.Account;

@@ -249,7 +249,7 @@ internal sealed class WorkspaceLoader
     {
         Task<LoadQuickRepliesResult> repliesRead = _session.LoadQuickRepliesAsync(ct);
         Task<IReadOnlyList<ConversationLabelItem>> labelsRead = _session.Labels.LoadLabelsAsync(ct);
-        Task<IReadOnlyList<ConversationLabelItem>> omnichannelLabelsRead = _session.LoadOmnichannelTagsAsync(ct);
+        Task<IReadOnlyList<ConversationLabelItem>> omnichannelLabelsRead = _session.Tags.LoadLabelsAsync(ct);
         Task<IReadOnlyList<ChannelAccountNoticeItem>> noticesRead = _session.LoadChannelAccountNoticesAsync(ct);
         Task contactsRead = _contacts.RefreshAsync(ct);
         if (!renderedFromCache)
@@ -325,7 +325,7 @@ internal sealed class WorkspaceLoader
 
             answered = this.Answered().Inbox;
             LoadQuickRepliesResult replies = await _session.LoadQuickRepliesAsync().ConfigureAwait(true);
-            IReadOnlyList<ConversationLabelItem> labels = await _session.LoadOmnichannelTagsAsync().ConfigureAwait(true);
+            IReadOnlyList<ConversationLabelItem> labels = await _session.Tags.LoadLabelsAsync().ConfigureAwait(true);
             if (_roomList.IsDisposed)
             {
                 return;

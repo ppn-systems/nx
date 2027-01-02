@@ -112,7 +112,7 @@ public sealed class OmnichannelActionsTests
         LocalizationService loc = new();
         IWorkspaceSession session = await TwoConversationsAsync().ConfigureAwait(true);
         TaskCompletionSource<OpStatus> late = new();
-        _ = session.SetOmnichannelRoomTagsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(late.Task);
+        _ = session.Tags.SetRoomLabelsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(late.Task);
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {

@@ -17,9 +17,6 @@ namespace Nx.UI.Core.Omnichannel.Abstractions;
 /// </summary>
 public interface IOmnichannelWorkspaceSession
 {
-    /// <summary>Raised when the organization's tags are updated.</summary>
-    event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelTagsChanged;
-
     /// <summary>Raised when the quick-reply catalog changed on the server and was re-listed.</summary>
     event Action<IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged;
 
@@ -159,26 +156,5 @@ public interface IOmnichannelWorkspaceSession
     /// <summary>Deletes a canned omnichannel quick reply template by id.</summary>
     Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> DeleteQuickReplyAsync(
         Guid id,
-        CancellationToken ct = default);
-
-    /// <summary>Loads the organization's tags.</summary>
-    Task<IReadOnlyList<ConversationLabelItem>> LoadOmnichannelTagsAsync(CancellationToken ct = default);
-
-    /// <summary>Creates or updates a tag of the organization and the conversations that carry it.</summary>
-    Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertOmnichannelTagAsync(
-        Guid labelId,
-        string name,
-        byte colorIndex,
-        int sortOrder,
-        IReadOnlyList<Guid> roomIds,
-        CancellationToken ct = default);
-
-    /// <summary>Deletes a tag of the organization.</summary>
-    Task<OpStatus> DeleteOmnichannelTagAsync(Guid labelId, CancellationToken ct = default);
-
-    /// <summary>Replaces the organization's tags on <paramref name="roomId"/>.</summary>
-    Task<OpStatus> SetOmnichannelRoomTagsAsync(
-        Guid roomId,
-        IReadOnlyList<Guid> labelIds,
         CancellationToken ct = default);
 }

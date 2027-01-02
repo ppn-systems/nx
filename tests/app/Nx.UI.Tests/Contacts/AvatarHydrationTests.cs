@@ -331,7 +331,7 @@ public sealed class AvatarHydrationTests
             .Returns(Task.FromResult(new LoadQuickRepliesResult(Contracts.Common.OpStatus.Ok, [])));
         _ = session.Labels.LoadLabelsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
-        _ = session.LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>())
+        _ = session.Tags.LoadLabelsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         return (session, storage);
     }

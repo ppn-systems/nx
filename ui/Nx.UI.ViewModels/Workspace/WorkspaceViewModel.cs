@@ -131,7 +131,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             () => _refresher!.GetRoomsForSection(WorkspaceSection.InternalChat),
             () => _refresher!.OnPersonalLabelsOrFiltersChanged());
         _omnichannelLabels = new(
-            new OmnichannelTagSessionAdapter(_session),
+            _session.Tags,
             _loc,
             () => _refresher!.GetRoomsForSection(WorkspaceSection.Omnichannel),
             () =>

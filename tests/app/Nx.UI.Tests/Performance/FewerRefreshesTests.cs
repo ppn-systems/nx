@@ -442,7 +442,7 @@ public sealed class FewerRefreshesTests
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await scene.Workspace.InitializeAsync().ConfigureAwait(true);
         TaskCompletionSource<IReadOnlyList<ConversationLabelItem>> labels = new();
-        _ = scene.Session.LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>()).Returns(labels.Task);
+        _ = scene.Session.Tags.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(labels.Task);
         scene.Session.CustomerAccessChanged += Raise.Event<Action<bool>>(false);
         int refreshes = 0;
         scene.Workspace.ConversationList.Refreshed += () => refreshes++;
