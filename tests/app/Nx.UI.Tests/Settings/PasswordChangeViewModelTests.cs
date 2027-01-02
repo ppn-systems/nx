@@ -56,4 +56,23 @@ public sealed class PasswordChangeViewModelTests
             ("current-password", "ten-chars!", "ten-chars!"),
             (viewModel.CurrentPasswordInput, viewModel.NewPasswordInput, viewModel.ConfirmNewPasswordInput));
     }
+
+    // That screen covers the rate-limit banner, so silence would leave the member with no answer at all.
+    [Fact]
+    public async Task ARateLimitOnTheTemporaryPasswordScreen_SaysTheChangeFailed()
+    {
+        LocalizationService localization = new();
+        PasswordChangeViewModel viewModel = new(localization, static (_, _, _) => Task.FromResult((OpStatus.RateLimited, 0)))
+        {
+            RefusesCurrentPassword = true,
+            CurrentPasswordInput = "current-password",
+            NewPasswordInput = "ten-chars!",
+            ConfirmNewPasswordInput = "ten-chars!",
+        };
+
+        await viewModel.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.False(viewModel.IsPasswordChangeSucceeded);
+        Assert.Equal(localization.Get("SettingsPasswordChangeFailedError"), viewModel.PasswordChangeFeedback);
+    }
 }

@@ -126,8 +126,9 @@ public sealed partial class PasswordChangeViewModel : ObservableObject
             this.NewPasswordInput,
             this.RevokeOtherSessionsOnPasswordChange).ConfigureAwait(true);
 
-        // The rate-limit banner says it; the form stays as it was.
-        if (status == OpStatus.RateLimited)
+        // The rate-limit banner says it; the form stays as it was. The screen of a temporary password (the one that
+        // refuses the current password) covers that banner, so there the form says the change failed.
+        if (status == OpStatus.RateLimited && !this.RefusesCurrentPassword)
         {
             return;
         }
