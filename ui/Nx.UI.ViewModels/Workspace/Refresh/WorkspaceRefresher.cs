@@ -10,6 +10,7 @@ using Nx.UI.Core.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Contacts;
 using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.State;
@@ -27,6 +28,7 @@ internal sealed class WorkspaceRefresher : IDisposable
     private readonly MessageTimelineViewModel _timeline;
     private readonly MessageComposerViewModel _composer;
     private readonly CustomerInfoViewModel _customerInfo;
+    private readonly OmnichannelActions _omnichannel;
     private readonly ConversationListViewModel _list;
     private readonly ContactsViewModel _contacts;
 
@@ -37,6 +39,7 @@ internal sealed class WorkspaceRefresher : IDisposable
         MessageTimelineViewModel timeline,
         MessageComposerViewModel composer,
         CustomerInfoViewModel customerInfo,
+        OmnichannelActions omnichannel,
         ConversationListViewModel list,
         ContactsViewModel contacts)
     {
@@ -46,6 +49,7 @@ internal sealed class WorkspaceRefresher : IDisposable
         _timeline = timeline;
         _composer = composer;
         _customerInfo = customerInfo;
+        _omnichannel = omnichannel;
         _list = list;
         _contacts = contacts;
 
@@ -107,7 +111,7 @@ internal sealed class WorkspaceRefresher : IDisposable
 
     public void OnOmnichannelPermissionsApplied()
     {
-        _list.OmnichannelLabels.CanManage = _customerInfo.CanAssignOmnichannel;
+        _list.OmnichannelLabels.CanManage = _omnichannel.Permissions.CanAssign;
         _room.NotifyMarkerRightsChanged();
         _composer.NotifyPermissionsChanged();
         _timeline.RefreshShownFriendInvites();
