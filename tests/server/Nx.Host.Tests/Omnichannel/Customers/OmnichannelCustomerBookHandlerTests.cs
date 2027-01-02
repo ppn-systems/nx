@@ -21,6 +21,7 @@ public sealed class OmnichannelCustomerBookHandlerTests
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]
+    [InlineData(true, true)]
     public void EveryFieldOfAListRequest_ReachesTheService(bool unassigned, bool ascending)
     {
         using ListCustomerBook packet = new()
@@ -131,6 +132,7 @@ public sealed class OmnichannelCustomerBookHandlerTests
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]
+    [InlineData(true, true)]
     public void EveryFilterOfAnExport_ReachesTheService_WithNoPlaceInAList(bool unassigned, bool ascending)
     {
         using ExportCustomers packet = new()

@@ -11,7 +11,7 @@ namespace Nx.Handlers.Mapping;
 
 /// <summary>
 /// Maps channel accounts and egress proxies to the wire. Session material, external account uids and proxy
-/// credentials are never copied onto a wire type.
+/// credentials are never copied onto a wire type; the host and port of a proxy are.
 /// </summary>
 internal static class ChannelAccountWireMapper
 {
