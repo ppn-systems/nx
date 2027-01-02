@@ -25,16 +25,17 @@ public sealed partial class DialogBehaviorTests
     [GeneratedRegex("""<button\b[^\n]*\saria-busy="@""")]
     private static partial Regex BusyButton();
 
-    // Dialogs with no request that Escape could cut off, each with the reason.
-    private static readonly string[] s_neverBusy =
+    // Dialogs with no request that Escape could cut off, each by its file and the id of its title, with the reason. Any
+    // other dialog of the same file is held to the rule.
+    private static readonly (string File, string Title)[] s_neverBusy =
     [
-        "Audit.razor", // The panel shows what the row already holds; nothing is asked or submitted.
-        "QrLoginDialog.razor", // Close is how a running QR login is cancelled; nothing is submitted.
-        "StaffFilePreview.razor", // Close is how a slow picture is given up, Escape included; nothing is submitted.
+        ("Audit.razor", "audit-entry-title"), // The panel shows what the row already holds; nothing is asked or submitted.
+        ("QrLoginDialog.razor", "qr-login-title"), // Close is how a running QR login is cancelled; nothing is submitted.
+        ("StaffFilePreview.razor", "sf-preview-title"), // Close is how a slow picture is given up; nothing is submitted.
     ];
 
     /// <summary>One entry per dialog in <paramref name="razor"/>: null, or what it lacks.</summary>
-    private static List<string?> Inspect(string razor, bool neverBusy = false)
+    private static List<string?> Inspect(string razor, string file = "")
     {
         string[] lines = razor.ReplaceLineEndings("\n").Split('\n');
         int[] starts = [.. Enumerable.Range(0, lines.Length).Where(i => DialogTag().IsMatch(lines[i]))];
@@ -50,6 +51,7 @@ public sealed partial class DialogBehaviorTests
 
             int end = n + 1 < starts.Length ? starts[n + 1] : lines.Length;
             string body = string.Join('\n', lines[starts[n]..end]);
+            bool neverBusy = s_neverBusy.Any(e => e.File == file && tag.Contains($"aria-labelledby=\"{e.Title}\"", System.StringComparison.Ordinal));
             bool modal = tag.Contains("aria-modal=\"true\"", System.StringComparison.Ordinal)
                 && (tag.Contains("role=\"dialog\"", System.StringComparison.Ordinal) || tag.Contains("role=\"alertdialog\"", System.StringComparison.Ordinal));
             dialogs.Add(!modal ? "role and aria-modal=\"true\" on the dialog's tag: " + tag.Trim()
@@ -68,7 +70,7 @@ public sealed partial class DialogBehaviorTests
         int dialogs = 0;
         foreach (string file in PortalAssets.RazorFiles())
         {
-            List<string?> found = Inspect(File.ReadAllText(file), s_neverBusy.Contains(Path.GetFileName(file)));
+            List<string?> found = Inspect(File.ReadAllText(file), Path.GetFileName(file));
             dialogs += found.Count;
             missing.AddRange(found.OfType<string>().Select(problem => Path.GetFileName(file) + " lacks " + problem));
         }
@@ -95,6 +97,21 @@ public sealed partial class DialogBehaviorTests
     {
         System.ArgumentNullException.ThrowIfNull(razor);
         Assert.NotNull(Assert.Single(Inspect(razor)));
+    }
+
+    [Fact]
+    public void Scan_ExcusesOnlyTheDialogTheEntryMeans()
+    {
+        const string dialogs = """
+            <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="audit-entry-title"><button type="button" data-dialog-cancel>x</button></div>
+            <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="another-title"><button type="button" data-dialog-cancel>x</button></div>
+            """;
+
+        List<string?> found = Inspect(dialogs, "Audit.razor");
+
+        Assert.Equal(2, found.Count);
+        Assert.Null(found[0]);
+        Assert.NotNull(found[1]);
     }
 
     [Fact]
