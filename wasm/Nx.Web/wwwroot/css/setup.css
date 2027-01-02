@@ -28,6 +28,8 @@ html:has(.save-bar) { scroll-padding-bottom: 12rem; }
 .storage-limit > .btn { align-self: flex-start; }
 /* The stack already parts the tabs from the card under them. */
 #storage-views { margin-bottom: 0; }
+/* A short word is still a whole target for a finger. */
+#storage-views button { min-width: var(--control-height); }
 
 /* A badge of a word or two, and why under it. */
 .dsr-reason { display: block; }
