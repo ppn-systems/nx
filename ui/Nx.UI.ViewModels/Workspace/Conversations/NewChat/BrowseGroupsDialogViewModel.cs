@@ -170,7 +170,7 @@ public sealed partial class BrowseGroupsDialogViewModel : ObservableObject
         bool refused = false;
         bool joined = await this.Notice
             .RunAsync(
-                () => _session.JoinPublicChannelAsync(group.RoomId, CancellationToken.None),
+                () => _session.RoomDirectory.JoinPublicChannelAsync(group.RoomId, CancellationToken.None),
                 status =>
                 {
                     refused = true;
@@ -250,7 +250,7 @@ public sealed partial class BrowseGroupsDialogViewModel : ObservableObject
             }
 
             PublicChannelPage page = await _session
-                .ListPublicChannelsAsync(query, after, current.Token)
+                .RoomDirectory.ListPublicChannelsAsync(query, after, current.Token)
                 .ConfigureAwait(true);
             if (!ReferenceEquals(_inFlight, current))
             {

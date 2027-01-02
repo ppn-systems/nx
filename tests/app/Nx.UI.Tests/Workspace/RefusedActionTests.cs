@@ -230,7 +230,7 @@ public sealed class RefusedActionTests
         {
             _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(
                 new ContactsSnapshot { Friends = [new FriendContactItem { MemberId = s_other, DisplayName = "Anna", Email = "a@example.test" }] }));
-            _ = session.OpenDirectConversationAsync(default).ReturnsForAnyArgs(_ => timesOut
+            _ = session.RoomDirectory.OpenDirectConversationAsync(default).ReturnsForAnyArgs(_ => timesOut
                 ? Task.FromException<ConversationRoomItem?>(new TimeoutException())
                 : Task.FromResult<ConversationRoomItem?>(null));
         }).ConfigureAwait(true);

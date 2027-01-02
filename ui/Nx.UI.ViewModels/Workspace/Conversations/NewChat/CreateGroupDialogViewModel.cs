@@ -314,7 +314,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
         try
         {
             created = await _session
-                .CreateChannelAsync(trimmedName, trimmedTopic, isPrivate: !(this.IsPublic && this.CanCreatePublic), initialMemberIds, ct)
+                .RoomDirectory.CreateChannelAsync(trimmedName, trimmedTopic, isPrivate: !(this.IsPublic && this.CanCreatePublic), initialMemberIds, ct)
                 .ConfigureAwait(true);
         }
         catch (Exception ex) when (SessionCallGuard.IsFailure(ex))

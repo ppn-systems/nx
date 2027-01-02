@@ -324,7 +324,7 @@ public sealed class WorkspaceReloadTests
     public async Task ARoomOpenedWhileAReloadRuns_IsNotDroppedByTheOlderList()
     {
         Guid direct = Guid.Parse("01930000-0000-7000-8000-00000000e004");
-        _ = _session.OpenDirectConversationAsync(s_peer, Arg.Any<CancellationToken>())
+        _ = _session.RoomDirectory.OpenDirectConversationAsync(s_peer, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<ConversationRoomItem?>(Room(direct, "riêng", s_now) with { Kind = ConversationKind.Direct, PeerMemberId = s_peer }));
         _messages[direct] = [];
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);

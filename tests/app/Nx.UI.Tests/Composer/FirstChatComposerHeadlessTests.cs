@@ -33,7 +33,7 @@ public sealed class FirstChatComposerHeadlessTests
                 Guid peer = Guid.Parse("01930000-0000-7000-8000-000000000009");
                 ConversationRoomItem direct = EmptyListSession.Chat("Lan", 1) with { Kind = ConversationKind.Direct, PeerMemberId = peer };
                 EmptyListSession session = new();
-                _ = session.Session.OpenDirectConversationAsync(peer, Arg.Any<CancellationToken>())
+                _ = session.Session.RoomDirectory.OpenDirectConversationAsync(peer, Arg.Any<CancellationToken>())
                     .Returns(Task.FromResult<ConversationRoomItem?>(direct));
                 AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false);
                 await using (shell.ConfigureAwait(true))

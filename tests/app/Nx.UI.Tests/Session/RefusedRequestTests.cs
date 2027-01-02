@@ -67,7 +67,7 @@ public sealed class RefusedRequestTests
             Assert.Equal(OpStatus.Forbidden, (await session.Profile.UpdateOwnProfileAsync("Me", "", default, 1, 1, 2000, "", Guid.Empty, Guid.Empty).ConfigureAwait(true)).Status);
             Assert.Equal(OpStatus.Forbidden, (await session.Profile.UploadProfileImageAsync(StorageObjectPurpose.UserAvatar, file).ConfigureAwait(true)).Status);
             Assert.Equal(OpStatus.Forbidden, (await session.RoomBoard.UpsertRoomBoardItemAsync(Guid.Empty, SessionHarness.Room, default, "T", "", null, true).ConfigureAwait(true)).Status);
-            Assert.Null(await session.OpenDirectConversationAsync(SessionHarness.Other).ConfigureAwait(true));
+            Assert.Null(await session.RoomDirectory.OpenDirectConversationAsync(SessionHarness.Other).ConfigureAwait(true));
             Assert.Equal(OpStatus.Forbidden, await session.MarkReadAsync(SessionHarness.Room, 1).ConfigureAwait(true));
         }
     }

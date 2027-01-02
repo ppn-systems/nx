@@ -89,23 +89,6 @@ public interface IChatWorkspaceSession : IAsyncDisposable
     /// <summary>Notifies the room whether the local user is currently typing.</summary>
     Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default);
 
-    /// <summary>Creates a new internal chat group or channel.</summary>
-    Task<ConversationRoomItem?> CreateChannelAsync(
-        string name,
-        string topic,
-        bool isPrivate = true,
-        IReadOnlyList<Guid>? initialMemberIds = null,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Returns one page of the public groups whose name holds <paramref name="query"/>, ignoring accents; an empty cursor
-    /// asks for the first page. A refusal is its status, and a call that got no answer throws.
-    /// </summary>
-    Task<PublicChannelPage> ListPublicChannelsAsync(string query, Guid afterRoomId, CancellationToken ct = default);
-
-    /// <summary>Joins a public group. A refusal is its status, and a call that got no answer throws.</summary>
-    Task<OpStatus> JoinPublicChannelAsync(Guid roomId, CancellationToken ct = default);
-
     /// <summary>
     /// Returns one page of active colleagues whose name or email matches <paramref name="query"/>, ignoring case and
     /// accents; an empty query matches everyone, and no cursor asks for the first page.
@@ -122,7 +105,4 @@ public interface IChatWorkspaceSession : IAsyncDisposable
     Task<IReadOnlyDictionary<Guid, string>> ResolveMemberNamesAsync(
         IReadOnlyList<Guid> memberIds,
         CancellationToken ct = default);
-
-    /// <summary>Opens or lazily creates a 1-1 direct conversation with <paramref name="peerMemberId"/>.</summary>
-    Task<ConversationRoomItem?> OpenDirectConversationAsync(Guid peerMemberId, CancellationToken ct = default);
 }

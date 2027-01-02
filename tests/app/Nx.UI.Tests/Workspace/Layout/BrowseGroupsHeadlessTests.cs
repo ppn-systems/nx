@@ -117,7 +117,7 @@ public sealed class BrowseGroupsHeadlessTests
         time.Advance(MemberSearch.Debounce);
         await workspace.BrowseGroupsDialog.Settled.ConfigureAwait(true);
 
-        _ = await session.DidNotReceive().ListPublicChannelsAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        _ = await session.RoomDirectory.DidNotReceive().ListPublicChannelsAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

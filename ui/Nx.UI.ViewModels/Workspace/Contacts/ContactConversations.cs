@@ -120,7 +120,7 @@ internal sealed class ContactConversations
 
     public async Task<bool> StartDirectAsync(Guid peerMemberId, Func<bool>? stillWanted = null)
     {
-        ConversationRoomItem? room = await _session.OpenDirectConversationAsync(peerMemberId).ConfigureAwait(true);
+        ConversationRoomItem? room = await _session.RoomDirectory.OpenDirectConversationAsync(peerMemberId).ConfigureAwait(true);
         if (room is null)
         {
             return false;

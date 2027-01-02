@@ -316,6 +316,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     /// <inheritdoc />
     public IReactionWorkspaceSession Reactions => _reactions;
 
+    /// <inheritdoc />
+    public IRoomDirectoryWorkspaceSession RoomDirectory => _roomSync;
+
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
         get => this.Account;
@@ -482,23 +485,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         => this.Presence.SendTypingAsync(roomId, isTyping, ct);
 
     /// <inheritdoc />
-    public Task<ConversationRoomItem?> CreateChannelAsync(
-        string name,
-        string topic,
-        bool isPrivate = true,
-        IReadOnlyList<Guid>? initialMemberIds = null,
-        CancellationToken ct = default)
-        => _roomSync.CreateChannelAsync(name, topic, isPrivate, initialMemberIds, ct);
-
-    /// <inheritdoc />
-    public Task<PublicChannelPage> ListPublicChannelsAsync(string query, Guid afterRoomId, CancellationToken ct = default)
-        => _roomSync.ListPublicChannelsAsync(query, afterRoomId, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> JoinPublicChannelAsync(Guid roomId, CancellationToken ct = default)
-        => _roomSync.JoinPublicChannelAsync(roomId, ct);
-
-    /// <inheritdoc />
     public Task<MemberSearchPage> SearchOrganizationMembersAsync(
         string query,
         MemberSearchCursor? after = null,
@@ -518,10 +504,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
             static pair => pair.Key,
             pair => pair.Value.Length == 0 ? _loc.ErasedMemberName : pair.Value);
     }
-
-    /// <inheritdoc />
-    public Task<ConversationRoomItem?> OpenDirectConversationAsync(Guid peerMemberId, CancellationToken ct = default)
-        => _roomSync.OpenDirectAsync(peerMemberId, ct);
 
     /// <inheritdoc />
     public Task UnregisterPushAsync(CancellationToken ct = default)

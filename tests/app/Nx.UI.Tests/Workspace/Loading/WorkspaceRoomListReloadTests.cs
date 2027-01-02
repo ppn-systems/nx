@@ -455,7 +455,7 @@ public sealed class WorkspaceRoomListReloadTests
     public async Task AChatOpenedHere_IsOrderedByTheServersTimes_NotThisClock(int clockOffsetHours)
     {
         Guid opened = Guid.Parse("01930000-0000-7000-8000-00000000e004");
-        _ = _session.OpenDirectConversationAsync(s_peer, Arg.Any<CancellationToken>()).Returns(Task.FromResult<ConversationRoomItem?>(
+        _ = _session.RoomDirectory.OpenDirectConversationAsync(s_peer, Arg.Any<CancellationToken>()).Returns(Task.FromResult<ConversationRoomItem?>(
             Room(opened, "trò chuyện", s_now.AddHours(clockOffsetHours)) with { Kind = ConversationKind.Direct, PeerMemberId = s_peer }));
         _messages[opened] = [];
         _ = _session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot
