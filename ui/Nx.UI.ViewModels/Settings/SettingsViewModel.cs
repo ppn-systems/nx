@@ -28,6 +28,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly LocalizationService _loc;
     private readonly IUserPreferencesStore _preferencesStore;
+    private readonly PreferencesKeeper _keeper;
     private readonly IStartupRegistrationService _startupService;
     private readonly TimeProvider _time;
     private readonly Func<Task> _onSyncNowRequested;
@@ -38,16 +39,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private bool _isApplyingSnapshot;
 
-    // Until the stored preferences are loaded the screen holds defaults, and saving it would replace the file with them.
-    // What is changed meanwhile waits here, to be laid over the loaded values.
-    private bool _isLoaded;
-    private readonly List<Func<UserPreferences, UserPreferences>> _changedBeforeLoad = [];
     private DateTimeOffset? _lastSyncedAtUtc;
-    private string _lastServerHost = string.Empty;
-    private string _lastOrganizationSlug = string.Empty;
-    private string _lastEmail = string.Empty;
-    private string _lastShownScopeKey = string.Empty;
-    private bool _knowsItKeepsRunning;
     private bool _isOpenedAtSection;
 
     /// <summary>Initializes a new <see cref="SettingsViewModel"/>.</summary>
@@ -76,6 +68,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _loc = localization;
         _preferencesStore = preferencesStore;
         _startupService = startupService;
+        _keeper = new PreferencesKeeper(preferencesStore, startupService.IsOnByDefault);
         _isApplyingSnapshot = true;
         this.StartOnSystemStartup = startupService.IsOnByDefault;
         _isApplyingSnapshot = false;
@@ -475,20 +468,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Loads saved preferences from <see cref="IUserPreferencesStore"/> and applies them.</summary>
     public async Task LoadAsync()
     {
-        UserPreferences loaded = await _preferencesStore.LoadAsync().ConfigureAwait(true);
-        bool changedMeanwhile = _changedBeforeLoad.Count > 0;
-        foreach (Func<UserPreferences, UserPreferences> change in _changedBeforeLoad)
-        {
-            loaded = change(loaded);
-        }
-
-        _changedBeforeLoad.Clear();
-        _isLoaded = true;
-        this.ApplySnapshot(loaded);
-        if (changedMeanwhile)
-        {
-            _ = _preferencesStore.SaveAsync(this.ToPreferences());
-        }
+        await _keeper.LoadAsync().ConfigureAwait(true);
+        this.ApplySnapshot(_keeper.Current);
 
         // Written again when it is wanted: the app may have moved since, or an earlier build wrote another kind of entry.
         if (this.StartOnSystemStartup || await _startupService.IsRegisteredAsync().ConfigureAwait(true))
@@ -614,36 +595,23 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Removes <paramref name="scopeKey"/> when it is stored as the account shown last.</summary>
     public void ForgetShownAccount(string scopeKey)
     {
-        if (!_isLoaded)
+        if (!_keeper.IsLoaded)
         {
-            _changedBeforeLoad.Add(p => string.Equals(p.LastShownScopeKey, scopeKey, StringComparison.Ordinal)
+            _keeper.Keep(p => string.Equals(p.LastShownScopeKey, scopeKey, StringComparison.Ordinal)
                 ? p with { LastShownScopeKey = string.Empty }
                 : p);
         }
-
-        if (string.Equals(_lastShownScopeKey, scopeKey, StringComparison.Ordinal))
+        else if (string.Equals(_keeper.Current.LastShownScopeKey, scopeKey, StringComparison.Ordinal))
         {
             this.StoreShownAccount(string.Empty);
         }
     }
-
-    // Board or list in the customers section, for each account that chose.
-    private Dictionary<string, bool> _customerBoardChoices = [];
-
-    // The accounts whose customers section shows all customers.
-    private Dictionary<string, bool> _customerBookChoices = [];
-
-    // The pipeline of each account, and the accounts whose list shows that one alone.
-    private Dictionary<string, Guid> _customerPipelineChoices = [];
-    private Dictionary<string, bool> _customerListOnePipelineChoices = [];
 
     /// <summary>Keeps what an account chose in the customers section: the board, the list, or all customers for none.</summary>
     internal void RememberCustomerView(string scopeKey, bool? board)
     {
         if (board is { } shown)
         {
-            _customerBoardChoices[scopeKey] = shown;
-            _ = _customerBookChoices.Remove(scopeKey);
             this.NotifyAndSave(p => p with
             {
                 CustomerBoardChoices = With(p.CustomerBoardChoices, scopeKey, shown),
@@ -652,7 +620,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         else
         {
-            _customerBookChoices[scopeKey] = true;
             this.NotifyAndSave(p => p with { CustomerBookChoices = With(p.CustomerBookChoices, scopeKey, true) });
         }
     }
@@ -660,24 +627,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Keeps the pipeline an account looks at, and whether its list shows that one alone.</summary>
     internal void RememberCustomerPipeline(string scopeKey, Guid pipelineId, bool onePipelineList)
     {
-        if (pipelineId == Guid.Empty)
-        {
-            _ = _customerPipelineChoices.Remove(scopeKey);
-        }
-        else
-        {
-            _customerPipelineChoices[scopeKey] = pipelineId;
-        }
-
-        if (onePipelineList)
-        {
-            _customerListOnePipelineChoices[scopeKey] = true;
-        }
-        else
-        {
-            _ = _customerListOnePipelineChoices.Remove(scopeKey);
-        }
-
         this.NotifyAndSave(p => p with
         {
             CustomerPipelineChoices = pipelineId == Guid.Empty
@@ -693,9 +642,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     internal void ForgetCustomerView(string scopeKey)
     {
         // Before the load the choices are in the file only, so the removal is kept whether or not one is shown here.
-        if (_customerBoardChoices.Remove(scopeKey) | _customerBookChoices.Remove(scopeKey)
-            | _customerPipelineChoices.Remove(scopeKey) | _customerListOnePipelineChoices.Remove(scopeKey)
-            | !_isLoaded)
+        UserPreferences kept = _keeper.Current;
+        if (!_keeper.IsLoaded || kept.CustomerBoardChoices.ContainsKey(scopeKey) || kept.CustomerBookChoices.ContainsKey(scopeKey)
+            || kept.CustomerPipelineChoices.ContainsKey(scopeKey) || kept.CustomerListOnePipelineChoices.ContainsKey(scopeKey))
         {
             this.NotifyAndSave(p => p with
             {
@@ -710,23 +659,21 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Returns <see langword="true"/> the first time ever, when the member is to be told that the app keeps running.</summary>
     internal bool TakeKeepsRunningHint()
     {
-        if (_knowsItKeepsRunning)
+        if (_keeper.Current.KnowsItKeepsRunning)
         {
             return false;
         }
 
-        _knowsItKeepsRunning = true;
-        this.Save(static p => p with { KnowsItKeepsRunning = true });
+        _keeper.Update(static p => p with { KnowsItKeepsRunning = true });
         return true;
     }
 
     // Saved without telling anyone: nothing on screen follows this value.
     private void StoreShownAccount(string scopeKey)
     {
-        if (!string.Equals(_lastShownScopeKey, scopeKey, StringComparison.Ordinal))
+        if (!string.Equals(_keeper.Current.LastShownScopeKey, scopeKey, StringComparison.Ordinal))
         {
-            _lastShownScopeKey = scopeKey;
-            this.Save(p => p with { LastShownScopeKey = scopeKey });
+            _keeper.Update(p => p with { LastShownScopeKey = scopeKey });
         }
     }
 
@@ -737,10 +684,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         string host = remember ? (serverHost ?? string.Empty).Trim() : string.Empty;
         string slug = remember ? (organizationSlug ?? string.Empty).Trim() : string.Empty;
         string address = remember ? (email ?? string.Empty).Trim() : string.Empty;
-        _lastServerHost = host;
-        _lastOrganizationSlug = slug;
-        _lastEmail = address;
-
         // The file may say not to remember when the screen, not loaded yet, still says to.
         this.NotifyAndSave(p => p.RememberLastSignIn
             ? p with { LastServerHost = host, LastOrganizationSlug = slug, LastEmail = address }
@@ -763,50 +706,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         this.Password.Reset();
     }
 
-    /// <summary>Builds a <see cref="UserPreferences"/> snapshot from the current property values.</summary>
-    public UserPreferences ToPreferences()
-        => new()
-        {
-            CustomerBoardChoices = new Dictionary<string, bool>(_customerBoardChoices),
-            CustomerBookChoices = new Dictionary<string, bool>(_customerBookChoices),
-            CustomerPipelineChoices = new Dictionary<string, Guid>(_customerPipelineChoices),
-            CustomerListOnePipelineChoices = new Dictionary<string, bool>(_customerListOnePipelineChoices),
-            Locale = this.SelectedLanguageIndex == 1 ? AppLocale.English : AppLocale.Vietnamese,
-            StartsWithSystem = this.StartOnSystemStartup,
-            QuitsOnClose = !this.CloseToTray,
-            KnowsItKeepsRunning = _knowsItKeepsRunning,
-            RememberLastSignIn = this.RememberLastSignIn,
-            LockOnIdle = this.LockOnIdle,
-            SendTypingIndicator = this.SendTypingIndicator,
-            AutoPreloadMediaOnSync = this.AutoPreloadMediaOnSync,
-            Theme = this.Theme,
-            UseConversationTintBackground = this.UseConversationTintBackground,
-            EnableNotifications = this.EnableNotifications,
-            HideMessageInNotification = !this.ShowMessageInNotification,
-            EnableNotificationSound = this.EnableNotificationSound,
-            SendOnEnter = this.SendOnEnter,
-            AutoRestoreDrafts = this.AutoRestoreDrafts,
-            QuickSearchCtrl = this.QuickSearchCtrl,
-            QuickSearchAlt = this.QuickSearchAlt,
-            QuickSearchShift = this.QuickSearchShift,
-            QuickSearchKey = string.IsNullOrWhiteSpace(this.QuickSearchKey) ? "K" : this.QuickSearchKey.Trim().ToUpperInvariant()[..1],
-            CaptureWindowCtrl = this.CaptureWindowCtrl,
-            CaptureWindowAlt = this.CaptureWindowAlt,
-            CaptureWindowShift = this.CaptureWindowShift,
-            CaptureWindowKey = string.IsNullOrWhiteSpace(this.CaptureWindowKey) ? "S" : this.CaptureWindowKey.Trim().ToUpperInvariant()[..1],
-            CaptureCleanCtrl = this.CaptureCleanCtrl,
-            CaptureCleanAlt = this.CaptureCleanAlt,
-            CaptureCleanShift = this.CaptureCleanShift,
-            CaptureCleanKey = string.IsNullOrWhiteSpace(this.CaptureCleanKey) ? "A" : this.CaptureCleanKey.Trim().ToUpperInvariant()[..1],
-            SuggestClipboardLinks = this.SuggestClipboardLinks,
-            EnableMentionSuggestions = this.EnableMentionSuggestions,
-            EnableQuickReplySuggestions = this.EnableQuickReplySuggestions,
-            EnableEmojiShortcuts = this.EnableEmojiShortcuts,
-            LastServerHost = this.RememberLastSignIn ? _lastServerHost : string.Empty,
-            LastOrganizationSlug = this.RememberLastSignIn ? _lastOrganizationSlug : string.Empty,
-            LastEmail = this.RememberLastSignIn ? _lastEmail : string.Empty,
-            LastShownScopeKey = _lastShownScopeKey,
-        };
+    /// <summary>The preferences as they are kept.</summary>
+    public UserPreferences ToPreferences() => _keeper.Current;
 
     internal void SyncThemeFromShell(ThemePreference theme)
     {
@@ -827,7 +728,6 @@ public sealed partial class SettingsViewModel : ObservableObject
             this.SelectedLanguageIndex = prefs.Locale == AppLocale.English ? 1 : 0;
             this.StartOnSystemStartup = prefs.StartsWithSystem ?? _startupService.IsOnByDefault;
             this.CloseToTray = !prefs.QuitsOnClose;
-            _knowsItKeepsRunning = prefs.KnowsItKeepsRunning;
             this.RememberLastSignIn = prefs.RememberLastSignIn;
             this.LockOnIdle = prefs.LockOnIdle;
             this.SendTypingIndicator = prefs.SendTypingIndicator;
@@ -855,14 +755,6 @@ public sealed partial class SettingsViewModel : ObservableObject
             this.EnableMentionSuggestions = prefs.EnableMentionSuggestions;
             this.EnableQuickReplySuggestions = prefs.EnableQuickReplySuggestions;
             this.EnableEmojiShortcuts = prefs.EnableEmojiShortcuts;
-            _lastServerHost = prefs.RememberLastSignIn ? prefs.LastServerHost : string.Empty;
-            _lastOrganizationSlug = prefs.RememberLastSignIn ? prefs.LastOrganizationSlug : string.Empty;
-            _lastEmail = prefs.RememberLastSignIn ? prefs.LastEmail : string.Empty;
-            _lastShownScopeKey = prefs.LastShownScopeKey ?? string.Empty;
-            _customerBoardChoices = new Dictionary<string, bool>(prefs.CustomerBoardChoices);
-            _customerBookChoices = new Dictionary<string, bool>(prefs.CustomerBookChoices);
-            _customerPipelineChoices = new Dictionary<string, Guid>(prefs.CustomerPipelineChoices);
-            _customerListOnePipelineChoices = new Dictionary<string, bool>(prefs.CustomerListOnePipelineChoices);
         }
         finally
         {
@@ -879,10 +771,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         int expected = _loc.Locale == AppLocale.English ? 1 : 0;
         if (this.SelectedLanguageIndex != expected)
         {
-            if (!_isLoaded && !_isApplyingSnapshot)
+            // Not written for this alone: it goes to the file with the next change.
+            if (!_isApplyingSnapshot)
             {
                 AppLocale chosen = _loc.Locale;
-                _changedBeforeLoad.Add(p => p with { Locale = chosen });
+                _keeper.Keep(p => p with { Locale = chosen });
             }
 
             // Restored, not cleared: a load that changes the language is still applying the rest.
@@ -923,13 +816,6 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnRememberLastSignInChanged(bool value)
     {
-        if (!value && !_isApplyingSnapshot)
-        {
-            _lastServerHost = string.Empty;
-            _lastOrganizationSlug = string.Empty;
-            _lastEmail = string.Empty;
-        }
-
         this.NotifyAndSave(p => value
             ? p with { RememberLastSignIn = true }
             : p with { RememberLastSignIn = false, LastServerHost = string.Empty, LastOrganizationSlug = string.Empty, LastEmail = string.Empty });
@@ -959,21 +845,24 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnQuickSearchCtrlChanged(bool value) => this.NotifyAndSave(p => p with { QuickSearchCtrl = value });
     partial void OnQuickSearchAltChanged(bool value) => this.NotifyAndSave(p => p with { QuickSearchAlt = value });
     partial void OnQuickSearchShiftChanged(bool value) => this.NotifyAndSave(p => p with { QuickSearchShift = value });
-    partial void OnQuickSearchKeyChanged(string value) => this.NotifyAndSave(p => p with { QuickSearchKey = value });
+    partial void OnQuickSearchKeyChanged(string value)
+        => this.NotifyAndSave(p => p with { QuickSearchKey = PreferencesKeeper.ShortcutKey(value, "K") });
     partial void OnCaptureWindowCtrlChanged(bool value) => this.NotifyAndSave(p => p with { CaptureWindowCtrl = value });
     partial void OnCaptureWindowAltChanged(bool value) => this.NotifyAndSave(p => p with { CaptureWindowAlt = value });
     partial void OnCaptureWindowShiftChanged(bool value) => this.NotifyAndSave(p => p with { CaptureWindowShift = value });
-    partial void OnCaptureWindowKeyChanged(string value) => this.NotifyAndSave(p => p with { CaptureWindowKey = value });
+    partial void OnCaptureWindowKeyChanged(string value)
+        => this.NotifyAndSave(p => p with { CaptureWindowKey = PreferencesKeeper.ShortcutKey(value, "S") });
     partial void OnCaptureCleanCtrlChanged(bool value) => this.NotifyAndSave(p => p with { CaptureCleanCtrl = value });
     partial void OnCaptureCleanAltChanged(bool value) => this.NotifyAndSave(p => p with { CaptureCleanAlt = value });
     partial void OnCaptureCleanShiftChanged(bool value) => this.NotifyAndSave(p => p with { CaptureCleanShift = value });
-    partial void OnCaptureCleanKeyChanged(string value) => this.NotifyAndSave(p => p with { CaptureCleanKey = value });
+    partial void OnCaptureCleanKeyChanged(string value)
+        => this.NotifyAndSave(p => p with { CaptureCleanKey = PreferencesKeeper.ShortcutKey(value, "A") });
     partial void OnSuggestClipboardLinksChanged(bool value) => this.NotifyAndSave(p => p with { SuggestClipboardLinks = value });
     partial void OnEnableMentionSuggestionsChanged(bool value) => this.NotifyAndSave(p => p with { EnableMentionSuggestions = value });
     partial void OnEnableQuickReplySuggestionsChanged(bool value) => this.NotifyAndSave(p => p with { EnableQuickReplySuggestions = value });
     partial void OnEnableEmojiShortcutsChanged(bool value) => this.NotifyAndSave(p => p with { EnableEmojiShortcuts = value });
 
-    // The change is what this call did to the preferences, told again for the case that they are not loaded yet.
+    // The change is what this call did to the preferences.
     private void NotifyAndSave(Func<UserPreferences, UserPreferences> change)
     {
         if (_isApplyingSnapshot)
@@ -981,20 +870,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             return;
         }
 
-        this.PreferencesChanged?.Invoke(this.ToPreferences());
-        this.Save(change);
-    }
-
-    private void Save(Func<UserPreferences, UserPreferences> change)
-    {
-        if (_isLoaded)
-        {
-            _ = _preferencesStore.SaveAsync(this.ToPreferences());
-        }
-        else
-        {
-            _changedBeforeLoad.Add(change);
-        }
+        _keeper.Update(change);
+        this.PreferencesChanged?.Invoke(_keeper.Current);
     }
 
     private static Dictionary<string, T> With<T>(IReadOnlyDictionary<string, T> choices, string scopeKey, T choice)
