@@ -136,7 +136,7 @@ public sealed class RefusedActionTests
         WorkspaceViewModel vm = await OpenWorkspaceAsync(session =>
         {
             DirectoryStub.Answers(session, [new ConversationMemberItem { MemberId = s_other, DisplayName = "Anna" }]);
-            _ = session.SendFriendRequestAsync(default, default!, default!).ReturnsForAnyArgs(
+            _ = session.Contacts.SendFriendRequestAsync(default, default!, default!).ReturnsForAnyArgs(
                 async _ => (await Failing(timesOut).ConfigureAwait(true), Guid.Empty, false));
         }).ConfigureAwait(true);
         await vm.NewDirectChatDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -186,7 +186,7 @@ public sealed class RefusedActionTests
             session =>
             {
                 _ = session.LeaveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(answer.Task);
-                _ = session.SendFriendRequestAsync(default, default!, default!).ReturnsForAnyArgs(
+                _ = session.Contacts.SendFriendRequestAsync(default, default!, default!).ReturnsForAnyArgs(
                     async _ => (await answer.Task.ConfigureAwait(true), Guid.Empty, false));
                 _ = session.LoadMembersAsync(other.RoomId, Arg.Any<CancellationToken>()).Returns(members.Task);
             },
@@ -228,7 +228,7 @@ public sealed class RefusedActionTests
     {
         WorkspaceViewModel vm = await OpenWorkspaceAsync(session =>
         {
-            _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(
+            _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(
                 new ContactsSnapshot { Friends = [new FriendContactItem { MemberId = s_other, DisplayName = "Anna", Email = "a@example.test" }] }));
             _ = session.OpenDirectConversationAsync(default).ReturnsForAnyArgs(_ => timesOut
                 ? Task.FromException<ConversationRoomItem?>(new TimeoutException())
@@ -587,10 +587,10 @@ public sealed class RefusedActionTests
 
         private static Scene Banner(Act act, IWorkspaceSession session, Task<OpStatus> answer, LocalizationService loc)
         {
-            _ = session.SendFriendRequestAsync(default, default!, default!).ReturnsForAnyArgs(
+            _ = session.Contacts.SendFriendRequestAsync(default, default!, default!).ReturnsForAnyArgs(
                 async _ => (await answer.ConfigureAwait(true), Guid.Empty, false));
-            _ = session.CancelFriendRequestAsync(default).ReturnsForAnyArgs(_ => answer);
-            _ = session.RespondFriendRequestAsync(default, default).ReturnsForAnyArgs(_ => answer);
+            _ = session.Contacts.CancelFriendRequestAsync(default).ReturnsForAnyArgs(_ => answer);
+            _ = session.Contacts.RespondFriendRequestAsync(default, default).ReturnsForAnyArgs(_ => answer);
             int refreshes = 0;
             ConversationRoomItem chat = Room() with { Kind = ConversationKind.Direct, PeerMemberId = s_other };
             RoomPeerRelationshipViewModel vm = new(
@@ -685,8 +685,8 @@ public sealed class RefusedActionTests
         private static async Task<Scene> DirectoryAsync(Act act, IWorkspaceSession session, Task<OpStatus> answer, LocalizationService loc)
         {
             DirectoryStub.Answers(session, [new ConversationMemberItem { MemberId = s_other, DisplayName = "Anna" }]);
-            _ = session.CancelFriendRequestAsync(default).ReturnsForAnyArgs(_ => answer);
-            _ = session.RespondFriendRequestAsync(default, default).ReturnsForAnyArgs(_ => answer);
+            _ = session.Contacts.CancelFriendRequestAsync(default).ReturnsForAnyArgs(_ => answer);
+            _ = session.Contacts.RespondFriendRequestAsync(default, default).ReturnsForAnyArgs(_ => answer);
             int refreshes = 0;
             NewDirectChatDialogViewModel vm = new(
                 session,

@@ -295,7 +295,7 @@ public sealed class UnansweredContactsTests
         });
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => _store.LoadRoomsAsync());
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(ServerRooms()));
-        _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(call => contacts.LoadContactsAsync(call.Arg<CancellationToken>()));
+        _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(call => contacts.LoadContactsAsync(call.Arg<CancellationToken>()));
         return new WorkspaceViewModel(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), Substitute.For<IFilePickerService>());
     }
 }

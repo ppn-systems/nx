@@ -157,7 +157,7 @@ internal sealed class LongListStage
                     host.Classes.Set("phone", width < 700);
                     LongListStage stage = new(kind, scene, workspace, window, view);
                     stage.Friends.AddRange(friends);
-                    _ = scene.Session.LoadContactsAsync(Arg.Any<CancellationToken>())
+                    _ = scene.Session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>())
                         .Returns(_ => Task.FromResult(new ContactsSnapshot { Friends = [.. stage.Friends] }));
                     window.Content = host;
                     window.Show();
@@ -261,7 +261,7 @@ internal sealed class LongListStage
 
     private static void Fill(SectionScene scene, List<FriendContactItem> friends)
     {
-        _ = scene.Session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot { Friends = [.. friends] }));
+        _ = scene.Session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot { Friends = [.. friends] }));
         ConversationMemberItem[] members = [.. Enumerable.Range(1, 300).Select(static i => new ConversationMemberItem
         {
             MemberId = new Guid(i, 2, 0, new byte[8]),

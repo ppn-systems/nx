@@ -86,13 +86,13 @@ public sealed class RefusedElsewhereTests
     {
         IWorkspaceSession session = Session(Chat(s_room), Chat(s_otherRoom));
         Task<OpStatus> Answer() => Failing(timesOut);
-        _ = session.RemoveFriendAsync(default).ReturnsForAnyArgs(_ => Answer());
-        _ = session.RespondFriendRequestAsync(default, default).ReturnsForAnyArgs(_ => Answer());
-        _ = session.CancelFriendRequestAsync(default).ReturnsForAnyArgs(_ => Answer());
-        _ = session.RespondRoomInvitationAsync(default, default).ReturnsForAnyArgs(_ => Answer());
+        _ = session.Contacts.RemoveFriendAsync(default).ReturnsForAnyArgs(_ => Answer());
+        _ = session.Contacts.RespondFriendRequestAsync(default, default).ReturnsForAnyArgs(_ => Answer());
+        _ = session.Contacts.CancelFriendRequestAsync(default).ReturnsForAnyArgs(_ => Answer());
+        _ = session.Contacts.RespondRoomInvitationAsync(default, default).ReturnsForAnyArgs(_ => Answer());
         _ = session.SetMessagePinnedAsync(default, default, default).ReturnsForAnyArgs(_ => Answer());
         _ = session.HideMessageForMeAsync(default, default).ReturnsForAnyArgs(_ => Answer());
-        _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(Contacts()));
+        _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(Contacts()));
         ServerAccountDescriptor account = session.Account with { EffectivePermissions = new HashSet<string> { OverseeViewModel.Permission } };
         _ = session.Account.Returns(account);
         bool listed = false;

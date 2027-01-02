@@ -88,8 +88,8 @@ public sealed class OmnichannelDetailsAndToolbarTests
             _ = session.Account.Returns(inner.Account);
             _ = session.LoadRoomsAsync(Arg.Any<System.Threading.CancellationToken>())
                 .Returns(await inner.LoadRoomsAsync().ConfigureAwait(true));
-            _ = session.LoadContactsAsync(Arg.Any<System.Threading.CancellationToken>())
-                .Returns(await inner.LoadContactsAsync().ConfigureAwait(true));
+            _ = session.Contacts.LoadContactsAsync(Arg.Any<System.Threading.CancellationToken>())
+                .Returns(await inner.Contacts.LoadContactsAsync().ConfigureAwait(true));
 
             WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
             await using (vm.ConfigureAwait(true))

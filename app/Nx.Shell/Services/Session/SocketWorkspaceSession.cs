@@ -22,6 +22,7 @@ using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Identity.Members;
 using Nx.Socket.Sessions;
 using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Messages.Abstractions;
@@ -232,6 +233,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
     /// <inheritdoc />
     public IInboxClient InboxClient { get; }
+
+    /// <inheritdoc />
+    public IContactWorkspaceSession Contacts => _contacts;
 
     /// <inheritdoc />
     public IConversationLabelWorkspaceSession Labels => _labels;

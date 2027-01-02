@@ -112,8 +112,8 @@ public sealed partial class NewDirectChatDialogViewModel : ObservableObject
                 requestId,
                 _loc,
                 id => _sendFriendRequest(id, this.Greeting),
-                reqId => this.ChangeRequestAsync(() => _session.RespondFriendRequestAsync(reqId, true)),
-                reqId => this.ChangeRequestAsync(() => _session.CancelFriendRequestAsync(reqId))));
+                reqId => this.ChangeRequestAsync(() => _session.Contacts.RespondFriendRequestAsync(reqId, true)),
+                reqId => this.ChangeRequestAsync(() => _session.Contacts.CancelFriendRequestAsync(reqId))));
         }
 
         this.Colleagues.ReplaceAll(rows);

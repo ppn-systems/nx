@@ -157,7 +157,7 @@ public sealed partial class RoomPeerRelationshipViewModel : ObservableObject
 
         (bool done, _) = await notice
             .RunAsync(
-                () => _session.SendFriendRequestAsync(targetMemberId, effectiveGreeting, source, ct),
+                () => _session.Contacts.SendFriendRequestAsync(targetMemberId, effectiveGreeting, source, ct),
                 static reply => reply.Status)
             .ConfigureAwait(true);
 
@@ -190,7 +190,7 @@ public sealed partial class RoomPeerRelationshipViewModel : ObservableObject
             return;
         }
 
-        bool done = await this.Notice.RunAsync(() => _session.CancelFriendRequestAsync(requestId, ct)).ConfigureAwait(true);
+        bool done = await this.Notice.RunAsync(() => _session.Contacts.CancelFriendRequestAsync(requestId, ct)).ConfigureAwait(true);
         await this.RefreshContactsAfterAsync(done, ct).ConfigureAwait(true);
     }
 
@@ -201,7 +201,7 @@ public sealed partial class RoomPeerRelationshipViewModel : ObservableObject
             return;
         }
 
-        bool done = await this.Notice.RunAsync(() => _session.RespondFriendRequestAsync(requestId, accept, ct)).ConfigureAwait(true);
+        bool done = await this.Notice.RunAsync(() => _session.Contacts.RespondFriendRequestAsync(requestId, accept, ct)).ConfigureAwait(true);
         await this.RefreshContactsAfterAsync(done, ct).ConfigureAwait(true);
     }
 

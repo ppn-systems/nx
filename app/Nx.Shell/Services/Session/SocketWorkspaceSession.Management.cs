@@ -142,7 +142,7 @@ public sealed partial class SocketWorkspaceSession
         if (status == OpStatus.Ok)
         {
             // The room list still previews the cleared history; the list the workspace loads again does not.
-            _roomListStale?.Invoke();
+            _contacts.OnRoomListStale();
         }
 
         return status;
@@ -154,7 +154,7 @@ public sealed partial class SocketWorkspaceSession
         OpStatus status = await _roomManagement.ClearRoomHistoryForEveryoneAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
         if (status == OpStatus.Ok)
         {
-            _roomListStale?.Invoke();
+            _contacts.OnRoomListStale();
         }
 
         return status;

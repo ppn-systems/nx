@@ -63,7 +63,7 @@ public sealed class RefusedRequestTests
             SocketWorkspaceSession session = harness.Session;
             PickedMediaFile file = new() { FileName = "a.png", ContentType = "image/png", Data = [1] };
 
-            Assert.Equal(OpStatus.Forbidden, (await session.SendFriendRequestAsync(Guid.CreateVersion7(), "Hi", "chat").ConfigureAwait(true)).Status);
+            Assert.Equal(OpStatus.Forbidden, (await session.Contacts.SendFriendRequestAsync(Guid.CreateVersion7(), "Hi", "chat").ConfigureAwait(true)).Status);
             Assert.Equal(OpStatus.Forbidden, (await session.UpdateOwnProfileAsync("Me", "", default, 1, 1, 2000, "", Guid.Empty, Guid.Empty).ConfigureAwait(true)).Status);
             Assert.Equal(OpStatus.Forbidden, (await session.UploadProfileImageAsync(StorageObjectPurpose.UserAvatar, file).ConfigureAwait(true)).Status);
             Assert.Equal(OpStatus.Forbidden, (await session.UpsertRoomBoardItemAsync(Guid.Empty, SessionHarness.Room, default, "T", "", null, true).ConfigureAwait(true)).Status);
@@ -101,8 +101,8 @@ public sealed class RefusedRequestTests
                 () => session.RecallMessageAsync(room, message),
                 () => session.HideMessageForMeAsync(room, message),
                 () => session.SetMessagePinnedAsync(room, message, true),
-                () => session.RemoveFriendAsync(SessionHarness.Other),
-                () => session.RespondRoomInvitationAsync(message, true),
+                () => session.Contacts.RemoveFriendAsync(SessionHarness.Other),
+                () => session.Contacts.RespondRoomInvitationAsync(message, true),
                 async () => (await session.SetOmnichannelAssigneesAsync(room, []).ConfigureAwait(true)).Status,
                 async () => (await session.ListOverseeRoomsAsync(Guid.Empty).ConfigureAwait(true)).Status,
             ];
@@ -181,8 +181,8 @@ public sealed class RefusedRequestTests
                 await session.DeleteRoomAsync(room).ConfigureAwait(true),
                 await session.ClearRoomHistoryAsync(room, 1).ConfigureAwait(true),
                 await session.DeleteRoomBoardItemAsync(room, member).ConfigureAwait(true),
-                await session.RespondFriendRequestAsync(member, accept: true).ConfigureAwait(true),
-                await session.CancelFriendRequestAsync(member).ConfigureAwait(true),
+                await session.Contacts.RespondFriendRequestAsync(member, accept: true).ConfigureAwait(true),
+                await session.Contacts.CancelFriendRequestAsync(member).ConfigureAwait(true),
             ];
 
             Assert.All(statuses, static status => Assert.Equal(OpStatus.RateLimited, status));

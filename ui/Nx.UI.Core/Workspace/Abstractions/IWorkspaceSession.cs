@@ -33,7 +33,6 @@ public interface IWorkspaceSession
       IRoomPreferenceWorkspaceSession,
       IRoomBoardWorkspaceSession,
       IObjectStorageWorkspaceSession,
-      IContactWorkspaceSession,
       ILocalCacheWorkspaceSession,
       IChatMessageActionWorkspaceSession,
       IChannelMessageRecallWorkspaceSession,
@@ -49,6 +48,9 @@ public interface IWorkspaceSession
       IChannelFriendInviteWorkspaceSession,
       ICustomerExportSource
 {
+    /// <summary>The colleagues the member is a friend of, the requests and the invitations.</summary>
+    IContactWorkspaceSession Contacts { get; }
+
     /// <summary>The member's own conversation labels.</summary>
     IConversationLabelWorkspaceSession Labels { get; }
 

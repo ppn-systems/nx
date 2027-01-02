@@ -27,7 +27,7 @@ internal sealed class ConnectedSessionProbe
         _ = this.Session.Account.Returns(TestAccounts.Descriptor(Guid.Parse("01930000-0000-7000-8000-000000000002"), scopeKey: scopeKey) with { OrganizationId = organizationId ?? Guid.Parse("01930000-0000-7000-8000-000000000001"), OrganizationName = organization });
         _ = this.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
         _ = this.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
-        _ = this.Session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
+        _ = this.Session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
 #pragma warning disable CA2012 // NSubstitute records the call; the returned task is completed.
         _ = this.Session.DisposeAsync().Returns(call =>
         {

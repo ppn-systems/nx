@@ -124,8 +124,8 @@ public sealed class ContactsRebuildGateTests
             {
                 Friends = [new FriendContactItem { MemberId = friendId, DisplayName = "Ban be" }],
             };
-            _ = h.Session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(snapshot));
-            h.Session.ContactsChanged += Raise.Event<Action>();
+            _ = h.Session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(snapshot));
+            h.Session.Contacts.ContactsChanged += Raise.Event<Action>();
             Assert.Equal(1, counter.Count);
             Assert.True(h.Vm.Contacts.IsFriend(friendId));
             await Task.CompletedTask.ConfigureAwait(true);

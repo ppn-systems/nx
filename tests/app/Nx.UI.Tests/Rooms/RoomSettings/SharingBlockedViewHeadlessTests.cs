@@ -143,8 +143,8 @@ public sealed class SharingBlockedViewHeadlessTests
                 if (stranger)
                 {
                     IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
-                    _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot { AllowStrangerMessages = true }));
-                    _ = session.SetStrangerMessagingPrivacyAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+                    _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot { AllowStrangerMessages = true }));
+                    _ = session.Contacts.SetStrangerMessagingPrivacyAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
                         .Returns(Task.FromException<OpStatus>(new ObjectDisposedException("session")));
                     shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false);
                     _ = shell.AttachSessionAsync(session);

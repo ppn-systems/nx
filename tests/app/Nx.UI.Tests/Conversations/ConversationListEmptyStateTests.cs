@@ -156,7 +156,7 @@ public sealed class ConversationListEmptyStateTests
         _ = await Assert.ThrowsAsync<InvalidOperationException>(() => vm.InitializeAsync()).ConfigureAwait(true);
         _server.Served();
 
-        _server.Session.ContactsChanged += Raise.Event<Action>();
+        _server.Session.Contacts.ContactsChanged += Raise.Event<Action>();
 
         Assert.Equal(State.NoChats, vm.ConversationList.EmptyState);
     }
@@ -169,11 +169,11 @@ public sealed class ConversationListEmptyStateTests
         await using WorkspaceViewModel vm = _server.Create();
         await vm.InitializeAsync().ConfigureAwait(true);
 
-        _server.Session.ContactsChanged += Raise.Event<Action>();
+        _server.Session.Contacts.ContactsChanged += Raise.Event<Action>();
         Assert.Equal(State.LoadFailed, vm.ConversationList.EmptyState);
 
         _ = _server.Session.LastRoomListLoadFailed.Returns(false);
-        _server.Session.ContactsChanged += Raise.Event<Action>();
+        _server.Session.Contacts.ContactsChanged += Raise.Event<Action>();
         Assert.Equal(State.NoChats, vm.ConversationList.EmptyState);
     }
 
@@ -317,7 +317,7 @@ public sealed class ConversationListEmptyStateTests
             await Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>()).ConfigureAwait(false);
             return [];
         });
-        _server.Session.ContactsChanged += Raise.Event<Action>();
+        _server.Session.Contacts.ContactsChanged += Raise.Event<Action>();
         Assert.Equal(State.NoChats, vm.ConversationList.EmptyState);
 
         _server.Connect(WorkspaceConnectionState.Reconnecting);
@@ -358,7 +358,7 @@ public sealed class ConversationListEmptyStateTests
         Assert.Equal(State.NoChats, vm.ConversationList.EmptyState);
 
         _server.Served(EmptyListSession.Chat("kênh hai", 2));
-        _server.Session.ContactsChanged += Raise.Event<Action>();
+        _server.Session.Contacts.ContactsChanged += Raise.Event<Action>();
         Assert.Equal(State.None, vm.ConversationList.EmptyState);
     }
 

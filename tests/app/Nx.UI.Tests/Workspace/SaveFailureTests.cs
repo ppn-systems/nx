@@ -472,7 +472,7 @@ public sealed class SaveFailureTests
     public async Task ALateFailure_StaysThroughOtherNotices_UntilItsDialogOpensAgain(LateFailureBannerHeadlessTests.Dialog dialog)
     {
         IWorkspaceSession session = LateFailureSession.Create(s_roomId);
-        _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(
+        _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(
             new ContactsSnapshot { Friends = [new FriendContactItem { MemberId = s_self, DisplayName = "Anna", Email = "a@example.test" }] }));
         _ = session.OpenDirectConversationAsync(default).ReturnsForAnyArgs(Task.FromResult<ConversationRoomItem?>(null));
         WorkspaceViewModel vm = await OpenWorkspaceAsync(session).ConfigureAwait(true);
@@ -745,7 +745,7 @@ public sealed class SaveFailureTests
         IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         ServerAccountDescriptor account = session.Account with { MemberId = Guid.CreateVersion7(), OrganizationId = Guid.CreateVersion7(), ScopeKey = name };
         _ = session.Account.Returns(account);
-        _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot { AllowStrangerMessages = allowed }));
+        _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot { AllowStrangerMessages = allowed }));
         return session;
     }
 
@@ -758,7 +758,7 @@ public sealed class SaveFailureTests
     public async Task StrangerMessages_ThatIsNotSaved_GoesBackAndIsSentOnce(bool timesOut)
     {
         IWorkspaceSession session = StrangerSession(allowed: true, "a");
-        _ = session.SetStrangerMessagingPrivacyAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(_ => Answer(timesOut));
+        _ = session.Contacts.SetStrangerMessagingPrivacyAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(_ => Answer(timesOut));
         AppShellViewModel shell = Shell();
         await using (shell.ConfigureAwait(true))
         {
@@ -769,7 +769,7 @@ public sealed class SaveFailureTests
             await UntilAsync(() => shell.Settings.StrangerSaveFailed).ConfigureAwait(true);
 
             Assert.True(shell.Settings.AllowStrangerMessages);
-            _ = session.ReceivedWithAnyArgs(1).SetStrangerMessagingPrivacyAsync(default, default);
+            _ = session.Contacts.ReceivedWithAnyArgs(1).SetStrangerMessagingPrivacyAsync(default, default);
         }
     }
 
@@ -778,8 +778,8 @@ public sealed class SaveFailureTests
     {
         IWorkspaceSession session = StrangerSession(allowed: true, "a");
         TaskCompletionSource<OpStatus> first = new();
-        _ = session.SetStrangerMessagingPrivacyAsync(false, Arg.Any<CancellationToken>()).Returns(first.Task);
-        _ = session.SetStrangerMessagingPrivacyAsync(true, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        _ = session.Contacts.SetStrangerMessagingPrivacyAsync(false, Arg.Any<CancellationToken>()).Returns(first.Task);
+        _ = session.Contacts.SetStrangerMessagingPrivacyAsync(true, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         AppShellViewModel shell = Shell();
         await using (shell.ConfigureAwait(true))
         {
@@ -787,9 +787,9 @@ public sealed class SaveFailureTests
 
             shell.Settings.AllowStrangerMessages = false;
             shell.Settings.AllowStrangerMessages = true;
-            _ = session.ReceivedWithAnyArgs(1).SetStrangerMessagingPrivacyAsync(default, default);
+            _ = session.Contacts.ReceivedWithAnyArgs(1).SetStrangerMessagingPrivacyAsync(default, default);
             first.SetResult(OpStatus.Ok);
-            await UntilAsync(() => session.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == "SetStrangerMessagingPrivacyAsync") == 2).ConfigureAwait(true);
+            await UntilAsync(() => session.Contacts.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == "SetStrangerMessagingPrivacyAsync") == 2).ConfigureAwait(true);
 
             Assert.True(shell.Settings.AllowStrangerMessages);
             Assert.False(shell.Settings.StrangerSaveFailed);
@@ -802,8 +802,8 @@ public sealed class SaveFailureTests
         IWorkspaceSession a = StrangerSession(allowed: true, "a");
         IWorkspaceSession b = StrangerSession(allowed: false, "b");
         TaskCompletionSource<OpStatus> slow = new();
-        _ = a.SetStrangerMessagingPrivacyAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(slow.Task);
-        _ = b.SetStrangerMessagingPrivacyAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        _ = a.Contacts.SetStrangerMessagingPrivacyAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(slow.Task);
+        _ = b.Contacts.SetStrangerMessagingPrivacyAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         AppShellViewModel shell = Shell();
         await using (shell.ConfigureAwait(true))
         {
@@ -812,7 +812,7 @@ public sealed class SaveFailureTests
 
             await shell.AttachSessionAsync(b).ConfigureAwait(true);
             Assert.False(shell.Settings.AllowStrangerMessages);
-            _ = b.DidNotReceiveWithAnyArgs().SetStrangerMessagingPrivacyAsync(default, default);
+            _ = b.Contacts.DidNotReceiveWithAnyArgs().SetStrangerMessagingPrivacyAsync(default, default);
             shell.Settings.AllowStrangerMessages = true;
             slow.SetResult(OpStatus.Forbidden);
             await Task.Delay(50).ConfigureAwait(true);
@@ -820,9 +820,9 @@ public sealed class SaveFailureTests
             // The refusal of A's choice never touches the switch while B is on screen.
             Assert.True(shell.Settings.AllowStrangerMessages);
             Assert.False(shell.Settings.StrangerSaveFailed);
-            _ = a.Received(1).SetStrangerMessagingPrivacyAsync(false, Arg.Any<CancellationToken>());
-            _ = a.DidNotReceive().SetStrangerMessagingPrivacyAsync(true, Arg.Any<CancellationToken>());
-            _ = b.Received(1).SetStrangerMessagingPrivacyAsync(true, Arg.Any<CancellationToken>());
+            _ = a.Contacts.Received(1).SetStrangerMessagingPrivacyAsync(false, Arg.Any<CancellationToken>());
+            _ = a.Contacts.DidNotReceive().SetStrangerMessagingPrivacyAsync(true, Arg.Any<CancellationToken>());
+            _ = b.Contacts.Received(1).SetStrangerMessagingPrivacyAsync(true, Arg.Any<CancellationToken>());
         }
     }
 
@@ -830,7 +830,7 @@ public sealed class SaveFailureTests
     public async Task StrangerMessages_WhoseValueIsNotKnown_ClaimsNoneAndIsDisabled()
     {
         IWorkspaceSession session = StrangerSession(allowed: true, "a");
-        _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
+        _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
         AppShellViewModel shell = Shell();
         await using (shell.ConfigureAwait(true))
         {

@@ -43,7 +43,7 @@ public sealed class ContactAndManagementBehaviourTests
         await using (h.ConfigureAwait(true))
         {
             int raised = 0;
-            h.Session.ContactsChanged += () => raised++;
+            h.Session.Contacts.ContactsChanged += () => raised++;
 
             Arrange(h, OpStatus.Forbidden);
             await Invoke(h, call).ConfigureAwait(true);
@@ -62,12 +62,12 @@ public sealed class ContactAndManagementBehaviourTests
         await using (h.ConfigureAwait(true))
         {
             int raised = 0;
-            h.Session.ContactsChanged += () => raised++;
+            h.Session.Contacts.ContactsChanged += () => raised++;
             _ = h.Socket.Contacts.SendRoomInvitationAsync(s_id, s_id, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
             _ = h.Socket.Contacts.SetStrangerMessagingPrivacyAsync(true, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
-            Assert.Equal(OpStatus.Ok, await h.Session.SendRoomInvitationAsync(s_id, s_id).ConfigureAwait(true));
-            Assert.Equal(OpStatus.Ok, await h.Session.SetStrangerMessagingPrivacyAsync(true).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await h.Session.Contacts.SendRoomInvitationAsync(s_id, s_id).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await h.Session.Contacts.SetStrangerMessagingPrivacyAsync(true).ConfigureAwait(true));
 
             Assert.Equal(0, raised);
         }
@@ -80,7 +80,7 @@ public sealed class ContactAndManagementBehaviourTests
         await using (h.ConfigureAwait(true))
         {
             int raised = 0;
-            h.Session.ContactsChanged += () => raised++;
+            h.Session.Contacts.ContactsChanged += () => raised++;
 
             h.PushContacts();
 
@@ -256,11 +256,11 @@ public sealed class ContactAndManagementBehaviourTests
     private static Task Invoke(SessionHarness h, string call)
         => call switch
         {
-            "SendFriendRequest" => h.Session.SendFriendRequestAsync(s_id, "hi", "src"),
-            "RespondFriendRequest" => h.Session.RespondFriendRequestAsync(s_id, true),
-            "CancelFriendRequest" => h.Session.CancelFriendRequestAsync(s_id),
-            "RemoveFriend" => h.Session.RemoveFriendAsync(s_id),
-            "RespondRoomInvitation" => h.Session.RespondRoomInvitationAsync(s_id, true),
+            "SendFriendRequest" => h.Session.Contacts.SendFriendRequestAsync(s_id, "hi", "src"),
+            "RespondFriendRequest" => h.Session.Contacts.RespondFriendRequestAsync(s_id, true),
+            "CancelFriendRequest" => h.Session.Contacts.CancelFriendRequestAsync(s_id),
+            "RemoveFriend" => h.Session.Contacts.RemoveFriendAsync(s_id),
+            "RespondRoomInvitation" => h.Session.Contacts.RespondRoomInvitationAsync(s_id, true),
             _ => throw new ArgumentOutOfRangeException(nameof(call), call, "Unknown call."),
         };
 }

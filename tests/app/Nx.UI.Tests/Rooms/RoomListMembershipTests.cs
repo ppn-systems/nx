@@ -159,7 +159,7 @@ public sealed class RoomListMembershipTests
         await using (vm.ConfigureAwait(true))
         {
             _ = this._session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([Second()]));
-            this._session.ContactsChanged += Raise.Event<Action>();
+            this._session.Contacts.ContactsChanged += Raise.Event<Action>();
             this._session.ClearReceivedCalls();
 
             this.Remove(s_first);
@@ -216,8 +216,8 @@ public sealed class RoomListMembershipTests
             TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> reply = new();
             _ = this._session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(reply.Task);
             // The contacts reload that would mark it again stays pending.
-            _ = this._session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(new TaskCompletionSource<ContactsSnapshot>().Task);
-            this._session.ContactsChanged += Raise.Event<Action>();
+            _ = this._session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(new TaskCompletionSource<ContactsSnapshot>().Task);
+            this._session.Contacts.ContactsChanged += Raise.Event<Action>();
 
             this.Sync(First(), Second(), Room(s_joined, "người lạ", s_now) with { Kind = ConversationKind.Direct, PeerMemberId = Guid.CreateVersion7() });
             reply.SetResult([First(), Second()]);
@@ -252,7 +252,7 @@ public sealed class RoomListMembershipTests
         {
             TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> reply = new();
             _ = this._session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(reply.Task);
-            this._session.ContactsChanged += Raise.Event<Action>();
+            this._session.Contacts.ContactsChanged += Raise.Event<Action>();
 
             this.Remove(s_second);
             this.Sync(First(), Room(s_joined, "nhóm mới", s_now));
@@ -343,7 +343,7 @@ public sealed class RoomListMembershipTests
         _ = session.QuickReplies.LoadQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new LoadQuickRepliesResult(OpStatus.Ok, [])));
         _ = session.Labels.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         _ = session.Tags.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
-        _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot()));
+        _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot()));
         return session;
     }
 }
