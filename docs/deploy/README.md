@@ -7,11 +7,11 @@ Mỗi service là một image Native AOT riêng trên GHCR (`ghcr.io/<owner>/nx-
 
 ## Khi nào build
 
-Image **chỉ** được build khi publish một GitHub Release hoặc chạy tay **Server images** (`images.yml`). Không build ở mỗi push/PR (CI `ci.yml` chỉ build, test, kiểm tra Native AOT publish và build head Android, không build image). App iPhone được dựng riêng: [ios.md](ios.md).
+Image **chỉ** được build khi publish một GitHub Release hoặc chạy tay **Release: Server images** (`images.yml`). Không build ở mỗi push/PR (CI `ci.yml` chỉ build, test, kiểm tra Native AOT publish và build head Android, không build image). App iPhone được dựng riêng: [ios.md](ios.md).
 
 CI không chạy mọi test ở mỗi lần: một PR chỉ chạy phần mà thay đổi của nó có thể làm hỏng, một push lên `master` không chạy lại những gì PR đã chứng minh, và mỗi ngày (02:41 giờ Việt Nam) có một lần chạy toàn bộ. Test server trên Windows chỉ chạy trong lần chạy hằng ngày hoặc khi chạy tay CI. **Trước khi publish release, không được còn issue nào gắn nhãn `ci-daily` đang mở**: issue đó nghĩa là lần chạy hằng ngày đang đỏ.
 
-Khi publish, workflow **Apps** (`packages.yml`) ghi cảnh báo vào summary nếu lần chạy toàn bộ mới nhất trên `master` (hằng ngày hoặc chạy tay) bị đỏ hoặc không chứa commit được release. Nó chỉ cảnh báo, không chặn release. Chạy toàn bộ bằng tay: tab **Actions** → **CI** → **Run workflow** → nhánh `master` (hoặc `gh workflow run ci.yml --ref master`).
+Khi chạy **Release: Apps** (`packages.yml`), workflow ghi cảnh báo vào summary nếu lần chạy toàn bộ mới nhất trên `master` (hằng ngày hoặc chạy tay) bị đỏ hoặc không chứa commit được release. Nó chỉ cảnh báo, không chặn release. Chạy toàn bộ bằng tay: tab **Actions** → **CI** → **Run workflow** → nhánh `master` (hoặc `gh workflow run ci.yml --ref master`).
 
 ## Luồng triển khai
 

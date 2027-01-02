@@ -2,17 +2,17 @@
 
 ## Cắt release
 
-1. Mở bản Release draft, kiểm tra nội dung, **Publish release** (tag `vX.Y.Z`).
-2. **Server images** (`images.yml`) build 6 image rồi deploy staging tự động; **Apps** (`packages.yml`) dựng hai app. Hai workflow không đợi nhau.
+1. Chạy tay **Release: Apps** (`packages.yml`) với phiên bản `X.Y.Z`: workflow dựng app Windows và Android, đưa file cài đặt, `SHA256SUMS.txt` và manifest `<slug>-latest.json` vào bản **Release draft** `vX.Y.Z` (không tự publish).
+2. Mở bản Release draft, kiểm tra nội dung và tệp đính kèm, rồi bấm **Publish release** (tag `vX.Y.Z`). Lúc này người dùng mới tải được và app đã cài mới thấy `<slug>-latest.json` của bản **Latest**; **Release: Server images** (`images.yml`) tự build 6 image rồi deploy staging tự động. Bấm Publish không chạy lại **Release: Apps**.
 3. Kiểm tra staging, sau đó chạy tay `deploy.yml` cho production.
 
-Ghi chú phát hành do release-drafter viết từ các pull request đã merge, theo `.github/release-drafter.yml`, tính từ bản đã publish có phiên bản cao nhất (kể cả prerelease). Bản draft được cập nhật mỗi lần `master` đổi; release mà một lần chạy tay tạo mới cũng dùng cấu hình đó.
+Ghi chú phát hành do release-drafter viết từ các pull request đã merge, theo `.github/release-drafter.yml`, tính từ bản đã publish có phiên bản cao nhất (kể cả prerelease). Bản draft được cập nhật mỗi lần `master` đổi; bản nháp mà **Release: Apps** tạo mới (khi chưa có draft cùng tag) cũng dùng cấu hình đó.
 
 ## Build tay
 
 Build tay không deploy. Mỗi phần một workflow, chạy riêng được; server và app phải cùng một phiên bản.
 
-**Server images** (Actions → Server images → Run workflow):
+**Release: Server images** (Actions → Release: Server images → Run workflow):
 
 | Ô | Mặc định | Ý nghĩa |
 |:--|:--|:--|
@@ -21,40 +21,32 @@ Build tay không deploy. Mỗi phần một workflow, chạy riêng được; se
 
 Deploy cần đủ mọi image của phiên bản đó.
 
-**Apps** (Actions → Apps → Run workflow):
+**Release: Apps** (Actions → Release: Apps → Run workflow):
 
 | Ô | Mặc định | Ý nghĩa |
 |:--|:--|:--|
 | `version` | bắt buộc | `1.2.3` hoặc `v1.2.3` |
 | `android`, `windows` | bật | App tương ứng |
-| `prerelease` | bật | Bản thử. Bỏ tick để ra bản chính thức. Phiên bản có dấu `-` luôn là prerelease |
-| `brand` | rỗng | Chỉ dựng app của một brand; rỗng là mọi brand |
+| `brand` | rỗng | Một hoặc nhiều brand cách nhau bằng dấu phẩy (ví dụ `sto` hoặc `nx,sto`); rỗng là mọi brand |
 
 Không chọn app nào thì lần chạy dừng ngay ở bước **Plan**.
-
-- **Bản thử** (mặc định): release mang nhãn *Pre-release*, không thành **Latest**, app đã cài không tự cập nhật lên.
-- **Bản chính thức**: bỏ tick `prerelease` (và phiên bản không có `-`). Release thành **Latest**, và app đã cài được mời cập nhật.
-- **Đưa bản thử thành bản chính thức**: chạy lại **Apps** cùng phiên bản, bỏ tick `prerelease`. App được dựng lại từ commit đang chạy.
-
-Prerelease hay không được quyết định một lần cho cả release và manifest cập nhật; release đã có sẵn được sửa cờ prerelease cho khớp.
 
 Đưa app lên release:
 
 - Mọi app được chọn phải dựng xong; một app hỏng thì không file nào được đưa lên.
-- Chưa có Release `v<version>`: workflow tạo mới, ghi chú như bản draft.
-- Có bản draft cùng tag: file được đưa lên rồi draft được publish, giữ nguyên ghi chú. Lần publish này không khởi động thêm lần chạy nào và không deploy.
-- Đã publish: file cùng tên được thay bằng bản dựng từ commit đang chạy.
+- Chưa có Release `v<version>`: workflow tạo **bản nháp (draft)** mới, ghi chú như Release Drafter.
+- Đã có bản nháp cùng tag: file được đưa lên và bản nháp **vẫn giữ ở trạng thái nháp** (giữ nguyên ghi chú, cập nhật commit mục tiêu), chờ chủ sở hữu tự kiểm tra rồi bấm **Publish release** trên GitHub (tự chọn **Latest** hay **Pre-release** lúc publish).
+- Đã publish: file cùng tên được thay bằng bản dựng từ commit đang chạy, không đổi trạng thái publish/prerelease của release đó.
 - `SHA256SUMS.txt` liệt kê digest của mọi file trên release.
-- Manifest `<slug>-latest.json` trên release chính thức liệt kê mọi file app mà release của phiên bản đó đang có, nên dựng Android và Windows ở hai lần chạy vẫn đủ cả hai.
-- Manifest chỉ được đưa lên sau khi job tải được các file mà không cần đăng nhập. App hỏi `releases/latest/download/<slug>-latest.json`, tức là manifest của bản **Latest**.
+- Manifest `<slug>-latest.json` luôn được tạo sẵn và đưa lên release (cả bản nháp lẫn bản đã publish), liệt kê mọi file app mà release của phiên bản đó đang có, nên dựng Android và Windows ở hai lần chạy vẫn đủ cả hai. Với bản nháp, app đã cài chưa thấy gì cho đến khi bạn bấm **Publish release** thành **Latest** (app hỏi `releases/latest/download/<slug>-latest.json`).
+- Với bản đã publish, manifest chỉ được đưa lên sau khi job tải được các file mà không cần đăng nhập.
 - Bản chính thức nên dựng đủ các thương hiệu đang dùng: thương hiệu nào không có trong bản Latest thì app của nó không thấy bản mới.
-- Phiên bản đã là bản chính thức thì không chạy bản thử được nữa: lần chạy dừng ngay ở bước **Plan**. Dùng phiên bản mới, hoặc bỏ tick `prerelease` để dựng lại.
 - Nếu một lần chạy cho phiên bản đã publish dừng giữa chừng, hãy chạy lại: cho đến lúc đó manifest vẫn ghi digest cũ.
 - Hai lần chạy cùng một phiên bản không chạy song song. Trang của lần chạy có bản tóm tắt: phiên bản, commit và file.
 
 ## App Windows & Bộ cài đặt theo brand
 
-Mỗi lần **Apps** chạy có app Windows, CI dựng song song cho tất cả brand (`nx` và mọi folder trong `brands/`):
+Mỗi lần **Release: Apps** chạy có app Windows, CI chỉ dựng **một lần vỏ `Nx.Desktop`** (`x64` và `x86` song song trên 2 runner qua `scripts/publish-windows-shell.ps1`), sau đó chạy song song từng brand được chọn (`scripts/prepare-windows-brand.ps1` + `scripts/brand-windows.ps1`) để đóng icon, `VersionInfo` và cấu hình brand vào Win32 PE resource trước khi ký số, dựng bộ cài đặt và ghép thành một `.msi`:
 
 - `<Brand>-<version>-windows.msi`: **file Windows duy nhất cho người dùng tải**, 32-bit và 64-bit dùng chung. MSI là gói 32-bit mang cả hai bộ cài đặt; trên Windows chạy được x64 nó đặt bộ x64, còn lại đặt bộ x86 (`VersionNT64`). Sau khi người dùng chấp nhận điều khoản tiếng Anh, MSI đặt `<Brand>-Install.exe` vào `%ProgramFiles(x86)%\<Brand> Setup` (trên Windows 32-bit là `%ProgramFiles%\<Brand> Setup`) rồi mở bộ cài đặt khi bấm Finish. MSI không có mục riêng trong Installed apps và chỉ để đưa bộ cài tới máy: cài xong app, bộ cài tự gỡ nó (xem «Thư mục trong Program Files»). Windows cũ hơn Windows 10 1607 (build 14393) thì MSI dừng trước khi đổi gì và hiện thông báo tiếng Việt và tiếng Anh; sửa chữa và gỡ bản đã cài thì không bị chặn.
 - `<Brand>-Install.exe`: cửa sổ cài đặt tiếng Việt và tiếng Anh, chọn phiên bản và lối tắt. Không phát hành riêng file này (xem mục 32-bit). App luôn nằm ở `%ProgramFiles%\<Brand>`, không chọn được thư mục khác. Cửa sổ chạy bằng quyền người dùng; chỉ tiến trình chép tệp xin quyền quản trị. Cài hay cập nhật không xong thì bản cũ được khôi phục; nếu khôi phục không đủ tệp, bộ cài báo thư mục giữ bản sao (`%ProgramFiles%\<Brand>.backup`) và lần cài sau khôi phục tiếp. Mỗi lúc chỉ một lượt cài hoặc gỡ chạy trên máy. Chưa có máy nào kiểm tra hộp xin quyền quản trị và SmartScreen.
@@ -70,7 +62,7 @@ Mỗi lần **Apps** chạy có app Windows, CI dựng song song cho tất cả 
 - Build lại một phiên bản đã phát hành: sau khi đưa MSI mới lên, `publish` xóa `<Brand>-<version>-windows-x64.msi` và `<Brand>-<version>-Install.exe` cũ của đúng phiên bản đó khỏi release và khỏi `SHA256SUMS.txt`, và cảnh báo nếu lời release còn nhắc tên chúng (sửa lời bằng tay).
 - Cài đè lên bản cài theo người dùng ở `%LocalAppData%\Programs\<Brand>` thì bản cũ được gỡ.
 - Gỡ cài đặt giữ lại dữ liệu ở `%LocalAppData%\<Company>\<Product>`, trừ khi người dùng đánh dấu ô xóa dữ liệu.
-- Khi release không phải prerelease, CI tự tạo manifest `<slug>-latest.json` và đưa lên chính release đó để client kiểm tra cập nhật không bị giới hạn rate limit của GitHub API.
+- CI tự tạo manifest `<slug>-latest.json` và đưa lên chính release đó (ngay từ lúc còn là bản nháp) để client kiểm tra cập nhật không bị giới hạn rate limit của GitHub API khi release được publish thành **Latest**.
 - Để ký manifest bằng ECDSA P-256: chạy `python scripts/build-release-manifest.py --keygen`, lưu private key PEM vào secret `RELEASE_MANIFEST_SIGNING_KEY_PEM` và public key SPKI base64 vào `releasePublicKeySpkiBase64` trong `brands/<slug>/brand.json`.
 - Để ký số Authenticode cho file Windows `.exe`: thêm cặp secret tùy chọn `WINDOWS_PFX_B64` (file `.pfx` dạng base64) và `WINDOWS_PFX_PASSWORD`.
 
@@ -143,7 +135,7 @@ Trước hết xin ba thứ: **ảnh chụp lỗi**, **cửa sổ `winver`** (b�
 
 ## File APK cho Android
 
-Mỗi lần **Apps** chạy có app Android, file `Nx-<version>-android.apk` được đưa lên trang Release `v<version>`:
+Mỗi lần **Release: Apps** chạy có app Android, file `Nx-<version>-android.apk` được đưa lên trang Release `v<version>`:
 
 - Muốn dựng lại thì **bắt đầu một lần chạy mới**, không bấm *Re-run* một lần chạy cũ: bản dựng lại mang số thứ tự cũ, điện thoại đã cập nhật sẽ từ chối.
 
@@ -208,7 +200,7 @@ Thời gian trên runner Linux của GitHub (đo ngày 28/12/2026): job kiểm t
 
 ## App iPhone
 
-**Apps** không dựng gì cho iOS và trang Release không có file nào cho iPhone. Workflow **iOS app** chỉ dựng và mở thử app trong simulator: [ios.md](ios.md).
+**Release: Apps** không dựng gì cho iOS và trang Release không có file nào cho iPhone. Workflow **iOS app** chỉ dựng và mở thử app trong simulator: [ios.md](ios.md).
 
 ## Tên image và tag
 
